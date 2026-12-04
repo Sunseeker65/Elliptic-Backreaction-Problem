@@ -1,0 +1,17 @@
+background X: residual = 0
+background Y: residual = 0
+Ricci: residual = 0
+Euler: residual = 0
+Ricci squared: residual = 0
+Riemann squared: residual = 0
+Weyl squared: residual = 0
+Gauss Bonnet: residual = 0
+anomaly: residual = 0
+even anomaly: residual = 0
+stress trace: residual = 0
+stress difference: residual = 0
+stress derivative: residual = 0
+conservation: residual = 0
+discriminant: residual = 0
+quotient: residual = 0
+16/16 symbolic residual checks passed; not a Lean verification.
