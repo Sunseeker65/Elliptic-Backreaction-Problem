@@ -6387,6 +6387,7 @@ noncomputable def aqGamma (z : ℝ) (i j k : Fin 4) : ℝ :=
   z*(aqDelta i j*aqDelta k 0+aqDelta i k*aqDelta j 0+aqDelta i 0*aqEta j k)
 
 set_option maxHeartbeats 4000000 in
+set_option maxRecDepth 4096 in
 /-- Levi-Civita formula from the diagonal conformal metric and its sole
 nonzero coordinate derivative, after multiplying by the inverse metric. -/
 theorem aq_connection_from_metric_jet (a v : ℝ) (ha : a≠0) (i j k : Fin 4) :
@@ -6394,7 +6395,7 @@ theorem aq_connection_from_metric_jet (a v : ℝ) (ha : a≠0) (i j k : Fin 4) :
       (aqEta i m/a^2)*(2*a*v*(aqDelta j 0*aqEta m k+
         aqDelta k 0*aqEta m j-aqDelta m 0*aqEta j k)) := by
   fin_cases i <;> fin_cases j <;> fin_cases k <;>
-    norm_num [aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ] <;>
+    norm_num [aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_four] <;>
     field_simp [ha]
   all_goals ring
 
@@ -6405,25 +6406,28 @@ noncomputable def aqRiemann (z dz : ℝ) (i j k l : Fin 4) : ℝ :=
 noncomputable def aqRicci (z dz : ℝ) (j l : Fin 4) : ℝ := ∑ i : Fin 4, aqRiemann z dz i j i l
 
 set_option maxHeartbeats 4000000 in
+set_option maxRecDepth 4096 in
 theorem aq_ricci_components (z dz : ℝ) (j l : Fin 4) :
     aqRicci z dz j l = if j=l then (if j=0 then -3*dz else dz+2*z^2) else 0 := by
   fin_cases j <;> fin_cases l <;>
-    norm_num [aqRicci,aqRiemann,aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ] <;> ring
+    norm_num [aqRicci,aqRiemann,aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_four] <;> ring
 
+set_option maxRecDepth 4096 in
 theorem aq_scalar_contraction (a z dz : ℝ) :
     (∑ i : Fin 4, aqSign i*aqRicci z dz i i)/a^2 = ricci (z^2/a^2) (dz/a^2) := by
   simp only [aq_ricci_components]
-  norm_num [aqSign,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ,ricci]
+  norm_num [aqSign,Fin.sum_univ_four,ricci]
   ring
 
 set_option maxHeartbeats 4000000 in
+set_option maxRecDepth 4096 in
 theorem aq_ricci_square_contraction (a z dz : ℝ) :
     (∑ i : Fin 4, ∑ j : Fin 4, aqSign i*aqSign j*(aqRicci z dz i j)^2)/a^4 =
       ricciSq (z^2/a^2) (dz/a^2) := by
   by_cases ha : a=0
   · simp [ha,ricciSq]
   · simp only [aq_ricci_components]
-    norm_num [aqSign,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ,ricciSq]
+    norm_num [aqSign,Fin.sum_univ_four,ricciSq]
     field_simp [ha]; ring
 
 /-- Orthonormal FLRW curvature tensor in sectional components, valid also
@@ -6432,27 +6436,31 @@ noncomputable def aqFrameR (x y : ℝ) (i j k l : Fin 4) : ℝ :=
   (if i=0 ∨ j=0 then -y else x)*(aqDelta i k*aqDelta j l-aqDelta i l*aqDelta j k)
 
 set_option maxHeartbeats 4000000 in
+set_option maxRecDepth 4096 in
 theorem aq_flat_frame_curvature (a z dz : ℝ) (i j k l : Fin 4) :
     aqSign i*aqRiemann z dz i j k l/a^2=aqFrameR (z^2/a^2) (dz/a^2) i j k l := by
   fin_cases i <;> fin_cases j <;> fin_cases k <;> fin_cases l <;>
-    norm_num [aqFrameR,aqRiemann,aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ] <;> ring
+    norm_num [aqFrameR,aqRiemann,aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_four] <;> ring
 
 set_option maxHeartbeats 4000000 in
+set_option maxRecDepth 4096 in
 theorem aq_riemann_square_contraction (x y : ℝ) :
     (∑ i : Fin 4, ∑ j : Fin 4, ∑ k : Fin 4, ∑ l : Fin 4,
       aqSign i*aqSign j*aqSign k*aqSign l*(aqFrameR x y i j k l)^2)=riemannSq x y := by
-  norm_num [aqFrameR,aqSign,aqDelta,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ,riemannSq]
+  norm_num [aqFrameR,aqSign,aqDelta,Fin.sum_univ_four,riemannSq]
   ring
 
 noncomputable def aqFrameRicci (x y : ℝ) (j l : Fin 4) : ℝ :=
   ∑ i : Fin 4, aqSign i*aqFrameR x y i j i l
 
+set_option maxRecDepth 4096 in
 theorem aq_frame_ricci (x y : ℝ) (j l : Fin 4) :
     aqFrameRicci x y j l=if j=l then (if j=0 then -3*y else y+2*x) else 0 := by
   fin_cases j <;> fin_cases l <;>
-    norm_num [aqFrameRicci,aqFrameR,aqDelta,aqSign,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ] <;> ring
+    norm_num [aqFrameRicci,aqFrameR,aqDelta,aqSign,Fin.sum_univ_four] <;> ring
 
 set_option maxHeartbeats 4000000 in
+set_option maxRecDepth 4096 in
 theorem aq_weyl_zero (x y : ℝ) (i j k l : Fin 4) :
     aqFrameR x y i j k l-
       (aqEta i k*aqFrameRicci x y j l-aqEta i l*aqFrameRicci x y j k-
@@ -6531,7 +6539,9 @@ theorem ar_smooth_operator_not_germ_local (k : ℝ) :
   obtain ⟨a,b,f,ha,hab,hf,hc,hg,hn⟩ := ar_smooth_history_all_momenta k
   refine ⟨a,b,ha,hab,?_⟩
   intro h
-  have he := h f (fun _ => 0) hf contDiff_const (by simp) hg
+  have hzero : HasCompactSupport (fun _ : ℝ => (0 : ℝ)) :=
+    HasCompactSupport.zero
+  have he := h f (fun _ => 0) hf contDiff_const hc hzero hg
   have hz : (∫ r in a..b, xTensorTail k r*(0:ℝ))=0 := by simp
   rw [hz] at he
   linarith only [hn,he]
@@ -6650,7 +6660,7 @@ theorem ap_weak_selfconsistent_witness (g η : ℝ) (hg : 0<g) (hη : 0<η) :
     refine ⟨hp,hzp,hud,hzd,?_,?_⟩
     · unfold conic at hc
       have hzero : g*(z t)^4-u t*(z t)^2+C=0 := by
-        simp only [add_zero, mul_zero, zero_mul, sub_zero] at hc
+        simp only [add_zero, zero_mul] at hc
         linear_combination hc
       have he : g*((z t)^2/u t)^2-(z t)^2/u t+C/(u t)^2=
           (g*(z t)^4-u t*(z t)^2+C)/(u t)^2 := by
@@ -6689,23 +6699,26 @@ theorem aq_hessian_frame (a H r q : ℝ) (ha : a≠0) (i j : Fin 4) :
     field_simp [ha]
   all_goals ring
 
+set_option maxRecDepth 4096 in
 theorem aq_box_homogeneous (a H r q : ℝ) (ha : a≠0) :
     (∑ i : Fin 4, aqSign i*(aqHessian (a*H) (a*r) (a^2*q+a^2*H*r) i i/a^2))=
       -q-3*H*r := by
   simp only [aq_hessian_frame a H r q ha]
-  norm_num [aqSign,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ]
+  norm_num [aqSign,Fin.sum_univ_four]
   ring
 
+set_option maxRecDepth 4096 in
 theorem aq_frame_scalar (x y : ℝ) : (∑ i : Fin 4, aqSign i*aqFrameRicci x y i i)=ricci x y := by
   simp only [aq_frame_ricci]
-  norm_num [aqSign,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ,ricci]
+  norm_num [aqSign,Fin.sum_univ_four,ricci]
   ring
 
 set_option maxHeartbeats 4000000 in
+set_option maxRecDepth 4096 in
 theorem aq_frame_ricci_square (x y : ℝ) :
     (∑ i : Fin 4, ∑ j : Fin 4, aqSign i*aqSign j*(aqFrameRicci x y i j)^2)=ricciSq x y := by
   simp only [aq_frame_ricci]
-  norm_num [aqSign,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ,ricciSq]
+  norm_num [aqSign,Fin.sum_univ_four,ricciSq]
   ring
 
 theorem aq_frame_euler (x y : ℝ) :
