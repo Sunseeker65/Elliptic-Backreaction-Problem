@@ -22,7 +22,7 @@ theorem background_X (C K l a v : ℝ) (ha : a ≠ 0)
   unfold X
   rw [hf]
   field_simp
-  <;> ring
+  ring
 
 theorem background_Y (C K l a v w : ℝ) (ha : a ≠ 0)
     (hf : v^2 = C-K*a^2-l*a^4) (hw : w = -K*a-2*l*a^3) :
@@ -30,7 +30,7 @@ theorem background_Y (C K l a v w : ℝ) (ha : a ≠ 0)
   unfold Y
   rw [hf, hw]
   field_simp
-  <;> ring
+  ring
 
 theorem background_ricci (q l : ℝ) : ricci (q-l) (-q-l) = -12*l := by
   unfold ricci
@@ -62,7 +62,7 @@ theorem anomaly_from_euler (B C l a : ℝ) (ha : a ≠ 0) :
     -(B/24)*euler (C/a^4-l) (-C/a^4-l) = anomaly B C l a := by
   unfold euler anomaly
   field_simp
-  <;> ring
+  ring
 
 theorem anomaly_even (B C l a : ℝ) : anomaly B C l (-a) = anomaly B C l a := by
   unfold anomaly
@@ -127,7 +127,7 @@ theorem stress_trace (B C l D a : ℝ) (ha : a ≠ 0) :
     -rho B C l D a + 3*pressure B C l D a = anomaly B C l a := by
   unfold rho pressure anomaly
   field_simp
-  <;> ring
+  ring
 
 theorem stress_difference (B C l D E a : ℝ) :
     rho B C l D a-rho B C l E a = (D-E)/a^4 := by
@@ -141,18 +141,22 @@ theorem stress_derivative (B C l D a : ℝ) (ha : a ≠ 0) :
   convert (((hasDerivAt_const a D).div ((hasDerivAt_id a).pow 4) (pow_ne_zero 4 ha)).add
     ((hasDerivAt_const a (B*C^2)).div ((hasDerivAt_const a (4:ℝ)).mul ((hasDerivAt_id a).pow 8))
       (mul_ne_zero (by norm_num) (pow_ne_zero 8 ha)))).add
-    (hasDerivAt_const a (B*l^2/4)) using 1 <;> simp <;> field_simp <;> ring
+    (hasDerivAt_const a (B*l^2/4)) using 1
+  all_goals try simp
+  all_goals
+    field_simp [ha]
+    ring
 
 theorem stress_conservation_algebra (B C l D a : ℝ) (ha : a ≠ 0) :
     a*(-4*D/a^5-2*B*C^2/a^9)+3*(rho B C l D a+pressure B C l D a)=0 := by
   unfold rho pressure
   field_simp
-  <;> ring
+  ring
 
 theorem anomaly_equation_of_state (B C a : ℝ) (ha : a ≠ 0) :
     5*B*C^2/(12*a^8) = (5/3)*(B*C^2/(4*a^8)) := by
   field_simp
-  <;> ring
+  ring
 
 theorem discriminant_identity (g L C a x : ℝ)
     (h : g*x^2-x+L+C/a^4=0) :
@@ -172,7 +176,7 @@ theorem restricted_minimum_scale (g L C a x : ℝ) (hg : 0 < g) (hC : 0 < C)
   have hh : 4*g*C ≤ (1-4*g*L)*a^4 := by
     have hh0 : 4*g*(C/a^4) ≤ 1-4*g*L := by linarith
     have hm := mul_le_mul_of_nonneg_right hh0 hp.le
-    have he : 4*g*(C/a^4)*a^4 = 4*g*C := by field_simp <;> ring
+    have he : 4*g*(C/a^4)*a^4 = 4*g*C := by field_simp
     rwa [he] at hm
   constructor
   · by_contra! hn
@@ -190,13 +194,13 @@ theorem curve_quotient (g L C K a y : ℝ) (ha : a ≠ 0) :
     have hz : a^4*(g*((y/a)^2+K)^2-a^2*((y/a)^2+K)+L*(a^2)^2+C)=0 := by
       calc
         a^4*(g*((y/a)^2+K)^2-a^2*((y/a)^2+K)+L*(a^2)^2+C) =
-          g*(y^2+K*a^2)^2-a^4*(y^2+K*a^2)+L*a^8+C*a^4 := by field_simp <;> ring
+          g*(y^2+K*a^2)^2-a^4*(y^2+K*a^2)+L*a^8+C*a^4 := by field_simp
         _ = 0 := h
     exact (mul_eq_zero.mp hz).resolve_left hp
   · intro h
     calc
       g*(y^2+K*a^2)^2-a^4*(y^2+K*a^2)+L*a^8+C*a^4 =
-        a^4*(g*((y/a)^2+K)^2-a^2*((y/a)^2+K)+L*(a^2)^2+C) := by field_simp <;> ring
+        a^4*(g*((y/a)^2+K)^2-a^2*((y/a)^2+K)+L*(a^2)^2+C) := by field_simp
       _ = 0 := by rw [h, mul_zero]
 
 end EBP
