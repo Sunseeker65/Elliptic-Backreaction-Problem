@@ -6797,6 +6797,7 @@ theorem at_L_derivative (V ψ : ℝ → ℂ) (t : ℝ)
   have h2 := at_jet_derivative ψ 2 t (hψ 2)
   have hv := at_jet_derivative V 0 t hV
   apply (h2.neg.add (hv.mul h0)).congr_deriv
+  simp only [show ∀ F : ℝ → ℂ, agActual F 0 = F from fun _ => rfl]
   ring
 
 theorem at_A_derivative (f ψ : ℝ → ℂ) (t : ℝ)
@@ -6807,6 +6808,7 @@ theorem at_A_derivative (f ψ : ℝ → ℂ) (t : ℝ)
        (agActual f 2 t*ψ t+agActual f 1 t*agActual ψ 1 t)/2) t := by
   apply (((at_jet_derivative f 0 t (hf 0)).mul (at_jet_derivative ψ 1 t (hp 1))).sub
     (((at_jet_derivative f 1 t (hf 1)).mul (at_jet_derivative ψ 0 t (hp 0))).div_const 2)).congr_deriv
+  simp only [show ∀ F : ℝ → ℂ, agActual F 0 = F from fun _ => rfl]
   ring
 
 noncomputable def atA1 (f ψ : ℝ → ℂ) : ℝ → ℂ := fun t =>
@@ -6825,6 +6827,7 @@ theorem at_A1_derivative (f ψ : ℝ → ℂ) (t : ℝ)
   have c := (at_jet_derivative f 2 t (hf 2)).mul (at_jet_derivative ψ 0 t (hp 0))
   apply ((a.add b).sub ((c.add a).div_const 2)).congr_deriv
   change _ = _
+  simp only [show ∀ F : ℝ → ℂ, agActual F 0 = F from fun _ => rfl]
   ring
 
 theorem at_A_second (f ψ : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U) (t : ℝ) (ht : t∈U)
@@ -6896,9 +6899,10 @@ theorem au_full_frame_equation (κ x y ρ p : ℝ) (hE : 3*x=κ*ρ) (hP : -(2*y+
     (i j : Fin 4) : auEinstein x y i j=κ*auFluid ρ p i j := by
   rw [au_einstein_components]
   by_cases hij : i=j
-  · by_cases hi : i=0
-    · simp [auFluid,hij,hi,hE]
-    · simp [auFluid,hij,hi,hP]
+  · subst j
+    by_cases hi : i=0
+    · simp [auFluid,hi,hE]
+    · simp [auFluid,hi,hP]
   · simp [auFluid,hij]
 
 theorem au_full_coordinate_equation (u κ x y ρ p : ℝ) (hE : 3*x=κ*ρ) (hP : -(2*y+x)=κ*p)
@@ -6939,7 +6943,7 @@ theorem av_vacuum_trace (x y : ℝ) : -avVacDensity x+3*avVacPressure x y=-asB*x
 theorem av_vacuum_conservation (x y H dx : ℝ) (hx : dx=2*H*(y-x)) :
     asB*x*dx/2+3*H*(avVacDensity x+avVacPressure x y)=0 := by
   rw [hx]
-  unfold avVacDensity avVacPressure
+  unfold avVacPressure avVacDensity
   ring
 
 theorem av_weighted_state_difference (a r s : ℝ → ℝ) (U : Set ℝ)
@@ -6952,6 +6956,7 @@ theorem av_weighted_state_difference (a r s : ℝ → ℝ) (U : Set ℝ)
     (a t)^4*(r t-s t)=(a t₀)^4*(r t₀-s t₀) := by
   have hd (q : ℝ) (hq : q∈U) : HasDerivAt (fun t => (a t)^4*(r t-s t)) 0 q := by
     apply (((ha q hq).pow 4).mul ((hr q hq).sub (hs q hq))).congr_deriv
+    simp only [Pi.sub_apply, Pi.pow_apply]
     linear_combination (a q)^3*(h q hq)
   exact ho.is_const_of_deriv_eq_zero hc
     (fun q hq => (hd q hq).differentiableAt.differentiableWithinAt)
