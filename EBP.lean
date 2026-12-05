@@ -3189,7 +3189,7 @@ theorem x_bare_kernel_derivative (k r : ℝ) (hr : r ≠ 0) :
     rfl
   rw [hf] at hh
   apply hh.congr_deriv
-  simp only [Pi.mul_apply, mul_zero, zero_mul, zero_add, one_mul, id_eq]
+  simp only [Pi.mul_apply, zero_mul, zero_add, id_eq]
   field_simp [hr]
   all_goals ring
 
@@ -3523,7 +3523,6 @@ theorem x_cos_quotient_jet (c k r : ℝ) (n : ℕ) (hr : r ≠ 0) :
   rw [hf] at hh
   apply hh.congr_deriv
   simp [Pi.mul_apply,Pi.pow_apply]
-  all_goals ring
 
 theorem x_sin_quotient_jet (c k r : ℝ) (n : ℕ) (hr : r ≠ 0) :
     HasDerivAt (fun t => c*Real.sin (k*t)/t^n)
@@ -3537,7 +3536,6 @@ theorem x_sin_quotient_jet (c k r : ℝ) (n : ℕ) (hr : r ≠ 0) :
   rw [hf] at hh
   apply hh.congr_deriv
   simp [Pi.mul_apply,Pi.pow_apply]
-  all_goals ring
 
 theorem x_kernel_jet1_derivative (k r : ℝ) (hr : r ≠ 0) :
     HasDerivAt (xKernelJet1 k) (xKernelJet2 k r) r := by
@@ -3601,6 +3599,402 @@ theorem x_tensor_tail_actual_jets (k r : ℝ) (hr : r ≠ 0) :
   unfold xKernelJet4 xKernelJet2 xBareKernel xTensorTail
   field_simp [hr]
   all_goals ring
+
+/-! Packages AA–AC. Algebraic global identity transfer on the actual
+quadratic cover; separated-history response; scale-invariant flat stability.
+The complete distributional response and full FLRW stability remain open. -/
+
+/-- The numerator of the rational double-cover function z²=N(t)/t. -/
+noncomputable def aaCoverNumerator (A B K : ℂ) : Polynomial ℂ :=
+  Polynomial.monomial 2 A + Polynomial.monomial 1 (-K) + Polynomial.C B
+
+theorem aa_cover_numerator_eval (A B K t : ℂ) :
+    (aaCoverNumerator A B K).eval t = A*t^2-K*t+B := by
+  simp only [aaCoverNumerator, Polynomial.eval_add, Polynomial.eval_monomial, Polynomial.eval_C, pow_one]
+  ring
+
+theorem aa_cover_numerator_degree (A B K : ℂ) (hA : A ≠ 0) :
+    (aaCoverNumerator A B K).natDegree = 2 := by
+  apply Polynomial.natDegree_eq_of_le_of_coeff_ne_zero
+  · unfold aaCoverNumerator
+    apply Polynomial.natDegree_add_le_of_le
+    · apply Polynomial.natDegree_add_le_of_le
+      · first | exact Polynomial.natDegree_monomial_le _ | exact Polynomial.natDegree_monomial_le
+      · have h : (Polynomial.monomial 1 (-K)).natDegree ≤ 1 := by
+          first | exact Polynomial.natDegree_monomial_le _ | exact Polynomial.natDegree_monomial_le
+        omega
+    · simp
+  · simpa [aaCoverNumerator, Polynomial.coeff_monomial] using hA
+
+theorem aa_cover_numerator_trailing (A B K : ℂ) (hB : B ≠ 0) :
+    (aaCoverNumerator A B K).natTrailingDegree = 0 := by
+  apply Polynomial.natTrailingDegree_eq_zero.mpr
+  right
+  simpa [aaCoverNumerator, Polynomial.coeff_monomial] using hB
+
+theorem aa_cover_numerator_nonzero (A B K : ℂ) (h : A ≠ 0 ∨ B ≠ 0) :
+    aaCoverNumerator A B K ≠ 0 := by
+  intro hz
+  rcases h with hA | hB
+  · have hd := aa_cover_numerator_degree A B K hA
+    rw [hz, Polynomial.natDegree_zero] at hd
+    omega
+  · have hc := congrArg (fun P : Polynomial ℂ => P.coeff 0) hz
+    exact hB (by simpa [aaCoverNumerator, Polynomial.coeff_monomial] using hc)
+
+/-- A norm identity t P²=N Q² has only the trivial solution. The two
+possible simple poles are treated by degree at infinity or order at zero. -/
+theorem aa_cover_norm_trivial (A B K : ℂ) (P Q : Polynomial ℂ)
+    (h : A ≠ 0 ∨ B ≠ 0)
+    (he : Polynomial.X * P^2 = aaCoverNumerator A B K * Q^2) : P=0 ∧ Q=0 := by
+  have hN := aa_cover_numerator_nonzero A B K h
+  by_cases hQ : Q=0
+  · refine ⟨?_,hQ⟩
+    by_contra hP
+    have hn := mul_ne_zero (Polynomial.X_ne_zero : (Polynomial.X : Polynomial ℂ) ≠ 0) (pow_ne_zero 2 hP)
+    apply hn
+    simpa [hQ] using he
+  · have hP : P ≠ 0 := by
+      intro hp
+      apply mul_ne_zero hN (pow_ne_zero 2 hQ)
+      simpa [hp] using he.symm
+    exfalso
+    rcases h with hA | hB
+    · have hd := congrArg Polynomial.natDegree he
+      rw [Polynomial.natDegree_mul Polynomial.X_ne_zero (pow_ne_zero 2 hP),
+        Polynomial.natDegree_mul hN (pow_ne_zero 2 hQ), Polynomial.natDegree_X,
+        Polynomial.natDegree_pow, Polynomial.natDegree_pow,
+        aa_cover_numerator_degree A B K hA] at hd
+      omega
+    · have hd := congrArg Polynomial.natTrailingDegree he
+      rw [Polynomial.natTrailingDegree_mul Polynomial.X_ne_zero (pow_ne_zero 2 hP),
+        Polynomial.natTrailingDegree_mul hN (pow_ne_zero 2 hQ),
+        Polynomial.natTrailingDegree_X, aa_cover_numerator_trailing A B K hB] at hd
+      rw [pow_two, pow_two, Polynomial.natTrailingDegree_mul hP hP,
+        Polynomial.natTrailingDegree_mul hQ hQ] at hd
+      omega
+
+/-- A polynomial relation P(t)+z Q(t)=0 on infinitely many base points
+of either sheet is identically zero. No connected-surface hypothesis. -/
+theorem aa_global_cover_identity (A B K : ℂ) (P Q : Polynomial ℂ)
+    (h : A ≠ 0 ∨ B ≠ 0)
+    (hi : {t : ℂ | ∃ z : ℂ, t*z^2=(aaCoverNumerator A B K).eval t ∧
+      P.eval t+z*Q.eval t=0}.Infinite) : P=0 ∧ Q=0 := by
+  let R := Polynomial.X*P^2-aaCoverNumerator A B K*Q^2
+  have hr : {t : ℂ | R.IsRoot t}.Infinite := by
+    apply hi.mono
+    intro t ht
+    obtain ⟨z,hz,he⟩ := ht
+    change R.eval t=0
+    simp only [R, Polynomial.eval_sub, Polynomial.eval_mul, Polynomial.eval_pow, Polynomial.eval_X]
+    have hp : P.eval t = -(z*Q.eval t) := by linear_combination he
+    rw [hp, ← hz]
+    ring
+  have hR := Polynomial.eq_zero_of_infinite_isRoot R hr
+  exact aa_cover_norm_trivial A B K P Q h (sub_eq_zero.mp hR)
+
+/-- Physical coefficients of V satisfy the global identity theorem. -/
+theorem aa_physical_global_identity (b g C K : ℂ) (P Q : Polynomial ℂ)
+    (hb : b ≠ 0) (hg : g ≠ 0) (hC : C ≠ 0)
+    (hi : {t : ℂ | ∃ z : ℂ,
+      t*z^2=(aaCoverNumerator ((b+1)/(4*g*b)) ((1-b)*C/b) K).eval t ∧
+      P.eval t+z*Q.eval t=0}.Infinite) : P=0 ∧ Q=0 := by
+  exact aa_global_cover_identity _ _ _ P Q (v_cover_pole_coefficient_nonzero b g C hb hg hC) hi
+
+/-- Time derivation of the rational base parameter t=W+b*u. -/
+theorem aa_base_time_jet (b u W t z du dW dt : ℂ)
+    (ht : t=W+b*u) (hdu : du=2*u*z)
+    (hW : W*dW=b^2*u*du) (hdt : dt=dW+b*du) :
+    W*dt=2*b*u*z*t := by
+  rw [hdt,ht]
+  linear_combination hW + (W+b*u)*b*hdu
+
+/-- Derivative of the cover relation, away from t=0 and z=0. -/
+theorem aa_cover_velocity_jet (A B t z dt dz : ℂ)
+    (hz : z ≠ 0)
+    (he : 2*z*dz=(A-B/t^2)*dt) :
+    dz=(A-B/t^2)*dt/(2*z) := by
+  apply (eq_div_iff (mul_ne_zero (by norm_num) hz)).2
+  linear_combination he
+
+/-- Multiplication stays in the two-dimensional rational-function ansatz. -/
+theorem aa_cover_pair_product (p q r s z H : ℂ) (hz : z^2=H) :
+    (p+z*q)*(r+z*s)=(p*r+H*q*s)+z*(p*s+q*r) := by
+  linear_combination q*s*hz
+
+/-- Inversion stays in the same ansatz wherever its norm is nonzero. -/
+theorem aa_cover_pair_inverse (p q z H : ℂ) (hz : z^2=H)
+    (hn : p^2-H*q^2 ≠ 0) :
+    (p+z*q)*((p-z*q)/(p^2-H*q^2))=1 := by
+  field_simp [hn]
+  linear_combination -q^2*hz
+
+/-- Actual off-diagonal tail, restricted to separated time intervals.
+No distributional extension at r=0 is used. -/
+theorem ab_tail_continuous_separated (k a b : ℝ) (ha : 0 < a) :
+    ContinuousOn (xTensorTail k) (Set.Icc a b) := by
+  unfold xTensorTail
+  apply ContinuousOn.div
+  · fun_prop
+  · fun_prop
+  · intro r hr
+    exact pow_ne_zero 5 (ne_of_gt (lt_of_lt_of_le ha hr.1))
+
+/-- A strictly negative kernel on a separated interval gives a genuine
+nonzero integrated response, not merely a pointwise certificate. -/
+theorem ab_separated_tail_integral_negative (k a b : ℝ) (ha : 0 < a) (hab : a < b)
+    (hs : ∀ r ∈ Set.Icc a b, xTensorTail k r < 0) :
+    (∫ r in a..b, xTensorTail k r) < 0 := by
+  have hc := (ab_tail_continuous_separated k a b ha).neg
+  have hi : 0 < (∫ r in a..b, -xTensorTail k r) :=
+    intervalIntegral.integral_pos hab hc
+      (fun r hr => neg_nonneg.mpr (hs r hr).le)
+      ⟨a,⟨le_rfl,hab.le⟩,neg_pos.mpr (hs a ⟨le_rfl,hab.le⟩)⟩
+  rw [intervalIntegral.integral_neg] at hi
+  linarith
+
+/-- Zero-momentum integrated response is nonzero for every separated
+positive interval. This is an exact reference-sector witness. -/
+theorem ab_zero_momentum_integrated_response (a b : ℝ) (ha : 0 < a) (hab : a < b) :
+    (∫ r in a..b, xTensorTail 0 r) < 0 := by
+  apply ab_separated_tail_integral_negative 0 a b ha hab
+  intro r hr
+  rw [x_tensor_tail_zero_momentum]
+  exact div_neg_of_neg_of_pos (by norm_num) (pow_pos (lt_of_lt_of_le ha hr.1) 5)
+
+/-- A continuous history supported away from the observation time. -/
+noncomputable def abHistoryBump (a b r : ℝ) : ℝ := max 0 ((r-a)*(b-r))
+
+theorem ab_history_bump_germ_zero (a b : ℝ) (ha : 0 < a) (hab : a < b) :
+    abHistoryBump a b =ᶠ[𝓝 (0:ℝ)] (fun _ => 0) := by
+  have h : ∀ᶠ r : ℝ in 𝓝 0, r < a := Iio_mem_nhds ha
+  filter_upwards [h] with r hr
+  unfold abHistoryBump
+  exact max_eq_left (mul_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr hr.le)
+    (sub_nonneg.mpr (lt_trans hr hab).le))
+
+theorem ab_history_bump_positive (a b r : ℝ) (hr : r ∈ Set.Ioo a b) :
+    0 < abHistoryBump a b r := by
+  unfold abHistoryBump
+  exact lt_of_lt_of_le (mul_pos (sub_pos.mpr hr.1) (sub_pos.mpr hr.2)) (le_max_right _ _)
+
+theorem ab_history_response_nonzero (k a b : ℝ) (ha : 0 < a) (hab : a < b)
+    (hs : ∀ r ∈ Set.Ioo a b, xTensorTail k r < 0) :
+    (∫ r in a..b, xTensorTail k r*abHistoryBump a b r) ≠ 0 := by
+  have hc : ContinuousOn (fun r => -(xTensorTail k r*abHistoryBump a b r)) (Set.Icc a b) := by
+    apply ContinuousOn.neg
+    apply (ab_tail_continuous_separated k a b ha).mul
+    unfold abHistoryBump
+    fun_prop
+  have hi := intervalIntegral.intervalIntegral_pos_of_pos_on
+    (hc.intervalIntegrable_of_Icc hab.le)
+    (fun r hr => neg_pos.mpr (mul_neg_of_neg_of_pos (hs r hr) (ab_history_bump_positive a b r hr))) hab
+  rw [intervalIntegral.integral_neg] at hi
+  exact ne_of_lt (by linarith only [hi])
+
+/-- The running Weyl coupling leaves the physically relevant Laplace
+scale invariant, so the flat real-mode criterion is scheme covariant. -/
+theorem ac_laplace_scale_invariant (b α μ ν : ℝ) (hb : b ≠ 0)
+    (hμ : 0 < μ) (hν : 0 < ν) :
+    zLaplaceScale b (α+b*Real.log (ν^2/μ^2)) ν = zLaplaceScale b α μ := by
+  have hm : μ^2 ≠ 0 := pow_ne_zero 2 (ne_of_gt hμ)
+  have hn : ν^2 ≠ 0 := pow_ne_zero 2 (ne_of_gt hν)
+  have hq : 0 < ν^2/μ^2 := div_pos (pow_pos hν 2) (pow_pos hμ 2)
+  have he : -1-(α+b*Real.log (ν^2/μ^2))/b =
+      (-1-α/b) + (-Real.log (ν^2/μ^2)) := by
+    field_simp [hb]
+    ring
+  unfold zLaplaceScale
+  rw [he, Real.exp_add, Real.exp_neg, Real.exp_log hq]
+  field_simp [hm,hn] <;> ring
+
+/-- At the critical coupling a real exponential root exists precisely
+at the minimum whenever the chosen momentum is below its scale. -/
+theorem ac_critical_exponential_root (κ b α μ k : ℝ)
+    (hb : 0 < b) (hμ : 0 < μ)
+    (hc : 2*κ*b*zLaplaceScale b α μ=1) (hk : k^2 < zLaplaceScale b α μ) :
+    ∃ σ : ℝ, 0 < σ ∧ zFlatInverse κ b α μ (-(σ^2+k^2))=0 := by
+  let y := zLaplaceScale b α μ
+  have hy : 0 < y := z_laplace_scale_positive b α μ hμ
+  have hd : 0 < y-k^2 := sub_pos.mpr hk
+  refine ⟨Real.sqrt (y-k^2), Real.sqrt_pos.2 hd, ?_⟩
+  have he : (Real.sqrt (y-k^2))^2+k^2=y := by
+    rw [Real.sq_sqrt hd.le]
+    ring
+  rw [he, z_flat_inverse_spacelike_factor κ b α μ y (ne_of_gt hb) hμ hy]
+  have hz : zLaplaceFactor κ b y y=0 := z_critical_laplace_root κ b y hy hc
+  rw [hz, mul_zero, Complex.ofReal_zero]
+
+/-- Large Laplace parameter: the logarithmic response is positive
+beyond e times the minimum scale, independent of the critical coupling. -/
+theorem ac_large_laplace_positive (κ b ystar y : ℝ) (hκ : 0 < κ) (hb : 0 < b)
+    (hs : 0 < ystar) (hy : Real.exp 1*ystar ≤ y) :
+    0 < zLaplaceFactor κ b ystar y := by
+  have hpos : 0 < y := lt_of_lt_of_le (mul_pos (Real.exp_pos 1) hs) hy
+  have hdiv : Real.exp 1 ≤ y/ystar := (le_div_iff₀ hs).2 hy
+  have hl := Real.log_le_log (Real.exp_pos 1) hdiv
+  rw [Real.log_exp] at hl
+  unfold zLaplaceFactor
+  have hh : 0 ≤ 2*κ*b*y*(Real.log (y/ystar)-1) :=
+    mul_nonneg (by positivity) (sub_nonneg.mpr hl)
+  linarith
+
+theorem ac_large_momentum_no_real_growth (κ b α μ σ k : ℝ)
+    (hκ : 0 < κ) (hb : 0 < b) (hμ : 0 < μ) (hσ : 0 < σ)
+    (hk : Real.exp 1*zLaplaceScale b α μ ≤ k^2) :
+    zFlatInverse κ b α μ (-(σ^2+k^2)) ≠ 0 := by
+  have hy : 0 < σ^2+k^2 := add_pos_of_pos_of_nonneg (pow_pos hσ 2) (sq_nonneg k)
+  have hbound : Real.exp 1*zLaplaceScale b α μ ≤ σ^2+k^2 := by
+    linarith only [hk, sq_nonneg σ]
+  rw [z_flat_inverse_spacelike_factor κ b α μ _ (ne_of_gt hb) hμ hy]
+  have hp := ac_large_laplace_positive κ b _ _ hκ hb (z_laplace_scale_positive b α μ hμ) hbound
+  exact_mod_cast (mul_ne_zero (div_ne_zero (ne_of_gt hy) (by norm_num : (2:ℝ) ≠ 0)) (ne_of_gt hp))
+
+/-! AD–AF: differentiable Ward paths, global rational cover certificates,
+and real exponential roots of the flat reference symbol. -/
+
+/-- Actual derivative of the coordinate Ward residual along a differentiable
+family of arrays. This does not construct the renormalized QFT tensor. -/
+theorem ad_ward_path_derivative {ι : Type*} [Fintype ι]
+    (P G : ℝ → ι → ι → ι → ℝ) (T : ℝ → ι → ι → ℝ)
+    (dP dG : ι → ι → ι → ℝ) (dT : ι → ι → ℝ) (s : ℝ) (j : ι)
+    (hp : ∀ i l m, HasDerivAt (fun e => P e i l m) (dP i l m) s)
+    (hg : ∀ i l m, HasDerivAt (fun e => G e i l m) (dG i l m) s)
+    (ht : ∀ i l, HasDerivAt (fun e => T e i l) (dT i l) s) :
+    HasDerivAt (fun e => yDivergenceJet (P e) (G e) (T e) j)
+      ((∑ i, dP i i j) + ∑ i, ∑ l,
+        ((dG i i l*T s l j+G s i i l*dT l j)-
+         (dG l i j*T s i l+G s l i j*dT i l))) s := by
+  unfold yDivergenceJet
+  apply HasDerivAt.add
+  · apply HasDerivAt.fun_sum
+    intro i hi
+    exact hp i i j
+  · apply HasDerivAt.fun_sum
+    intro i hi
+    apply HasDerivAt.fun_sum
+    intro l hl
+    simpa only [add_comm, mul_comm] using
+      (((hg i i l).mul (ht l j)).sub ((hg l i j).mul (ht i l)))
+
+/-- Conservation of the exact family implies the linearized Ward equation. -/
+theorem ad_conserved_family_linearized {ι : Type*} [Fintype ι]
+    (P G : ℝ → ι → ι → ι → ℝ) (T : ℝ → ι → ι → ℝ)
+    (dP dG : ι → ι → ι → ℝ) (dT : ι → ι → ℝ) (s : ℝ) (j : ι)
+    (hp : ∀ i l m, HasDerivAt (fun e => P e i l m) (dP i l m) s)
+    (hg : ∀ i l m, HasDerivAt (fun e => G e i l m) (dG i l m) s)
+    (ht : ∀ i l, HasDerivAt (fun e => T e i l) (dT i l) s)
+    (hc : ∀ e, yDivergenceJet (P e) (G e) (T e) j = 0) :
+    (∑ i, dP i i j) + ∑ i, ∑ l,
+      ((dG i i l*T s l j+G s i i l*dT l j)-
+       (dG l i j*T s i l+G s l i j*dT i l)) = 0 := by
+  have h := ad_ward_path_derivative P G T dP dG dT s j hp hg ht
+  have he : (fun e => yDivergenceJet (P e) (G e) (T e) j) = (fun _ => (0:ℝ)) := funext hc
+  rw [he] at h
+  exact h.unique (hasDerivAt_const s (0:ℝ))
+
+/-- A global rational square is impossible, including denominators of
+arbitrary polynomial degree. -/
+theorem ae_no_rational_cover_square (A B K : ℂ) (P Q : Polynomial ℂ)
+    (h : A ≠ 0 ∨ B ≠ 0) (hq : Q ≠ 0) :
+    Polynomial.X*P^2 ≠ aaCoverNumerator A B K*Q^2 := by
+  intro he
+  exact hq (aa_cover_norm_trivial A B K P Q h he).2
+
+/-- The rational square cannot even agree on infinitely many base points. -/
+theorem ae_no_rational_square_on_infinite_set (A B K : ℂ) (P Q : Polynomial ℂ)
+    (h : A ≠ 0 ∨ B ≠ 0) (hq : Q ≠ 0)
+    (hi : {t : ℂ | t*(P.eval t)^2=(aaCoverNumerator A B K).eval t*(Q.eval t)^2}.Infinite) : False := by
+  let R := Polynomial.X*P^2-aaCoverNumerator A B K*Q^2
+  have hr : {t : ℂ | R.IsRoot t}.Infinite := by
+    apply hi.mono
+    intro t ht
+    change t*(P.eval t)^2=(aaCoverNumerator A B K).eval t*(Q.eval t)^2 at ht
+    change R.eval t=0
+    simp only [R, Polynomial.eval_sub, Polynomial.eval_mul, Polynomial.eval_pow, Polynomial.eval_X]
+    exact sub_eq_zero.mpr ht
+  exact ae_no_rational_cover_square A B K P Q h hq
+    (sub_eq_zero.mp (Polynomial.eq_zero_of_infinite_isRoot R hr))
+
+/-- Transfer a rational identity (with a common denominator) from infinitely
+many regular base points to both sheets, at every regular point. -/
+theorem ae_rational_identity_transfer (A B K : ℂ) (P Q S : Polynomial ℂ)
+    (h : A ≠ 0 ∨ B ≠ 0)
+    (hi : {t : ℂ | ∃ z : ℂ, t*z^2=(aaCoverNumerator A B K).eval t ∧
+       S.eval t ≠ 0 ∧ (P.eval t+z*Q.eval t)/S.eval t=0}.Infinite) :
+    ∀ t z : ℂ, (P.eval t+z*Q.eval t)/S.eval t=0 := by
+  have hj : {t : ℂ | ∃ z : ℂ, t*z^2=(aaCoverNumerator A B K).eval t ∧
+      P.eval t+z*Q.eval t=0}.Infinite := by
+    apply hi.mono
+    intro t ht
+    obtain ⟨z,hz,hs,he⟩ := ht
+    exact ⟨z,hz,(div_eq_zero_iff.mp he).resolve_right hs⟩
+  obtain ⟨hp,hq⟩ := aa_global_cover_identity A B K P Q h hj
+  intro t z
+  simp [hp,hq]
+
+/-- Continuous dispersion function on every strictly positive interval. -/
+theorem af_laplace_continuous_positive (κ b ystar a c : ℝ) (ha : 0 < a) (hs : 0 < ystar) :
+    ContinuousOn (zLaplaceFactor κ b ystar) (Set.Icc a c) := by
+  unfold zLaplaceFactor
+  apply continuousOn_const.add
+  apply (continuousOn_const.mul continuousOn_id).mul
+  apply ContinuousOn.sub
+  · apply ContinuousOn.log
+    · exact continuousOn_id.div_const ystar
+    · intro y hy
+      exact ne_of_gt (div_pos (lt_of_lt_of_le ha hy.1) hs)
+  · exact continuousOn_const
+
+/-- Supercritical coupling gives a root strictly above the minimum, below
+exp(1) times its location. No asymptotic or numerical root finder is used. -/
+theorem af_supercritical_upper_root (κ b ystar : ℝ) (hκ : 0 < κ) (hb : 0 < b)
+    (hs : 0 < ystar) (hc : 1 < 2*κ*b*ystar) :
+    ∃ y : ℝ, ystar < y ∧ y < Real.exp 1*ystar ∧ zLaplaceFactor κ b ystar y=0 := by
+  have hneg : zLaplaceFactor κ b ystar ystar < 0 := by
+    rw [z_laplace_minimum_attained κ b ystar hs]
+    linarith
+  have he : 1 < Real.exp (1:ℝ) := by
+    rw [← Real.exp_zero]
+    exact Real.exp_lt_exp.mpr (by norm_num)
+  have hab : ystar < Real.exp 1*ystar := by
+    nlinarith [mul_pos (sub_pos.mpr he) hs]
+  have hpos := ac_large_laplace_positive κ b ystar (Real.exp 1*ystar) hκ hb hs le_rfl
+  obtain ⟨y,hy,hzero⟩ := intermediate_value_Icc hab.le
+    (af_laplace_continuous_positive κ b ystar ystar (Real.exp 1*ystar) hs hs)
+    (show (0:ℝ) ∈ Set.Icc (zLaplaceFactor κ b ystar ystar)
+      (zLaplaceFactor κ b ystar (Real.exp 1*ystar)) from ⟨hneg.le,hpos.le⟩)
+  refine ⟨y,lt_of_le_of_ne hy.1 ?_,lt_of_le_of_ne hy.2 ?_,hzero⟩
+  · intro h
+    rw [← h] at hzero
+    exact (ne_of_lt hneg) hzero
+  · intro h
+    rw [h] at hzero
+    exact (ne_of_gt hpos) hzero
+
+/-- Exact existence threshold for real positive growth rates at momenta
+strictly below the minimum scale, for the specified flat reference symbol. -/
+theorem af_low_momentum_growth_iff (κ b α μ k : ℝ)
+    (hκ : 0 < κ) (hb : 0 < b) (hμ : 0 < μ)
+    (hk : k^2 < zLaplaceScale b α μ) :
+    (∃ σ : ℝ, 0 < σ ∧ zFlatInverse κ b α μ (-(σ^2+k^2))=0) ↔
+      1 ≤ 2*κ*b*zLaplaceScale b α μ := by
+  constructor
+  · rintro ⟨σ,hσ,he⟩
+    by_contra hn
+    exact (z_no_real_exponential_tensor_root κ b α μ σ k hκ hb hμ hσ (lt_of_not_ge hn)) he
+  · intro hc
+    rcases lt_or_eq_of_le hc with hs | he
+    · obtain ⟨y,hy,_,hz⟩ := af_supercritical_upper_root κ b (zLaplaceScale b α μ)
+        hκ hb (z_laplace_scale_positive b α μ hμ) hs
+      have hd : 0 < y-k^2 := sub_pos.mpr (lt_trans hk hy)
+      refine ⟨Real.sqrt (y-k^2),Real.sqrt_pos.2 hd,?_⟩
+      have hsum : (Real.sqrt (y-k^2))^2+k^2=y := by
+        rw [Real.sq_sqrt hd.le]
+        ring
+      rw [hsum,z_flat_inverse_spacelike_factor κ b α μ y (ne_of_gt hb) hμ
+        (lt_trans (z_laplace_scale_positive b α μ hμ) hy),hz,mul_zero,Complex.ofReal_zero]
+    · exact ac_critical_exponential_root κ b α μ k hb hμ he.symm hk
 
 end EBP
 
@@ -3895,3 +4289,34 @@ end EBP
 #print axioms EBP.x_kernel_jet3_derivative
 #print axioms EBP.x_kernel_first_jet
 #print axioms EBP.x_tensor_tail_actual_jets
+
+#print axioms EBP.aa_cover_numerator_eval
+#print axioms EBP.aa_cover_numerator_degree
+#print axioms EBP.aa_cover_numerator_trailing
+#print axioms EBP.aa_cover_numerator_nonzero
+#print axioms EBP.aa_cover_norm_trivial
+#print axioms EBP.aa_global_cover_identity
+#print axioms EBP.aa_physical_global_identity
+#print axioms EBP.aa_base_time_jet
+#print axioms EBP.aa_cover_velocity_jet
+#print axioms EBP.aa_cover_pair_product
+#print axioms EBP.aa_cover_pair_inverse
+#print axioms EBP.ab_tail_continuous_separated
+#print axioms EBP.ab_separated_tail_integral_negative
+#print axioms EBP.ab_zero_momentum_integrated_response
+#print axioms EBP.ab_history_bump_germ_zero
+#print axioms EBP.ab_history_bump_positive
+#print axioms EBP.ab_history_response_nonzero
+#print axioms EBP.ac_laplace_scale_invariant
+#print axioms EBP.ac_critical_exponential_root
+#print axioms EBP.ac_large_laplace_positive
+#print axioms EBP.ac_large_momentum_no_real_growth
+
+#print axioms EBP.ad_ward_path_derivative
+#print axioms EBP.ad_conserved_family_linearized
+#print axioms EBP.ae_no_rational_cover_square
+#print axioms EBP.ae_no_rational_square_on_infinite_set
+#print axioms EBP.ae_rational_identity_transfer
+#print axioms EBP.af_laplace_continuous_positive
+#print axioms EBP.af_supercritical_upper_root
+#print axioms EBP.af_low_momentum_growth_iff
