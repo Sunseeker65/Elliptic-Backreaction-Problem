@@ -302,6 +302,267 @@ theorem b_reconstruction_constant_unique (B C l D E a : ℝ) (ha : a ≠ 0)
   exact sub_eq_zero.mp hz
 
 
+/-! Package C: global reconstruction and reduced self-consistent dynamics.
+The general FLRW conformal trace is -B*X*Y in the sector with vanishing
+net coefficient of the derivative curvature term. -/
+
+theorem c_weighted_difference_constant (r s : ℝ → ℝ) (U : Set ℝ)
+    (ho : IsOpen U) (hc : IsPreconnected U) (dr ds A : ℝ → ℝ)
+    (hr : ∀ x ∈ U, HasDerivAt r (dr x) x)
+    (hs : ∀ x ∈ U, HasDerivAt s (ds x) x)
+    (h₁ : ∀ x ∈ U, x*dr x+4*r x+A x=0)
+    (h₂ : ∀ x ∈ U, x*ds x+4*s x+A x=0)
+    (x y : ℝ) (hx : x ∈ U) (hy : y ∈ U) :
+    x^4*(r x-s x)=y^4*(r y-s y) := by
+  have h (z : ℝ) (hz : z ∈ U) : HasDerivAt (fun t => t^4*(r t-s t)) 0 z :=
+    b_weighted_difference_derivative r s z (dr z) (ds z) (A z)
+      (hr z hz) (hs z hz) (h₁ z hz) (h₂ z hz)
+  exact ho.is_const_of_deriv_eq_zero hc
+    (fun z hz => (h z hz).differentiableAt.differentiableWithinAt)
+    (fun z hz => (h z hz).deriv) hx hy
+
+theorem c_global_reconstruction (B C l : ℝ) (r dr : ℝ → ℝ) (U : Set ℝ)
+    (ho : IsOpen U) (hc : IsPreconnected U) (x₀ : ℝ) (hx₀ : x₀ ∈ U)
+    (hn : ∀ x ∈ U, x ≠ 0) (hr : ∀ x ∈ U, HasDerivAt r (dr x) x)
+    (he : ∀ x ∈ U, x*dr x+4*r x+anomaly B C l x=0) :
+    ∃! D : ℝ, ∀ x ∈ U, r x=rho B C l D x := by
+  let D := x₀^4*(r x₀-rho B C l 0 x₀)
+  have hbase (x : ℝ) (hx : x ∈ U) :
+      x*(-4*0/x^5-2*B*C^2/x^9)+4*rho B C l 0 x+anomaly B C l x=0 := by
+    exact (b_conservation_trace_equiv x (rho B C l 0 x) (pressure B C l 0 x)
+      (anomaly B C l x) _ (stress_trace B C l 0 x (hn x hx))).mp
+      (stress_conservation_algebra B C l 0 x (hn x hx))
+  have hrepr : ∀ x ∈ U, r x=rho B C l D x := by
+    intro x hx
+    have hh := c_weighted_difference_constant r (rho B C l 0) U ho hc dr
+      (fun z => -4*0/z^5-2*B*C^2/z^9) (anomaly B C l) hr
+      (fun z hz => stress_derivative B C l 0 z (hn z hz)) he hbase x x₀ hx hx₀
+    change x^4*(r x-rho B C l 0 x)=D at hh
+    have hd := stress_difference B C l D 0 x
+    rw [sub_zero] at hd
+    have hq : r x-rho B C l 0 x=D/x^4 :=
+      (eq_div_iff (pow_ne_zero 4 (hn x hx))).2 (by simpa only [mul_comm] using hh)
+    linarith
+  refine ⟨D, hrepr, ?_⟩
+  intro E hE
+  exact b_reconstruction_constant_unique B C l E D x₀ (hn x₀ hx₀)
+    ((hE x₀ hx₀).symm.trans (hrepr x₀ hx₀))
+
+theorem c_geometry_kinematic_identity (H dH k x y : ℝ)
+    (hx : x=H^2+k) (hy : y=H^2+dH) :
+    2*H*dH-2*H*k=2*H*(y-x) := by
+  rw [hx, hy]
+  ring
+
+theorem c_conformal_stress_trace (B x y r : ℝ) :
+    -r+3*((r-B*x*y)/3) = -B*x*y := by ring
+
+theorem c_conformal_conservation (B H x y a D dx : ℝ) (ha : a ≠ 0)
+    (hx : dx=2*H*(y-x)) :
+    B/2*x*dx-4*H*(D/a^4)+4*H*(B*x^2/4+D/a^4)-H*B*x*y=0 := by
+  rw [hx]
+  ring
+
+theorem c_friedmann_reduction (g B x L C a D : ℝ) :
+    3*x=3*L+3*C/a^4+g*(B*x^2/4+D/a^4) ↔
+    (g*B/12)*x^2-x+L+(C+g*D/3)/a^4=0 := by
+  constructor
+  · intro h
+    rw [add_div]
+    ring_nf at h ⊢
+    linarith
+  · intro h
+    rw [add_div] at h
+    ring_nf at h ⊢
+    linarith
+
+theorem c_branch_factorization (g L C a x : ℝ) (hg : g ≠ 0)
+    (hd : 0 ≤ 1-4*g*(L+C/a^4)) :
+    g*x^2-x+L+C/a^4=0 ↔
+    x=(1-Real.sqrt (1-4*g*(L+C/a^4)))/(2*g) ∨
+    x=(1+Real.sqrt (1-4*g*(L+C/a^4)))/(2*g) := by
+  let s := Real.sqrt (1-4*g*(L+C/a^4))
+  have hs : s^2=1-4*g*(L+C/a^4) := Real.sq_sqrt hd
+  change _ ↔ x=(1-s)/(2*g) ∨ x=(1+s)/(2*g)
+  have hn : 2*g ≠ 0 := mul_ne_zero (by norm_num) hg
+  constructor
+  · intro h
+    have hf : (2*g*x-1+s)*(2*g*x-1-s)=0 := by
+      nlinarith [congrArg (fun z : ℝ => 4*g*z) h, hs]
+    rcases mul_eq_zero.mp hf with h₁ | h₂
+    · left
+      apply (eq_div_iff hn).2
+      nlinarith
+    · right
+      apply (eq_div_iff hn).2
+      nlinarith
+  · intro h
+    rcases h with h | h
+    · have hh := (eq_div_iff hn).1 h
+      have hf : (2*g*x-1+s)*(2*g*x-1-s)=0 := by
+        have hz : 2*g*x-1+s=0 := by nlinarith
+        rw [hz, zero_mul]
+      have he : 4*g*(g*x^2-x+L+C/a^4)=0 := by nlinarith [hf, hs]
+      exact (mul_eq_zero.mp he).resolve_left (mul_ne_zero (by norm_num) hg)
+    · have hh := (eq_div_iff hn).1 h
+      have hf : (2*g*x-1+s)*(2*g*x-1-s)=0 := by
+        have hz : 2*g*x-1-s=0 := by nlinarith
+        rw [hz, mul_zero]
+      have he : 4*g*(g*x^2-x+L+C/a^4)=0 := by nlinarith [hf, hs]
+      exact (mul_eq_zero.mp he).resolve_left (mul_ne_zero (by norm_num) hg)
+
+theorem c_classical_branch_rationalized (g q : ℝ) (hg : g ≠ 0)
+    (hd : 0 ≤ 1-4*g*q) :
+    (1-Real.sqrt (1-4*g*q))/(2*g)=2*q/(1+Real.sqrt (1-4*g*q)) := by
+  have hs := Real.sq_sqrt hd
+  have hn : 1+Real.sqrt (1-4*g*q) ≠ 0 := by positivity
+  apply (div_eq_div_iff (mul_ne_zero (by norm_num) hg) hn).2
+  nlinarith
+
+theorem c_branch_collision (g L C a x : ℝ) (hg : g ≠ 0)
+    (h : g*x^2-x+L+C/a^4=0) :
+    1-4*g*(L+C/a^4)=0 ↔ x=1/(2*g) := by
+  rw [← discriminant_identity g L C a x h]
+  have hn : 2*g ≠ 0 := mul_ne_zero (by norm_num) hg
+  constructor
+  · intro hh
+    have hz : 1-2*g*x=0 := by nlinarith
+    apply (eq_div_iff hn).2
+    nlinarith
+  · intro hh
+    have he := (eq_div_iff hn).1 hh
+    have hz : 1-2*g*x=0 := by nlinarith
+    rw [hz]
+    norm_num
+
+theorem c_differentiated_constraint (a x : ℝ → ℝ) (g L C t da dx : ℝ)
+    (ha : HasDerivAt a da t) (hx : HasDerivAt x dx t) (hn : a t ≠ 0)
+    (hf : ∀ u, g*x u^2-x u+L+C/a u^4=0) :
+    (1-2*g*x t)*dx = -4*C*da/a t^5 := by
+  have h := ((((hasDerivAt_const t g).mul (hx.pow 2)).sub hx).add
+    (hasDerivAt_const t L)).add ((hasDerivAt_const t C).div (ha.pow 4)
+      (pow_ne_zero 4 hn))
+  change HasDerivAt (fun u => g*x u^2-x u+L+C/a u^4) _ t at h
+  rw [show (fun u => g*x u^2-x u+L+C/a u^4) = fun _ => 0 from funext hf] at h
+  have hz := h.unique (hasDerivAt_const t (0:ℝ))
+  norm_num at hz
+  have hq : -(C*(4*a t^3*da))/(a t^4)^2 = -4*C*da/a t^5 := by
+    field_simp [hn]
+    ring
+  -- The derivative of the quotient is normalized independently.
+  have hz' : g*(2*x t*dx)-dx + -(C*(4*a t^3*da))/(a t^4)^2=0 := by
+    convert hz using 1
+    all_goals ring
+  rw [hq] at hz'
+  linear_combination -hz' 
+
+theorem c_collision_obstructs_finite_derivative (g C a da dx x : ℝ)
+    (hC : C ≠ 0) (ha : a ≠ 0) (hda : da ≠ 0)
+    (hc : 1-2*g*x=0)
+    (hd : (1-2*g*x)*dx = -4*C*da/a^5) : False := by
+  rw [hc, zero_mul] at hd
+  have hz : -4*C*da=0 := (div_eq_zero_iff.mp hd.symm).resolve_right (pow_ne_zero 5 ha)
+  exact (mul_ne_zero (mul_ne_zero (by norm_num) hC) hda) hz
+
+theorem c_acceleration_from_response (g C a H x y : ℝ)
+    (ha : a ≠ 0) (hH : H ≠ 0)
+    (h : (1-2*g*x)*(2*H*(y-x)) = -4*C*(H*a)/a^5) :
+    (1-2*g*x)*(y-x) = -2*C/a^4 := by
+  have hq : -4*C*(H*a)/a^5=2*H*(-2*C/a^4) := by
+    field_simp [ha]
+    ring
+  rw [hq] at h
+  have hz : (2*H)*((1-2*g*x)*(y-x)-(-2*C/a^4))=0 := by
+    linear_combination h
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left
+    (mul_ne_zero (by norm_num) hH))
+
+/-! Package D: conic quotient, double-cover coordinates and exceptional loci.
+No claim of a formally established genus or complex uniformization is made. -/
+
+noncomputable def conic (g L C u v : ℝ) : ℝ := g*v^2-u*v+L*u^2+C
+
+theorem d_conic_discriminant (g L C u v : ℝ) (h : conic g L C u v=0) :
+    (2*g*v-u)^2=(1-4*g*L)*u^2-4*g*C := by
+  unfold conic at h
+  nlinarith [congrArg (fun z : ℝ => 4*g*z) h]
+
+theorem d_conic_smooth_affine (g L C u v : ℝ) (hC : C ≠ 0)
+    (h : conic g L C u v=0) : ¬ (2*L*u-v=0 ∧ 2*g*v-u=0) := by
+  rintro ⟨h₁,h₂⟩
+  unfold conic at h
+  apply hC
+  linear_combination h - u/2*h₁ - v/2*h₂
+
+theorem d_conic_centered_form (g L C u v w : ℝ) (hg : g ≠ 0)
+    (hw : w=2*g*v-u) :
+    conic g L C u v=0 ↔ w^2=(1-4*g*L)*u^2-4*g*C := by
+  constructor
+  · intro h
+    rw [hw]
+    exact d_conic_discriminant g L C u v h
+  · intro h
+    rw [hw] at h
+    have hz : 4*g*conic g L C u v=0 := by
+      unfold conic
+      nlinarith
+    exact (mul_eq_zero.mp hz).resolve_left (mul_ne_zero (by norm_num) hg)
+
+theorem d_lift_equation (g L C K a z : ℝ) :
+    conic g L C (a^2) (z^2+K)=
+      g*z^4+(2*g*K-a^2)*z^2+g*K^2-K*a^2+L*a^4+C := by
+  unfold conic
+  ring
+
+theorem d_lift_even_scale (g L C K a z : ℝ) :
+    conic g L C ((-a)^2) (z^2+K)=conic g L C (a^2) (z^2+K) := by
+  rw [show (-a)^2=a^2 by ring]
+
+theorem d_lift_even_velocity (g L C K a z : ℝ) :
+    conic g L C (a^2) ((-z)^2+K)=conic g L C (a^2) (z^2+K) := by
+  rw [show (-z)^2=z^2 by ring]
+
+theorem d_zero_scale_fiber (g L C K z : ℝ) :
+    conic g L C (0^2) (z^2+K)=0 ↔ g*(z^2+K)^2+C=0 := by
+  unfold conic
+  simp
+
+theorem d_no_real_zero_scale_fiber (g L C K z : ℝ) (hg : 0 < g) (hC : 0 < C) :
+    conic g L C (0^2) (z^2+K) ≠ 0 := by
+  intro h
+  have hh := (d_zero_scale_fiber g L C K z).mp h
+  have hn : 0 ≤ g*(z^2+K)^2 := mul_nonneg hg.le (sq_nonneg _)
+  linarith
+
+theorem d_turning_fiber (g L C K a : ℝ) :
+    conic g L C (a^2) (0^2+K)=0 ↔ L*a^4-K*a^2+g*K^2+C=0 := by
+  unfold conic
+  constructor
+  · intro h
+    linear_combination h
+  · intro h
+    linear_combination h
+
+theorem d_flat_turning_unique (g L C a b : ℝ) (hL : L ≠ 0)
+    (ha : 0 < a) (hb : 0 < b)
+    (h₁ : conic g L C (a^2) 0=0) (h₂ : conic g L C (b^2) 0=0) : a=b := by
+  unfold conic at h₁ h₂
+  have hz : L*(a^4-b^4)=0 := by linear_combination h₁-h₂
+  have he := sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left hL)
+  rcases lt_trichotomy a b with h | h | h
+  · have hh : a^4 < b^4 := by gcongr
+    linarith
+  · exact h
+  · have hh : b^4 < a^4 := by gcongr
+    linarith
+
+theorem d_time_differential_identity (a v z : ℝ) (ha : a ≠ 0)
+    (hz : z=v/a) : 2*a*v=2*a^2*z := by
+  rw [hz]
+  field_simp [ha]
+  all_goals ring
+
+
 end EBP
 
 #print axioms EBP.background_X
@@ -338,3 +599,27 @@ end EBP
 #print axioms EBP.b_weighted_difference_derivative
 #print axioms EBP.b_reconstruction_pointwise
 #print axioms EBP.b_reconstruction_constant_unique
+
+#print axioms EBP.c_weighted_difference_constant
+#print axioms EBP.c_global_reconstruction
+#print axioms EBP.c_geometry_kinematic_identity
+#print axioms EBP.c_conformal_stress_trace
+#print axioms EBP.c_conformal_conservation
+#print axioms EBP.c_friedmann_reduction
+#print axioms EBP.c_branch_factorization
+#print axioms EBP.c_classical_branch_rationalized
+#print axioms EBP.c_branch_collision
+#print axioms EBP.c_differentiated_constraint
+#print axioms EBP.c_collision_obstructs_finite_derivative
+#print axioms EBP.c_acceleration_from_response
+#print axioms EBP.d_conic_discriminant
+#print axioms EBP.d_conic_smooth_affine
+#print axioms EBP.d_conic_centered_form
+#print axioms EBP.d_lift_equation
+#print axioms EBP.d_lift_even_scale
+#print axioms EBP.d_lift_even_velocity
+#print axioms EBP.d_zero_scale_fiber
+#print axioms EBP.d_no_real_zero_scale_fiber
+#print axioms EBP.d_turning_fiber
+#print axioms EBP.d_flat_turning_unique
+#print axioms EBP.d_time_differential_identity
