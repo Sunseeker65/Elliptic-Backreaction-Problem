@@ -3618,9 +3618,9 @@ theorem aa_cover_numerator_degree (A B K : ℂ) (hA : A ≠ 0) :
   apply Polynomial.natDegree_eq_of_le_of_coeff_ne_zero
   · unfold aaCoverNumerator
     have h2 : (Polynomial.monomial 2 A).natDegree ≤ 2 := by
-      first | exact Polynomial.natDegree_monomial_le _ | exact Polynomial.natDegree_monomial_le
+      exact Polynomial.natDegree_monomial_le _
     have h1 : (Polynomial.monomial 1 (-K)).natDegree ≤ 1 := by
-      first | exact Polynomial.natDegree_monomial_le _ | exact Polynomial.natDegree_monomial_le
+      exact Polynomial.natDegree_monomial_le _
     have h0 : (Polynomial.C B).natDegree ≤ 0 := by simp
     have h21 := Polynomial.natDegree_add_le_of_le h2 h1
     have h210 := Polynomial.natDegree_add_le_of_le h21 h0
@@ -4004,6 +4004,813 @@ theorem af_low_momentum_growth_iff (κ b α μ k : ℝ)
         (lt_trans (z_laplace_scale_positive b α μ hμ) hy),hz,mul_zero,Complex.ofReal_zero]
     · exact ac_critical_exponential_root κ b α μ k hb hμ he.symm hk
 
+/-! AG. Polynomial jet recurrence for the global spectral obstruction.
+Use w=t*z; w²=t*N(t), so no Laurent polynomial normal forms are needed.
+The theorem excludes all stationary weighted equations in the precise
+algebraic jet representation. The chain-rule bridge below makes the
+representation actual on a regular complex-time trajectory. -/
+
+abbrev agPair := Polynomial ℂ × Polynomial ℂ
+
+noncomputable def agEval (F : agPair) (t w : ℂ) : ℂ := F.1.eval t+w*F.2.eval t
+
+noncomputable def agScale (H : Polynomial ℂ) (F : agPair) : agPair := (H*F.1,H*F.2)
+
+noncomputable def agMul (M : Polynomial ℂ) (F G : agPair) : agPair :=
+  (F.1*G.1+M*F.2*G.2,F.1*G.2+F.2*G.1)
+
+noncomputable def agDelta (M S R : Polynomial ℂ) (F : agPair) : agPair :=
+  (S*M*F.2.derivative+R*F.2,S*F.1.derivative)
+
+noncomputable def agNext (M H S R : Polynomial ℂ) (n : ℕ) (F : agPair) : agPair :=
+  agScale H (agDelta M S R F) -
+    agScale (Polynomial.C (2*(n:ℂ)+1)) (agMul M (0,H.derivative*S) F)
+
+noncomputable def agNum (M H S R : Polynomial ℂ) (F : agPair) : ℕ → agPair
+  | 0 => F
+  | n+1 => agNext M H S R n (agNum M H S R F n)
+
+noncomputable def agMon (M H S R : Polynomial ℂ) (F : agPair) : List ℕ → agPair
+  | [] => (1,0)
+  | j::js => agMul M (agNum M H S R F j) (agMon M H S R F js)
+
+def agWeight (js : List ℕ) : ℕ := js.length+2*js.sum
+
+theorem ag_eval_add (F G : agPair) (t w : ℂ) :
+    agEval (F+G) t w=agEval F t w+agEval G t w := by
+  change (F.1+G.1).eval t+w*(F.2+G.2).eval t=_
+  simp only [Polynomial.eval_add,agEval]
+  ring
+
+theorem ag_eval_sub (F G : agPair) (t w : ℂ) :
+    agEval (F-G) t w=agEval F t w-agEval G t w := by
+  change (F.1-G.1).eval t+w*(F.2-G.2).eval t=_
+  simp only [Polynomial.eval_sub,agEval]
+  ring
+
+theorem ag_eval_scale (H : Polynomial ℂ) (F : agPair) (t w : ℂ) :
+    agEval (agScale H F) t w=H.eval t*agEval F t w := by
+  simp only [agEval,agScale,Polynomial.eval_mul]
+  ring
+
+theorem ag_eval_mul (M : Polynomial ℂ) (F G : agPair) (t w : ℂ)
+    (hw : w^2=M.eval t) :
+    agEval (agMul M F G) t w=agEval F t w*agEval G t w := by
+  simp only [agEval,agMul,Polynomial.eval_add,Polynomial.eval_mul]
+  linear_combination -(F.2.eval t)*(G.2.eval t)*hw
+
+theorem ag_eval_sum {ι : Type*} (s : Finset ι) (F : ι → agPair) (t w : ℂ) :
+    agEval (∑ i ∈ s, F i) t w=∑ i ∈ s, agEval (F i) t w := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp [agEval]
+  | @insert i s hi ih => rw [Finset.sum_insert hi,Finset.sum_insert hi,ag_eval_add,ih]
+
+/-- Global identity transfer for the polynomial coordinate w=t*z. -/
+theorem ag_global_pair_identity (A B K : ℂ) (F : agPair)
+    (h : A ≠ 0 ∨ B ≠ 0)
+    (hi : {t : ℂ | ∃ w : ℂ, t ≠ 0 ∧ w^2=t*(aaCoverNumerator A B K).eval t ∧
+      agEval F t w=0}.Infinite) : F=(0,0) := by
+  have he : {t : ℂ | ∃ z : ℂ, t*z^2=(aaCoverNumerator A B K).eval t ∧
+      F.1.eval t+z*(Polynomial.X*F.2).eval t=0}.Infinite := by
+    apply hi.mono
+    intro t ht
+    obtain ⟨w,ht0,hw,hf⟩ := ht
+    refine ⟨w/t,?_,?_⟩
+    · have hdiv : w^2/t=(aaCoverNumerator A B K).eval t := by
+        apply (div_eq_iff ht0).2
+        linear_combination hw
+      calc
+        t*(w/t)^2=w^2/t := by
+          field_simp [ht0]
+          ring
+        _ = _ := hdiv
+    · rw [Polynomial.eval_mul,Polynomial.eval_X]
+      have hwt : w/t*t=w := div_mul_cancel₀ _ ht0
+      calc
+        F.1.eval t+w/t*(t*F.2.eval t) = F.1.eval t+(w/t*t)*F.2.eval t := by ring
+        _ = 0 := by rw [hwt]; exact hf
+  obtain ⟨hp,hq⟩ := aa_global_cover_identity A B K F.1 (Polynomial.X*F.2) h he
+  exact Prod.ext hp ((mul_eq_zero.mp hq).resolve_left Polynomial.X_ne_zero)
+
+/-- The principal numerator at a simple pole cannot vanish at any order.
+The factor H' S w is the scaled derivative of the denominator. -/
+theorem ag_collision_jet_nonzero (M H S R : Polynomial ℂ) (F : agPair) (t w : ℂ)
+    (hw : w^2=M.eval t) (hh : H.eval t=0)
+    (hd : H.derivative.eval t*S.eval t*w ≠ 0) (hf : agEval F t w ≠ 0) (n : ℕ) :
+    agEval (agNum M H S R F n) t w ≠ 0 := by
+  induction n with
+  | zero => exact hf
+  | succ n ih =>
+    simp only [agNum,agNext,ag_eval_sub,ag_eval_scale,ag_eval_mul M _ _ t w hw,hh,
+      zero_mul,zero_sub,Polynomial.eval_C]
+    have he : agEval (0,H.derivative*S) t w = H.derivative.eval t*S.eval t*w := by
+      simp [agEval,Polynomial.eval_mul]
+      ring
+    rw [he]
+    have hn : (2*(n:ℂ)+1) ≠ 0 := by exact_mod_cast (show 2*n+1 ≠ 0 by omega)
+    exact neg_ne_zero.mpr (mul_ne_zero hn (mul_ne_zero hd ih))
+
+theorem ag_weight_gap (N : ℕ) (js : List ℕ)
+    (hw : (js.length=0 ∧ js.sum=0) ∨ (js.length=1 ∧ js.sum<N) ∨
+      (2≤js.length ∧ 2*js.length+js.sum≤2+N)) : agWeight js<2*N+1 := by
+  unfold agWeight
+  omega
+
+/-- All lower terms vanish when the weighted differential equation is
+cleared by H^(2*N+1) and evaluated at the collision. -/
+noncomputable def agCleared {ι : Type*} (M H S R : Polynomial ℂ) (F : agPair)
+    (N : ℕ) (s : Finset ι) (js : ι → List ℕ) (c : ι → ℂ) : agPair :=
+  agNum M H S R F N + ∑ i ∈ s,
+    agScale (Polynomial.C (c i)*H^(2*N+1-agWeight (js i)))
+      (agMon M H S R F (js i))
+
+theorem ag_cleared_collision_nonzero {ι : Type*} (M H S R : Polynomial ℂ) (F : agPair)
+    (N : ℕ) (s : Finset ι) (js : ι → List ℕ) (c : ι → ℂ) (t w : ℂ)
+    (hw : w^2=M.eval t) (hh : H.eval t=0)
+    (hd : H.derivative.eval t*S.eval t*w ≠ 0) (hf : agEval F t w ≠ 0)
+    (hweight : ∀ i ∈ s, (js i).length=0 ∧ (js i).sum=0 ∨
+      (js i).length=1 ∧ (js i).sum<N ∨
+      2≤(js i).length ∧ 2*(js i).length+(js i).sum≤2+N) :
+    agEval (agCleared M H S R F N s js c) t w ≠ 0 := by
+  unfold agCleared
+  rw [ag_eval_add,ag_eval_sum]
+  have hs : (∑ i ∈ s, agEval (agScale (Polynomial.C (c i)*H^(2*N+1-agWeight (js i)))
+      (agMon M H S R F (js i))) t w)=0 := by
+    apply Finset.sum_eq_zero
+    intro i hi
+    have hp : 2*N+1-agWeight (js i) ≠ 0 := by
+      have h := ag_weight_gap N (js i) (hweight i hi)
+      omega
+    rw [ag_eval_scale,Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_pow,hh,zero_pow hp,
+      mul_zero,zero_mul]
+  rw [hs,add_zero]
+  exact ag_collision_jet_nonzero M H S R F t w hw hh hd hf N
+
+/-- Global weighted-polynomial obstruction on the actual double cover.
+This is a polynomial identity proof, independent of any global time chart. -/
+theorem ag_global_weighted_obstruction {ι : Type*} (A B K : ℂ)
+    (H S R : Polynomial ℂ) (F : agPair) (N : ℕ) (s : Finset ι)
+    (js : ι → List ℕ) (c : ι → ℂ) (t0 w0 : ℂ)
+    (hAB : A ≠ 0 ∨ B ≠ 0)
+    (hw : w0^2=t0*(aaCoverNumerator A B K).eval t0) (hh : H.eval t0=0)
+    (hd : H.derivative.eval t0*S.eval t0*w0 ≠ 0) (hf : agEval F t0 w0 ≠ 0)
+    (hweight : ∀ i ∈ s, (js i).length=0 ∧ (js i).sum=0 ∨
+      (js i).length=1 ∧ (js i).sum<N ∨
+      2≤(js i).length ∧ 2*(js i).length+(js i).sum≤2+N) :
+    ¬ {t : ℂ | ∃ w : ℂ, t ≠ 0 ∧ w^2=t*(aaCoverNumerator A B K).eval t ∧
+      agEval (agCleared (Polynomial.X*aaCoverNumerator A B K) H S R F N s js c) t w=0}.Infinite := by
+  intro hi
+  let M := Polynomial.X*aaCoverNumerator A B K
+  have hm : w0^2=M.eval t0 := by simpa [M,Polynomial.eval_mul,Polynomial.eval_X] using hw
+  have hn := ag_cleared_collision_nonzero M H S R F N s js c t0 w0 hm hh hd hf hweight
+  have he := ag_global_pair_identity A B K (agCleared M H S R F N s js c) hAB hi
+  rw [he] at hn
+  exact hn (by simp [agEval])
+
+/-- Physical cleared denominator and numerator. D=4gC. -/
+noncomputable def agH (D : ℂ) : Polynomial ℂ :=
+  Polynomial.X*(Polynomial.X^2-Polynomial.C D)
+noncomputable def agS (D : ℂ) : Polynomial ℂ :=
+  Polynomial.C 2*Polynomial.X*(Polynomial.X^2+Polynomial.C D)
+noncomputable def agR (D A B K : ℂ) : Polynomial ℂ :=
+  Polynomial.X*(Polynomial.X^2+Polynomial.C D)*
+    (Polynomial.C (3*A)*Polynomial.X^2-Polynomial.C (2*K)*Polynomial.X+Polynomial.C B)
+noncomputable def agF (b g D : ℂ) : agPair :=
+  (Polynomial.C (1/(2*b*g))*(Polynomial.X^2+Polynomial.C D)*(Polynomial.X^2-Polynomial.C D)+
+    Polynomial.C (1/(2*g))*(Polynomial.X^4+Polynomial.C (D^2)),0)
+
+theorem ag_physical_collision_data (b g D t w : ℂ)
+    (hg : g ≠ 0) (hD : D ≠ 0) (ht : t ≠ 0) (hw : w ≠ 0) (he : t^2=D) :
+    (agH D).eval t=0 ∧ (agH D).derivative.eval t*(agS D).eval t*w ≠ 0 ∧
+      agEval (agF b g D) t w ≠ 0 := by
+  have hH : (agH D).eval t=0 := by simp [agH,he]
+  have hHd : (agH D).derivative.eval t=2*D := by
+    simp [agH,Polynomial.derivative_mul,Polynomial.derivative_sub,Polynomial.derivative_pow,he]
+    ring
+  have hS : (agS D).eval t=4*t*D := by simp [agS,he]; ring
+  have hF : agEval (agF b g D) t w=D^2/g := by
+    have h4 : t^4=D^2 := by calc
+      t^4=(t^2)^2 := by ring
+      _=D^2 := by rw [he]
+    simp [agEval,agF,he,h4]
+    field_simp [hg]
+    ring
+  refine ⟨hH,?_,?_⟩
+  · rw [hHd,hS]
+    exact mul_ne_zero (mul_ne_zero (mul_ne_zero (by norm_num) hD)
+      (mul_ne_zero (mul_ne_zero (by norm_num) ht) hD)) hw
+  · rw [hF]
+    exact div_ne_zero (pow_ne_zero 2 hD) hg
+
+/-- Algebraic relation between the physical conic and the polynomial cover. -/
+theorem ag_physical_cover (b g C K u W t z : ℂ)
+    (hb : b ≠ 0) (hg : g ≠ 0) (ht : t ≠ 0)
+    (he : t=W+b*u) (hc : W^2=b^2*u^2-4*g*C) (hz : W=2*g*(z^2+K)-u) :
+    (t*z)^2=t*(aaCoverNumerator ((b+1)/(4*g*b)) ((1-b)*C/b) K).eval t := by
+  have h := v_double_cover_equation b g C K u W t z hb hg ht he hc hz
+  rw [aa_cover_numerator_eval]
+  rw [mul_pow,h]
+  field_simp [hb,hg,ht]
+  ring
+
+/-- Actual physical ordinary collision gives the polynomial obstruction.
+All parameters and the pole witness are derived, not freely selected. -/
+theorem ag_physical_global_obstruction {ι : Type*} (b g L C K : ℂ)
+    (hb : b ≠ 0) (hg : g ≠ 0) (hC : C ≠ 0) (hb2 : b^2=1-4*g*L)
+    (N : ℕ) (s : Finset ι) (js : ι → List ℕ) (c : ι → ℂ)
+    (hweight : ∀ i ∈ s, (js i).length=0 ∧ (js i).sum=0 ∨
+      (js i).length=1 ∧ (js i).sum<N ∨
+      2≤(js i).length ∧ 2*(js i).length+(js i).sum≤2+N) :
+    let A := (b+1)/(4*g*b)
+    let B := (1-b)*C/b
+    let D := 4*g*C
+    let M := Polynomial.X*aaCoverNumerator A B K
+    ¬ {t : ℂ | ∃ w : ℂ, t ≠ 0 ∧ w^2=t*(aaCoverNumerator A B K).eval t ∧
+      agEval (agCleared M (agH D) (agS D) (agR D A B K) (agF b g D) N s js c) t w=0}.Infinite := by
+  dsimp
+  have hd : 1-4*g*L ≠ 0 := by rw [← hb2]; exact pow_ne_zero 2 hb
+  obtain ⟨u,z,hu,hz,hcon,hW⟩ := u_ordinary_complex_collision_exists g L C K hg hC hd
+  have hc := r_complex_centered g L C K u z hcon
+  rw [hW,← hb2] at hc
+  have ht2 : (b*u)^2=4*g*C := by linear_combination -hc
+  have ht : b*u ≠ 0 := mul_ne_zero hb hu
+  have hw : (b*u)*z ≠ 0 := mul_ne_zero ht hz
+  have hD : 4*g*C ≠ 0 := mul_ne_zero (mul_ne_zero (by norm_num) hg) hC
+  have hcover := ag_physical_cover b g C K u 0 (b*u) z hb hg ht (by ring)
+    hc hW.symm
+  obtain ⟨hH,hder,hF⟩ := ag_physical_collision_data b g (4*g*C) (b*u) ((b*u)*z) hg hD ht hw ht2
+  exact ag_global_weighted_obstruction _ _ _ _ _ _ _ N s js c (b*u) ((b*u)*z)
+    (v_cover_pole_coefficient_nonzero b g C hb hg hC) hcover hH hder hF hweight
+
+/-! Actual derivatives of the polynomial-jet representation. The independent
+variable is real time, with complex-valued curve coordinates. -/
+
+noncomputable def agRational (H : Polynomial ℂ) (F : agPair) (m : ℕ) (t w : ℂ) : ℂ :=
+  agEval F t w/(H.eval t)^m
+
+/-- Chain rule for the polynomial pair on the real time axis. -/
+theorem ag_pair_path_derivative (M H S R : Polynomial ℂ) (F : agPair)
+    (t w : ℝ → ℂ) (r : ℝ) (dt dw : ℂ)
+    (ht : HasDerivAt t dt r) (hw : HasDerivAt w dw r)
+    (hcover : (w r)^2=M.eval (t r)) (hH : H.eval (t r) ≠ 0)
+    (hdt : H.eval (t r)*dt=S.eval (t r)*w r)
+    (hdw : H.eval (t r)*dw=R.eval (t r)) :
+    HasDerivAt (fun x => agEval F (t x) (w x))
+      (agEval (agDelta M S R F) (t r) (w r)/H.eval (t r)) r := by
+  have hp : HasDerivAt (fun x => F.1.eval (t x)) (F.1.derivative.eval (t r)*dt) r :=
+    (F.1.hasDerivAt (t r)).comp r ht
+  have hq : HasDerivAt (fun x => F.2.eval (t x)) (F.2.derivative.eval (t r)*dt) r :=
+    (F.2.hasDerivAt (t r)).comp r ht
+  have hh := hp.add (hw.mul hq)
+  have he : (fun x => F.1.eval (t x))+w*(fun x => F.2.eval (t x)) =
+      (fun x => agEval F (t x) (w x)) := by funext x; rfl
+  rw [he] at hh
+  apply hh.congr_deriv
+  simp [agEval,agDelta,Polynomial.eval_add,Polynomial.eval_mul]
+  have hdt' : dt=S.eval (t r)*w r/H.eval (t r) := by
+    apply (eq_div_iff hH).2
+    linear_combination hdt
+  have hdw' : dw=R.eval (t r)/H.eval (t r) := by
+    apply (eq_div_iff hH).2
+    linear_combination hdw
+  rw [hdt',hdw',← hcover]
+  field_simp [hH]
+  ring
+
+/-- Scalar quotient rule with the common denominator advanced by two
+powers at every time derivative. -/
+theorem ag_quotient_step_algebra (h a b p : ℂ) (n : ℕ) (hh : h ≠ 0) :
+    ((a/h)*h^(2*n+1)-p*((2*(n:ℂ)+1)*h^(2*n)*(b/h)))/(h^(2*n+1))^2 =
+      (h*a-(2*(n:ℂ)+1)*b*p)/h^(2*(n+1)+1) := by
+  rw [show 2*(n+1)+1=2*n+1+2 by omega,pow_add h (2*n+1) 2,pow_succ h (2*n)]
+  field_simp [hh,pow_ne_zero (2*n) hh]
+  ring
+
+/-- One actual time derivative is exactly the recursive polynomial jet. -/
+theorem ag_rational_path_derivative (M H S R : Polynomial ℂ) (F : agPair)
+    (t w : ℝ → ℂ) (r : ℝ) (dt dw : ℂ) (n : ℕ)
+    (ht : HasDerivAt t dt r) (hw : HasDerivAt w dw r)
+    (hcover : (w r)^2=M.eval (t r)) (hH : H.eval (t r) ≠ 0)
+    (hdt : H.eval (t r)*dt=S.eval (t r)*w r)
+    (hdw : H.eval (t r)*dw=R.eval (t r)) :
+    HasDerivAt (fun x => agRational H F (2*n+1) (t x) (w x))
+      (agRational H (agNext M H S R n F) (2*(n+1)+1) (t r) (w r)) r := by
+  have hp := ag_pair_path_derivative M H S R F t w r dt dw ht hw hcover hH hdt hdw
+  have hh : HasDerivAt (fun x => H.eval (t x)) (H.derivative.eval (t r)*dt) r :=
+    (H.hasDerivAt (t r)).comp r ht
+  have hpow := hh.pow (2*n+1)
+  have h := hp.div hpow (pow_ne_zero (2*n+1) hH)
+  have he : (fun x => agEval F (t x) (w x))/(fun x => H.eval (t x))^(2*n+1) =
+      (fun x => agRational H F (2*n+1) (t x) (w x)) := by funext x; rfl
+  rw [he] at h
+  apply h.congr_deriv
+  have hdt' : dt=S.eval (t r)*w r/H.eval (t r) := by
+    apply (eq_div_iff hH).2
+    linear_combination hdt
+  have hder : H.derivative.eval (t r)*dt=
+      (H.derivative.eval (t r)*S.eval (t r)*w r)/H.eval (t r) := by
+    rw [hdt']
+    ring
+  have ha : agEval (0,H.derivative*S) (t r) (w r)=H.derivative.eval (t r)*S.eval (t r)*w r := by
+    simp [agEval,Polynomial.eval_mul]
+    ring
+  have hidx : 2*n+1-1=2*n := by omega
+  have hcast : ((2*n+1:ℕ):ℂ)=2*(n:ℂ)+1 := by push_cast
+  simp only [Pi.pow_apply,agRational,agNext,ag_eval_sub,ag_eval_scale,
+    ag_eval_mul M _ _ (t r) (w r) hcover,Polynomial.eval_C,ha,hder,hidx,hcast]
+  exact ag_quotient_step_algebra _ _ _ _ n hH
+
+noncomputable def agActual (V : ℝ → ℂ) : ℕ → ℝ → ℂ
+  | 0 => V
+  | n+1 => deriv (agActual V n)
+
+/-- Actual iterated derivatives on an open regular time domain. -/
+theorem ag_actual_jets (M H S R : Polynomial ℂ) (F : agPair)
+    (t w V : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (hcover : ∀ r ∈ U, (w r)^2=M.eval (t r))
+    (hH : ∀ r ∈ U, H.eval (t r) ≠ 0)
+    (ht : ∀ r ∈ U, HasDerivAt t (S.eval (t r)*w r/H.eval (t r)) r)
+    (hw : ∀ r ∈ U, HasDerivAt w (R.eval (t r)/H.eval (t r)) r)
+    (hV : ∀ r ∈ U, V r=agRational H F 1 (t r) (w r)) (n : ℕ) :
+    ∀ r ∈ U, agActual V n r=agRational H (agNum M H S R F n) (2*n+1) (t r) (w r) := by
+  induction n with
+  | zero => exact hV
+  | succ n ih =>
+    intro r hr
+    have hdt : H.eval (t r)*(S.eval (t r)*w r/H.eval (t r))=S.eval (t r)*w r := by
+      field_simp [hH r hr]
+    have hdw : H.eval (t r)*(R.eval (t r)/H.eval (t r))=R.eval (t r) := by
+      field_simp [hH r hr]
+    have hd := ag_rational_path_derivative M H S R (agNum M H S R F n) t w r _ _ n
+      (ht r hr) (hw r hr) (hcover r hr) (hH r hr) hdt hdw
+    have he : agActual V n =ᶠ[𝓝 r]
+        (fun x => agRational H (agNum M H S R F n) (2*n+1) (t x) (w x)) := by
+      filter_upwards [hU.mem_nhds hr] with x hx
+      exact ih x hx
+    exact (hd.congr_of_eventuallyEq he).deriv
+
+noncomputable def agActualMon (V : ℝ → ℂ) : List ℕ → ℝ → ℂ
+  | [] => fun _ => 1
+  | j::js => fun r => agActual V j r*agActualMon V js r
+
+theorem ag_actual_monomial (M H S R : Polynomial ℂ) (F : agPair) (V : ℝ → ℂ)
+    (r : ℝ) (t w : ℂ) (hw : w^2=M.eval t)
+    (hj : ∀ n, agActual V n r=agRational H (agNum M H S R F n) (2*n+1) t w)
+    (js : List ℕ) :
+    agActualMon V js r=agRational H (agMon M H S R F js) (agWeight js) t w := by
+  induction js with
+  | nil => simp [agActualMon,agRational,agMon,agEval,agWeight]
+  | cons j js ih =>
+    rw [agActualMon,hj,ih]
+    have he : agWeight (j::js)=2*j+1+agWeight js := by simp [agWeight]; omega
+    rw [he]
+    simp only [agRational,agMon,ag_eval_mul M _ _ t w hw,pow_add]
+    exact div_mul_div_comm _ _ _ _
+
+/-- Clearing the denominator of an actual stationary equation gives the
+polynomial pair used in the global obstruction, not a new hypothesis. -/
+theorem ag_clear_actual_equation {ι : Type*} (M H S R : Polynomial ℂ) (F : agPair)
+    (V : ℝ → ℂ) (r : ℝ) (t w : ℂ) (N : ℕ) (s : Finset ι)
+    (js : ι → List ℕ) (c : ι → ℂ)
+    (hw : w^2=M.eval t) (hh : H.eval t ≠ 0)
+    (hj : ∀ n, agActual V n r=agRational H (agNum M H S R F n) (2*n+1) t w)
+    (hweight : ∀ i ∈ s, (js i).length=0 ∧ (js i).sum=0 ∨
+      (js i).length=1 ∧ (js i).sum<N ∨
+      2≤(js i).length ∧ 2*(js i).length+(js i).sum≤2+N)
+    (he : agActual V N r+∑ i ∈ s,c i*agActualMon V (js i) r=0) :
+    agEval (agCleared M H S R F N s js c) t w=0 := by
+  have h := congrArg (fun q : ℂ => (H.eval t)^(2*N+1)*q) he
+  change (H.eval t)^(2*N+1)*(agActual V N r+∑ i ∈ s,c i*agActualMon V (js i) r)=_ at h
+  rw [mul_add,Finset.mul_sum,mul_zero,hj] at h
+  have hlead : (H.eval t)^(2*N+1)*agRational H (agNum M H S R F N) (2*N+1) t w =
+      agEval (agNum M H S R F N) t w := by
+    unfold agRational
+    field_simp [pow_ne_zero (2*N+1) hh]
+  rw [hlead] at h
+  unfold agCleared
+  rw [ag_eval_add,ag_eval_sum]
+  have hsum : (∑ i ∈ s, agEval (agScale (Polynomial.C (c i)*H^(2*N+1-agWeight (js i)))
+      (agMon M H S R F (js i))) t w)=
+      ∑ i ∈ s, (H.eval t)^(2*N+1)*(c i*agActualMon V (js i) r) := by
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [ag_eval_scale,Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_pow,
+      ag_actual_monomial M H S R F V r t w hw hj]
+    unfold agRational
+    have hle := (ag_weight_gap N (js i) (hweight i hi)).le
+    have hpow : (H.eval t)^(2*N+1)=(H.eval t)^(2*N+1-agWeight (js i))*(H.eval t)^(agWeight (js i)) := by
+      rw [← pow_add,Nat.sub_add_cancel hle]
+    rw [hpow]
+    field_simp [pow_ne_zero (agWeight (js i)) hh]
+    ring
+  rw [hsum]
+  exact h
+
+/-- Physical global weighted obstruction on real time trajectories of the
+reduced polynomial vector field. Infinite image and regularity refer to
+one nonstationary open interval, not to the collision itself. -/
+theorem ag_global_time_equation_obstruction {ι : Type*} (b g L C K : ℂ)
+    (hb : b ≠ 0) (hg : g ≠ 0) (hC : C ≠ 0) (hb2 : b^2=1-4*g*L)
+    (t w V : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (N : ℕ) (s : Finset ι) (js : ι → List ℕ) (c : ι → ℂ)
+    (hweight : ∀ i ∈ s, (js i).length=0 ∧ (js i).sum=0 ∨
+      (js i).length=1 ∧ (js i).sum<N ∨
+      2≤(js i).length ∧ 2*(js i).length+(js i).sum≤2+N)
+    (hi : (Set.range (fun r : U => t r)).Infinite)
+    (hreg : ∀ r ∈ U, t r ≠ 0 ∧ (agH (4*g*C)).eval (t r) ≠ 0)
+    (hcover : ∀ r ∈ U, (w r)^2=t r*(aaCoverNumerator ((b+1)/(4*g*b)) ((1-b)*C/b) K).eval (t r))
+    (ht : ∀ r ∈ U, HasDerivAt t ((agS (4*g*C)).eval (t r)*w r/(agH (4*g*C)).eval (t r)) r)
+    (hw : ∀ r ∈ U, HasDerivAt w ((agR (4*g*C) ((b+1)/(4*g*b)) ((1-b)*C/b) K).eval (t r)/(agH (4*g*C)).eval (t r)) r)
+    (hV : ∀ r ∈ U, V r=agRational (agH (4*g*C)) (agF b g (4*g*C)) 1 (t r) (w r)) :
+    ¬ ∀ r ∈ U, agActual V N r+∑ i ∈ s,c i*agActualMon V (js i) r=0 := by
+  intro he
+  let A := (b+1)/(4*g*b)
+  let B := (1-b)*C/b
+  let D := 4*g*C
+  let M := Polynomial.X*aaCoverNumerator A B K
+  let H := agH D
+  let S := agS D
+  let R := agR D A B K
+  let F := agF b g D
+  have hm : ∀ r ∈ U, (w r)^2=M.eval (t r) := by
+    intro r hr
+    simpa [M,Polynomial.eval_mul,Polynomial.eval_X,A,B] using hcover r hr
+  have hH : ∀ r ∈ U, H.eval (t r) ≠ 0 := fun r hr => (hreg r hr).2
+  have hj := ag_actual_jets M H S R F t w V U hU hm hH ht hw hV
+  apply ag_physical_global_obstruction b g L C K hb hg hC hb2 N s js c hweight
+  apply hi.mono
+  intro x hx
+  obtain ⟨r,rfl⟩ := hx
+  exact ⟨w r,(hreg r r.property).1,hcover r r.property,
+    ag_clear_actual_equation M H S R F V r (t r) (w r) N s js c
+      (hm r r.property) (hH r r.property) (fun n => hj n r r.property) hweight (he r r.property)⟩
+
+/-! Connection to the original reduced FLRW profile. No complex-time
+analytic continuation is needed in the global polynomial argument. -/
+
+theorem ag_conic_path_derivative (g L C K : ℂ) (u z : ℝ → ℂ)
+    (U : Set ℝ) (hU : IsOpen U) (r : ℝ) (du dz : ℂ) (hr : r ∈ U)
+    (hu : HasDerivAt u du r) (hz : HasDerivAt z dz r)
+    (hf : ∀ x ∈ U, g*((z x)^2+K)^2-u x*((z x)^2+K)+L*(u x)^2+C=0) :
+    (2*L*u r-(z r)^2-K)*du+(2*g*((z r)^2+K)-u r)*(2*z r*dz)=0 := by
+  let v := fun x => (z x)^2+K
+  have hv : HasDerivAt v (2*z r*dz) r := by
+    have hh := (hz.pow 2).add_const K
+    simpa [v,Pi.pow_apply] using hh
+  have hh := ((((hasDerivAt_const r g).mul (hv.pow 2)).sub (hu.mul hv)).add
+    ((hasDerivAt_const r L).mul (hu.pow 2))).add (hasDerivAt_const r C)
+  have he : ((fun _ : ℝ => g)*v^2-u*v+(fun _ : ℝ => L)*u^2+(fun _ : ℝ => C)) =
+      (fun x => g*((z x)^2+K)^2-u x*((z x)^2+K)+L*(u x)^2+C) := by
+    funext x
+    rfl
+  rw [he] at hh
+  have he' : (fun _ : ℝ => (0:ℂ)) =ᶠ[𝓝 r]
+      (fun x => g*((z x)^2+K)^2-u x*((z x)^2+K)+L*(u x)^2+C) := by
+    filter_upwards [hU.mem_nhds hr] with x hx
+    exact (hf x hx).symm
+  have hzero := (hh.congr_of_eventuallyEq he').unique (hasDerivAt_const r (0:ℂ))
+  norm_num [v,Pi.mul_apply,Pi.pow_apply,Pi.add_apply,Pi.sub_apply] at hzero
+  linear_combination hzero
+
+/-- Values of the physical denominator and velocity numerator. -/
+theorem ag_physical_parameter_values (b g C u W t : ℂ)
+    (he : t=W+b*u) (hc : W^2=b^2*u^2-4*g*C) :
+    (agH (4*g*C)).eval t=2*t^2*W ∧ (agS (4*g*C)).eval t=4*b*t^2*u := by
+  have hp := v_conic_parameter_product b g C u W hc
+  have hp' : t*(b*u-W)=4*g*C := by rwa [← he] at hp
+  have hm : t^2-4*g*C=2*t*W := by linear_combination t*he+hp'
+  have ha : t^2+4*g*C=2*b*t*u := by linear_combination t*he-hp'
+  constructor
+  · simp only [agH,Polynomial.eval_mul,Polynomial.eval_X,Polynomial.eval_sub,Polynomial.eval_pow,Polynomial.eval_C]
+    rw [hm]
+    ring
+  · simp only [agS,Polynomial.eval_mul,Polynomial.eval_X,Polynomial.eval_add,Polynomial.eval_pow,Polynomial.eval_C]
+    rw [ha]
+    ring
+
+/-- Physical potential is the rational function used as initial numerator.
+This is an equality, not a new integrability ansatz. -/
+theorem ag_physical_potential_value (b g C u W t w V : ℂ)
+    (hb : b ≠ 0) (hg : g ≠ 0) (ht : t ≠ 0) (hW : W ≠ 0)
+    (he : t=W+b*u) (hc : W^2=b^2*u^2-4*g*C)
+    (hV : W*(g*V-u)=b^2*u^2-2*g*C) :
+    V=agRational (agH (4*g*C)) (agF b g (4*g*C)) 1 t w := by
+  obtain ⟨hH,_⟩ := ag_physical_parameter_values b g C u W t he hc
+  have hJ : t^2-4*g*C=2*t*W := by
+    have hp := v_conic_parameter_product b g C u W hc
+    rw [← he] at hp
+    linear_combination t*he+hp
+  have hU : t^2+4*g*C=2*b*t*u := by
+    have hp := v_conic_parameter_product b g C u W hc
+    rw [← he] at hp
+    linear_combination t*he-hp
+  have hF : agEval (agF b g (4*g*C)) t w=2*t^2*W*V := by
+    simp only [agEval,agF,Polynomial.eval_add,Polynomial.eval_sub,Polynomial.eval_mul,
+      Polynomial.eval_pow,Polynomial.eval_X,Polynomial.eval_C,Polynomial.eval_zero,mul_zero,add_zero]
+    rw [hU,hJ]
+    have h4 : t^4+(4*g*C)^2=4*b^2*t^2*u^2-8*g*C*t^2 := by
+      linear_combination (t^2+4*g*C+2*b*t*u)*hU
+    rw [h4]
+    have hcalc : (1/(2*b*g))*(2*b*t*u)*(2*t*W)+
+        (1/(2*g))*(4*b^2*t^2*u^2-8*g*C*t^2) =
+        (2*t^2/g)*(u*W+b^2*u^2-2*g*C) := by
+      field_simp [hb,hg]
+      ring
+    rw [hcalc]
+    have hN : u*W+b^2*u^2-2*g*C=g*W*V := by linear_combination -hV
+    rw [hN]
+    field_simp [hg]
+    ring
+  unfold agRational
+  rw [pow_one,hF,hH]
+  apply (eq_div_iff (mul_ne_zero (mul_ne_zero (by norm_num) (pow_ne_zero 2 ht)) hW)).2
+  ring
+
+/-- Derivative of the polynomial double cover along a regular path. -/
+theorem ag_cover_path_derivative (M : Polynomial ℂ) (t w : ℝ → ℂ)
+    (U : Set ℝ) (hU : IsOpen U) (r : ℝ) (dt dw : ℂ) (hr : r∈U)
+    (ht : HasDerivAt t dt r) (hw : HasDerivAt w dw r)
+    (hc : ∀ x∈U, (w x)^2=M.eval (t x)) : 2*w r*dw=M.derivative.eval (t r)*dt := by
+  have h1 : HasDerivAt (fun x => (w x)^2) (2*w r*dw) r := by
+    have hh := hw.pow 2
+    simpa [Pi.pow_apply] using hh
+  have h2 : HasDerivAt (fun x => M.eval (t x)) (M.derivative.eval (t r)*dt) r :=
+    (M.hasDerivAt (t r)).comp r ht
+  have he : (fun x => (w x)^2) =ᶠ[𝓝 r] (fun x => M.eval (t x)) := by
+    filter_upwards [hU.mem_nhds hr] with x hx
+    exact hc x hx
+  exact h1.unique (h2.congr_of_eventuallyEq he)
+
+/-- The second component of the scaled polynomial vector field is exactly
+half the base velocity coefficient times the derivative of the cover. -/
+theorem ag_velocity_polynomial_identity (D A B K t : ℂ) :
+    2*(agR D A B K).eval t=(agS D).eval t*(Polynomial.X*aaCoverNumerator A B K).derivative.eval t := by
+  simp [agR,agS,aaCoverNumerator,Polynomial.derivative_mul,Polynomial.derivative_add,
+    Polynomial.derivative_monomial,Polynomial.eval_add,Polynomial.eval_sub,Polynomial.eval_mul,
+    Polynomial.eval_pow,Polynomial.eval_X,Polynomial.eval_C,Polynomial.eval_monomial]
+  ring
+
+/-- Global EBOT spectral theorem for the original reduced conic on a
+nonstationary regular time interval. V=z'+z²+K. All transformed velocity
+and potential equations are derived from the original constraint.
+The stationary hierarchy's weight statement is a separate mathematical
+input, not a claim about the full coupled semiclassical tensor operator. -/
+theorem ag_ebot_global_spectral_rigidity {ι : Type*} (b g L C K : ℂ)
+    (hb : b ≠ 0) (hg : g ≠ 0) (hC : C ≠ 0) (hb2 : b^2=1-4*g*L)
+    (u z V : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (N : ℕ) (s : Finset ι) (js : ι → List ℕ) (c : ι → ℂ)
+    (hweight : ∀ i ∈ s, (js i).length=0 ∧ (js i).sum=0 ∨
+      (js i).length=1 ∧ (js i).sum<N ∨
+      2≤(js i).length ∧ 2*(js i).length+(js i).sum≤2+N)
+    (hi : (Set.range (fun r : U => u r)).Infinite)
+    (hreg : ∀ r∈U, u r ≠ 0 ∧ z r ≠ 0)
+    (hcon : ∀ r∈U, g*((z r)^2+K)^2-u r*((z r)^2+K)+L*(u r)^2+C=0)
+    (hu : ∀ r∈U, HasDerivAt u (2*u r*z r) r)
+    (hz : ∀ r∈U, HasDerivAt z (V r-(z r)^2-K) r) :
+    ¬ ∀ r∈U, agActual V N r+∑ i ∈ s,c i*agActualMon V (js i) r=0 := by
+  let W : ℝ → ℂ := fun r => 2*g*((z r)^2+K)-u r
+  let t : ℝ → ℂ := fun r => W r+b*u r
+  let w : ℝ → ℂ := fun r => t r*z r
+  let A := (b+1)/(4*g*b)
+  let B := (1-b)*C/b
+  let D := 4*g*C
+  let M := Polynomial.X*aaCoverNumerator A B K
+  let H := agH D
+  let S := agS D
+  let R := agR D A B K
+  let F := agF b g D
+  let dz := fun r => V r-(z r)^2-K
+  let du := fun r => 2*u r*z r
+  let dW := fun r => 4*g*z r*dz r-du r
+  let dt := fun r => dW r+b*du r
+  let dw := fun r => dt r*z r+t r*dz r
+  have hcenter (r : ℝ) (hr : r∈U) : (W r)^2=b^2*(u r)^2-D := by
+    simpa [W,D,hb2] using r_complex_centered g L C K (u r) (z r) (hcon r hr)
+  have hdiff (r : ℝ) (hr : r∈U) :
+      (2*L*u r-(z r)^2-K)*du r+W r*(2*z r*dz r)=0 :=
+    ag_conic_path_derivative g L C K u z U hU r _ _ hr (hu r hr) (hz r hr) hcon
+  have hWd (r : ℝ) (hr : r∈U) : W r*dW r=b^2*u r*du r := by
+    have h := hdiff r hr
+    dsimp [dW,W] at h ⊢
+    rw [hb2]
+    linear_combination 2*g*h
+  have hW0 (r : ℝ) (hr : r∈U) : W r ≠ 0 := by
+    intro h0
+    have he := hWd r hr
+    rw [h0,zero_mul] at he
+    exact mul_ne_zero (mul_ne_zero (pow_ne_zero 2 hb) (hreg r hr).1)
+      (mul_ne_zero (mul_ne_zero (by norm_num) (hreg r hr).1) (hreg r hr).2) he.symm
+  have ht0 (r : ℝ) (hr : r∈U) : t r ≠ 0 :=
+    v_conic_parameter_nonzero b g C (u r) (W r) hg hC (hcenter r hr)
+  have hw0 (r : ℝ) (hr : r∈U) : w r ≠ 0 := mul_ne_zero (ht0 r hr) (hreg r hr).2
+  have hvalues (r : ℝ) (hr : r∈U) : H.eval (t r)=2*(t r)^2*W r ∧
+      S.eval (t r)=4*b*(t r)^2*u r :=
+    ag_physical_parameter_values b g C (u r) (W r) (t r) rfl (hcenter r hr)
+  have hH (r : ℝ) (hr : r∈U) : H.eval (t r) ≠ 0 := by
+    rw [(hvalues r hr).1]
+    exact mul_ne_zero (mul_ne_zero (by norm_num) (pow_ne_zero 2 (ht0 r hr))) (hW0 r hr)
+  have hcover (r : ℝ) (hr : r∈U) : (w r)^2=t r*(aaCoverNumerator A B K).eval (t r) :=
+    ag_physical_cover b g C K (u r) (W r) (t r) (z r) hb hg (ht0 r hr) rfl (hcenter r hr) rfl
+  have hm (r : ℝ) (hr : r∈U) : (w r)^2=M.eval (t r) := by
+    simpa [M,Polynomial.eval_mul,Polynomial.eval_X] using hcover r hr
+  have htder (r : ℝ) (hr : r∈U) : HasDerivAt t (dt r) r := by
+    have hWder : HasDerivAt W (dW r) r := by
+      have hv : HasDerivAt (fun x => (z x)^2+K) (2*z r*dz r) r := by
+        simpa [Pi.pow_apply,dz] using ((hz r hr).pow 2).add_const K
+      have h := ((hasDerivAt_const r (2*g)).mul hv).sub (hu r hr)
+      have he : (fun _ : ℝ => 2*g)*(fun x => (z x)^2+K)-u=W := by funext x; rfl
+      rw [he] at h
+      apply h.congr_deriv
+      simp [Pi.pow_apply,Pi.add_apply,Pi.mul_apply]
+      dsimp [dW,dz,du]
+      ring
+    have h := hWder.add ((hasDerivAt_const r b).mul (hu r hr))
+    have he : W+(fun _ : ℝ => b)*u=t := by funext x; rfl
+    rw [he] at h
+    apply h.congr_deriv
+    simp [dt,du]
+  have hwder (r : ℝ) (hr : r∈U) : HasDerivAt w (dw r) r := by
+    have h := (htder r hr).mul (hz r hr)
+    have he : t*z=w := by funext x; rfl
+    rw [he] at h
+    apply h.congr_deriv
+    dsimp [dw,dz]
+    ring
+  have hdt (r : ℝ) (hr : r∈U) : H.eval (t r)*dt r=S.eval (t r)*w r := by
+    have hp := aa_base_time_jet b (u r) (W r) (t r) (z r) (du r) (dW r) (dt r)
+      rfl rfl (hWd r hr) rfl
+    rw [(hvalues r hr).1,(hvalues r hr).2]
+    dsimp only [w]
+    linear_combination 2*(t r)^2*hp
+  have hdw (r : ℝ) (hr : r∈U) : H.eval (t r)*dw r=R.eval (t r) := by
+    have hd := ag_cover_path_derivative M t w U hU r _ _ hr (htder r hr) (hwder r hr) hm
+    have hR : 2*R.eval (t r)=S.eval (t r)*M.derivative.eval (t r) :=
+      ag_velocity_polynomial_identity D A B K (t r)
+    have he : (2*w r)*(H.eval (t r)*dw r-R.eval (t r))=0 := by
+      linear_combination H.eval (t r)*hd+M.derivative.eval (t r)*hdt r hr-w r*hR
+    exact sub_eq_zero.mp ((mul_eq_zero.mp he).resolve_left (mul_ne_zero (by norm_num) (hw0 r hr)))
+  have hV (r : ℝ) (hr : r∈U) : V r=agRational H F 1 (t r) (w r) := by
+    have h := r_complex_tensor_centered g L C K (u r) (z r) (du r) (dz r) (V r)
+      (hcon r hr) (hreg r hr).2 rfl rfl (hdiff r hr)
+    apply ag_physical_potential_value b g C (u r) (W r) (t r) (w r) (V r)
+      hb hg (ht0 r hr) (hW0 r hr) rfl (hcenter r hr)
+    simpa [W,hb2] using h
+  have hti : (Set.range (fun r : U => t r)).Infinite := by
+    intro hfin
+    apply hi
+    apply (hfin.image (fun q : ℂ => (q+D/q)/(2*b))).subset
+    intro x hx
+    obtain ⟨r,rfl⟩ := hx
+    exact ⟨t r,⟨r,rfl⟩,((v_conic_parameter_inverse b g C (u r) (W r) (t r)
+      hb (ht0 r r.property) rfl (hcenter r r.property)).1).symm⟩
+  apply ag_global_time_equation_obstruction b g L C K hb hg hC hb2 t w V U hU N s js c hweight hti
+  · intro r hr
+    exact ⟨ht0 r hr,hH r hr⟩
+  · exact hcover
+  · intro r hr
+    apply (htder r hr).congr_deriv
+    apply (eq_div_iff (hH r hr)).2
+    linear_combination hdt r hr
+  · intro r hr
+    apply (hwder r hr).congr_deriv
+    apply (eq_div_iff (hH r hr)).2
+    linear_combination hdw r hr
+  · exact hV
+
+/-! AH. Concrete nonlocality and renormalization invariance of the
+specified vacuum contribution. No assumptions about arbitrary state
+variations, contact terms or the full distributional operator. -/
+
+theorem ah_tail_negative_near_zero (k : ℝ) :
+    ∃ ε > 0, ∀ r ∈ Set.Ioo 0 ε, xTensorTail k r < 0 := by
+  let F : ℝ → ℝ := fun r => 16*((k^2*r^2-3)*Real.cos (k*r)-3*k*r*Real.sin (k*r))
+  have hc : Continuous F := by dsimp [F]; fun_prop
+  have h0 : F 0 < 0 := by norm_num [F]
+  have he : ∀ᶠ r in 𝓝 (0:ℝ), F r < 0 :=
+    hc.continuousAt.eventually_lt (continuousAt_const : ContinuousAt (fun _ : ℝ => (0:ℝ)) 0) h0
+  obtain ⟨ε,hε,hball⟩ := Metric.mem_nhds_iff.mp he
+  refine ⟨ε,hε,?_⟩
+  intro r hr
+  have hmem : r ∈ Metric.ball (0:ℝ) ε := by
+    rw [Metric.mem_ball,Real.dist_eq,sub_zero,abs_of_pos hr.1]
+    exact hr.2
+  exact div_neg_of_neg_of_pos (hball hmem) (pow_pos hr.1 5)
+
+/-- Every momentum has a separated history with a nonzero response;
+there is no postulated sign restriction on the chosen physical kernel. -/
+theorem ah_history_witness_all_momenta (k : ℝ) :
+    ∃ a b : ℝ, 0<a ∧ a<b ∧
+      abHistoryBump a b =ᶠ[𝓝 (0:ℝ)] (fun _ => 0) ∧
+      (∫ r in a..b, xTensorTail k r*abHistoryBump a b r) ≠ 0 := by
+  obtain ⟨ε,hε,he⟩ := ah_tail_negative_near_zero k
+  have ha : 0<ε/3 := by positivity
+  have hab : ε/3<2*ε/3 := by linarith
+  refine ⟨ε/3,2*ε/3,ha,hab,ab_history_bump_germ_zero _ _ ha hab,?_⟩
+  apply ab_history_response_nonzero k _ _ ha hab
+  intro r hr
+  exact he r ⟨lt_trans ha hr.1,by linarith [hr.2]⟩
+
+theorem ah_history_operator_not_local (k : ℝ) :
+    ∃ a b : ℝ, 0<a ∧ a<b ∧
+      ¬ ∀ f g : ℝ → ℝ, f =ᶠ[𝓝 (0:ℝ)] g →
+        (∫ r in a..b, xTensorTail k r*f r)=(∫ r in a..b, xTensorTail k r*g r) := by
+  obtain ⟨a,b,ha,hab,hg,hn⟩ := ah_history_witness_all_momenta k
+  refine ⟨a,b,ha,hab,?_⟩
+  intro h
+  apply hn
+  simpa using h (abHistoryBump a b) (fun _ => 0) hg
+
+/-- The actual flat inverse response, including its zero-frequency value,
+is invariant under the prescribed running Weyl counterterm. -/
+theorem ah_inverse_scale_invariant (κ b α μ ν x : ℝ) (hμ : 0<μ) (hν : 0<ν) :
+    zFlatInverse κ b (α+b*Real.log (ν^2/μ^2)) ν x=zFlatInverse κ b α μ x := by
+  by_cases hx : x=0
+  · simp [hx,z_null_tensor_mode]
+  · have h := y_renormalized_symbol_invariant b α μ ν x hμ hν hx
+    unfold zFlatInverse
+    push_cast at h ⊢
+    linear_combination (κ:ℂ)*h
+
+/-! AI. Real exponential modes at arbitrary momentum of the specified
+flat inverse symbol; no claim about complex modes or full FLRW stability. -/
+
+theorem ai_laplace_strict_increase (κ b ys x y : ℝ) (hκ : 0<κ) (hb : 0<b)
+    (hs : 0<ys) (hx : ys≤x) (hxy : x<y) :
+    zLaplaceFactor κ b ys x<zLaplaceFactor κ b ys y := by
+  have hx0 : 0<x := lt_of_lt_of_le hs hx
+  have hy0 : 0<y := lt_trans hx0 hxy
+  have hn : x/y ≠ 1 := by
+    intro he
+    have h := (div_eq_iff (ne_of_gt hy0)).mp he
+    linarith
+  have h := Real.log_lt_sub_one_of_pos (div_pos hx0 hy0) hn
+  have hlog : Real.log (x/y)=Real.log (x/ys)-Real.log (y/ys) := by
+    rw [Real.log_div (ne_of_gt hx0) (ne_of_gt hy0),Real.log_div (ne_of_gt hx0) (ne_of_gt hs),
+      Real.log_div (ne_of_gt hy0) (ne_of_gt hs)]
+    ring
+  rw [hlog] at h
+  have h1 := mul_lt_mul_of_pos_right h hy0
+  rw [sub_mul,div_mul_cancel₀ _ (ne_of_gt hy0),one_mul] at h1
+  have hl : 0≤Real.log (x/ys) := Real.log_nonneg ((le_div_iff₀ hs).2 (by simpa using hx))
+  have h2 : 0≤(y-x)*Real.log (x/ys) := mul_nonneg (sub_nonneg.mpr hxy.le) hl
+  have h3 : x*(Real.log (x/ys)-1)<y*(Real.log (y/ys)-1) := by
+    nlinarith only [h1,h2]
+  have h4 := mul_lt_mul_of_pos_left h3 (show 0<2*κ*b by positivity)
+  unfold zLaplaceFactor
+  nlinarith only [h4]
+
+/-- Above the minimum, a positive growth rate exists iff the value
+at the momentum threshold is strictly negative. -/
+theorem ai_high_momentum_growth_iff (κ b α μ k : ℝ)
+    (hκ : 0<κ) (hb : 0<b) (hμ : 0<μ) (hk : zLaplaceScale b α μ≤k^2) :
+    (∃ σ : ℝ, 0<σ ∧ zFlatInverse κ b α μ (-(σ^2+k^2))=0) ↔
+      zLaplaceFactor κ b (zLaplaceScale b α μ) (k^2)<0 := by
+  let ys := zLaplaceScale b α μ
+  have hs : 0<ys := z_laplace_scale_positive b α μ hμ
+  have hk0 : 0<k^2 := lt_of_lt_of_le hs hk
+  constructor
+  · rintro ⟨σ,hσ,he⟩
+    have hy : k^2<σ^2+k^2 := by linarith only [pow_pos hσ 2]
+    have hy0 := lt_trans hk0 hy
+    rw [z_flat_inverse_spacelike_factor κ b α μ _ (ne_of_gt hb) hμ hy0] at he
+    have he' : (σ^2+k^2)/2*zLaplaceFactor κ b ys (σ^2+k^2)=0 := by exact_mod_cast he
+    have hf := (mul_eq_zero.mp he').resolve_left (div_ne_zero (ne_of_gt hy0) (by norm_num))
+    have h := ai_laplace_strict_increase κ b ys (k^2) (σ^2+k^2) hκ hb hs hk hy
+    rw [hf] at h
+    exact h
+  · intro hneg
+    let upper := max (k^2+1) (Real.exp 1*ys)
+    have hab : k^2<upper := lt_of_lt_of_le (by linarith) (le_max_left _ _)
+    have hpos := ac_large_laplace_positive κ b ys upper hκ hb hs (le_max_right _ _)
+    obtain ⟨y,hy,hzero⟩ := intermediate_value_Icc hab.le
+      (af_laplace_continuous_positive κ b ys (k^2) upper hk0 hs)
+      (show (0:ℝ) ∈ Set.Icc (zLaplaceFactor κ b ys (k^2)) (zLaplaceFactor κ b ys upper) from
+        ⟨hneg.le,hpos.le⟩)
+    have hgt : k^2<y := by
+      refine lt_of_le_of_ne hy.1 ?_
+      intro he
+      rw [← he] at hzero
+      exact (ne_of_lt hneg) hzero
+    have hd : 0<y-k^2 := sub_pos.mpr hgt
+    refine ⟨Real.sqrt (y-k^2),Real.sqrt_pos.2 hd,?_⟩
+    have hsum : (Real.sqrt (y-k^2))^2+k^2=y := by rw [Real.sq_sqrt hd.le]; ring
+    rw [hsum,z_flat_inverse_spacelike_factor κ b α μ y (ne_of_gt hb) hμ (lt_trans hk0 hgt)]
+    change (((y/2*zLaplaceFactor κ b ys y:ℝ):ℂ))=0
+    rw [hzero,mul_zero,Complex.ofReal_zero]
+
+/-- Exact criterion for positive real exponential rates at every momentum.
+The cutoff condition is separate from mathematical root existence. -/
+theorem ai_all_momentum_real_growth_iff (κ b α μ k : ℝ)
+    (hκ : 0<κ) (hb : 0<b) (hμ : 0<μ) :
+    (∃ σ : ℝ, 0<σ ∧ zFlatInverse κ b α μ (-(σ^2+k^2))=0) ↔
+      (if k^2<zLaplaceScale b α μ then 1≤2*κ*b*zLaplaceScale b α μ
+        else zLaplaceFactor κ b (zLaplaceScale b α μ) (k^2)<0) := by
+  split_ifs with hk
+  · exact af_low_momentum_growth_iff κ b α μ k hκ hb hμ hk
+  · exact ai_high_momentum_growth_iff κ b α μ k hκ hb hμ (le_of_not_gt hk)
+
+
 end EBP
 
 #print axioms EBP.background_X
@@ -4328,3 +5135,37 @@ end EBP
 #print axioms EBP.af_laplace_continuous_positive
 #print axioms EBP.af_supercritical_upper_root
 #print axioms EBP.af_low_momentum_growth_iff
+
+#print axioms EBP.ag_eval_add
+#print axioms EBP.ag_eval_sub
+#print axioms EBP.ag_eval_scale
+#print axioms EBP.ag_eval_mul
+#print axioms EBP.ag_eval_sum
+#print axioms EBP.ag_global_pair_identity
+#print axioms EBP.ag_collision_jet_nonzero
+#print axioms EBP.ag_weight_gap
+#print axioms EBP.ag_cleared_collision_nonzero
+#print axioms EBP.ag_global_weighted_obstruction
+#print axioms EBP.ag_physical_collision_data
+#print axioms EBP.ag_physical_cover
+#print axioms EBP.ag_physical_global_obstruction
+#print axioms EBP.ag_pair_path_derivative
+#print axioms EBP.ag_quotient_step_algebra
+#print axioms EBP.ag_rational_path_derivative
+#print axioms EBP.ag_actual_jets
+#print axioms EBP.ag_actual_monomial
+#print axioms EBP.ag_clear_actual_equation
+#print axioms EBP.ag_global_time_equation_obstruction
+#print axioms EBP.ag_conic_path_derivative
+#print axioms EBP.ag_physical_parameter_values
+#print axioms EBP.ag_physical_potential_value
+#print axioms EBP.ag_cover_path_derivative
+#print axioms EBP.ag_velocity_polynomial_identity
+#print axioms EBP.ag_ebot_global_spectral_rigidity
+#print axioms EBP.ah_tail_negative_near_zero
+#print axioms EBP.ah_history_witness_all_momenta
+#print axioms EBP.ah_history_operator_not_local
+#print axioms EBP.ah_inverse_scale_invariant
+#print axioms EBP.ai_laplace_strict_increase
+#print axioms EBP.ai_high_momentum_growth_iff
+#print axioms EBP.ai_all_momentum_real_growth_iff
