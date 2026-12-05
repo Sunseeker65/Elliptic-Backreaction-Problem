@@ -7287,6 +7287,155 @@ theorem ax_coordinate_obstruction (κ η : ℝ) (hκ : 0<κ) (hη : 0<η) :
   rw [au_coordinate_Einstein_bridge (u t) (z t) (deriv z t) (ne_of_gt hu),hE i j]
   ring
 
+/-! AT–AX7. Publication bridges. The classical radiation and conformal
+vacuum are separate sectors. These theorems establish their algebraic and
+local differential compatibility; the existence of the QFT state,
+renormalization prescription and distributional identification of its
+linear response remain external mathematical physics inputs. -/
+
+theorem at_local_jet_transfer (V W : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (h : ∀ t∈U, V t=W t) (n : ℕ) (t : ℝ) (ht : t∈U) :
+    agActual V n t=agActual W n t := by
+  induction n generalizing t with
+  | zero => exact h t ht
+  | succ n ih =>
+    have he : agActual V n =ᶠ[𝓝 t] agActual W n := by
+      filter_upwards [hU.mem_nhds ht] with r hr
+      exact ih r hr
+    exact he.deriv_eq
+
+theorem at_local_monomial_transfer (V W : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (h : ∀ t∈U, V t=W t) (js : List ℕ) (t : ℝ) (ht : t∈U) :
+    agActualMon V js t=agActualMon W js t := by
+  induction js with
+  | nil => rfl
+  | cons j js ih =>
+    change agActual V j t*agActualMon V js t=agActual W j t*agActualMon W js t
+    rw [at_local_jet_transfer V W U hU h j t ht,ih]
+
+theorem at_local_stationary_transfer (V W : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (h : ∀ t∈U, V t=W t) (p : ajPoly) (t : ℝ) (ht : t∈U) :
+    ajValue V p t=ajValue W p t := by
+  induction p with
+  | nil => rfl
+  | cons x p ih =>
+    rw [aj_value_cons,aj_value_cons,at_local_monomial_transfer V W U hU h x.2 t ht,ih]
+
+/-- No extension agreeing on U can satisfy a stationary equation there.
+This is a local restriction theorem, not a claim about Dirichlet gaps. -/
+theorem at_no_stationary_extension (V W : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (h : ∀ t∈U, V t=W t) (n : ℕ) (c : ℕ → ℂ)
+    (hobs : ¬ ∀ t∈U, ajValue V (ajStationary n c) t=0) :
+    ¬ ∀ t : ℝ, ajValue W (ajStationary n c) t=0 := by
+  intro hw
+  apply hobs
+  intro t ht
+  rw [at_local_stationary_transfer V W U hU h _ t ht]
+  exact hw t
+
+noncomputable def avRadDensity (ρ u : ℝ) : ℝ := ρ/u^2
+
+/-- Classical radiation is separately conserved in conformal time. -/
+theorem av_radiation_actual_conservation (ρ : ℝ) (u z : ℝ → ℝ) (t : ℝ)
+    (hu : u t≠0) (hd : HasDerivAt u (2*u t*z t) t) :
+    HasDerivAt (fun r => avRadDensity ρ (u r))
+      (-4*z t*avRadDensity ρ (u t)) t := by
+  have h := (hasDerivAt_const t ρ).div (hd.pow 2) (pow_ne_zero 2 hu)
+  apply h.congr_deriv
+  unfold avRadDensity
+  field_simp [hu]
+  all_goals ring
+
+theorem av_radiation_scale (ρ u : ℝ) (hu : 0<u) :
+    avRadDensity ρ u=ρ/(Real.sqrt u)^4 := by
+  have hs : (Real.sqrt u)^4=u^2 := by
+    calc
+      (Real.sqrt u)^4=((Real.sqrt u)^2)^2 := by ring
+      _=u^2 := by rw [Real.sq_sqrt hu.le]
+  simp only [avRadDensity,hs]
+
+theorem av_radiation_positive (ρ u : ℝ) (hρ : 0<ρ) (hu : 0<u) :
+    0<avRadDensity ρ u := div_pos hρ (pow_pos hu 2)
+
+theorem av_radiation_trace (ρ u : ℝ) :
+    -avRadDensity ρ u+3*(avRadDensity ρ u/3)=0 := by ring
+
+theorem av_split_density_pressure (ρ u x y : ℝ) :
+    asDensity ρ u x=avRadDensity ρ u+avVacDensity x ∧
+    asPressure ρ u x y=avRadDensity ρ u/3+avVacPressure x y := by
+  constructor
+  · rfl
+  · unfold asPressure asDensity avRadDensity avVacPressure avVacDensity
+    ring
+
+theorem av_split_tensor (ρ u x y : ℝ) (i j : Fin 4) :
+    auFluid (asDensity ρ u x) (asPressure ρ u x y) i j=
+      auFluid (avRadDensity ρ u) (avRadDensity ρ u/3) i j-
+        2*yEulerCoefficient*avH3 x y i j := by
+  rw [show (2*yEulerCoefficient*avH3 x y i j) =
+      -(auFluid (avVacDensity x) (avVacPressure x y) i j) by
+        have h := av_H3_matches_vacuum x y i j
+        linarith only [h]]
+  obtain ⟨he,hp⟩ := av_split_density_pressure ρ u x y
+  rw [he,hp]
+  by_cases hij : i=j
+  · subst j
+    by_cases hi : i=0 <;> simp [auFluid,hi]
+  · simp [auFluid,hij]
+
+/-- Moving a finite curvature counterterm between the two sides of
+Einstein's equation is not a change of the total physical coupling. -/
+theorem au_counterterm_balance (κ G T H α β δ : ℝ) :
+    G+(α+δ)*H=κ*T-(β-δ)*H ↔ G+α*H=κ*T-β*H := by
+  constructor <;> intro h <;> linarith only [h]
+
+theorem aw_scalar_absorptive_normalization (s : ℝ) (hs : 0<s) :
+    wAbsorptive ySpin2Coefficient s= -Real.pi*((s/4)^2/(60*Real.pi^2))/2 := by
+  rw [wAbsorptive,if_pos hs,aw_scalar_spectral_normalization]
+  ring
+
+/-- Fixed-state response with the nonzero conformal factor a^(-4)=u^(-2).
+The external QFT identification of this separated-history kernel is not
+asserted by this theorem. -/
+theorem aw_conformal_short_response (k T u : ℝ) (hT : 0<T) (hu : 0<u)
+    (J : (ℝ → ℝ) → ℝ) (hJ : ∀ f g : ℝ → ℝ, f =ᶠ[𝓝 (0:ℝ)] g → J f=J g) :
+    ∃ (a b : ℝ) (f : ℝ → ℝ), 0<a ∧ a<b ∧ b<T ∧
+      ContDiff ℝ ((⊤ : ENat) : WithTop ENat) f ∧ HasCompactSupport f ∧
+      f =ᶠ[𝓝 (0:ℝ)] (fun _ => 0) ∧
+      (ySpin2Coefficient/u^2)*(∫ r in a..b, xTensorTail k r*f r)+J f≠J (fun _ => 0) := by
+  apply aw_short_physical_response k T (ySpin2Coefficient/u^2) hT
+  · unfold ySpin2Coefficient
+    positivity
+  · exact hJ
+
+/-- The same regular trajectory satisfies the coordinate Einstein equation
+with a separately conserved classical radiation source and the curvature
+vacuum tensor; stationary extensions of the tensor potential are excluded.
+The physical identification of the vacuum tensor uses external QFT. -/
+theorem ax_split_source_obstruction (κ η : ℝ) (hκ : 0<κ) (hη : 0<η) :
+    ∃ (ρ : ℝ) (u z : ℝ → ℝ) (ε : ℝ), 0<ρ ∧ 0<ε ∧
+      0<asG κ*(z 0)^2/u 0 ∧ asG κ*(z 0)^2/u 0<η ∧
+      (∀ t∈Set.Ioo (-ε) ε, 0<u t ∧ 0<z t ∧
+        HasDerivAt (fun r => avRadDensity ρ (u r)) (-4*z t*avRadDensity ρ (u t)) t ∧
+        ∀ i j : Fin 4,
+          aqRicci (z t) (deriv z t) i j-
+            ricci ((z t)^2/u t) (deriv z t/u t)/2*auMetric (u t) i j =
+          κ*(u t*(auFluid (avRadDensity ρ (u t)) (avRadDensity ρ (u t)/3) i j-
+            2*yEulerCoefficient*avH3 ((z t)^2/u t) (deriv z t/u t) i j))) ∧
+      ∀ (W : ℝ → ℂ), (∀ t∈Set.Ioo (-ε) ε, apPotential z 0 t=W t) →
+        ∀ n : ℕ, 0<n → ∀ c : ℕ → ℂ, ¬ ∀ t : ℝ, ajValue W (ajStationary n c) t=0 := by
+  obtain ⟨ρ,u,z,ε,hρ,hε,hw,hη',hd,hobs⟩ := ax_frame_obstruction κ η hκ hη
+  refine ⟨ρ,u,z,ε,hρ,hε,hw,hη',?_,?_⟩
+  · intro t ht
+    obtain ⟨hu,hz,hud,_,he⟩ := hd t ht
+    refine ⟨hu,hz,av_radiation_actual_conservation ρ u z t (ne_of_gt hu) hud,?_⟩
+    intro i j
+    rw [au_coordinate_Einstein_bridge (u t) (z t) (deriv z t) (ne_of_gt hu),he i j,
+      av_split_tensor]
+    ring
+  · intro W hW n hn c
+    exact at_no_stationary_extension (apPotential z 0) W _ isOpen_Ioo hW n c (hobs n hn c)
+
 end EBP
 
 #print axioms EBP.background_X
@@ -7813,3 +7962,18 @@ end EBP
 #print axioms EBP.aw_short_history
 #print axioms EBP.aw_short_physical_response
 #print axioms EBP.ax_coordinate_obstruction
+
+#print axioms EBP.at_local_jet_transfer
+#print axioms EBP.at_local_monomial_transfer
+#print axioms EBP.at_local_stationary_transfer
+#print axioms EBP.at_no_stationary_extension
+#print axioms EBP.av_radiation_actual_conservation
+#print axioms EBP.av_radiation_scale
+#print axioms EBP.av_radiation_positive
+#print axioms EBP.av_radiation_trace
+#print axioms EBP.av_split_density_pressure
+#print axioms EBP.av_split_tensor
+#print axioms EBP.au_counterterm_balance
+#print axioms EBP.aw_scalar_absorptive_normalization
+#print axioms EBP.aw_conformal_short_response
+#print axioms EBP.ax_split_source_obstruction
