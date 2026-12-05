@@ -833,6 +833,161 @@ theorem f_no_polynomial_first_integral_profile (g L C K : ℝ) (P : Polynomial �
   rw [hc t]
   linear_combination f_scale_squared_constraint g L C K (u t) (z t) (du t) (hf t) (hd t)
 
+/-! Package G: reduced trace counterterms and compensation. The tensorial
+renormalization identities are inputs, not derived here. -/
+
+theorem g_constant_trace_counterterm (g B C l L a b k : ℝ)
+    (hg : g ≠ 0) (hB : B ≠ 0) (hC : C ≠ 0)
+    (ha : 0 < a) (hb : 0 < b) (hab : a ≠ b)
+    (h₁ : traceResidual g B C l L a+k=0)
+    (h₂ : traceResidual g B C l L b+k=0) : False := by
+  apply two_point_obstruction g B C l (L+k/4) a b hg hB hC ha hb hab
+  · unfold traceResidual at *
+    linarith
+  · unfold traceResidual at *
+    linarith
+
+theorem g_box_constant (H dR ddR : ℝ) (h₁ : dR=0) (h₂ : ddR=0) :
+    -ddR-3*H*dR=0 := by rw [h₁,h₂]; ring
+
+theorem g_counterterm_shift (g B C l L a H dR ddR k : ℝ)
+    (h₁ : dR=0) (h₂ : ddR=0) :
+    traceResidual g B C l L a+k*(-ddR-3*H*dR)=traceResidual g B C l L a := by
+  rw [g_box_constant H dR ddR h₁ h₂, mul_zero, add_zero]
+
+theorem g_compensating_trace (g B C l L a T : ℝ) (hg : g ≠ 0)
+    (h : traceResidual g B C l L a-g*T=0) :
+    T=(12*l+4*L)/g-anomaly B C l a := by
+  unfold traceResidual at h
+  have he : g*(T+anomaly B C l a)=12*l+4*L := by nlinarith
+  have hq : T+anomaly B C l a=(12*l+4*L)/g :=
+    (eq_div_iff hg).2 (by simpa only [mul_comm] using he)
+  linarith
+
+theorem g_compensator_strict_increase (g B C l L a b Ta Tb : ℝ)
+    (hg : g ≠ 0) (hB : 0 < B) (hC : C ≠ 0) (ha : 0 < a) (hab : a < b)
+    (h₁ : traceResidual g B C l L a-g*Ta=0)
+    (h₂ : traceResidual g B C l L b-g*Tb=0) : Ta < Tb := by
+  rw [g_compensating_trace g B C l L a Ta hg h₁,
+    g_compensating_trace g B C l L b Tb hg h₂]
+  linarith [anomaly_strict_decrease B C l a b hB hC ha hab]
+
+theorem g_nonincreasing_trace_obstruction (g B C l L a b Ta Tb : ℝ)
+    (hg : g ≠ 0) (hB : 0 < B) (hC : C ≠ 0) (ha : 0 < a) (hab : a < b)
+    (ht : Tb ≤ Ta) (h₁ : traceResidual g B C l L a-g*Ta=0)
+    (h₂ : traceResidual g B C l L b-g*Tb=0) : False := by
+  exact (not_lt_of_ge ht) (g_compensator_strict_increase g B C l L a b Ta Tb hg hB hC ha hab h₁ h₂)
+
+theorem g_bounded_trace_gap (g B C l L a b Ta Tb M : ℝ)
+    (hg : g ≠ 0) (ht : Tb-Ta ≤ M)
+    (h₁ : traceResidual g B C l L a-g*Ta=0)
+    (h₂ : traceResidual g B C l L b-g*Tb=0) :
+    anomaly B C l a-anomaly B C l b ≤ M := by
+  rw [g_compensating_trace g B C l L a Ta hg h₁,
+    g_compensating_trace g B C l L b Tb hg h₂] at ht
+  linarith
+
+/-! Package H: local response and independent conserved matter compensation.
+These are reduced scalar identities, not a nonlocal QFT response kernel. -/
+
+theorem h_exact_response (g L x dx q dq : ℝ)
+    (h₁ : g*x^2-x+L+q=0) (h₂ : g*(x+dx)^2-(x+dx)+L+q+dq=0) :
+    (1-2*g*x)*dx=g*dx^2+dq := by
+  linear_combination -h₂+h₁
+
+theorem h_linear_response_unique (g x dq dx dy : ℝ) (hn : 1-2*g*x ≠ 0)
+    (h₁ : (1-2*g*x)*dx=dq) (h₂ : (1-2*g*x)*dy=dq) : dx=dy := by
+  have hz : (1-2*g*x)*(dx-dy)=0 := by linear_combination h₁-h₂
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left hn)
+
+theorem h_linear_response_value (g x dq dx : ℝ) (hn : 1-2*g*x ≠ 0)
+    (h : (1-2*g*x)*dx=dq) : dx=dq/(1-2*g*x) := by
+  exact (eq_div_iff hn).2 (by simpa only [mul_comm] using h)
+
+theorem h_collision_source_sign (g x dx dq : ℝ) (hg : 0 < g)
+    (hc : 1-2*g*x=0) (h : (1-2*g*x)*dx=g*dx^2+dq) : dq ≤ 0 := by
+  rw [hc, zero_mul] at h
+  have hp : 0 ≤ g*dx^2 := mul_nonneg hg.le (sq_nonneg dx)
+  linarith
+
+theorem h_collision_no_linear_response (g x dx dq : ℝ)
+    (hc : 1-2*g*x=0) (hq : dq ≠ 0) (h : (1-2*g*x)*dx=dq) : False := by
+  rw [hc, zero_mul] at h
+  exact hq h.symm
+
+theorem h_sum_conservation (a r s dr ds A T : ℝ)
+    (hr : a*dr+4*r+A=0) (hs : a*ds+4*s+T=0) :
+    a*(dr+ds)+4*(r+s)+(A+T)=0 := by linear_combination hr+hs
+
+theorem h_compensation_conservation (a r s dr ds A T Q : ℝ)
+    (hr : a*dr+4*r+A=0) (hs : a*ds+4*s+T=0) (ht : A+T=Q) :
+    a*(dr+ds)+4*(r+s)+Q=0 := by
+  rw [← ht]
+  exact h_sum_conservation a r s dr ds A T hr hs
+
+theorem h_constant_trace_solution (Q D a : ℝ) (ha : a ≠ 0) :
+    a*(-4*D/a^5)+4*(D/a^4-Q/4)+Q=0 := by
+  field_simp [ha] <;> ring
+
+theorem h_compensation_density (B C l D E Q a : ℝ) :
+    rho B C l D a + (E/a^4-Q/4-B*C^2/(4*a^8)-B*l^2/4) =
+      (D+E)/a^4-Q/4 := by
+  rw [add_div]
+  unfold rho
+  ring
+
+theorem h_compensation_negative_near_zero (B C l E Q a : ℝ)
+    (ha : a ≠ 0) (h : E*a^4 < B*C^2/4)
+    (hq : 0 ≤ Q/4+B*l^2/4) :
+    E/a^4-Q/4-B*C^2/(4*a^8)-B*l^2/4 < 0 := by
+  have hp : 0 < a^8 := by positivity
+  have he : (E/a^4-B*C^2/(4*a^8))*a^8=E*a^4-B*C^2/4 := by
+    field_simp [ha] <;> ring
+  have hn : E/a^4-B*C^2/(4*a^8)<0 := by
+    by_contra! hh
+    have hm := mul_nonneg hh hp.le
+    rw [he] at hm
+    linarith
+  linarith
+
+/-! Side branch: independently conserved compensation has a fixed leading
+stress coefficient. The following statements are pointwise reduced tests. -/
+
+theorem h_compensating_pressure (B C l E Q a r p : ℝ) (ha : a ≠ 0)
+    (hr : r=E/a^4-Q/4-B*C^2/(4*a^8)-B*l^2/4)
+    (ht : -r+3*p=Q-anomaly B C l a) :
+    p=E/(3*a^4)+Q/4-5*B*C^2/(12*a^8)+B*l^2/4 := by
+  unfold anomaly at ht
+  -- The rational denominators must be normalized before linear elimination.
+  have he : E/(3*a^4)=E/a^4/3 := by field_simp [ha]
+  have hb : 5*B*C^2/(12*a^8)=5/3*(B*C^2/(4*a^8)) := by
+    field_simp [ha] <;> ring
+  rw [he,hb]
+  have hc : B*(C^2/a^8-l^2)=4*(B*C^2/(4*a^8))-B*l^2 := by
+    field_simp [ha] <;> ring
+  rw [hc] at ht
+  linarith
+
+theorem h_compensating_nec_identity (B C l E Q a : ℝ) (ha : a ≠ 0) :
+    (E/a^4-Q/4-B*C^2/(4*a^8)-B*l^2/4)+
+    (E/(3*a^4)+Q/4-5*B*C^2/(12*a^8)+B*l^2/4)=
+    4*E/(3*a^4)-2*B*C^2/(3*a^8) := by
+  field_simp [ha] <;> ring
+
+theorem h_compensating_nec_obstruction (B C l E Q a : ℝ) (ha : a ≠ 0)
+    (h : 2*E*a^4 < B*C^2) :
+    (E/a^4-Q/4-B*C^2/(4*a^8)-B*l^2/4)+
+    (E/(3*a^4)+Q/4-5*B*C^2/(12*a^8)+B*l^2/4)<0 := by
+  rw [h_compensating_nec_identity B C l E Q a ha]
+  have hp : 0 < a^8 := by positivity
+  have he : (4*E/(3*a^4)-2*B*C^2/(3*a^8))*a^8=
+      (2/3)*(2*E*a^4-B*C^2) := by
+    field_simp [ha] <;> ring
+  by_contra! hn
+  have hm := mul_nonneg hn hp.le
+  rw [he] at hm
+  linarith
+
 end EBP
 
 #print axioms EBP.background_X
@@ -915,3 +1070,24 @@ end EBP
 #print axioms EBP.f_negative_discriminant_witness
 #print axioms EBP.f_no_polynomial_velocity_square
 #print axioms EBP.f_no_polynomial_first_integral_profile
+
+#print axioms EBP.g_constant_trace_counterterm
+#print axioms EBP.g_box_constant
+#print axioms EBP.g_counterterm_shift
+#print axioms EBP.g_compensating_trace
+#print axioms EBP.g_compensator_strict_increase
+#print axioms EBP.g_nonincreasing_trace_obstruction
+#print axioms EBP.g_bounded_trace_gap
+#print axioms EBP.h_exact_response
+#print axioms EBP.h_linear_response_unique
+#print axioms EBP.h_linear_response_value
+#print axioms EBP.h_collision_source_sign
+#print axioms EBP.h_collision_no_linear_response
+#print axioms EBP.h_sum_conservation
+#print axioms EBP.h_compensation_conservation
+#print axioms EBP.h_constant_trace_solution
+#print axioms EBP.h_compensation_density
+#print axioms EBP.h_compensation_negative_near_zero
+#print axioms EBP.h_compensating_pressure
+#print axioms EBP.h_compensating_nec_identity
+#print axioms EBP.h_compensating_nec_obstruction
