@@ -1947,7 +1947,8 @@ theorem p_constraint_derivative (g L C alpha : ℝ) (a H x R r : ℝ → ℝ)
   rw [hf] at hh
   apply hh.congr_deriv
   norm_num [Pi.mul_apply,Pi.pow_apply,Pi.sub_apply,Pi.add_apply,Pi.div_apply]
-  field_simp [hn] <;> ring
+  field_simp [hn]
+  ring
 
 /-- The full derivative identity gives propagation of an initially satisfied
 constraint for a regular trace solution, in this reduced local sector. -/
