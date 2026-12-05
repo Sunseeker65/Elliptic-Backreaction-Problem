@@ -1770,6 +1770,503 @@ theorem o_geometric_periodic_trace_no_go (B beta K Lambda T : ℝ)
   exact o_weighted_trace_from_geometry B beta K Lambda (a t) (v t) (w t)
     (H t) (x t) (y t) (R t) (r t) (q t) (hx t) (hy t) (hH t) (hR t) (ht t)
 
+/-! Package P: explicit physical derivative bridges and compatibility of the
+reduced homogeneous constraint and trace equations. The covariant QFT and
+tensor identities remain inputs. No nonlocal stability claim is made. -/
+
+/-- A genuine C1 profile, rather than only a continuous totalized deriv. -/
+theorem p_C1_periodic_constraint (g L C K T : ℝ) (a v : ℝ → ℝ)
+    (hg : 0 < g) (hC : 0 < C) (hT : 0 < T)
+    (hpos : ∀ t, 0 < a t) (ha : ∀ t, HasDerivAt a (v t) t)
+    (hcv : Continuous v) (hp : Function.Periodic a T)
+    (hf : ∀ t, conic g L C (a t^2) ((v t/a t)^2+K)=0) :
+    ∀ t, a t=a 0 := by
+  have he : deriv a = v := funext (fun t => (ha t).deriv)
+  apply n_no_positive_periodic_constraint g L C K T a hg hC hT hpos
+    (continuous_iff_continuousAt.mpr (fun t => (ha t).continuousAt))
+  · rw [he]
+    exact hcv
+  · exact hp
+  · rw [he]
+    exact hf
+
+/-- Differentiation preserves the period for a genuine derivative profile. -/
+theorem p_periodic_derivative_profile (f df : ℝ → ℝ) (T : ℝ)
+    (hp : Function.Periodic f T) (hd : ∀ t, HasDerivAt f (df t) t) :
+    Function.Periodic df T := by
+  intro t
+  have hc := (hd (t+T)).comp t ((hasDerivAt_id t).add_const T)
+  have hc' : HasDerivAt (fun x => f (x+T)) (df (t+T)) t := by
+    simpa [Function.comp_def] using hc
+  have he : (fun x => f (x+T)) = f := funext hp
+  rw [he] at hc'
+  exact hc'.unique (hd t)
+
+/-- Explicit curvature derivative chain; periodicity of r is derived from
+periodicity of the actual Ricci scalar. -/
+theorem p_periodic_geometric_trace_chain (B beta K Lambda T : ℝ)
+    (a v w H x y R r q : ℝ → ℝ) (hT : 0 < T) (hK : K ≤ 0) (hL : 0 ≤ Lambda)
+    (hpos : ∀ t, 0 < a t) (ha : ∀ t, HasDerivAt a (v t) t)
+    (hv : ∀ t, HasDerivAt v (w t) t) (hR' : ∀ t, HasDerivAt R (r t) t)
+    (hr : ∀ t, HasDerivAt r (q t) t) (hpa : Function.Periodic a T)
+    (hpR : Function.Periodic R T)
+    (hx : ∀ t, a t^2*x t=v t^2+K) (hy : ∀ t, a t*y t=w t)
+    (hH : ∀ t, a t*H t=v t) (hR : ∀ t, R t=6*(x t+y t))
+    (ht : ∀ t, R t-4*Lambda=B*x t*y t+beta*(q t+3*H t*r t)) :
+    (∀ t, v t=0) ∧ K=0 ∧ Lambda=0 := by
+  exact o_geometric_periodic_trace_no_go B beta K Lambda T a v w H x y R r q
+    hT hK hL hpos ha hv hr hpa (p_periodic_derivative_profile a v T hpa ha)
+    (p_periodic_derivative_profile R r T hpR hR') hx hy hH hR ht
+
+/-- The curvature period is a consequence of the scale period and its
+actual derivatives, not an extra recurrence assumption. -/
+theorem p_curvature_period_from_scale (K T : ℝ) (a v w x y R : ℝ → ℝ)
+    (hpos : ∀ t, 0 < a t) (ha : ∀ t, HasDerivAt a (v t) t)
+    (hv : ∀ t, HasDerivAt v (w t) t) (hp : Function.Periodic a T)
+    (hx : ∀ t, a t^2*x t=v t^2+K) (hy : ∀ t, a t*y t=w t)
+    (hR : ∀ t, R t=6*(x t+y t)) : Function.Periodic R T := by
+  have hpv := p_periodic_derivative_profile a v T hp ha
+  have hpw := p_periodic_derivative_profile v w T hpv hv
+  intro t
+  have hx' := hx (t+T)
+  have hy' := hy (t+T)
+  rw [hp t,hpv t] at hx'
+  rw [hp t,hpw t] at hy'
+  have hxe : a t^2*(x (t+T)-x t)=0 := by linear_combination hx'-hx t
+  have hye : a t*(y (t+T)-y t)=0 := by linear_combination hy'-hy t
+  have hxx := sub_eq_zero.mp ((mul_eq_zero.mp hxe).resolve_left (pow_ne_zero 2 (ne_of_gt (hpos t))))
+  have hyy := sub_eq_zero.mp ((mul_eq_zero.mp hye).resolve_left (ne_of_gt (hpos t)))
+  rw [hR (t+T),hR t,hxx,hyy]
+
+/-- Full derivative-chain version of the geometric periodic trace no-go.
+Only the scale factor is assumed periodic. -/
+theorem p_trace_no_go_scale_period_only (B beta K Lambda T : ℝ)
+    (a v w H x y R r q : ℝ → ℝ) (hT : 0 < T) (hK : K ≤ 0) (hL : 0 ≤ Lambda)
+    (hpos : ∀ t, 0 < a t) (ha : ∀ t, HasDerivAt a (v t) t)
+    (hv : ∀ t, HasDerivAt v (w t) t) (hR' : ∀ t, HasDerivAt R (r t) t)
+    (hr : ∀ t, HasDerivAt r (q t) t) (hpa : Function.Periodic a T)
+    (hx : ∀ t, a t^2*x t=v t^2+K) (hy : ∀ t, a t*y t=w t)
+    (hH : ∀ t, a t*H t=v t) (hR : ∀ t, R t=6*(x t+y t))
+    (ht : ∀ t, R t-4*Lambda=B*x t*y t+beta*(q t+3*H t*r t)) :
+    (∀ t, v t=0) ∧ K=0 ∧ Lambda=0 := by
+  exact p_periodic_geometric_trace_chain B beta K Lambda T a v w H x y R r q
+    hT hK hL hpos ha hv hR' hr hpa
+    (p_curvature_period_from_scale K T a v w x y R hpos ha hv hpa hx hy hR)
+    hx hy hH hR ht
+
+noncomputable def pConstraint (g L C alpha a H x R r : ℝ) : ℝ :=
+  g*x^2-x+L+C/a^4+alpha*oR2Energy H x R r
+
+noncomputable def pTraceResidual (g L alpha H x y R r q : ℝ) : ℝ :=
+  R-12*L-12*g*x*y-18*alpha*(q+3*H*r)
+
+/-- The same alpha and g occur on both sides, with Lambda=3 L.
+This is the reduced Bianchi/conservation identity, not a covariant derivation. -/
+theorem p_constraint_trace_jet (g L C alpha a H x y R r q dH dx : ℝ)
+    (hR : R=6*(x+y)) (hH : dH=y-H^2) (hx : dx=2*H*(y-x)) :
+    2*g*x*dx-dx-4*H*(C/a^4)+
+      alpha*(6*r*x+6*R*dx-R*r+6*dH*r+6*H*q)+
+      4*H*pConstraint g L C alpha a H x R r =
+      -(H/3)*pTraceResidual g L alpha H x y R r q := by
+  have hc := o_R2_conservation_jet H x y R dH dx r q hR hH hx
+  unfold pConstraint pTraceResidual
+  rw [hx] at hc ⊢
+  unfold oR2Energy oR2Trace at hc ⊢
+  rw [hR] at hc ⊢
+  linear_combination alpha*hc
+
+/-- A trace solution propagates the homogeneous constraint, provided its
+actual derivative is the reduced conservation jet. -/
+theorem p_weighted_constraint_propagation (a F dF H : ℝ → ℝ)
+    (ha : ∀ t, HasDerivAt a (a t*H t) t)
+    (hF : ∀ t, HasDerivAt F (dF t) t)
+    (hjet : ∀ t, dF t+4*H t*F t=0) (t₀ t : ℝ) :
+    a t^4*F t=a t₀^4*F t₀ := by
+  have hd (s : ℝ) : HasDerivAt (fun z => a z^4*F z) 0 s := by
+    have hh := ((ha s).pow 4).mul (hF s)
+    have he : 4*a s^3*(a s*H s)*F s+a s^4*dF s=0 := by
+      linear_combination a s^4*hjet s
+    have hh' : HasDerivAt (fun z => a z^4*F z)
+        (4*a s^3*(a s*H s)*F s+a s^4*dF s) s := by
+      simpa [Pi.pow_apply, Pi.mul_apply] using hh
+    rw [he] at hh'
+    exact hh'
+  exact is_const_of_deriv_eq_zero (fun z => (hd z).differentiableAt)
+    (fun z => (hd z).deriv) t t₀
+
+/-- Actual derivative of the reduced R^2 energy, with the curvature
+and curvature derivative linked by the supplied derivative chain. -/
+theorem p_R2_energy_derivative (H x R r : ℝ → ℝ) (t dH dx q : ℝ)
+    (hH : HasDerivAt H dH t) (hx : HasDerivAt x dx t)
+    (hR : HasDerivAt R (r t) t) (hr : HasDerivAt r q t) :
+    HasDerivAt (fun s => oR2Energy (H s) (x s) (R s) (r s))
+      (6*r t*x t+6*R t*dx-R t*r t+6*dH*r t+6*H t*q) t := by
+  have h1 := (hasDerivAt_const t (6:ℝ)).mul (hR.mul hx)
+  have h2 := (hR.pow 2).div_const 2
+  have h3 := (hasDerivAt_const t (6:ℝ)).mul (hH.mul hr)
+  have hh := (h1.sub h2).add h3
+  have hf : ((fun _ : ℝ => (6:ℝ)) * (R*x) - (fun s => (R^2) s/2) +
+      (fun _ : ℝ => (6:ℝ)) * (H*r)) =
+      (fun s => oR2Energy (H s) (x s) (R s) (r s)) := by
+    funext s
+    simp only [oR2Energy,Pi.mul_apply,Pi.sub_apply,Pi.add_apply,Pi.pow_apply]
+    ring
+  rw [hf] at hh
+  apply hh.congr_deriv
+  norm_num [Pi.mul_apply,Pi.pow_apply]
+  ring
+
+/-- Actual derivative of the modified Friedmann residual, not an assumed
+constraint derivative. -/
+theorem p_constraint_derivative (g L C alpha : ℝ) (a H x R r : ℝ → ℝ)
+    (t dH dx q : ℝ) (hn : a t ≠ 0)
+    (ha : HasDerivAt a (a t*H t) t) (hH : HasDerivAt H dH t)
+    (hx : HasDerivAt x dx t) (hR : HasDerivAt R (r t) t)
+    (hr : HasDerivAt r q t) :
+    HasDerivAt (fun s => pConstraint g L C alpha (a s) (H s) (x s) (R s) (r s))
+      (2*g*x t*dx-dx-4*H t*(C/a t^4)+
+        alpha*(6*r t*x t+6*R t*dx-R t*r t+6*dH*r t+6*H t*q)) t := by
+  have h1 := ((((hasDerivAt_const t g).mul (hx.pow 2)).sub hx).add
+    (hasDerivAt_const t L)).add ((hasDerivAt_const t C).div (ha.pow 4)
+      (pow_ne_zero 4 hn))
+  have h2 := (hasDerivAt_const t alpha).mul
+    (p_R2_energy_derivative H x R r t dH dx q hH hx hR hr)
+  have hh := h1.add h2
+  have hf : ((fun _ : ℝ => g)*x^2-x+(fun _ : ℝ => L)+
+      (fun s => C/(a^4) s)+(fun _ : ℝ => alpha)*
+      (fun s => oR2Energy (H s) (x s) (R s) (r s))) =
+      (fun s => pConstraint g L C alpha (a s) (H s) (x s) (R s) (r s)) := by
+    funext s
+    simp only [pConstraint,Pi.mul_apply,Pi.sub_apply,Pi.add_apply,Pi.pow_apply]
+  rw [hf] at hh
+  apply hh.congr_deriv
+  norm_num [Pi.mul_apply,Pi.pow_apply,Pi.sub_apply,Pi.add_apply]
+  field_simp [hn]; ring
+
+/-- The full derivative identity gives propagation of an initially satisfied
+constraint for a regular trace solution, in this reduced local sector. -/
+theorem p_trace_propagates_friedmann (g L C alpha : ℝ)
+    (a H x y R r q dH dx : ℝ → ℝ) (t₀ : ℝ)
+    (hn : ∀ t, a t ≠ 0) (ha : ∀ t, HasDerivAt a (a t*H t) t)
+    (hH' : ∀ t, HasDerivAt H (dH t) t) (hx' : ∀ t, HasDerivAt x (dx t) t)
+    (hR' : ∀ t, HasDerivAt R (r t) t) (hr : ∀ t, HasDerivAt r (q t) t)
+    (hR : ∀ t, R t=6*(x t+y t)) (hH : ∀ t, dH t=y t-H t^2)
+    (hx : ∀ t, dx t=2*H t*(y t-x t))
+    (ht : ∀ t, pTraceResidual g L alpha (H t) (x t) (y t) (R t) (r t) (q t)=0)
+    (hinit : pConstraint g L C alpha (a t₀) (H t₀) (x t₀) (R t₀) (r t₀)=0) :
+    ∀ t, pConstraint g L C alpha (a t) (H t) (x t) (R t) (r t)=0 := by
+  let F := fun t => pConstraint g L C alpha (a t) (H t) (x t) (R t) (r t)
+  let dF := fun t => 2*g*x t*dx t-dx t-4*H t*(C/a t^4)+
+    alpha*(6*r t*x t+6*R t*dx t-R t*r t+6*dH t*r t+6*H t*q t)
+  have hd : ∀ t, HasDerivAt F (dF t) t := fun t =>
+    p_constraint_derivative g L C alpha a H x R r t (dH t) (dx t) (q t)
+      (hn t) (ha t) (hH' t) (hx' t) (hR' t) (hr t)
+  have hj : ∀ t, dF t+4*H t*F t=0 := by
+    intro t
+    have hh := p_constraint_trace_jet g L C alpha (a t) (H t) (x t) (y t)
+      (R t) (r t) (q t) (dH t) (dx t) (hR t) (hH t) (hx t)
+    rw [ht t,mul_zero] at hh
+    exact hh
+  intro t
+  have he := p_weighted_constraint_propagation a F dF H ha hd hj t₀ t
+  have h0 : F t₀=0 := hinit
+  rw [h0,mul_zero] at he
+  exact (mul_eq_zero.mp he).resolve_left (pow_ne_zero 4 (hn t))
+
+/-- At a nonstationary point, vanishing constraint and its derivative imply
+vanishing trace residual. No claim is made for a static interval. -/
+theorem p_constraint_implies_trace_nonstationary (g L C alpha a H x y R r q dH dx : ℝ)
+    (hH0 : H ≠ 0) (hR : R=6*(x+y)) (hH : dH=y-H^2) (hx : dx=2*H*(y-x))
+    (hf : pConstraint g L C alpha a H x R r=0)
+    (hd : 2*g*x*dx-dx-4*H*(C/a^4)+
+      alpha*(6*r*x+6*R*dx-R*r+6*dH*r+6*H*q)=0) :
+    pTraceResidual g L alpha H x y R r q=0 := by
+  have hh := p_constraint_trace_jet g L C alpha a H x y R r q dH dx hR hH hx
+  rw [hf,hd,mul_zero,add_zero] at hh
+  exact (mul_eq_zero.mp hh.symm).resolve_left (by
+    exact neg_ne_zero.mpr (div_ne_zero hH0 (by norm_num)))
+
+/-- The algebraic static example is a witness to nonemptiness of the
+reduced constraint and response hypotheses; not a quantum state witness. -/
+theorem p_static_witness :
+    ∃ g L C K u : ℝ, 0 < g ∧ 0 < C ∧ 0 < u ∧
+      L*u^2-K*u+g*K^2+C=0 ∧
+      (1-2*g*(K/u))*(0-K/u) = -2*C/u^2 := by
+  refine ⟨1,1/8,1,1,4,?_⟩
+  norm_num
+
+/-- Linearized reduced homogeneous acceleration coefficient at a static
+solution. The perturbation equations are explicit jet inputs. -/
+theorem p_static_linear_acceleration (g C K u x A dx dy : ℝ)
+    (hu : 0 < u) (hx : x=K/u)
+    (hb : K*u=2*(g*K^2+C))
+    (hdx : u*dx = -2*K*A)
+    (hdy : (1-2*g*x)*(dy-dx)+2*g*x*dx=8*C*A/u^2) :
+    (1-2*g*x)*dy=2*x*A := by
+  have hn := ne_of_gt hu
+  have hk : u*x=K := by rw [hx]; field_simp [hn]; ring
+  have h1 : u^2*(1-2*g*x)*dy=u^2*(2*x*A) := by
+    have h2 : (1-2*g*x)*(dy-dx)*u^2+2*g*x*dx*u^2=8*C*A := by
+      have hh := congrArg (fun z : ℝ => z*u^2) hdy
+      have he : (8*C*A/u^2)*u^2=8*C*A := div_mul_cancel₀ _ (pow_ne_zero 2 hn)
+      change ((1-2*g*x)*(dy-dx)+2*g*x*dx)*u^2=(8*C*A/u^2)*u^2 at hh
+      rw [he] at hh
+      linear_combination hh
+    linear_combination h2+(u-4*g*K)*hdx-4*A*hb+(-4*g*u*dx-2*u*A)*hk
+  have h3 : u^2*((1-2*g*x)*dy-2*x*A)=0 := by linear_combination h1
+  exact sub_eq_zero.mp ((mul_eq_zero.mp h3).resolve_left (pow_ne_zero 2 hn))
+
+/-- Positivity of the reduced static acceleration coefficient. This is a
+linear diagnostic, not nonlinear stability or a full QFT response result. -/
+theorem p_static_positive_linear_coefficient (g L C K u : ℝ)
+    (hg : 0 < g) (hC : 0 < C) (hu : 0 < u)
+    (hb : K*u=2*(g*K^2+C)) (hl : 2*L*u=K) :
+    0 < (2*(K/u))/(1-2*g*(K/u)) := by
+  have hK := (m_static_positive_parameters g L C K u hg hC hu hb hl).1
+  have hgap := m_static_classical_branch g C K u hC hK hb
+  have hden : 0 < 1-2*g*(K/u) := by
+    have he : 1-2*g*(K/u)=(u-2*g*K)/u := by field_simp [ne_of_gt hu]; ring
+    rw [he]
+    exact div_pos (sub_pos.mpr hgap) hu
+  exact div_pos (mul_pos (by norm_num) (div_pos hK hu)) hden
+
+/-! Package Q: rational first-integral obstruction in the same real
+reduced conformal sector. No ellipticity or polynomial degree assumption. -/
+
+theorem q_negative_discriminant_interval (g L C : ℝ) (hg : 0 < g) (hC : 0 < C) :
+    ∃ b : ℝ, 0 < b ∧ ∀ u ∈ Set.Ioo 0 b,
+      (1-4*g*L)*u^2-4*g*C < 0 ∧ (1-4*g*L)*u^2-2*g*C < 0 := by
+  let d := 1-4*g*L
+  let s := 2*g*C/(|d|+1)
+  have hb : 0 < |d|+1 := by positivity
+  have hs : 0 < s := div_pos (by positivity) hb
+  have he : (|d|+1)*s=2*g*C := by
+    have h := div_mul_cancel₀ (2*g*C) (ne_of_gt hb)
+    simpa only [s, mul_comm] using h
+  refine ⟨Real.sqrt s,Real.sqrt_pos.2 hs,?_⟩
+  intro u hu
+  have hsq : u^2 ≤ s := by
+    have h := mul_le_mul hu.2.le hu.2.le hu.1.le (Real.sqrt_nonneg s)
+    rw [← Real.sq_sqrt hs.le]
+    simpa only [pow_two] using h
+  have h1 := mul_le_mul_of_nonneg_right (le_abs_self d) (sq_nonneg u)
+  have h2 := mul_le_mul_of_nonneg_left hsq (abs_nonneg d)
+  have hp : 0 < g*C := mul_pos hg hC
+  change d*u^2-4*g*C < 0 ∧ d*u^2-2*g*C < 0
+  constructor
+  · nlinarith only [he,h1,h2,hs,hp]
+  · nlinarith only [he,h1,h2,hs,hp]
+
+theorem q_rational_squared_discriminant (g L C K u p q : ℝ)
+    (h : g*p^2-4*u^2*(u-2*g*K)*p*q+
+      16*u^4*(L*u^2-K*u+g*K^2+C)*q^2=0) :
+    (g*p-2*u^2*(u-2*g*K)*q)^2=4*u^4*((1-4*g*L)*u^2-4*g*C)*q^2 := by
+  linear_combination g*h
+
+theorem q_no_rational_velocity_square (g L C K : ℝ) (P Q : Polynomial ℝ)
+    (hg : 0 < g) (hC : 0 < C) (hQ : Q ≠ 0)
+    (h : {u : ℝ | g*(P.eval u)^2-4*u^2*(u-2*g*K)*P.eval u*Q.eval u+
+      16*u^4*(L*u^2-K*u+g*K^2+C)*(Q.eval u)^2=0}.Infinite) : False := by
+  let T := Polynomial.X (R := ℝ)
+  let A := Polynomial.C g*P^2-Polynomial.C 4*T^2*(T-Polynomial.C (2*g*K))*P*Q+
+    Polynomial.C 16*T^4*(Polynomial.C L*T^2-Polynomial.C K*T+Polynomial.C (g*K^2+C))*Q^2
+  have he (u : ℝ) : A.eval u=g*(P.eval u)^2-4*u^2*(u-2*g*K)*P.eval u*Q.eval u+
+      16*u^4*(L*u^2-K*u+g*K^2+C)*(Q.eval u)^2 := by simp [A,T,add_assoc]
+  have hroot : {u : ℝ | A.IsRoot u}.Infinite := by
+    apply h.mono
+    intro u hu
+    change A.eval u=0
+    rw [he]
+    exact hu
+  have hA := Polynomial.eq_zero_of_infinite_isRoot A hroot
+  obtain ⟨b,hb,hd⟩ := q_negative_discriminant_interval g L C hg hC
+  have hroots : {u : ℝ | Q.IsRoot u}.Infinite := by
+    apply (Set.Ioo.infinite hb).mono
+    intro u hu
+    change Q.eval u=0
+    by_contra hn
+    have hh : g*(P.eval u)^2-4*u^2*(u-2*g*K)*P.eval u*Q.eval u+
+        16*u^4*(L*u^2-K*u+g*K^2+C)*(Q.eval u)^2=0 := by
+      rw [← he,hA,Polynomial.eval_zero]
+    have hs := q_rational_squared_discriminant g L C K u (P.eval u) (Q.eval u) hh
+    have hu0 : 0 < u := hu.1
+    have hp : 0 < 4*u^4 := by positivity
+    have hneg := mul_neg_of_neg_of_pos (mul_neg_of_pos_of_neg hp (hd u hu).1) (sq_pos_of_ne_zero hn)
+    linarith [sq_nonneg (g*P.eval u-2*u^2*(u-2*g*K)*Q.eval u)]
+  exact hQ (Polynomial.eq_zero_of_infinite_isRoot Q hroots)
+
+theorem q_no_rational_first_integral_profile (g L C K : ℝ) (P Q : Polynomial ℝ)
+    (u z du : ℝ → ℝ) (hg : 0 < g) (hC : 0 < C) (hQ : Q ≠ 0)
+    (hi : (Set.range u).Infinite) (hd : ∀ t, du t=2*u t*z t)
+    (hf : ∀ t, conic g L C (u t) (z t^2+K)=0)
+    (hc : ∀ t, P.eval (u t)=du t^2*Q.eval (u t)) : False := by
+  apply q_no_rational_velocity_square g L C K P Q hg hC hQ
+  apply hi.mono
+  intro x hx
+  obtain ⟨t,rfl⟩ := hx
+  change g*(P.eval (u t))^2-4*(u t)^2*(u t-2*g*K)*P.eval (u t)*Q.eval (u t)+
+    16*(u t)^4*(L*(u t)^2-K*u t+g*K^2+C)*(Q.eval (u t))^2=0
+  rw [hc t]
+  linear_combination (Q.eval (u t))^2*f_scale_squared_constraint g L C K (u t) (z t) (du t) (hf t) (hd t)
+
+/-- A regular nonstationary point on the classical branch: the reduced
+algebraic phase space is nonempty away from the static configurations. -/
+theorem q_nonstationary_witness :
+    ∃ g L C K u z : ℝ, 0 < g ∧ 0 < C ∧ 0 < u ∧ z ≠ 0 ∧
+      conic g L C u (z^2+K)=0 ∧ 2*g*(z^2+K)<u := by
+  refine ⟨1,0,2,0,3,1,?_⟩
+  norm_num [conic]
+
+/-- Conformal geometric test-tensor potential V=z'+z^2+K.
+This is not the full linearized semiclassical tensor operator. -/
+theorem q_tensor_centered_identity (g L C K u z du dz V : ℝ)
+    (hf : conic g L C u (z^2+K)=0) (hn : z ≠ 0)
+    (hd : du=2*u*z) (hz : dz=V-z^2-K)
+    (ht : (2*L*u-z^2-K)*du+(2*g*(z^2+K)-u)*(2*z*dz)=0) :
+    (2*g*(z^2+K)-u)*(g*V-u)=(1-4*g*L)*u^2-2*g*C := by
+  rw [hd,hz] at ht
+  have h : (2*z)*((2*g*(z^2+K)-u)*V-2*g*(z^2+K)^2+2*L*u^2)=0 := by
+    linear_combination ht
+  have hv := (mul_eq_zero.mp h).resolve_left (mul_ne_zero (by norm_num) hn)
+  unfold conic at hf
+  linear_combination g*hv+2*g*hf
+
+/-- The squared test-potential relation after clearing a rational denominator. -/
+theorem q_tensor_rational_relation (g L C K u z V p q : ℝ)
+    (hf : conic g L C u (z^2+K)=0)
+    (hv : (2*g*(z^2+K)-u)*(g*V-u)=(1-4*g*L)*u^2-2*g*C)
+    (hp : p=V*q) :
+    ((1-4*g*L)*u^2-4*g*C)*(g*p-u*q)^2=
+      ((1-4*g*L)*u^2-2*g*C)^2*q^2 := by
+  rw [hp]
+  have hd := d_conic_discriminant g L C u (z^2+K) hf
+  rw [← hd]
+  calc
+    (2*g*(z^2+K)-u)^2*(g*(V*q)-u*q)^2 =
+        ((2*g*(z^2+K)-u)*(g*V-u))^2*q^2 := by ring
+    _ = _ := by rw [hv]
+
+/-- Real rational test potentials of the scale-squared variable are excluded.
+This excludes the original affine GLT tensor ansatz on a nonstationary
+reduced branch, not all possible finite-gap potentials. -/
+theorem q_no_rational_tensor_relation (g L C : ℝ) (P Q : Polynomial ℝ)
+    (hg : 0 < g) (hC : 0 < C) (hQ : Q ≠ 0)
+    (h : {u : ℝ | ((1-4*g*L)*u^2-4*g*C)*(g*P.eval u-u*Q.eval u)^2=
+      ((1-4*g*L)*u^2-2*g*C)^2*(Q.eval u)^2}.Infinite) : False := by
+  let T := Polynomial.X (R := ℝ)
+  let D := Polynomial.C (1-4*g*L)*T^2-Polynomial.C (4*g*C)
+  let N := Polynomial.C (1-4*g*L)*T^2-Polynomial.C (2*g*C)
+  let A := D*(Polynomial.C g*P-T*Q)^2-N^2*Q^2
+  have he (u : ℝ) : A.eval u=
+      ((1-4*g*L)*u^2-4*g*C)*(g*P.eval u-u*Q.eval u)^2-
+      ((1-4*g*L)*u^2-2*g*C)^2*(Q.eval u)^2 := by simp [A,D,N,T]
+  have hroot : {u : ℝ | A.IsRoot u}.Infinite := by
+    apply h.mono
+    intro u hu
+    change A.eval u=0
+    rw [he]
+    exact sub_eq_zero.mpr hu
+  have hA := Polynomial.eq_zero_of_infinite_isRoot A hroot
+  obtain ⟨b,hb,hd⟩ := q_negative_discriminant_interval g L C hg hC
+  have hroots : {u : ℝ | Q.IsRoot u}.Infinite := by
+    apply (Set.Ioo.infinite hb).mono
+    intro u hu
+    change Q.eval u=0
+    by_contra hn
+    have hh := he u
+    rw [hA,Polynomial.eval_zero] at hh
+    have hnon := mul_nonpos_of_nonpos_of_nonneg (hd u hu).1.le
+      (sq_nonneg (g*P.eval u-u*Q.eval u))
+    have hpos := mul_pos (sq_pos_of_ne_zero (ne_of_lt (hd u hu).2))
+      (sq_pos_of_ne_zero hn)
+    linarith
+  exact hQ (Polynomial.eq_zero_of_infinite_isRoot Q hroots)
+
+/-- Abstract nonstationary-patch theorem. The jet assumptions are those
+obtained by differentiating the conformal constraint on a regular patch. -/
+theorem q_no_rational_tensor_profile (g L C K : ℝ) (P Q : Polynomial ℝ)
+    {ι : Type*} (u z du dz V : ι → ℝ)
+    (hg : 0 < g) (hC : 0 < C) (hQ : Q ≠ 0) (hi : (Set.range u).Infinite)
+    (hn : ∀ t, z t ≠ 0) (hf : ∀ t, conic g L C (u t) (z t^2+K)=0)
+    (hd : ∀ t, du t=2*u t*z t) (hz : ∀ t, dz t=V t-z t^2-K)
+    (ht : ∀ t, (2*L*u t-z t^2-K)*du t+
+      (2*g*(z t^2+K)-u t)*(2*z t*dz t)=0)
+    (hP : ∀ t, P.eval (u t)=V t*Q.eval (u t)) : False := by
+  apply q_no_rational_tensor_relation g L C P Q hg hC hQ
+  apply hi.mono
+  intro x hx
+  obtain ⟨t,rfl⟩ := hx
+  exact q_tensor_rational_relation g L C K (u t) (z t) (V t) (P.eval (u t))
+    (Q.eval (u t)) (hf t)
+    (q_tensor_centered_identity g L C K (u t) (z t) (du t) (dz t) (V t)
+      (hf t) (hn t) (hd t) (hz t) (ht t)) (hP t)
+
+/-- Differentiate the conic on a genuine open time domain. -/
+theorem q_conic_derivative_on_open (g L C K : ℝ) (u z : ℝ → ℝ)
+    (U : Set ℝ) (hU : IsOpen U) (t du dz : ℝ) (ht : t ∈ U)
+    (hu : HasDerivAt u du t) (hz : HasDerivAt z dz t)
+    (hf : ∀ s ∈ U, conic g L C (u s) (z s^2+K)=0) :
+    (2*L*u t-z t^2-K)*du+(2*g*(z t^2+K)-u t)*(2*z t*dz)=0 := by
+  let v := fun s => z s^2+K
+  have hv : HasDerivAt v (2*z t*dz) t := by
+    have hh := (hz.pow 2).add_const K
+    simpa [v,Pi.pow_apply] using hh
+  have hh := ((((hasDerivAt_const t g).mul (hv.pow 2)).sub (hu.mul hv)).add
+    ((hasDerivAt_const t L).mul (hu.pow 2))).add (hasDerivAt_const t C)
+  have he : ((fun _ : ℝ => g)*v^2-u*v+(fun _ : ℝ => L)*u^2+(fun _ : ℝ => C)) =
+      (fun s => conic g L C (u s) (z s^2+K)) := by
+    funext s
+    simp only [conic,v,Pi.mul_apply,Pi.sub_apply,Pi.add_apply,Pi.pow_apply]
+  rw [he] at hh
+  have he' : (fun _ : ℝ => (0:ℝ)) =ᶠ[𝓝 t] (fun s => conic g L C (u s) (z s^2+K)) := by
+    filter_upwards [hU.mem_nhds ht] with s hs
+    exact (hf s hs).symm
+  have hzero := (hh.congr_of_eventuallyEq he').unique (hasDerivAt_const t (0:ℝ))
+  norm_num [v,Pi.mul_apply,Pi.pow_apply,Pi.add_apply,Pi.sub_apply] at hzero
+  linear_combination hzero
+
+/-- Direct link to the classical GLT affine tensor potential: use the
+geometric potential a''/a+K on a genuine regular nonstationary patch. -/
+theorem q_geometric_tensor_rational_obstruction (g L C K : ℝ) (P Q : Polynomial ℝ)
+    (a v w : ℝ → ℝ) (U : Set ℝ) (hU : IsOpen U)
+    (hg : 0 < g) (hC : 0 < C) (hQ : Q ≠ 0)
+    (hi : (Set.range (fun t : U => a t^2)).Infinite)
+    (hpos : ∀ t ∈ U, 0 < a t) (hn : ∀ t ∈ U, v t ≠ 0)
+    (ha : ∀ t ∈ U, HasDerivAt a (v t) t)
+    (hv : ∀ t ∈ U, HasDerivAt v (w t) t)
+    (hf : ∀ t ∈ U, conic g L C (a t^2) ((v t/a t)^2+K)=0)
+    (hP : ∀ t ∈ U, P.eval (a t^2)=(w t/a t+K)*Q.eval (a t^2)) : False := by
+  let u := fun t => a t^2
+  let z := fun t => v t/a t
+  let V := fun t => w t/a t+K
+  have hdu (t : ℝ) (ht : t ∈ U) : HasDerivAt u (2*u t*z t) t := by
+    have hh : HasDerivAt u (2*a t*v t) t := by
+      simpa [u,Pi.pow_apply] using (ha t ht).pow 2
+    apply hh.congr_deriv
+    dsimp [u,z]
+    field_simp [ne_of_gt (hpos t ht)]; ring
+  have hdz (t : ℝ) (ht : t ∈ U) : HasDerivAt z (V t-z t^2-K) t := by
+    have hh : HasDerivAt z ((w t*a t-v t*v t)/(a t)^2) t :=
+      (hv t ht).div (ha t ht) (ne_of_gt (hpos t ht))
+    apply hh.congr_deriv
+    dsimp [V,z]
+    field_simp [ne_of_gt (hpos t ht)]; ring
+  apply q_no_rational_tensor_profile g L C K P Q
+    (fun t : U => u t) (fun t : U => z t)
+    (fun t : U => 2*u t*z t) (fun t : U => V t-z t^2-K) (fun t : U => V t)
+    hg hC hQ hi
+  · intro t
+    exact div_ne_zero (hn t t.property) (ne_of_gt (hpos t t.property))
+  · exact fun t => hf t t.property
+  · intro t
+    rfl
+  · intro t
+    rfl
+  · intro t
+    exact q_conic_derivative_on_open g L C K u z U hU t (2*u t*z t)
+      (V t-z t^2-K) t.property (hdu t t.property) (hdz t t.property) hf
+  · exact fun t => hP t t.property
+
 end EBP
 
 #print axioms EBP.background_X
@@ -1932,3 +2429,29 @@ end EBP
 #print axioms EBP.o_periodic_trace_no_go
 #print axioms EBP.o_weighted_trace_from_geometry
 #print axioms EBP.o_geometric_periodic_trace_no_go
+
+#print axioms EBP.p_C1_periodic_constraint
+#print axioms EBP.p_periodic_derivative_profile
+#print axioms EBP.p_periodic_geometric_trace_chain
+#print axioms EBP.p_curvature_period_from_scale
+#print axioms EBP.p_trace_no_go_scale_period_only
+#print axioms EBP.p_constraint_trace_jet
+#print axioms EBP.p_weighted_constraint_propagation
+#print axioms EBP.p_R2_energy_derivative
+#print axioms EBP.p_constraint_derivative
+#print axioms EBP.p_trace_propagates_friedmann
+#print axioms EBP.p_constraint_implies_trace_nonstationary
+#print axioms EBP.p_static_witness
+#print axioms EBP.p_static_linear_acceleration
+#print axioms EBP.p_static_positive_linear_coefficient
+#print axioms EBP.q_negative_discriminant_interval
+#print axioms EBP.q_rational_squared_discriminant
+#print axioms EBP.q_no_rational_velocity_square
+#print axioms EBP.q_no_rational_first_integral_profile
+#print axioms EBP.q_nonstationary_witness
+#print axioms EBP.q_tensor_centered_identity
+#print axioms EBP.q_tensor_rational_relation
+#print axioms EBP.q_no_rational_tensor_relation
+#print axioms EBP.q_no_rational_tensor_profile
+#print axioms EBP.q_conic_derivative_on_open
+#print axioms EBP.q_geometric_tensor_rational_obstruction
