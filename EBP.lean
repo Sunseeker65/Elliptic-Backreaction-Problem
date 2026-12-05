@@ -2536,8 +2536,7 @@ theorem t_analytic_factor_order (f h : ℂ → ℂ) (n : ℕ)
 theorem t_analytic_to_meromorphic_order (f : ℂ → ℂ) (n : ℕ)
     (hf : AnalyticAt ℂ f 0) (ho : analyticOrderAt f 0 = (n:ENat)) :
     meromorphicOrderAt f 0 = ((n:ℤ):WithTop ℤ) := by
-  rw [hf.meromorphicOrderAt_eq,ho]
-  rfl
+  rw [hf.meromorphicOrderAt_eq,ho,ENat.map_coe]
 
 theorem t_analytic_unit_order (f : ℂ → ℂ)
     (hf : AnalyticAt ℂ f 0) (hn : f 0 ≠ 0) :
@@ -2655,9 +2654,10 @@ theorem t_curve_potential_order (g d C : ℂ) (u W : ℂ → ℂ) (n : ℕ)
   constructor
   · exact hA.meromorphicAt.fun_div hD.meromorphicAt
   · change meromorphicOrderAt (fun s => A s/D s) 0 = _
-    rw [fun_meromorphicOrderAt_div hA.meromorphicAt hD.meromorphicAt,hAo,hDo]
-    change ((0-(n:ℤ):ℤ):WithTop ℤ)=((-(n:ℤ)):WithTop ℤ)
-    simp
+    have he : (0:WithTop ℤ)-((n:ℤ):WithTop ℤ)=((-(n:ℤ)):WithTop ℤ) := by
+      change ((0-(n:ℤ):ℤ):WithTop ℤ)=((-(n:ℤ)):WithTop ℤ)
+      simp
+    rw [fun_meromorphicOrderAt_div hA.meromorphicAt hD.meromorphicAt,hAo,hDo,he]
 
 /-- The actual order-composition theorem for meromorphic functions gives
 an obstruction to descent through a ramified analytic time map. -/
@@ -2672,13 +2672,15 @@ theorem t_ramified_meromorphic_obstruction (V tau : ℂ → ℂ) (k : ℕ) (p : 
     intro hc
     have hh := eventuallyConst_iff_analyticOrderAt_sub_eq_top.mp hc
     rw [hto] at hh
-    exact ENat.coe_ne_top hh
+    exact ENat.coe_ne_top k hh
   have hh := hF.meromorphicOrderAt_comp ht hnc
   rw [meromorphicOrderAt_congr he,hVo,hto] at hh
   have hmap : ENat.map (Nat.cast : ℕ → ℤ) (k:ENat)=((k:ℤ):WithTop ℤ) := rfl
   rw [hmap] at hh
   have hk' : (k:ℤ) ≠ 0 := by exact_mod_cast hk
-  have hk'' : ((k:ℤ):WithTop ℤ) ≠ 0 := by exact_mod_cast hk'
+  have hk'' : ((k:ℤ):WithTop ℤ) ≠ 0 := by
+    intro h
+    exact hk' (WithTop.coe_injective h)
   have hfinite : meromorphicOrderAt F (tau 0) ≠ ⊤ := by
     intro htop
     rw [htop,WithTop.top_mul hk''] at hh
@@ -2745,8 +2747,7 @@ theorem u_ordinary_complex_collision_exists (g L C K : ℂ)
       g*(z^2+K)^2-u*(z^2+K)+L*u^2+C=0 ∧ 2*g*(z^2+K)-u=0 := by
   obtain ⟨r,hr⟩ := IsAlgClosed.exists_pow_nat_eq (4*g*C/(1-4*g*L)) (n := 2) (by norm_num)
   have hrc : (1-4*g*L)*r^2=4*g*C := by
-    rw [hr]
-    field_simp [hd]
+    rw [hr,← mul_div_assoc,mul_div_cancel_left₀ _ hd]
   have hr0 := (r_collision_nonzero_discriminant g L C r hg hC hrc).1
   have hx : ∃ u : ℂ, (1-4*g*L)*u^2=4*g*C ∧ u ≠ 0 ∧ u ≠ 2*g*K := by
     rcases s_collision_opposite_nonstationary g K r hr0 with h | h
@@ -2757,9 +2758,7 @@ theorem u_ordinary_complex_collision_exists (g L C K : ℂ)
   have hg2 : 2*g ≠ 0 := mul_ne_zero (by norm_num) hg
   obtain ⟨z,hz⟩ := IsAlgClosed.exists_pow_nat_eq (u/(2*g)-K) (n := 2) (by norm_num)
   have hW : 2*g*(z^2+K)-u=0 := by
-    rw [hz]
-    field_simp [hg2]
-    ring
+    rw [hz,sub_add_cancel,← mul_div_assoc,mul_div_cancel_left₀ u hg2,sub_self]
   have hz0 : z ≠ 0 := by
     intro h
     apply huK
@@ -2780,19 +2779,20 @@ Here D is the derivative of the time map in the chosen curve coordinate. -/
 theorem u_iterated_time_derivative_order (D V : ℂ → ℂ) (k p : ℤ)
     (hk : 0 < k) (hp : 0 < p)
     (hD : MeromorphicAt D 0) (hV : MeromorphicAt V 0)
-    (hDo : meromorphicOrderAt D 0 = ((k-1):WithTop ℤ))
-    (hVo : meromorphicOrderAt V 0 = ((-p):WithTop ℤ)) (n : ℕ) :
+    (hDo : meromorphicOrderAt D 0 = ((k-1:ℤ):WithTop ℤ))
+    (hVo : meromorphicOrderAt V 0 = ((-p:ℤ):WithTop ℤ)) (n : ℕ) :
     MeromorphicAt (uTimeD D V n) 0 ∧
-      meromorphicOrderAt (uTimeD D V n) 0 = ((-p-(n:ℤ)*k):WithTop ℤ) := by
+      meromorphicOrderAt (uTimeD D V n) 0 = ((-p-(n:ℤ)*k:ℤ):WithTop ℤ) := by
   induction n with
   | zero => simpa [uTimeD] using And.intro hV hVo
   | succ n ih =>
     have hneg : -p-(n:ℤ)*k < 0 := by
       have h := mul_nonneg (show 0 ≤ (n:ℤ) by positivity) hk.le
       linarith
-    have hn : ((-p-(n:ℤ)*k):WithTop ℤ) ≠ 0 := by
-      exact_mod_cast ne_of_lt hneg
-    have hder := meromorphicOrderAt_deriv_eq_sub_one hn ih.2
+    have hn : ((-p-(n:ℤ)*k:ℤ):WithTop ℤ) ≠ 0 := by
+      intro h
+      exact (ne_of_lt hneg) (WithTop.coe_injective h)
+    have hder := meromorphicOrderAt_deriv_eq_sub_one (n := -p-(n:ℤ)*k) hn ih.2
     have hmd := ih.1.deriv
     constructor
     · exact hmd.fun_div hD
@@ -2813,16 +2813,18 @@ its constituent pole orders, including the empty constant monomial. -/
 theorem u_differential_monomial_order (D V : ℂ → ℂ) (k p : ℤ)
     (hk : 0 < k) (hp : 0 < p)
     (hD : MeromorphicAt D 0) (hV : MeromorphicAt V 0)
-    (hDo : meromorphicOrderAt D 0 = ((k-1):WithTop ℤ))
-    (hVo : meromorphicOrderAt V 0 = ((-p):WithTop ℤ)) (js : List ℕ) :
+    (hDo : meromorphicOrderAt D 0 = ((k-1:ℤ):WithTop ℤ))
+    (hVo : meromorphicOrderAt V 0 = ((-p:ℤ):WithTop ℤ)) (js : List ℕ) :
     MeromorphicAt (uMonomial D V js) 0 ∧
       meromorphicOrderAt (uMonomial D V js) 0 =
-        ((-(js.length:ℤ)*p-(js.sum:ℤ)*k):WithTop ℤ) := by
+        ((-(js.length:ℤ)*p-(js.sum:ℤ)*k:ℤ):WithTop ℤ) := by
   induction js with
   | nil =>
     have h : AnalyticAt ℂ (fun _ : ℂ => (1:ℂ)) 0 := analyticAt_const
-    exact ⟨h.meromorphicAt,by simpa [uMonomial] using
-      t_analytic_unit_order (fun _ : ℂ => (1:ℂ)) h one_ne_zero⟩
+    have ho := t_analytic_unit_order (fun _ : ℂ => (1:ℂ)) h one_ne_zero
+    constructor
+    · exact h.meromorphicAt
+    · simpa [uMonomial] using ho
   | cons j js ih =>
     obtain ⟨hm,ho⟩ := u_iterated_time_derivative_order D V k p hk hp hD hV hDo hVo j
     constructor
@@ -2850,7 +2852,7 @@ theorem u_finite_sum_order_above {ι : Type*} (s : Finset ι) (f : ι → ℂ �
   | empty =>
     rw [Finset.sum_empty,u_zero_germ_order]
     exact ⟨by exact (analyticAt_const : AnalyticAt ℂ (fun _ : ℂ => (0:ℂ)) 0).meromorphicAt,
-      WithTop.coe_lt_top _⟩
+      by simp⟩
   | @insert i s hi ih =>
     have hmi := hm i (Finset.mem_insert_self i s)
     have hoi := ho i (Finset.mem_insert_self i s)
@@ -2893,8 +2895,8 @@ theorem u_stationary_weighted_equation_obstruction {ι : Type*}
     (js : ι → List ℕ) (c : ι → ℂ)
     (hk : 0 < k) (hp : 0 < p) (hgap : p < 2*k)
     (hD : MeromorphicAt D 0) (hV : MeromorphicAt V 0)
-    (hDo : meromorphicOrderAt D 0 = ((k-1):WithTop ℤ))
-    (hVo : meromorphicOrderAt V 0 = ((-p):WithTop ℤ))
+    (hDo : meromorphicOrderAt D 0 = ((k-1:ℤ):WithTop ℤ))
+    (hVo : meromorphicOrderAt V 0 = ((-p:ℤ):WithTop ℤ))
     (hw : ∀ i ∈ s, ((js i).length=0 ∧ (js i).sum=0) ∨
       ((js i).length=1 ∧ (js i).sum<N) ∨
       (2≤(js i).length ∧ 2*(js i).length+(js i).sum≤2+N)) :
@@ -2913,11 +2915,11 @@ theorem u_stationary_weighted_equation_obstruction {ι : Type*}
         funext z
         simp [f,hci]
       rw [he,u_zero_germ_order]
-      exact WithTop.coe_lt_top _
+      simp
     · have hc : AnalyticAt ℂ (fun _ : ℂ => c i) 0 := analyticAt_const
       have hco := t_analytic_unit_order (fun _ : ℂ => c i) hc hci
       obtain ⟨hmi,hoi⟩ := u_differential_monomial_order D V k p hk hp hD hV hDo hVo (js i)
-      change ((-p-(N:ℤ)*k):WithTop ℤ) <
+      change ((-p-(N:ℤ)*k:ℤ):WithTop ℤ) <
         meromorphicOrderAt (fun z => c i*uMonomial D V (js i) z) 0
       rw [fun_meromorphicOrderAt_mul hc.meromorphicAt hmi,hco,zero_add,hoi]
       apply WithTop.coe_lt_coe.mpr
