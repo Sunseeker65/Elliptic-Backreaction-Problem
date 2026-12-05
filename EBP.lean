@@ -2935,6 +2935,233 @@ theorem u_stationary_weighted_equation_obstruction {ι : Type*}
         ((js i).sum:ℤ) hk hp (by positivity) hgap hweight
       linarith only [hgap']
 
+/-! Package V: global curve reduction and the ordinary collision bridge.
+The connected normalization and holomorphic identity theorem argument is
+recorded separately in VW-analysis.md. These are its algebraic and local
+analytic certificates, not a formalization of Riemann surfaces. -/
+
+theorem v_conic_parameter_product (b g C u W : ℂ)
+    (h : W^2=b^2*u^2-4*g*C) : (W+b*u)*(b*u-W)=4*g*C := by
+  linear_combination -h
+
+theorem v_conic_parameter_nonzero (b g C u W : ℂ)
+    (hg : g ≠ 0) (hC : C ≠ 0) (h : W^2=b^2*u^2-4*g*C) : W+b*u ≠ 0 := by
+  intro hz
+  have he := v_conic_parameter_product b g C u W h
+  rw [hz,zero_mul] at he
+  exact (mul_ne_zero (mul_ne_zero (by norm_num : (4:ℂ) ≠ 0) hg) hC) he.symm
+
+theorem v_conic_parameter_inverse (b g C u W t : ℂ)
+    (hb : b ≠ 0) (ht : t ≠ 0) (he : t=W+b*u)
+    (h : W^2=b^2*u^2-4*g*C) :
+    u=(t+4*g*C/t)/(2*b) ∧ W=(t-4*g*C/t)/2 := by
+  have hp : t*(b*u-W)=4*g*C := by
+    rw [he]
+    exact v_conic_parameter_product b g C u W h
+  have hq : 4*g*C/t=b*u-W := by
+    apply (div_eq_iff ht).2
+    linear_combination -hp
+  rw [hq,he]
+  constructor
+  · apply (eq_div_iff (mul_ne_zero (by norm_num) hb)).2
+    ring
+  · apply (eq_div_iff (by norm_num : (2:ℂ) ≠ 0)).2
+    ring
+
+theorem v_conic_parameter_forward (b g C t : ℂ) (hb : b ≠ 0) (ht : t ≠ 0) :
+    let u := (t+4*g*C/t)/(2*b)
+    let W := (t-4*g*C/t)/2
+    W^2=b^2*u^2-4*g*C ∧ W+b*u=t := by
+  dsimp
+  constructor
+  · field_simp [hb,ht]; ring
+  · field_simp [hb,ht]; ring
+
+theorem v_double_cover_equation (b g C K u W t z : ℂ)
+    (hb : b ≠ 0) (hg : g ≠ 0) (ht : t ≠ 0) (he : t=W+b*u)
+    (h : W^2=b^2*u^2-4*g*C) (hz : W=2*g*(z^2+K)-u) :
+    z^2=(b+1)*t/(4*g*b)+(1-b)*C/(b*t)-K := by
+  obtain ⟨hu,hw⟩ := v_conic_parameter_inverse b g C u W t hb ht he h
+  have h1 : 2*g*(z^2+K)=W+u := by linear_combination -hz
+  rw [hu,hw] at h1
+  have heq : 2*g*((b+1)*t/(4*g*b)+(1-b)*C/(b*t)-K+K)=
+      (t-4*g*C/t)/2+(t+4*g*C/t)/(2*b) := by
+    field_simp
+    ring
+  have hp : 2*g*(z^2-((b+1)*t/(4*g*b)+(1-b)*C/(b*t)-K))=0 := by
+    linear_combination h1-heq
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hp).resolve_left (mul_ne_zero (by norm_num) hg))
+
+theorem v_cover_pole_coefficient_nonzero (b g C : ℂ)
+    (hb : b ≠ 0) (hg : g ≠ 0) (hC : C ≠ 0) :
+    (b+1)/(4*g*b) ≠ 0 ∨ (1-b)*C/b ≠ 0 := by
+  by_cases h : b+1=0
+  · right
+    apply div_ne_zero _ hb
+    apply mul_ne_zero _ hC
+    intro he
+    have hf : (2:ℂ)=0 := by linear_combination h+he
+    norm_num at hf
+  · exact Or.inl (div_ne_zero h (mul_ne_zero (mul_ne_zero (by norm_num) hg) hb))
+
+/-- A polynomial identity valid for infinitely many base parameters
+extends to every parameter, including the collision fiber after clearing
+ denominators. This is an algebraic identity certificate. -/
+theorem v_polynomial_identity_transfer (P : Polynomial ℂ)
+    (h : {t : ℂ | P.IsRoot t}.Infinite) (t : ℂ) : P.eval t=0 := by
+  rw [Polynomial.eq_zero_of_infinite_isRoot P h,Polynomial.eval_zero]
+
+/-- Differentiating the ordinary chart W=s and using du/deta=2uz
+produces precisely the time identity needed by package T. -/
+theorem v_ordinary_chart_time_identity (d u z s du dt : ℂ)
+    (h : s=d*u*du) (ht : du=2*u*z*dt) : 2*d*u^2*z*dt=s := by
+  rw [ht] at h
+  linear_combination -h
+
+theorem v_ordinary_chart_orders (g d C : ℂ) (u z tau : ℂ → ℂ)
+    (hg : g ≠ 0) (hC : C ≠ 0) (hd : d ≠ 0) (hu0 : u 0 ≠ 0) (hz0 : z 0 ≠ 0)
+    (hu : AnalyticAt ℂ u 0) (hz : AnalyticAt ℂ z 0) (ht : AnalyticAt ℂ tau 0)
+    (hc : d*u 0^2=4*g*C)
+    (he : ∀ᶠ s in 𝓝 (0:ℂ), 2*d*u s^2*z s*deriv tau s=s) :
+    MeromorphicAt (deriv tau) 0 ∧ meromorphicOrderAt (deriv tau) 0=1 ∧
+    MeromorphicAt (tCurvePotential g d C u (fun s => s)) 0 ∧
+    meromorphicOrderAt (tCurvePotential g d C u (fun s => s)) 0=(-1:WithTop ℤ) := by
+  let D : ℂ → ℂ := fun s => 2*d*u s^2*z s
+  have hD : AnalyticAt ℂ D 0 := (analyticAt_const.mul (hu.pow 2)).mul hz
+  have hD0 : D 0 ≠ 0 := mul_ne_zero (mul_ne_zero (mul_ne_zero (by norm_num) hd)
+    (pow_ne_zero 2 hu0)) hz0
+  have hfac : ∀ᶠ s in 𝓝 (0:ℂ), deriv tau s=s^1*(1/D s) := by
+    filter_upwards [he,hD.continuousAt.eventually_ne hD0] with s hs hn
+    rw [pow_one,← mul_div_assoc,mul_one]
+    apply (eq_div_iff hn).2
+    change 2*d*u s^2*z s*deriv tau s=s at hs
+    change deriv tau s*(2*d*u s^2*z s)=s
+    linear_combination hs
+  have hA : AnalyticAt ℂ (fun s => 1/D s) 0 := analyticAt_const.div hD hD0
+  have hA0 : 1/D 0 ≠ 0 := div_ne_zero one_ne_zero hD0
+  have ho := t_analytic_factor_order (deriv tau) (fun s => 1/D s) 1 ht.deriv hA hA0 hfac
+  have hm := t_analytic_to_meromorphic_order (deriv tau) 1 ht.deriv ho
+  have hv := t_curve_potential_order g d C u (fun s => s) 1 hg hC hu analyticAt_id rfl hc
+    t_ordinary_coordinate_order
+  exact ⟨ht.deriv.meromorphicAt,by simpa using hm,hv.1,by simpa using hv.2⟩
+
+/-! Package W: conformal vacuum retarded response, flat spatial sections.
+Physical input: Anderson, Molina-Paris, Mottola, PRD 80 (2009) 084005,
+Eq. (3.5)-(3.7), and PRD 67 (2003) 024026. The following is the boundary
+value of the log kernel at positive frequency, away from threshold, in
+terms of x=omega^2-|k|^2. Overall real nonzero spin-2 normalization is
+kept explicit. No claim to formalize the QFT derivation or the entire
+coupled FLRW operator. -/
+
+noncomputable def wAbsorptive (b x : ℝ) : ℝ :=
+  if 0 < x then -b*Real.pi*x^2 else 0
+
+noncomputable def wRetardedSymbol (b mu x : ℝ) : ℂ :=
+  ((b*x^2*Real.log (|x|/mu^2) : ℝ):ℂ) + (wAbsorptive b x : ℂ)*Complex.I
+
+theorem w_symbol_imaginary_part (b mu x : ℝ) :
+    (wRetardedSymbol b mu x).im=wAbsorptive b x := by
+  simp [wRetardedSymbol,Complex.mul_im]
+
+theorem w_spacelike_no_absorption (b x : ℝ) (hx : x ≤ 0) : wAbsorptive b x=0 := by
+  simp [wAbsorptive,not_lt.mpr hx]
+
+theorem w_timelike_nonzero_absorption (b x : ℝ) (hb : b ≠ 0) (hx : 0 < x) :
+    wAbsorptive b x ≠ 0 := by
+  rw [wAbsorptive,if_pos hx]
+  exact mul_ne_zero (mul_ne_zero (neg_ne_zero.mpr hb) Real.pi_ne_zero) (pow_ne_zero 2 (ne_of_gt hx))
+
+theorem w_absorption_scale_independent (b mu nu x : ℝ) :
+    (wRetardedSymbol b mu x).im=(wRetardedSymbol b nu x).im := by
+  rw [w_symbol_imaginary_part,w_symbol_imaginary_part]
+
+/-- No polynomial local symbol can reproduce the absorptive part even on
+one spacelike interval and one timelike point. -/
+theorem w_no_polynomial_absorptive_symbol (b : ℝ) (P : Polynomial ℝ)
+    (hb : b ≠ 0) (h : ∀ x : ℝ, x ≠ 0 → P.eval x=wAbsorptive b x) : False := by
+  have hI : (Set.Ioo (-1:ℝ) 0).Infinite :=
+    Set.infinite_coe_iff.mp (Set.Ioo.infinite (by norm_num))
+  have hr : {x : ℝ | P.IsRoot x}.Infinite := by
+    apply hI.mono
+    intro x hx
+    change P.eval x=0
+    rw [h x (ne_of_lt hx.2),w_spacelike_no_absorption b x hx.2.le]
+  have hp := Polynomial.eq_zero_of_infinite_isRoot P hr
+  have h1 := h 1 (by norm_num)
+  rw [hp,Polynomial.eval_zero] at h1
+  exact w_timelike_nonzero_absorption b 1 hb (by norm_num) h1.symm
+
+/-- Even a rational finite-dimensional transfer symbol cannot reproduce
+this absorptive part across the threshold. No assumption on degree. -/
+theorem w_no_rational_absorptive_symbol (b : ℝ) (P Q : Polynomial ℝ)
+    (hb : b ≠ 0) (hQ : Q ≠ 0)
+    (h : ∀ x : ℝ, x ≠ 0 → P.eval x=wAbsorptive b x*Q.eval x) : False := by
+  have hI : (Set.Ioo (-1:ℝ) 0).Infinite :=
+    Set.infinite_coe_iff.mp (Set.Ioo.infinite (by norm_num))
+  have hr : {x : ℝ | P.IsRoot x}.Infinite := by
+    apply hI.mono
+    intro x hx
+    change P.eval x=0
+    rw [h x (ne_of_lt hx.2),w_spacelike_no_absorption b x hx.2.le,zero_mul]
+  have hp := Polynomial.eq_zero_of_infinite_isRoot P hr
+  have hJ : (Set.Ioo (0:ℝ) 1).Infinite :=
+    Set.infinite_coe_iff.mp (Set.Ioo.infinite (by norm_num))
+  have hq : {x : ℝ | Q.IsRoot x}.Infinite := by
+    apply hJ.mono
+    intro x hx
+    change Q.eval x=0
+    have he := h x (ne_of_gt hx.1)
+    rw [hp,Polynomial.eval_zero] at he
+    exact (mul_eq_zero.mp he.symm).resolve_left (w_timelike_nonzero_absorption b x hb hx.1)
+  exact hQ (Polynomial.eq_zero_of_infinite_isRoot Q hq)
+
+theorem w_real_local_counterterm_preserves_absorption (b mu x r : ℝ) :
+    (wRetardedSymbol b mu x+(r:ℂ)).im=wAbsorptive b x := by
+  simp [w_symbol_imaginary_part]
+
+theorem w_conformal_weight_preserves_absorption (b mu x a : ℝ)
+    (ha : a ≠ 0) (hb : b ≠ 0) (hx : 0 < x) :
+    ((1/(a:ℂ)^2)*wRetardedSymbol b mu x).im ≠ 0 := by
+  have hn : 1/a^2 ≠ 0 := div_ne_zero one_ne_zero (pow_ne_zero 2 ha)
+  have he : (1/(a:ℂ)^2)=((1/a^2:ℝ):ℂ) := by norm_cast
+  rw [he]
+  simp only [Complex.mul_im,Complex.ofReal_re,Complex.ofReal_im,zero_mul,add_zero,
+    w_symbol_imaginary_part]
+  exact mul_ne_zero hn (w_timelike_nonzero_absorption b x hb hx)
+
+/-- The fixed-spatial-momentum frequency symbol also has an irreducible
+threshold: the statement is not limited to polynomials of the invariant x. -/
+theorem w_no_rational_frequency_absorption (b k : ℝ) (P Q : Polynomial ℝ)
+    (hb : b ≠ 0) (hk : 0 < k) (hQ : Q ≠ 0)
+    (h : ∀ w : ℝ, 0 < w → w ≠ k →
+      P.eval w=wAbsorptive b (w^2-k^2)*Q.eval w) : False := by
+  have hI : (Set.Ioo (0:ℝ) k).Infinite :=
+    Set.infinite_coe_iff.mp (Set.Ioo.infinite hk)
+  have hr : {w : ℝ | P.IsRoot w}.Infinite := by
+    apply hI.mono
+    intro w hw
+    change P.eval w=0
+    have hs : w^2-k^2 ≤ 0 := by
+      have hh := mul_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr hw.2.le)
+        (add_nonneg hw.1.le hk.le)
+      nlinarith only [hh]
+    rw [h w hw.1 (ne_of_lt hw.2),w_spacelike_no_absorption b _ hs,zero_mul]
+  have hp := Polynomial.eq_zero_of_infinite_isRoot P hr
+  have hJ : (Set.Ioo k (k+1)).Infinite :=
+    Set.infinite_coe_iff.mp (Set.Ioo.infinite (by linarith))
+  have hq : {w : ℝ | Q.IsRoot w}.Infinite := by
+    apply hJ.mono
+    intro w hw
+    change Q.eval w=0
+    have hw0 : 0 < w := lt_trans hk hw.1
+    have hs : 0 < w^2-k^2 := by
+      have hh := mul_pos (sub_pos.mpr hw.1) (add_pos hw0 hk)
+      nlinarith only [hh]
+    have he := h w hw0 (ne_of_gt hw.1)
+    rw [hp,Polynomial.eval_zero] at he
+    exact (mul_eq_zero.mp he.symm).resolve_left (w_timelike_nonzero_absorption b _ hb hs)
+  exact hQ (Polynomial.eq_zero_of_infinite_isRoot Q hq)
+
 end EBP
 
 #print axioms EBP.background_X
@@ -3171,3 +3398,22 @@ end EBP
 #print axioms EBP.u_leading_order_no_cancellation
 #print axioms EBP.u_weighted_monomial_gap
 #print axioms EBP.u_stationary_weighted_equation_obstruction
+
+#print axioms EBP.v_conic_parameter_product
+#print axioms EBP.v_conic_parameter_nonzero
+#print axioms EBP.v_conic_parameter_inverse
+#print axioms EBP.v_conic_parameter_forward
+#print axioms EBP.v_double_cover_equation
+#print axioms EBP.v_cover_pole_coefficient_nonzero
+#print axioms EBP.v_polynomial_identity_transfer
+#print axioms EBP.v_ordinary_chart_time_identity
+#print axioms EBP.v_ordinary_chart_orders
+#print axioms EBP.w_symbol_imaginary_part
+#print axioms EBP.w_spacelike_no_absorption
+#print axioms EBP.w_timelike_nonzero_absorption
+#print axioms EBP.w_absorption_scale_independent
+#print axioms EBP.w_no_polynomial_absorptive_symbol
+#print axioms EBP.w_no_rational_absorptive_symbol
+#print axioms EBP.w_real_local_counterterm_preserves_absorption
+#print axioms EBP.w_conformal_weight_preserves_absorption
+#print axioms EBP.w_no_rational_frequency_absorption
