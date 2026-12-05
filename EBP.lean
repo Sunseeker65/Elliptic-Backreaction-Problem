@@ -1609,7 +1609,8 @@ theorem o_modified_stationary_constraint (g L C K u y alpha dR : ℝ)
   rw [o_R2_stationary_energy _ _ _ _ rfl] at hf
   have he : (g*(K/u)^2-K/u+L+C/u^2+alpha*(18*((K/u)^2-y^2)))*u^2 =
       L*u^2-K*u+g*K^2+C+18*alpha*(K^2-u^2*y^2) := by
-    field_simp [hu] <;> ring
+    field_simp [hu]
+    ring
   rw [hf,zero_mul] at he
   exact he.symm
 
@@ -1656,11 +1657,12 @@ theorem o_trace_flux_derivative (B beta K Lambda : ℝ) (a v w r q : ℝ → ℝ
     ((hasDerivAt_const t K).mul hv))
   have h3 := (hasDerivAt_const t beta).mul ((ha.pow 3).mul hr)
   have h := (h1.sub h2).sub h3
-  change HasDerivAt (fun s => oTraceFlux B beta K (a s) (v s) (r s)) _ t at h
   convert h using 1
-  unfold oTraceBulk
-  norm_num
-  linear_combination -ht
+  · funext s
+    simp only [oTraceFlux, Pi.mul_apply, Pi.sub_apply, Pi.add_apply, Pi.pow_apply]
+    ring
+  · norm_num [oTraceBulk, Pi.mul_apply, Pi.pow_apply, Pi.add_apply, Pi.sub_apply]
+    linear_combination -ht
 
 theorem o_trace_bulk_nonnegative (K Lambda a v : ℝ)
     (ha : 0 < a) (hK : K ≤ 0) (hL : 0 ≤ Lambda) :
