@@ -1871,7 +1871,8 @@ theorem p_constraint_trace_jet (g L C alpha a H x y R r q dH dx : ℝ)
   have hc := o_R2_conservation_jet H x y R dH dx r q hR hH hx
   unfold pConstraint pTraceResidual
   rw [hx] at hc ⊢
-  unfold oR2Energy oR2Trace at hc ⊢
+  unfold oR2Energy oR2Trace at hc
+  unfold oR2Energy
   rw [hR] at hc ⊢
   linear_combination alpha*hc
 
@@ -1886,9 +1887,14 @@ theorem p_weighted_constraint_propagation (a F dF H : ℝ → ℝ)
     have hh := ((ha s).pow 4).mul (hF s)
     have he : 4*a s^3*(a s*H s)*F s+a s^4*dF s=0 := by
       linear_combination a s^4*hjet s
+    have hf : a^4*F = (fun z => a z^4*F z) := by
+      funext z
+      rfl
+    rw [hf] at hh
     have hh' : HasDerivAt (fun z => a z^4*F z)
         (4*a s^3*(a s*H s)*F s+a s^4*dF s) s := by
-      simpa [Pi.pow_apply, Pi.mul_apply] using hh
+      apply hh.congr_deriv
+      norm_num [Pi.pow_apply, Pi.mul_apply]
     rw [he] at hh'
     exact hh'
   exact is_const_of_deriv_eq_zero (fun z => (hd z).differentiableAt)
@@ -1933,15 +1939,15 @@ theorem p_constraint_derivative (g L C alpha : ℝ) (a H x R r : ℝ → ℝ)
     (p_R2_energy_derivative H x R r t dH dx q hH hx hR hr)
   have hh := h1.add h2
   have hf : ((fun _ : ℝ => g)*x^2-x+(fun _ : ℝ => L)+
-      (fun s => C/(a^4) s)+(fun _ : ℝ => alpha)*
+      (fun _ : ℝ => C)/a^4+(fun _ : ℝ => alpha)*
       (fun s => oR2Energy (H s) (x s) (R s) (r s))) =
       (fun s => pConstraint g L C alpha (a s) (H s) (x s) (R s) (r s)) := by
     funext s
-    simp only [pConstraint,Pi.mul_apply,Pi.sub_apply,Pi.add_apply,Pi.pow_apply]
+    rfl
   rw [hf] at hh
   apply hh.congr_deriv
-  norm_num [Pi.mul_apply,Pi.pow_apply,Pi.sub_apply,Pi.add_apply]
-  field_simp [hn]; ring
+  norm_num [Pi.mul_apply,Pi.pow_apply,Pi.sub_apply,Pi.add_apply,Pi.div_apply]
+  field_simp [hn] <;> ring
 
 /-- The full derivative identity gives propagation of an initially satisfied
 constraint for a regular trace solution, in this reduced local sector. -/
@@ -2004,7 +2010,7 @@ theorem p_static_linear_acceleration (g C K u x A dx dy : ℝ)
     (hdy : (1-2*g*x)*(dy-dx)+2*g*x*dx=8*C*A/u^2) :
     (1-2*g*x)*dy=2*x*A := by
   have hn := ne_of_gt hu
-  have hk : u*x=K := by rw [hx]; field_simp [hn]; ring
+  have hk : u*x=K := by rw [hx]; field_simp [hn]
   have h1 : u^2*(1-2*g*x)*dy=u^2*(2*x*A) := by
     have h2 : (1-2*g*x)*(dy-dx)*u^2+2*g*x*dx*u^2=8*C*A := by
       have hh := congrArg (fun z : ℝ => z*u^2) hdy
@@ -2025,7 +2031,7 @@ theorem p_static_positive_linear_coefficient (g L C K u : ℝ)
   have hK := (m_static_positive_parameters g L C K u hg hC hu hb hl).1
   have hgap := m_static_classical_branch g C K u hC hK hb
   have hden : 0 < 1-2*g*(K/u) := by
-    have he : 1-2*g*(K/u)=(u-2*g*K)/u := by field_simp [ne_of_gt hu]; ring
+    have he : 1-2*g*(K/u)=(u-2*g*K)/u := by field_simp [ne_of_gt hu]
     rw [he]
     exact div_pos (sub_pos.mpr hgap) hu
   exact div_pos (mul_pos (by norm_num) (div_pos hK hu)) hden
@@ -2081,7 +2087,9 @@ theorem q_no_rational_velocity_square (g L C K : ℝ) (P Q : Polynomial ℝ)
   have hA := Polynomial.eq_zero_of_infinite_isRoot A hroot
   obtain ⟨b,hb,hd⟩ := q_negative_discriminant_interval g L C hg hC
   have hroots : {u : ℝ | Q.IsRoot u}.Infinite := by
-    apply (Set.Ioo.infinite hb).mono
+    have hI : (Set.Ioo (0 : ℝ) b).Infinite :=
+      Set.infinite_coe_iff.mp (Set.Ioo.infinite hb)
+    apply hI.mono
     intro u hu
     change Q.eval u=0
     by_contra hn
@@ -2169,7 +2177,9 @@ theorem q_no_rational_tensor_relation (g L C : ℝ) (P Q : Polynomial ℝ)
   have hA := Polynomial.eq_zero_of_infinite_isRoot A hroot
   obtain ⟨b,hb,hd⟩ := q_negative_discriminant_interval g L C hg hC
   have hroots : {u : ℝ | Q.IsRoot u}.Infinite := by
-    apply (Set.Ioo.infinite hb).mono
+    have hI : (Set.Ioo (0 : ℝ) b).Infinite :=
+      Set.infinite_coe_iff.mp (Set.Ioo.infinite hb)
+    apply hI.mono
     intro u hu
     change Q.eval u=0
     by_contra hn
@@ -2241,10 +2251,16 @@ theorem q_geometric_tensor_rational_obstruction (g L C K : ℝ) (P Q : Polynomia
   let V := fun t => w t/a t+K
   have hdu (t : ℝ) (ht : t ∈ U) : HasDerivAt u (2*u t*z t) t := by
     have hh : HasDerivAt u (2*a t*v t) t := by
-      simpa [u,Pi.pow_apply] using (ha t ht).pow 2
+      have hp := (ha t ht).pow 2
+      have he : a^2 = u := by
+        funext s
+        rfl
+      rw [he] at hp
+      apply hp.congr_deriv
+      norm_num
     apply hh.congr_deriv
     dsimp [u,z]
-    field_simp [ne_of_gt (hpos t ht)]; ring
+    field_simp [ne_of_gt (hpos t ht)]
   have hdz (t : ℝ) (ht : t ∈ U) : HasDerivAt z (V t-z t^2-K) t := by
     have hh : HasDerivAt z ((w t*a t-v t*v t)/(a t)^2) t :=
       (hv t ht).div (ha t ht) (ne_of_gt (hpos t ht))
