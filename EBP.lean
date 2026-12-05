@@ -215,14 +215,15 @@ The reduced FLRW curvature formulas and the trace anomaly remain external physic
 theorem b_ricci_from_jets (C K l a v w : ℝ) (ha : a ≠ 0)
     (hf : v^2 = C-K*a^2-l*a^4) (hw : w = -K*a-2*l*a^3) :
     ricci (X K a v) (Y a v w) = -12*l := by
-  rw [background_X C K l a v ha hf, background_Y C K l a v w ha hf hw,
-    background_ricci]
+  rw [background_X C K l a v ha hf, background_Y C K l a v w ha hf hw]
+  unfold ricci
+  ring
 
 theorem b_euler_from_jets (C K l a v w : ℝ) (ha : a ≠ 0)
     (hf : v^2 = C-K*a^2-l*a^4) (hw : w = -K*a-2*l*a^3) :
     euler (X K a v) (Y a v w) = 24*(l^2-C^2/a^8) := by
-  rw [background_X C K l a v ha hf, background_Y C K l a v w ha hf hw,
-    background_euler]
+  rw [background_X C K l a v ha hf, background_Y C K l a v w ha hf hw]
+  unfold euler
   field_simp [ha]
   all_goals ring
 
@@ -265,13 +266,8 @@ theorem b_reconstruction_weighted_derivative (B C l D a : ℝ) (ha : a ≠ 0) :
     HasDerivAt (fun x => x^4*rho B C l D x)
       (-a^3*anomaly B C l a) a := by
   have h := ((hasDerivAt_id a).pow 4).mul (stress_derivative B C l D a ha)
-  have he : (4:ℝ)*a^3*rho B C l D a +
-      a^4*(-4*D/a^5-2*B*C^2/a^9) = -a^3*anomaly B C l a := by
-    unfold rho anomaly
-    field_simp [ha]
-    all_goals ring
   convert h using 1
-  all_goals first | rfl | (simp; nlinarith [he])
+  all_goals first | rfl | (simp; unfold rho anomaly; field_simp [ha]; all_goals ring)
 
 theorem b_weighted_difference_derivative (r s : ℝ → ℝ) (a dr ds A : ℝ)
     (hr : HasDerivAt r dr a) (hs : HasDerivAt s ds a)
@@ -302,7 +298,7 @@ theorem b_reconstruction_constant_unique (B C l D E a : ℝ) (ha : a ≠ 0)
   have hz : D-E=0 := by
     have hd : (D-E)/a^4=0 := hh.symm
     field_simp [ha] at hd
-    exact hd
+    simpa only [mul_zero] using hd
   exact sub_eq_zero.mp hz
 
 
