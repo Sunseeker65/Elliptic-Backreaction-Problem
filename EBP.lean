@@ -605,7 +605,7 @@ theorem e_affine_gradient_regular (g L C K a z : ℂ)
     · have hu' : 2*L*a^2-K=0 := by simpa [hz0] using hu
       have hh' : g*K^2-a^2*K+L*a^4+C=0 := by simpa [hz0] using hh
       apply h1
-      linear_combination 4*L*hh' + (2*L*a^2+K)*hu'
+      linear_combination 4*L*hh' - (2*L*a^2-K)*hu'
     · have hv : 2*g*(z^2+K)-a^2=0 := hZ (mul_ne_zero (by norm_num) hz0)
       apply hC
       linear_combination hh - a^2/2*hu - (z^2+K)/2*hv
@@ -646,7 +646,6 @@ theorem e_infinity_slope (g L C K a z : ℂ) (ha : a ≠ 0)
     calc
       a^4*(g*(z^2/a^2)^2-z^2/a^2+L) = g*z^4-a^2*z^2+L*a^4 := by
         field_simp [ha]
-        ring
       _ = 0 := hh
   exact (mul_eq_zero.mp ht).resolve_left (pow_ne_zero 4 ha)
 
@@ -719,7 +718,11 @@ theorem f_affine_conic_obstruction (g L C K A B x y z : ℝ)
     (hy : conic g L C y (A*y+B+K)=0)
     (hz : conic g L C z (A*z+B+K)=0) : False := by
   rw [f_cubic_coefficients] at hx hy hz
-  have hh := f_quadratic_three_zeros _ _ _ x y z hxy hxz hyz hx hy hz
+  have hh := f_quadratic_three_zeros (g*A^2-A+L)
+    (2*g*A*(B+K)-(B+K)) (g*(B+K)^2+C) x y z hxy hxz hyz
+    (by simpa only [add_assoc] using hx)
+    (by simpa only [add_assoc] using hy)
+    (by simpa only [add_assoc] using hz)
   have hp : 0 ≤ g*(B+K)^2 := mul_nonneg hg.le (sq_nonneg _)
   linarith [hh.2.2]
 
