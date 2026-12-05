@@ -4083,7 +4083,6 @@ theorem ag_global_pair_identity (A B K : ℂ) (F : agPair)
       calc
         t*(w/t)^2=w^2/t := by
           field_simp [ht0]
-          ring
         _ = _ := hdiv
     · rw [Polynomial.eval_mul,Polynomial.eval_X]
       have hwt : w/t*t=w := div_mul_cancel₀ _ ht0
@@ -4187,7 +4186,7 @@ theorem ag_physical_collision_data (b g D t w : ℂ)
   have hH : (agH D).eval t=0 := by simp [agH,he]
   have hHd : (agH D).derivative.eval t=2*D := by
     simp [agH,Polynomial.derivative_mul,Polynomial.derivative_sub,Polynomial.derivative_pow,he]
-    ring
+    linear_combination 2*he
   have hS : (agS D).eval t=4*t*D := by simp [agS,he]; ring
   have hF : agEval (agF b g D) t w=D^2/g := by
     have h4 : t^4=D^2 := by calc
@@ -4285,7 +4284,6 @@ theorem ag_quotient_step_algebra (h a b p : ℂ) (n : ℕ) (hh : h ≠ 0) :
       (h*a-(2*(n:ℂ)+1)*b*p)/h^(2*(n+1)+1) := by
   rw [show 2*(n+1)+1=2*n+1+2 by omega,pow_add h (2*n+1) 2,pow_succ h (2*n)]
   field_simp [hh,pow_ne_zero (2*n) hh]
-  ring
 
 /-- One actual time derivative is exactly the recursive polynomial jet. -/
 theorem ag_rational_path_derivative (M H S R : Polynomial ℂ) (F : agPair)
@@ -4316,10 +4314,15 @@ theorem ag_rational_path_derivative (M H S R : Polynomial ℂ) (F : agPair)
     simp [agEval,Polynomial.eval_mul]
     ring
   have hidx : 2*n+1-1=2*n := by omega
-  have hcast : ((2*n+1:ℕ):ℂ)=2*(n:ℂ)+1 := by push_cast
+  have hcast : ((2*n+1:ℕ):ℂ)=2*(n:ℂ)+1 := by
+    push_cast
+    rfl
   simp only [Pi.pow_apply,agRational,agNext,ag_eval_sub,ag_eval_scale,
     ag_eval_mul M _ _ (t r) (w r) hcover,Polynomial.eval_C,ha,hder,hidx,hcast]
-  exact ag_quotient_step_algebra _ _ _ _ n hH
+  simpa only [mul_assoc] using (ag_quotient_step_algebra (H.eval (t r))
+    (agEval (agDelta M S R F) (t r) (w r))
+    (H.derivative.eval (t r)*S.eval (t r)*w r)
+    (agEval F (t r) (w r)) n hH)
 
 noncomputable def agActual (V : ℝ → ℂ) : ℕ → ℝ → ℂ
   | 0 => V
@@ -4362,7 +4365,8 @@ theorem ag_actual_monomial (M H S R : Polynomial ℂ) (F : agPair) (V : ℝ → 
   induction js with
   | nil => simp [agActualMon,agRational,agMon,agEval,agWeight]
   | cons j js ih =>
-    rw [agActualMon,hj,ih]
+    change agActual V j r*agActualMon V js r= _
+    rw [hj,ih]
     have he : agWeight (j::js)=2*j+1+agWeight js := by simp [agWeight]; omega
     rw [he]
     simp only [agRational,agMon,ag_eval_mul M _ _ t w hw,pow_add]
@@ -4403,7 +4407,6 @@ theorem ag_clear_actual_equation {ι : Type*} (M H S R : Polynomial ℂ) (F : ag
       rw [← pow_add,Nat.sub_add_cancel hle]
     rw [hpow]
     field_simp [pow_ne_zero (agWeight (js i)) hh]
-    ring
   rw [hsum]
   exact h
 
@@ -4521,7 +4524,6 @@ theorem ag_physical_potential_value (b g C u W t w V : ℂ)
     have hN : u*W+b^2*u^2-2*g*C=g*W*V := by linear_combination -hV
     rw [hN]
     field_simp [hg]
-    ring
   unfold agRational
   rw [pow_one,hF,hH]
   apply (eq_div_iff (mul_ne_zero (mul_ne_zero (by norm_num) (pow_ne_zero 2 ht)) hW)).2
@@ -4534,7 +4536,9 @@ theorem ag_cover_path_derivative (M : Polynomial ℂ) (t w : ℝ → ℂ)
     (hc : ∀ x∈U, (w x)^2=M.eval (t x)) : 2*w r*dw=M.derivative.eval (t r)*dt := by
   have h1 : HasDerivAt (fun x => (w x)^2) (2*w r*dw) r := by
     have hh := hw.pow 2
-    simpa [Pi.pow_apply] using hh
+    have he : w^2=(fun x => (w x)^2) := by funext x; rfl
+    rw [he] at hh
+    simpa using hh
   have h2 : HasDerivAt (fun x => M.eval (t x)) (M.derivative.eval (t r)*dt) r :=
     (M.hasDerivAt (t r)).comp r ht
   have he : (fun x => (w x)^2) =ᶠ[𝓝 r] (fun x => M.eval (t x)) := by
@@ -4547,7 +4551,7 @@ half the base velocity coefficient times the derivative of the cover. -/
 theorem ag_velocity_polynomial_identity (D A B K t : ℂ) :
     2*(agR D A B K).eval t=(agS D).eval t*(Polynomial.X*aaCoverNumerator A B K).derivative.eval t := by
   simp [agR,agS,aaCoverNumerator,Polynomial.derivative_mul,Polynomial.derivative_add,
-    Polynomial.derivative_monomial,Polynomial.eval_add,Polynomial.eval_sub,Polynomial.eval_mul,
+    Polynomial.eval_add,Polynomial.eval_sub,Polynomial.eval_mul,
     Polynomial.eval_pow,Polynomial.eval_X,Polynomial.eval_C,Polynomial.eval_monomial]
   ring
 
@@ -4622,7 +4626,7 @@ theorem ag_ebot_global_spectral_rigidity {ι : Type*} (b g L C K : ℂ)
       have he : (fun _ : ℝ => 2*g)*(fun x => (z x)^2+K)-u=W := by funext x; rfl
       rw [he] at h
       apply h.congr_deriv
-      simp [Pi.pow_apply,Pi.add_apply,Pi.mul_apply]
+      simp
       dsimp [dW,dz,du]
       ring
     have h := hWder.add ((hasDerivAt_const r b).mul (hu r hr))
@@ -4636,7 +4640,6 @@ theorem ag_ebot_global_spectral_rigidity {ι : Type*} (b g L C K : ℂ)
     rw [he] at h
     apply h.congr_deriv
     dsimp [dw,dz]
-    ring
   have hdt (r : ℝ) (hr : r∈U) : H.eval (t r)*dt r=S.eval (t r)*w r := by
     have hp := aa_base_time_jet b (u r) (W r) (t r) (z r) (du r) (dW r) (dt r)
       rfl rfl (hWd r hr) rfl
@@ -4751,7 +4754,9 @@ theorem ai_laplace_strict_increase (κ b ys x y : ℝ) (hκ : 0<κ) (hb : 0<b)
     ring
   rw [hlog] at h
   have h1 := mul_lt_mul_of_pos_right h hy0
-  rw [sub_mul,div_mul_cancel₀ _ (ne_of_gt hy0),one_mul] at h1
+  have hright : (x/y-1)*y=x-y := by
+    rw [sub_mul,div_mul_cancel₀ _ (ne_of_gt hy0),one_mul]
+  rw [sub_mul,hright] at h1
   have hl : 0≤Real.log (x/ys) := Real.log_nonneg ((le_div_iff₀ hs).2 (by simpa using hx))
   have h2 : 0≤(y-x)*Real.log (x/ys) := mul_nonneg (sub_nonneg.mpr hxy.le) hl
   have h3 : x*(Real.log (x/ys)-1)<y*(Real.log (y/ys)-1) := by
