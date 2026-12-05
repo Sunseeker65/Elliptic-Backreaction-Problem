@@ -7343,6 +7343,7 @@ theorem av_radiation_actual_conservation (ρ : ℝ) (u z : ℝ → ℝ) (t : ℝ
   have h := (hasDerivAt_const t ρ).div (hd.pow 2) (pow_ne_zero 2 hu)
   apply h.congr_deriv
   unfold avRadDensity
+  simp only [Pi.pow_apply]
   field_simp [hu]
   all_goals ring
 
