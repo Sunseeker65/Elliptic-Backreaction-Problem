@@ -3061,7 +3061,9 @@ noncomputable def wRetardedSymbol (b mu x : ℝ) : ℂ :=
 
 theorem w_symbol_imaginary_part (b mu x : ℝ) :
     (wRetardedSymbol b mu x).im=wAbsorptive b x := by
-  simp [wRetardedSymbol,Complex.mul_im]
+  simp only [wRetardedSymbol, Complex.add_im, Complex.ofReal_im,
+    Complex.mul_im, Complex.ofReal_re, Complex.I_im, Complex.I_re,
+    mul_one, mul_zero, add_zero, zero_add]
 
 theorem w_spacelike_no_absorption (b x : ℝ) (hx : x ≤ 0) : wAbsorptive b x=0 := by
   simp [wAbsorptive,not_lt.mpr hx]
