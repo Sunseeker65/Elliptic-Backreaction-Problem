@@ -6387,7 +6387,7 @@ noncomputable def aqGamma (z : ℝ) (i j k : Fin 4) : ℝ :=
   z*(aqDelta i j*aqDelta k 0+aqDelta i k*aqDelta j 0+aqDelta i 0*aqEta j k)
 
 set_option maxHeartbeats 4000000 in
-set_option maxRecDepth 4096 in
+set_option maxRecDepth 16384 in
 /-- Levi-Civita formula from the diagonal conformal metric and its sole
 nonzero coordinate derivative, after multiplying by the inverse metric. -/
 theorem aq_connection_from_metric_jet (a v : ℝ) (ha : a≠0) (i j k : Fin 4) :
@@ -6395,7 +6395,7 @@ theorem aq_connection_from_metric_jet (a v : ℝ) (ha : a≠0) (i j k : Fin 4) :
       (aqEta i m/a^2)*(2*a*v*(aqDelta j 0*aqEta m k+
         aqDelta k 0*aqEta m j-aqDelta m 0*aqEta j k)) := by
   fin_cases i <;> fin_cases j <;> fin_cases k <;>
-    norm_num [Fin.ext_iff,aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_four] <;> simp (config := {decide := true}) <;>
+    simp (disch := decide) only [aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_four,if_pos,if_neg] <;>
     field_simp [ha]
   all_goals ring
 
@@ -6406,28 +6406,28 @@ noncomputable def aqRiemann (z dz : ℝ) (i j k l : Fin 4) : ℝ :=
 noncomputable def aqRicci (z dz : ℝ) (j l : Fin 4) : ℝ := ∑ i : Fin 4, aqRiemann z dz i j i l
 
 set_option maxHeartbeats 4000000 in
-set_option maxRecDepth 4096 in
+set_option maxRecDepth 16384 in
 theorem aq_ricci_components (z dz : ℝ) (j l : Fin 4) :
     aqRicci z dz j l = if j=l then (if j=0 then -3*dz else dz+2*z^2) else 0 := by
   fin_cases j <;> fin_cases l <;>
-    norm_num [Fin.ext_iff,aqRicci,aqRiemann,aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_four] <;> simp (config := {decide := true}) <;> ring
+    simp (disch := decide) only [aqRicci,aqRiemann,aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_four,if_pos,if_neg] <;> ring
 
-set_option maxRecDepth 4096 in
+set_option maxRecDepth 16384 in
 theorem aq_scalar_contraction (a z dz : ℝ) :
     (∑ i : Fin 4, aqSign i*aqRicci z dz i i)/a^2 = ricci (z^2/a^2) (dz/a^2) := by
   simp only [aq_ricci_components]
-  norm_num [Fin.ext_iff,aqSign,Fin.sum_univ_four,ricci] <;> simp (config := {decide := true})
+  simp (disch := decide) only [aqSign,Fin.sum_univ_four,ricci,if_pos,if_neg]
   all_goals ring
 
 set_option maxHeartbeats 4000000 in
-set_option maxRecDepth 4096 in
+set_option maxRecDepth 16384 in
 theorem aq_ricci_square_contraction (a z dz : ℝ) :
     (∑ i : Fin 4, ∑ j : Fin 4, aqSign i*aqSign j*(aqRicci z dz i j)^2)/a^4 =
       ricciSq (z^2/a^2) (dz/a^2) := by
   by_cases ha : a=0
   · simp [ha,ricciSq]
   · simp only [aq_ricci_components]
-    norm_num [Fin.ext_iff,aqSign,Fin.sum_univ_four,ricciSq] <;> simp (config := {decide := true})
+    simp (disch := decide) only [aqSign,Fin.sum_univ_four,ricciSq,if_pos,if_neg]
     all_goals (field_simp [ha] <;> ring)
 
 /-- Orthonormal FLRW curvature tensor in sectional components, valid also
@@ -6443,21 +6443,21 @@ theorem aq_flat_frame_curvature (a z dz : ℝ) (i j k l : Fin 4) :
     norm_num [aqFrameR,aqRiemann,aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_four] <;> ring
 
 set_option maxHeartbeats 4000000 in
-set_option maxRecDepth 4096 in
+set_option maxRecDepth 16384 in
 theorem aq_riemann_square_contraction (x y : ℝ) :
     (∑ i : Fin 4, ∑ j : Fin 4, ∑ k : Fin 4, ∑ l : Fin 4,
       aqSign i*aqSign j*aqSign k*aqSign l*(aqFrameR x y i j k l)^2)=riemannSq x y := by
-  norm_num [Fin.ext_iff,aqFrameR,aqSign,aqDelta,Fin.sum_univ_four,riemannSq] <;> simp (config := {decide := true})
+  simp (disch := decide) only [aqFrameR,aqSign,aqDelta,Fin.sum_univ_four,riemannSq,if_pos,if_neg]
   all_goals ring
 
 noncomputable def aqFrameRicci (x y : ℝ) (j l : Fin 4) : ℝ :=
   ∑ i : Fin 4, aqSign i*aqFrameR x y i j i l
 
-set_option maxRecDepth 4096 in
+set_option maxRecDepth 16384 in
 theorem aq_frame_ricci (x y : ℝ) (j l : Fin 4) :
     aqFrameRicci x y j l=if j=l then (if j=0 then -3*y else y+2*x) else 0 := by
   fin_cases j <;> fin_cases l <;>
-    norm_num [Fin.ext_iff,aqFrameRicci,aqFrameR,aqDelta,aqSign,Fin.sum_univ_four] <;> simp (config := {decide := true}) <;> ring
+    simp (disch := decide) only [aqFrameRicci,aqFrameR,aqDelta,aqSign,Fin.sum_univ_four,if_pos,if_neg] <;> ring
 
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 4096 in
@@ -6699,26 +6699,26 @@ theorem aq_hessian_frame (a H r q : ℝ) (ha : a≠0) (i j : Fin 4) :
     field_simp [ha]
   all_goals ring
 
-set_option maxRecDepth 4096 in
+set_option maxRecDepth 16384 in
 theorem aq_box_homogeneous (a H r q : ℝ) (ha : a≠0) :
     (∑ i : Fin 4, aqSign i*(aqHessian (a*H) (a*r) (a^2*q+a^2*H*r) i i/a^2))=
       -q-3*H*r := by
   simp only [aq_hessian_frame a H r q ha]
-  norm_num [Fin.ext_iff,aqSign,Fin.sum_univ_four] <;> simp (config := {decide := true})
+  simp (disch := decide) only [aqSign,Fin.sum_univ_four,if_pos,if_neg]
   all_goals ring
 
-set_option maxRecDepth 4096 in
+set_option maxRecDepth 16384 in
 theorem aq_frame_scalar (x y : ℝ) : (∑ i : Fin 4, aqSign i*aqFrameRicci x y i i)=ricci x y := by
   simp only [aq_frame_ricci]
-  norm_num [Fin.ext_iff,aqSign,Fin.sum_univ_four,ricci] <;> simp (config := {decide := true})
+  simp (disch := decide) only [aqSign,Fin.sum_univ_four,ricci,if_pos,if_neg]
   all_goals ring
 
 set_option maxHeartbeats 4000000 in
-set_option maxRecDepth 4096 in
+set_option maxRecDepth 16384 in
 theorem aq_frame_ricci_square (x y : ℝ) :
     (∑ i : Fin 4, ∑ j : Fin 4, aqSign i*aqSign j*(aqFrameRicci x y i j)^2)=ricciSq x y := by
   simp only [aq_frame_ricci]
-  norm_num [Fin.ext_iff,aqSign,Fin.sum_univ_four,ricciSq] <;> simp (config := {decide := true})
+  simp (disch := decide) only [aqSign,Fin.sum_univ_four,ricciSq,if_pos,if_neg]
   all_goals ring
 
 theorem aq_frame_euler (x y : ℝ) :
