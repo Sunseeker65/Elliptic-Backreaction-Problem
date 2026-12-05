@@ -7021,6 +7021,268 @@ theorem ax_frame_obstruction (κ η : ℝ) (hκ : 0<κ) (hη : 0<η) :
   obtain ⟨hu,hz,hud,hzd,hE,hP⟩ := hd t ht
   exact ⟨hu,hz,hud,hzd,fun i j => au_full_frame_equation κ _ _ _ _ hE hP i j⟩
 
+/-! AT–AX4: bridges to genuine smooth test domains, coordinate geometry,
+conformal field equations, dispersion and an integrated coordinate witness.
+The external QFT theorems are recorded separately; no new axioms. -/
+
+abbrev atSmooth (f : ℝ → ℂ) : Prop := ContDiff ℝ ((⊤ : ENat) : WithTop ENat) f
+
+theorem at_smooth_deriv (f : ℝ → ℂ) (hf : atSmooth f) : atSmooth (deriv f) := by
+  exact (contDiff_infty_iff_deriv.mp hf).2
+
+theorem at_smooth_actual (f : ℝ → ℂ) (hf : atSmooth f) (n : ℕ) : atSmooth (agActual f n) := by
+  induction n with
+  | zero => exact hf
+  | succ n ih => exact at_smooth_deriv _ ih
+
+theorem at_compact_actual (f : ℝ → ℂ) (hf : HasCompactSupport f) (n : ℕ) :
+    HasCompactSupport (agActual f n) := by
+  induction n with
+  | zero => exact hf
+  | succ n ih => exact ih.deriv
+
+theorem at_smooth_L (V ψ : ℝ → ℂ) (hV : atSmooth V) (hp : atSmooth ψ) : atSmooth (atL V ψ) := by
+  exact (at_smooth_actual ψ hp 2).neg.add (hV.mul hp)
+
+theorem at_smooth_A (f ψ : ℝ → ℂ) (hf : atSmooth f) (hp : atSmooth ψ) : atSmooth (atA f ψ) := by
+  exact (hf.mul (at_smooth_actual ψ hp 1)).sub
+    (((at_smooth_actual f hf 1).mul hp).div_const 2)
+
+theorem at_compact_L (V ψ : ℝ → ℂ) (hp : HasCompactSupport ψ) :
+    HasCompactSupport (atL V ψ) := by
+  have h : HasCompactSupport (V * ψ) := hp.mul_left
+  exact (at_compact_actual ψ hp 2).neg.add h
+
+theorem at_compact_A (f ψ : ℝ → ℂ) (hp : HasCompactSupport ψ) :
+    HasCompactSupport (atA f ψ) := by
+  have h₁ : HasCompactSupport (f * agActual ψ 1) := (at_compact_actual ψ hp 1).mul_left
+  have h₂ : HasCompactSupport (agActual f 1 * ψ) := hp.mul_left
+  exact h₁.sub (h₂.div (f' := fun _ : ℝ => (2 : ℂ)))
+
+theorem at_smooth_all_jets (f : ℝ → ℂ) (hf : atSmooth f) (n : ℕ) (t : ℝ) :
+    DifferentiableAt ℝ (agActual f n) t :=
+  ((contDiff_infty_iff_deriv.mp (at_smooth_actual f hf n)).1 t)
+
+theorem at_smooth_commutator (V f ψ : ℝ → ℂ) (hV : atSmooth V) (hf : atSmooth f)
+    (hp : atSmooth ψ) (t : ℝ) :
+    atL V (atA f ψ) t-atA f (atL V ψ) t =
+      -2*agActual f 1 t*agActual ψ 2 t+(agActual f 3 t/2-f t*agActual V 1 t)*ψ t := by
+  exact at_actual_commutator V f ψ Set.univ isOpen_univ t (Set.mem_univ t)
+    (at_smooth_all_jets V hV 0 t)
+    (fun r _ n => at_smooth_all_jets f hf n r)
+    (fun r _ n => at_smooth_all_jets ψ hp n r)
+
+/-- Evaluation of every coefficient's actual derivative, not an assumed jet. -/
+theorem at_actual_GD_jet (V : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (hV : ∀ t∈U, ∀ i : ℕ, DifferentiableAt ℝ (agActual V i) t)
+    (n j : ℕ) (t : ℝ) (ht : t∈U) :
+    agActual (aoF V 0 n) j t=aoF V j n t := by
+  induction j generalizing t with
+  | zero => rfl
+  | succ j ih =>
+    have he : agActual (aoF V 0 n) j =ᶠ[𝓝 t] aoF V j n := by
+      filter_upwards [hU.mem_nhds ht] with r hr
+      exact ih r hr
+    exact ((ao_f_derivative V j n t (hV t ht)).congr_of_eventuallyEq he).deriv
+
+/-- All-order Lax commutator on actual eigenfunctions on an open domain. -/
+theorem at_actual_GD_eigen_sum (V ψ : ℝ → ℂ) (E : ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (hV : ∀ t∈U, ∀ i : ℕ, DifferentiableAt ℝ (agActual V i) t)
+    (hp : ∀ t∈U, ∀ i : ℕ, DifferentiableAt ℝ (agActual ψ i) t)
+    (n : ℕ) (t : ℝ) (ht : t∈U) (he : atL V ψ t=E*ψ t) :
+    (∑ j ∈ Finset.range n, (-(4*E))^(n-1-j)*
+      (atL V (atA (aoF V 0 j) ψ) t-atA (aoF V 0 j) (atL V ψ) t))=
+        aoF V 1 n t/2*ψ t := by
+  have hc (j : ℕ) (r : ℝ) (hr : r∈U) (i : ℕ) :
+      DifferentiableAt ℝ (agActual (aoF V 0 j) i) r := by
+    have hEq : agActual (aoF V 0 j) i =ᶠ[𝓝 r] aoF V i j := by
+      filter_upwards [hU.mem_nhds hr] with s hs
+      exact at_actual_GD_jet V U hU hV j i s hs
+    exact ((ao_f_derivative V i j r (hV r hr)).congr_of_eventuallyEq hEq).differentiableAt
+  rw [← ao_actual_lax_telescoping V E t (hV t ht) n,Finset.sum_mul]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [at_eigenfunction_commutator V (aoF V 0 j) ψ E U hU t ht (hV t ht 0) (hc j) hp he,
+    at_actual_GD_jet V U hU hV j 1 t ht,at_actual_GD_jet V U hU hV j 3 t ht]
+  ring
+
+/-! AU: connection directly from u=a² and actual coordinate derivatives. -/
+set_option maxRecDepth 16384 in
+theorem au_connection_from_u (u z : ℝ) (hu : u≠0) (i j k : Fin 4) :
+    aqGamma z i j k=(1/2:ℝ)*∑ m : Fin 4,
+      auInvMetric u i m*(2*u*z*(aqDelta j 0*aqEta m k+
+        aqDelta k 0*aqEta m j-aqDelta m 0*aqEta j k)) := by
+  fin_cases i <;> fin_cases j <;> fin_cases k <;>
+    simp (disch := decide) only [aqGamma,auInvMetric,aqEta,aqSign,aqDelta,Fin.sum_univ_four,if_pos,if_neg] <;>
+    field_simp [hu] <;> ring
+
+theorem au_actual_metric_derivative (u z : ℝ → ℝ) (t : ℝ)
+    (h : HasDerivAt u (2*u t*z t) t) (i j : Fin 4) :
+    HasDerivAt (fun r => auMetric (u r) i j) (2*u t*z t*aqEta i j) t := h.mul_const _
+
+set_option maxRecDepth 16384 in
+theorem au_coordinate_ricci_bridge (u z dz : ℝ) (hu : u≠0) (i j : Fin 4) :
+    aqRicci z dz i j=u*aqFrameRicci (z^2/u) (dz/u) i j := by
+  rw [aq_ricci_components,aq_frame_ricci]
+  fin_cases i <;> fin_cases j <;> simp (disch := decide) only [if_pos,if_neg] <;>
+    field_simp [hu] <;> ring
+
+theorem au_coordinate_Einstein_bridge (u z dz : ℝ) (hu : u≠0) (i j : Fin 4) :
+    aqRicci z dz i j-ricci (z^2/u) (dz/u)/2*auMetric u i j=
+      u*auEinstein (z^2/u) (dz/u) i j := by
+  rw [au_coordinate_ricci_bridge u z dz hu]
+  unfold auEinstein auMetric
+  ring
+
+/-- The curvature-quadratic tensor of Anderson–Molina-París–Mottola
+(2010), Eq. (3.3), in the conformally flat orthonormal chart. -/
+noncomputable def avH3 (x y : ℝ) (i j : Fin 4) : ℝ :=
+  -(∑ k : Fin 4, aqSign k*aqFrameRicci x y i k*aqFrameRicci x y k j)+
+    (2/3:ℝ)*ricci x y*aqFrameRicci x y i j+
+    ricciSq x y/2*aqEta i j-(ricci x y)^2/4*aqEta i j
+
+set_option maxRecDepth 16384 in
+set_option maxHeartbeats 4000000 in
+theorem av_H3_components (x y : ℝ) (i j : Fin 4) :
+    avH3 x y i j=if i=j then (if i=0 then 3*x^2 else x^2-4*x*y) else 0 := by
+  fin_cases i <;> fin_cases j <;>
+    simp (disch := decide) only [avH3,aq_frame_ricci,aqSign,aqEta,aqDelta,ricci,ricciSq,Fin.sum_univ_four,if_pos,if_neg] <;> ring
+
+theorem av_H3_matches_vacuum (x y : ℝ) (i j : Fin 4) :
+    -2*yEulerCoefficient*avH3 x y i j=auFluid (avVacDensity x) (avVacPressure x y) i j := by
+  rw [av_H3_components]
+  by_cases hij : i=j
+  · subst j
+    by_cases hi : i=0
+    · simp only [if_pos rfl,if_pos hi,auFluid,avVacDensity,asB]
+      ring
+    · simp only [if_pos rfl,if_neg hi,auFluid,avVacPressure,avVacDensity,asB]
+      ring
+  · simp [auFluid,hij]
+
+/-! AV: actual scale factor and conformal Klein–Gordon equation on a
+Fourier mode. Real and imaginary parts obey the same real equation. -/
+theorem av_actual_scale (u z : ℝ → ℝ) (t : ℝ) (hu : 0<u t)
+    (hd : HasDerivAt u (2*u t*z t) t) :
+    (Real.sqrt (u t))^2=u t ∧
+      HasDerivAt (fun r => Real.sqrt (u r)) (Real.sqrt (u t)*z t) t := by
+  have hs := Real.sq_sqrt hu.le
+  refine ⟨hs,?_⟩
+  apply (hd.sqrt (ne_of_gt hu)).congr_deriv
+  change 2*u t*z t/(2*Real.sqrt (u t))=Real.sqrt (u t)*z t
+  calc
+    2*u t*z t/(2*Real.sqrt (u t)) =
+        2*(Real.sqrt (u t))^2*z t/(2*Real.sqrt (u t)) := by rw [hs]
+    _ = Real.sqrt (u t)*z t := by field_simp [ne_of_gt (Real.sqrt_pos.2 hu)] <;> ring
+
+/-- The conformal mode equation is exactly the flat wave equation after
+multiplication by a. Here v=a', w=a'', p=φ', q=φ''. -/
+theorem av_conformal_mode_identity (a v w φ p q k : ℝ) (ha : a≠0) :
+    (q+2*v/a*p+(k^2+w/a)*φ)*a = a*q+2*v*p+w*φ+k^2*(a*φ) := by
+  field_simp [ha]
+  ring
+
+theorem av_actual_mode_rescaling (a v φ p : ℝ → ℝ) (U : Set ℝ) (hU : IsOpen U)
+    (t : ℝ) (ht : t∈U) (w q k : ℝ)
+    (ha : ∀ r∈U, HasDerivAt a (v r) r)
+    (hf : ∀ r∈U, HasDerivAt φ (p r) r)
+    (hv : HasDerivAt v w t) (hp : HasDerivAt p q t) (hn : a t≠0) :
+    deriv (deriv (fun r => a r*φ r)) t+k^2*(a t*φ t)=
+      a t*(q+2*v t/a t*p t+(k^2+w/a t)*φ t) := by
+  have he : deriv (fun r => a r*φ r) =ᶠ[𝓝 t] (fun r => v r*φ r+a r*p r) := by
+    filter_upwards [hU.mem_nhds ht] with r hr
+    exact ((ha r hr).mul (hf r hr)).deriv
+  have hd := ((hv.mul (hf t ht)).add ((ha t ht).mul hp)).congr_of_eventuallyEq he
+  rw [hd.deriv]
+  have hi := av_conformal_mode_identity (a t) (v t) w (φ t) (p t) q k hn
+  linear_combination -hi
+
+/-! AW: subtracted dispersion relation, with an explicit finite-cutoff
+integral (spacelike Euclidean argument). No distributional limit is hidden. -/
+theorem aw_subtracted_dispersion (m x R : ℝ) (hm : 0<m) (hx : 0<x) (hR : 0≤R) :
+    (∫ s in (0:ℝ)..R, (1/(s+m)-1/(s+x)))=
+      Real.log (R+m)-Real.log (R+x)-Real.log m+Real.log x := by
+  have hn (s : ℝ) (hs : s∈Set.uIcc 0 R) : s+m≠0 ∧ s+x≠0 := by
+    rw [Set.uIcc_of_le hR] at hs
+    exact ⟨ne_of_gt (add_pos_of_nonneg_of_pos hs.1 hm),ne_of_gt (add_pos_of_nonneg_of_pos hs.1 hx)⟩
+  have hd (s : ℝ) (hs : s∈Set.uIcc 0 R) :
+      HasDerivAt (fun t => Real.log (t+m)-Real.log (t+x)) (1/(s+m)-1/(s+x)) s := by
+    have h₁ := (Real.hasDerivAt_log (hn s hs).1).comp s ((hasDerivAt_id s).add_const m)
+    have h₂ := (Real.hasDerivAt_log (hn s hs).2).comp s ((hasDerivAt_id s).add_const x)
+    simpa [one_div] using h₁.sub h₂
+  have hc : ContinuousOn (fun s : ℝ => 1/(s+m)-1/(s+x)) (Set.uIcc 0 R) :=
+    (continuousOn_const.div (continuous_id.add continuous_const).continuousOn (fun s hs => (hn s hs).1)).sub
+      (continuousOn_const.div (continuous_id.add continuous_const).continuousOn (fun s hs => (hn s hs).2))
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hd hc.intervalIntegrable]
+  simp only [zero_add]
+  ring
+
+/-- Massless spin-2 limit of the scalar spectral density in
+Anderson–Molina-París–Mottola (2003), Eq. (B37a). The factor 1/2
+in the response to the metric makes its magnitude b, not 2b. -/
+theorem aw_scalar_spectral_normalization (s : ℝ) :
+    (s/4)^2/(60*Real.pi^2)=2*ySpin2Coefficient*s^2 := by
+  unfold ySpin2Coefficient
+  field_simp [ne_of_gt Real.pi_pos] <;> ring
+
+theorem aw_short_history (k T : ℝ) (hT : 0<T) :
+    ∃ (a b : ℝ) (f : ℝ → ℝ), 0<a ∧ a<b ∧ b<T ∧
+      ContDiff ℝ ((⊤ : ENat) : WithTop ENat) f ∧ HasCompactSupport f ∧
+      f =ᶠ[𝓝 (0:ℝ)] (fun _ => 0) ∧
+      (∫ r in a..b, xTensorTail k r*f r)<0 := by
+  obtain ⟨ε,hε,he⟩ := ah_tail_negative_near_zero k
+  let d := min ε T
+  have hd : 0<d := lt_min hε hT
+  have hde : d≤ε := min_le_left _ _
+  have hdT : d≤T := min_le_right _ _
+  have ha : 0<d/3 := by positivity
+  have hab : d/3<2*d/3 := by linarith
+  have hbT : 2*d/3<T := by linarith
+  refine ⟨d/3,2*d/3,arBump _ _,ha,hab,hbT,ar_bump_smooth _ _,ar_bump_compact_support _ _ hab.le,
+    ar_bump_germ_zero _ _ ha hab.le,?_⟩
+  apply ar_smooth_history_response k _ _ ha hab
+  intro r hr
+  exact he r ⟨lt_trans ha hr.1,by linarith [hr.2]⟩
+
+/-- Nonlocality survives the actual nonzero conformal prefactor and every
+local term for arbitrarily short histories. State variations are held fixed. -/
+theorem aw_short_physical_response (k T c : ℝ) (hT : 0<T) (hc : c≠0)
+    (J : (ℝ → ℝ) → ℝ) (hJ : ∀ f g : ℝ → ℝ, f =ᶠ[𝓝 (0:ℝ)] g → J f=J g) :
+    ∃ (a b : ℝ) (f : ℝ → ℝ), 0<a ∧ a<b ∧ b<T ∧
+      ContDiff ℝ ((⊤ : ENat) : WithTop ENat) f ∧ HasCompactSupport f ∧
+      f =ᶠ[𝓝 (0:ℝ)] (fun _ => 0) ∧
+      c*(∫ r in a..b, xTensorTail k r*f r)+J f≠J (fun _ => 0) := by
+  obtain ⟨a,b,f,ha,hab,hb,hf,hc',hg,hn⟩ := aw_short_history k T hT
+  refine ⟨a,b,f,ha,hab,hb,hf,hc',hg,?_⟩
+  rw [hJ f (fun _ => 0) hg]
+  intro h
+  have hz : c*(∫ r in a..b, xTensorTail k r*f r)=0 := by linarith
+  exact (mul_ne_zero hc (ne_of_lt hn)) hz
+
+/-! AX: actual coordinate Einstein equation on the same weak solution,
+with the scale factor and stationary hierarchy exclusion. -/
+theorem ax_coordinate_obstruction (κ η : ℝ) (hκ : 0<κ) (hη : 0<η) :
+    ∃ (ρ₀ : ℝ) (u z : ℝ → ℝ) (ε : ℝ), 0<ρ₀ ∧ 0<ε ∧
+      0<asG κ*(z 0)^2/u 0 ∧ asG κ*(z 0)^2/u 0<η ∧
+      (∀ t∈Set.Ioo (-ε) ε, 0<u t ∧ 0<z t ∧
+        HasDerivAt (fun r => Real.sqrt (u r)) (Real.sqrt (u t)*z t) t ∧
+        DifferentiableAt ℝ z t ∧
+        ∀ i j : Fin 4,
+          aqRicci (z t) (deriv z t) i j-
+            ricci ((z t)^2/u t) (deriv z t/u t)/2*auMetric (u t) i j =
+          κ*(u t*auFluid (asDensity ρ₀ (u t) ((z t)^2/u t))
+            (asPressure ρ₀ (u t) ((z t)^2/u t) (deriv z t/u t)) i j)) ∧
+      ∀ n : ℕ, 0<n → ∀ c : ℕ → ℂ,
+        ¬ ∀ t∈Set.Ioo (-ε) ε, ajValue (apPotential z 0) (ajStationary n c) t=0 := by
+  obtain ⟨ρ₀,u,z,ε,hρ,hε,hw,hη',hd,hobs⟩ := ax_frame_obstruction κ η hκ hη
+  refine ⟨ρ₀,u,z,ε,hρ,hε,hw,hη',?_,hobs⟩
+  intro t ht
+  obtain ⟨hu,hz,hud,hzd,hE⟩ := hd t ht
+  refine ⟨hu,hz,(av_actual_scale u z t hu hud).2,hzd,?_⟩
+  intro i j
+  rw [au_coordinate_Einstein_bridge (u t) (z t) (deriv z t) (ne_of_gt hu),hE i j]
+  ring
+
 end EBP
 
 #print axioms EBP.background_X
@@ -7521,3 +7783,29 @@ end EBP
 #print axioms EBP.aw_symbol_discontinuity
 #print axioms EBP.aw_contact_independent_response
 #print axioms EBP.ax_frame_obstruction
+
+#print axioms EBP.at_smooth_deriv
+#print axioms EBP.at_smooth_actual
+#print axioms EBP.at_compact_actual
+#print axioms EBP.at_smooth_L
+#print axioms EBP.at_smooth_A
+#print axioms EBP.at_compact_L
+#print axioms EBP.at_compact_A
+#print axioms EBP.at_smooth_all_jets
+#print axioms EBP.at_smooth_commutator
+#print axioms EBP.at_actual_GD_jet
+#print axioms EBP.at_actual_GD_eigen_sum
+#print axioms EBP.au_connection_from_u
+#print axioms EBP.au_actual_metric_derivative
+#print axioms EBP.au_coordinate_ricci_bridge
+#print axioms EBP.au_coordinate_Einstein_bridge
+#print axioms EBP.av_H3_components
+#print axioms EBP.av_H3_matches_vacuum
+#print axioms EBP.av_actual_scale
+#print axioms EBP.av_conformal_mode_identity
+#print axioms EBP.av_actual_mode_rescaling
+#print axioms EBP.aw_subtracted_dispersion
+#print axioms EBP.aw_scalar_spectral_normalization
+#print axioms EBP.aw_short_history
+#print axioms EBP.aw_short_physical_response
+#print axioms EBP.ax_coordinate_obstruction
