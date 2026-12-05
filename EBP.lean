@@ -2284,6 +2284,243 @@ theorem q_geometric_tensor_rational_obstruction (g L C K : ℝ) (P Q : Polynomia
       (V t-z t^2-K) t.property (hdu t t.property) (hdz t t.property) hf
   · exact fun t => hP t t.property
 
+/-! Package R: complex collision geometry and local order certificates.
+Analytic local coordinates, continuation and Laurent valuation rules remain
+external. The integer certificates below are not a formalization of them. -/
+
+theorem r_complex_centered (g L C K u z : ℂ)
+    (hf : g*(z^2+K)^2-u*(z^2+K)+L*u^2+C=0) :
+    (2*g*(z^2+K)-u)^2=(1-4*g*L)*u^2-4*g*C := by
+  linear_combination 4*g*hf
+
+theorem r_collision_nonzero_discriminant (g L C u : ℂ)
+    (hg : g ≠ 0) (hC : C ≠ 0)
+    (h : (1-4*g*L)*u^2=4*g*C) :
+    u ≠ 0 ∧ 1-4*g*L ≠ 0 := by
+  have hn : 4*g*C ≠ 0 := mul_ne_zero (mul_ne_zero (by norm_num) hg) hC
+  constructor
+  · intro hu
+    apply hn
+    rw [hu] at h
+    simpa using h.symm
+  · intro hd
+    apply hn
+    rw [hd] at h
+    simpa using h.symm
+
+theorem r_collision_numerator (g L C u : ℂ)
+    (hg : g ≠ 0) (hC : C ≠ 0)
+    (h : (1-4*g*L)*u^2=4*g*C) :
+    (1-4*g*L)*u^2-2*g*C=2*g*C ∧ 2*g*C ≠ 0 := by
+  constructor
+  · linear_combination h
+  · exact mul_ne_zero (mul_ne_zero (by norm_num) hg) hC
+
+theorem r_collision_local_factor (g L C u u0 W : ℂ)
+    (h : W^2=(1-4*g*L)*u^2-4*g*C)
+    (h0 : (1-4*g*L)*u0^2=4*g*C) :
+    W^2=(1-4*g*L)*(u-u0)*(u+u0) := by
+  linear_combination h+h0
+
+theorem r_collision_factor_unit (g L C u0 : ℂ)
+    (hg : g ≠ 0) (hC : C ≠ 0)
+    (h : (1-4*g*L)*u0^2=4*g*C) :
+    (1-4*g*L)*(u0+u0) ≠ 0 := by
+  obtain ⟨hu,hd⟩ := r_collision_nonzero_discriminant g L C u0 hg hC h
+  apply mul_ne_zero hd
+  intro he
+  apply hu
+  linear_combination he/2
+
+theorem r_complex_tensor_centered (g L C K u z du dz V : ℂ)
+    (hf : g*(z^2+K)^2-u*(z^2+K)+L*u^2+C=0) (hn : z ≠ 0)
+    (hd : du=2*u*z) (hz : dz=V-z^2-K)
+    (ht : (2*L*u-z^2-K)*du+(2*g*(z^2+K)-u)*(2*z*dz)=0) :
+    (2*g*(z^2+K)-u)*(g*V-u)=(1-4*g*L)*u^2-2*g*C := by
+  rw [hd,hz] at ht
+  have h : (2*z)*((2*g*(z^2+K)-u)*V-2*g*(z^2+K)^2+2*L*u^2)=0 := by
+    linear_combination ht
+  have hv := (mul_eq_zero.mp h).resolve_left (mul_ne_zero (by norm_num) hn)
+  linear_combination g*hv+2*g*hf
+
+/-- The potential has a nonremovable pole in the curve coordinate W. -/
+theorem r_tensor_cannot_be_finite_at_collision (g L C u V : ℂ)
+    (hg : g ≠ 0) (hC : C ≠ 0)
+    (h : (1-4*g*L)*u^2=4*g*C)
+    (hv : (0:ℂ)*(g*V-u)=(1-4*g*L)*u^2-2*g*C) : False := by
+  obtain ⟨he,hn⟩ := r_collision_numerator g L C u hg hC h
+  rw [he,zero_mul] at hv
+  exact hn hv.symm
+
+/-- At a stationary collision, W and z^2 differ by u-u0. -/
+theorem r_stationary_collision_factor (g K u u0 z W : ℂ)
+    (h0 : u0=2*g*K) (hW : W=2*g*(z^2+K)-u) :
+    W+(u-u0)=2*g*z^2 := by
+  linear_combination hW-h0
+
+/-- Orders are in a local coordinate on the normalized curve. The analytic
+valuation laws (and the existence of that coordinate) are external inputs.
+The time order follows from du/deta=2uz and u0 != 0. -/
+theorem r_ordinary_collision_orders (m n k p : ℤ)
+    (hm : m=1) (hn : n=2*m) (hk : k=n) (hp : p=m) :
+    k=2 ∧ p=1 ∧ ¬ ∃ j : ℤ, k*j=p := by
+  have hkk : k=2 := by omega
+  have hpp : p=1 := by omega
+  refine ⟨hkk,hpp,?_⟩
+  rintro ⟨j,hj⟩
+  rw [hkk,hpp] at hj
+  omega
+
+/-- z is a local coordinate at the stationary collision; W has order two.
+The minimum-order law gives ord(W + (u-u0)) = ord(W) since ord(u-u0)=2 ord(W). -/
+theorem r_stationary_collision_orders (m n k p : ℤ)
+    (hn : n=2*m) (hz : m=2)
+    (hk : k=n-1) (hp : p=m) :
+    k=3 ∧ p=2 ∧ ¬ ∃ j : ℤ, k*j=p := by
+  have hkk : k=3 := by omega
+  have hpp : p=2 := by omega
+  refine ⟨hkk,hpp,?_⟩
+  rintro ⟨j,hj⟩
+  rw [hkk,hpp] at hj
+  omega
+
+/-- Uniform pole-order test for a meromorphic time germ pulled back by a
+ramified time map. No such germ can have either collision pole order. -/
+theorem r_collision_order_excludes_laurent (k p : ℤ)
+    (h : (k=2 ∧ p=1) ∨ (k=3 ∧ p=2)) :
+    ¬ ∃ j : ℤ, k*j=p := by
+  rintro ⟨j,hj⟩
+  rcases h with ⟨hk,hp⟩ | ⟨hk,hp⟩
+  · rw [hk,hp] at hj
+    omega
+  · rw [hk,hp] at hj
+    omega
+
+/-! Package S: robustness, exceptional sectors, and stationary KdV
+leading-order certificate. No global analytic-continuation theorem is claimed. -/
+
+theorem s_collision_opposite_nonstationary (g K u : ℂ) (hu : u ≠ 0) :
+    u ≠ 2*g*K ∨ -u ≠ 2*g*K := by
+  by_cases h : u=2*g*K
+  · right
+    intro hneg
+    apply hu
+    linear_combination (h-hneg)/2
+  · exact Or.inl h
+
+theorem s_stationary_collision_parameter (g L C K u : ℂ)
+    (hg : g ≠ 0) (hu : u=2*g*K)
+    (h : (1-4*g*L)*u^2=4*g*C) :
+    (1-4*g*L)*g*K^2=C := by
+  rw [hu] at h
+  have hh : (4*g)*((1-4*g*L)*g*K^2-C)=0 := by linear_combination h
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hh).resolve_left (mul_ne_zero (by norm_num) hg))
+
+theorem s_no_real_discriminant_zero_parameter (g L C K u z : ℝ)
+    (hg : 0 < g) (hC : 0 < C) (hd : 1-4*g*L ≤ 0)
+    (hf : conic g L C u (z^2+K)=0) : False := by
+  have h := d_conic_discriminant g L C u (z^2+K) hf
+  have hp : 0 < g*C := mul_pos hg hC
+  have hn := mul_nonpos_of_nonpos_of_nonneg hd (sq_nonneg u)
+  linarith [sq_nonneg (2*g*(z^2+K)-u)]
+
+/-- Zero anomaly: the conic reduces to the original affine first integral. -/
+theorem s_zero_anomaly_classical (L C K u z : ℝ)
+    (hu : u ≠ 0) (hf : conic 0 L C u (z^2+K)=0) :
+    z^2+K=L*u+C/u := by
+  unfold conic at hf
+  have he : (z^2+K)*u=L*u^2+C := by linear_combination -hf
+  calc
+    z^2+K = ((z^2+K)*u)/u := by field_simp [hu]
+    _ = (L*u^2+C)/u := by rw [he]
+    _ = L*u+C/u := by field_simp [hu]; ring
+
+/-- Zero radiation is a genuine exceptional sector; constant X solves the
+constraint for all positive scale factors when it is a vacuum root. -/
+theorem s_zero_radiation_constant_X (g L x a : ℝ)
+    (h : g*x^2-x+L=0) : g*x^2-x+L+0/a^4=0 := by
+  simpa using h
+
+theorem s_zero_radiation_conic_factor (g L u v x : ℝ)
+    (h : g*x^2-x+L=0) : conic g L 0 u v=(v-x*u)*(g*v+(g*x-1)*u) := by
+  unfold conic
+  linear_combination u^2*h
+
+/-- In the zero-radiation constant-X sector the geometric potential is affine. -/
+theorem s_zero_radiation_affine_potential (u x y V : ℝ)
+    (hy : y=x) (hV : V=u*(x+y)) : V=2*x*u := by
+  rw [hy] at hV
+  linear_combination hV
+
+/-- A lower-order differential monomial with f factors of V and total
+number d of time derivatives has curve pole order at most f*p+d*k.
+At fixed KdV weight, the leading linear derivative dominates all nonlinear
+terms when 0 < p < 2*k. -/
+theorem s_kdv_nonlinear_order_gap (k p f d N : ℤ)
+    (hk : 0 < k) (hgap : p < 2*k)
+    (hf : 2 ≤ f) (hw : 2*f+d ≤ 2+N) :
+    f*p+d*k < p+N*k := by
+  have h1 := mul_pos (show 0 < f-1 by omega) (show 0 < 2*k-p by omega)
+  have h2 := mul_nonneg (show 0 ≤ 2+N-2*f-d by omega) hk.le
+  nlinarith only [h1,h2]
+
+/-- Lower linear derivatives are also strictly subordinate. -/
+theorem s_kdv_lower_linear_order_gap (k p d N : ℤ)
+    (hk : 0 < k) (hd : d < N) : p+d*k < p+N*k := by
+  have h := mul_pos (sub_pos.mpr hd) hk
+  nlinarith only [h]
+
+/-- Leading differentiation coefficient cannot vanish at a positive pole.
+Used when differentiating in time through a ramification of order k. -/
+theorem s_collision_derivative_leading_nonzero (p k n : ℤ)
+    (hp : 0 < p) (hk : 0 < k) (hn : 0 ≤ n) : p+n*k ≠ 0 := by
+  have h := mul_nonneg hn hk.le
+  omega
+
+/-- Explicit ordinary collision with positive couplings and a real velocity.
+It is a boundary point, not a regular physical solution at that point. -/
+theorem s_ordinary_collision_witness :
+    ∃ g L C K u z : ℝ, 0 < g ∧ 0 < C ∧ 0 < u ∧ z ≠ 0 ∧
+      conic g L C u (z^2+K)=0 ∧ 2*g*(z^2+K)-u=0 := by
+  refine ⟨1,0,1,0,2,1,?_⟩
+  norm_num [conic]
+
+/-- Exceptional stationary collision with positive couplings. -/
+theorem s_stationary_collision_witness :
+    ∃ g L C K u : ℝ, 0 < g ∧ 0 < C ∧ 0 < u ∧
+      conic g L C u K=0 ∧ 2*g*K-u=0 := by
+  refine ⟨1,0,1,1,2,?_⟩
+  norm_num [conic]
+
+
+/-- Differentiated discriminant and time differential, in any curve parameter. -/
+theorem r_time_differential_jet (d u z W du dW dt : ℂ)
+    (h : 2*W*dW=2*d*u*du) (ht : du=2*u*z*dt) :
+    W*dW=2*d*u^2*z*dt := by
+  rw [ht] at h
+  linear_combination h/2
+
+/-- In the stationary chart z, differentiated W=2g(z²+K)-u
+and the discriminant eliminate du. -/
+theorem r_stationary_time_differential_jet (g d u z W du dW dt : ℂ)
+    (h : 2*W*dW=2*d*u*du) (hw : dW=4*g*z-du)
+    (ht : du=2*u*z*dt) (hz : z ≠ 0) :
+    (W+d*u)*u*dt=2*g*W := by
+  rw [hw,ht] at h
+  have he : (4*z)*((W+d*u)*u*dt-2*g*W)=0 := by
+    linear_combination -h
+  exact sub_eq_zero.mp ((mul_eq_zero.mp he).resolve_left (mul_ne_zero (by norm_num) hz))
+
+/-- A point in the smooth-quartic parameter sector, on a real regular
+classical branch. The witness is for the reduced equations, not a QFT state. -/
+theorem s_generic_regular_witness :
+    ∃ g L C K u z : ℝ, 0 < g ∧ 0 < C ∧ 0 < u ∧ z ≠ 0 ∧
+      L ≠ 0 ∧ 1-4*g*L ≠ 0 ∧ g*K^2+C ≠ 0 ∧
+      4*L*(g*K^2+C)-K^2 ≠ 0 ∧
+      conic g L C u (z^2+K)=0 ∧ 2*g*(z^2+K)<u := by
+  refine ⟨1,1/8,1,0,4,1,?_⟩
+  norm_num [conic]
+
 end EBP
 
 #print axioms EBP.background_X
@@ -2472,3 +2709,31 @@ end EBP
 #print axioms EBP.q_no_rational_tensor_profile
 #print axioms EBP.q_conic_derivative_on_open
 #print axioms EBP.q_geometric_tensor_rational_obstruction
+
+#print axioms EBP.r_complex_centered
+#print axioms EBP.r_collision_nonzero_discriminant
+#print axioms EBP.r_collision_numerator
+#print axioms EBP.r_collision_local_factor
+#print axioms EBP.r_collision_factor_unit
+#print axioms EBP.r_complex_tensor_centered
+#print axioms EBP.r_tensor_cannot_be_finite_at_collision
+#print axioms EBP.r_stationary_collision_factor
+#print axioms EBP.r_ordinary_collision_orders
+#print axioms EBP.r_stationary_collision_orders
+#print axioms EBP.r_collision_order_excludes_laurent
+#print axioms EBP.s_collision_opposite_nonstationary
+#print axioms EBP.s_stationary_collision_parameter
+#print axioms EBP.s_no_real_discriminant_zero_parameter
+#print axioms EBP.s_zero_anomaly_classical
+#print axioms EBP.s_zero_radiation_constant_X
+#print axioms EBP.s_zero_radiation_conic_factor
+#print axioms EBP.s_zero_radiation_affine_potential
+#print axioms EBP.s_kdv_nonlinear_order_gap
+#print axioms EBP.s_kdv_lower_linear_order_gap
+#print axioms EBP.s_collision_derivative_leading_nonzero
+#print axioms EBP.s_ordinary_collision_witness
+#print axioms EBP.s_stationary_collision_witness
+
+#print axioms EBP.r_time_differential_jet
+#print axioms EBP.r_stationary_time_differential_jet
+#print axioms EBP.s_generic_regular_witness
