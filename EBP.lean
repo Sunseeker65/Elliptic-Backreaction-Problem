@@ -7213,7 +7213,7 @@ theorem aw_subtracted_dispersion (m x R : ℝ) (hm : 0 < m) (hx : 0 < x) (hR : 0
       HasDerivAt (fun t => Real.log (t+m)-Real.log (t+x)) (1/(s+m)-1/(s+x)) s := by
     have h₁ := (Real.hasDerivAt_log (hn s hs).1).comp s ((hasDerivAt_id s).add_const m)
     have h₂ := (Real.hasDerivAt_log (hn s hs).2).comp s ((hasDerivAt_id s).add_const x)
-    simpa [one_div] using h₁.sub h₂
+    simpa [one_div, Function.comp_def, Pi.sub_def] using h₁.sub h₂
   have hc : ContinuousOn (fun s : ℝ => 1/(s+m)-1/(s+x)) (Set.uIcc 0 R) :=
     (continuousOn_const.div (continuous_id.add continuous_const).continuousOn (fun s hs => (hn s hs).1)).sub
       (continuousOn_const.div (continuous_id.add continuous_const).continuousOn (fun s hs => (hn s hs).2))
