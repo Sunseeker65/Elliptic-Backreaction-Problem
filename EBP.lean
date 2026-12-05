@@ -6809,7 +6809,6 @@ theorem at_A_derivative (f ψ : ℝ → ℂ) (t : ℝ)
   apply (((at_jet_derivative f 0 t (hf 0)).mul (at_jet_derivative ψ 1 t (hp 1))).sub
     (((at_jet_derivative f 1 t (hf 1)).mul (at_jet_derivative ψ 0 t (hp 0))).div_const 2)).congr_deriv
   simp only [show ∀ F : ℝ → ℂ, agActual F 0 = F from fun _ => rfl]
-  ring
 
 noncomputable def atA1 (f ψ : ℝ → ℂ) : ℝ → ℂ := fun t =>
   agActual f 1 t*agActual ψ 1 t+f t*agActual ψ 2 t-
@@ -6826,7 +6825,6 @@ theorem at_A1_derivative (f ψ : ℝ → ℂ) (t : ℝ)
   have b := (at_jet_derivative f 0 t (hf 0)).mul (at_jet_derivative ψ 2 t (hp 2))
   have c := (at_jet_derivative f 2 t (hf 2)).mul (at_jet_derivative ψ 0 t (hp 0))
   apply ((a.add b).sub ((c.add a).div_const 2)).congr_deriv
-  change _ = _
   simp only [show ∀ F : ℝ → ℂ, agActual F 0 = F from fun _ => rfl]
   ring
 
