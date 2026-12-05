@@ -1513,6 +1513,250 @@ theorem m_collision_stationary_radius (g L C K u : ℝ) (hg : 0 < g)
   linear_combination -hf
 
 
+/-! Package N: actual periodicity closure and a positive-derivative
+obstruction. Package O: reduced R^2 tensor identities and a periodic trace
+obstruction independent of the coefficients of Euler and box-R terms.
+Proper-time FLRW identities and the covariant trace law remain physical inputs. -/
+
+theorem n_periodic_attains_extrema (a : ℝ → ℝ) (T : ℝ)
+    (hT : 0 < T) (hp : Function.Periodic a T) (hc : Continuous a) :
+    ∃ s t : ℝ, (∀ x, a s ≤ a x) ∧ (∀ x, a x ≤ a t) := by
+  have hne : (Set.Icc (0:ℝ) T).Nonempty := ⟨0,le_rfl,hT.le⟩
+  obtain ⟨s,_,hs⟩ := isCompact_Icc.exists_isMinOn hne hc.continuousOn
+  obtain ⟨t,_,ht⟩ := isCompact_Icc.exists_isMaxOn hne hc.continuousOn
+  refine ⟨s,t,?_,?_⟩
+  · intro x
+    obtain ⟨y,hy,he⟩ := hp.exists_mem_Ico₀ hT x
+    rw [he]
+    exact hs ⟨hy.1,hy.2.le⟩
+  · intro x
+    obtain ⟨y,hy,he⟩ := hp.exists_mem_Ico₀ hT x
+    rw [he]
+    exact ht ⟨hy.1,hy.2.le⟩
+
+/-- Actual periodicity, rather than assumed attained extrema. -/
+theorem n_no_positive_periodic_constraint (g L C K T : ℝ) (a : ℝ → ℝ)
+    (hg : 0 < g) (hC : 0 < C) (hT : 0 < T)
+    (ha : ∀ x, 0 < a x) (hc : Continuous a) (hd : Continuous (deriv a))
+    (hp : Function.Periodic a T)
+    (hf : ∀ x, conic g L C (a x^2) ((deriv a x/a x)^2+K)=0) :
+    ∀ x, a x=a 0 := by
+  obtain ⟨s,t,hs,ht⟩ := n_periodic_attains_extrema a T hT hp hc
+  have hmin : IsLocalMin a s := Filter.Eventually.of_forall hs
+  have hmax : IsLocalMax a t := Filter.Eventually.of_forall ht
+  have h := k_no_C1_attained_extrema_cycle g L C K a s t hg hC ha hc hd
+    hmin hmax hs ht hf
+  intro x
+  exact (h x).trans (h 0).symm
+
+/-- A periodic primitive with continuous nonnegative derivative has zero
+ derivative everywhere. The derivative itself need not be assumed periodic. -/
+theorem n_periodic_primitive_nonnegative (F f : ℝ → ℝ) (T : ℝ)
+    (hT : 0 < T) (hp : Function.Periodic F T) (hc : Continuous f)
+    (hd : ∀ t, HasDerivAt F (f t) t) (hn : ∀ t, 0 ≤ f t) : ∀ t, f t=0 := by
+  intro t
+  have hlt : t < t+T := by linarith
+  have hi : (∫ x in t..t+T, f x)=F (t+T)-F t :=
+    intervalIntegral.integral_eq_sub_of_hasDerivAt (fun x _ => hd x)
+      (hc.intervalIntegrable t (t+T))
+  rw [hp t,sub_self] at hi
+  by_contra hne
+  have hpos : 0 < f t := lt_of_le_of_ne (hn t) (Ne.symm hne)
+  have hI := intervalIntegral.integral_pos hlt hc.continuousOn
+    (fun x _ => hn x) ⟨t,⟨le_rfl,hlt.le⟩,hpos⟩
+  rw [hi] at hI
+  exact (lt_irrefl 0) hI
+
+/-- Reduced R^2 energy component, with convention
+H_ab = 2 R R_ab - g_ab R^2/2 + 2(g_ab box R - nabla_a nabla_b R). -/
+noncomputable def oR2Energy (H x R dR : ℝ) : ℝ := 6*R*x-R^2/2+6*H*dR
+noncomputable def oR2Trace (H dR ddR : ℝ) : ℝ := -6*ddR-18*H*dR
+
+theorem o_R2_energy_equivalent (H x y R dR : ℝ) (hR : R=6*(x+y)) :
+    oR2Energy H x R dR = -6*R*y+R^2/2+6*H*dR := by
+  unfold oR2Energy
+  rw [hR]
+  ring
+
+theorem o_R2_constant_scalar (H x y R : ℝ) (hR : R=6*(x+y)) :
+    oR2Energy H x R 0=18*(x^2-y^2) := by
+  unfold oR2Energy
+  rw [hR]
+  ring
+
+theorem o_R2_stationary_energy (x y R dR : ℝ) (hR : R=6*(x+y)) :
+    oR2Energy 0 x R dR=18*(x^2-y^2) := by
+  unfold oR2Energy
+  rw [hR]
+  ring
+
+theorem o_R2_conservation_jet (H x y R dH dx dR ddR : ℝ)
+    (hR : R=6*(x+y)) (hH : dH=y-H^2) (hx : dx=2*H*(y-x)) :
+    (6*dR*x+6*R*dx-R*dR+6*dH*dR+6*H*ddR)+
+      H*(4*oR2Energy H x R dR+oR2Trace H dR ddR)=0 := by
+  unfold oR2Energy oR2Trace
+  rw [hR,hH,hx]
+  ring
+
+/-- At a stationary point, the R^2 correction changes the former turning
+ polynomial by a term depending on acceleration squared. alpha includes
+ the chosen normalization and the sign of the gravitational coupling. -/
+theorem o_modified_stationary_constraint (g L C K u y alpha dR : ℝ)
+    (hu : u ≠ 0)
+    (hf : g*(K/u)^2-K/u+L+C/u^2+
+      alpha*oR2Energy 0 (K/u) (6*(K/u+y)) dR=0) :
+    L*u^2-K*u+g*K^2+C+18*alpha*(K^2-u^2*y^2)=0 := by
+  rw [o_R2_stationary_energy _ _ _ _ rfl] at hf
+  have he : (g*(K/u)^2-K/u+L+C/u^2+alpha*(18*((K/u)^2-y^2)))*u^2 =
+      L*u^2-K*u+g*K^2+C+18*alpha*(K^2-u^2*y^2) := by
+    field_simp [hu] <;> ring
+  rw [hf,zero_mul] at he
+  exact he.symm
+
+/-- The old two-root polynomial cannot be reused unchanged for arbitrary
+ higher-curvature coupling. This is an exact algebraic escape condition. -/
+theorem o_flat_stationary_obstruction (g L C u y alpha dR : ℝ)
+    (hu : 0 < u) (hC : 0 < C) (hL : 0 ≤ L) (halpha : alpha ≤ 0)
+    (hf : g*(0/u)^2-0/u+L+C/u^2+
+      alpha*oR2Energy 0 (0/u) (6*(0/u+y)) dR=0) : False := by
+  have hh := o_modified_stationary_constraint g L C 0 u y alpha dR (ne_of_gt hu) hf
+  have hp : 0 ≤ L*u^2 := mul_nonneg hL (sq_nonneg u)
+  have hq : 0 ≤ (-alpha)*(u^2*y^2) := mul_nonneg (by linarith)
+    (mul_nonneg (sq_nonneg u) (sq_nonneg y))
+  nlinarith only [hh,hp,hq,hC]
+
+/-- A periodic weighted trace law in proper time. The constants B and beta
+ may have either sign. The input is the FLRW trace equation multiplied by a^3:
+ R - 4 Lambda = B X Y + beta (ddR + 3 H dR).
+ Here v = da/dt, w = dv/dt, r = dR/dt and q = dr/dt. -/
+noncomputable def oTraceFlux (B beta K a v r : ℝ) : ℝ :=
+  6*a^2*v-B*(v^3/3+K*v)-beta*a^3*r
+
+noncomputable def oTraceBulk (K Lambda a v : ℝ) : ℝ :=
+  6*a*v^2-6*K*a+4*Lambda*a^3
+
+theorem o_weighted_trace_flux_jet (B beta K Lambda a v w r q : ℝ)
+    (ht : 6*(a^2*w+a*(v^2+K))-4*Lambda*a^3 =
+      B*(v^2+K)*w+beta*(a^3*q+3*a^2*v*r)) :
+    6*(2*a*v^2+a^2*w)-B*(v^2+K)*w-beta*(a^3*q+3*a^2*v*r)=
+      oTraceBulk K Lambda a v := by
+  unfold oTraceBulk
+  linear_combination ht
+
+/-- Derivative of the complete flux, not just an assumed integrated law. -/
+theorem o_trace_flux_derivative (B beta K Lambda : ℝ) (a v w r q : ℝ → ℝ) (t : ℝ)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (w t) t)
+    (hr : HasDerivAt r (q t) t)
+    (ht : 6*(a t^2*w t+a t*(v t^2+K))-4*Lambda*a t^3 =
+      B*(v t^2+K)*w t+beta*(a t^3*q t+3*a t^2*v t*r t)) :
+    HasDerivAt (fun s => oTraceFlux B beta K (a s) (v s) (r s))
+      (oTraceBulk K Lambda (a t) (v t)) t := by
+  have h1 := (hasDerivAt_const t (6:ℝ)).mul ((ha.pow 2).mul hv)
+  have h2 := (hasDerivAt_const t B).mul (((hv.pow 3).div_const 3).add
+    ((hasDerivAt_const t K).mul hv))
+  have h3 := (hasDerivAt_const t beta).mul ((ha.pow 3).mul hr)
+  have h := (h1.sub h2).sub h3
+  change HasDerivAt (fun s => oTraceFlux B beta K (a s) (v s) (r s)) _ t at h
+  convert h using 1
+  unfold oTraceBulk
+  norm_num
+  linear_combination -ht
+
+theorem o_trace_bulk_nonnegative (K Lambda a v : ℝ)
+    (ha : 0 < a) (hK : K ≤ 0) (hL : 0 ≤ Lambda) :
+    0 ≤ oTraceBulk K Lambda a v := by
+  unfold oTraceBulk
+  have h1 : 0 ≤ 6*a*v^2 := mul_nonneg (by positivity) (sq_nonneg v)
+  have h2 : 0 ≤ -(6*K)*a := mul_nonneg (by linarith) ha.le
+  have h3 : 0 ≤ 4*Lambda*a^3 := mul_nonneg (by positivity) (pow_nonneg ha.le 3)
+  linarith
+
+theorem o_zero_bulk_forces_stationarity (K Lambda a v : ℝ)
+    (ha : 0 < a) (hK : K ≤ 0) (hL : 0 ≤ Lambda)
+    (hz : oTraceBulk K Lambda a v=0) : v=0 ∧ K=0 ∧ Lambda=0 := by
+  unfold oTraceBulk at hz
+  have h1 : 0 ≤ 6*a*v^2 := mul_nonneg (by positivity) (sq_nonneg v)
+  have h2 : 0 ≤ -(6*K)*a := mul_nonneg (by linarith) ha.le
+  have h3 : 0 ≤ 4*Lambda*a^3 := mul_nonneg (by positivity) (pow_nonneg ha.le 3)
+  have hz1 : 6*a*v^2=0 := by linarith
+  have hz2 : -(6*K)*a=0 := by linarith
+  have hz3 : (4*Lambda)*a^3=0 := by linarith
+  have hv := (mul_eq_zero.mp hz1).resolve_left (mul_ne_zero (by norm_num) (ne_of_gt ha))
+  have hk := (mul_eq_zero.mp hz2).resolve_right (ne_of_gt ha)
+  have hl := (mul_eq_zero.mp hz3).resolve_right (pow_ne_zero 3 (ne_of_gt ha))
+  refine ⟨?_,?_,?_⟩
+  · nlinarith only [hv]
+  · linarith
+  · linarith
+
+/-- Coefficient-independent periodic no-go for the weighted trace law.
+Unlike the earlier Friedmann-constraint results, beta need not vanish. -/
+theorem o_periodic_trace_no_go (B beta K Lambda T : ℝ) (a v w r q : ℝ → ℝ)
+    (hT : 0 < T) (hK : K ≤ 0) (hL : 0 ≤ Lambda)
+    (hpos : ∀ t, 0 < a t) (ha : ∀ t, HasDerivAt a (v t) t)
+    (hv : ∀ t, HasDerivAt v (w t) t) (hr : ∀ t, HasDerivAt r (q t) t)
+    (hpa : Function.Periodic a T) (hpv : Function.Periodic v T)
+    (hpr : Function.Periodic r T)
+    (ht : ∀ t, 6*(a t^2*w t+a t*(v t^2+K))-4*Lambda*a t^3 =
+      B*(v t^2+K)*w t+beta*(a t^3*q t+3*a t^2*v t*r t)) :
+    (∀ t, v t=0) ∧ K=0 ∧ Lambda=0 := by
+  let F := fun t => oTraceFlux B beta K (a t) (v t) (r t)
+  let f := fun t => oTraceBulk K Lambda (a t) (v t)
+  have hp : Function.Periodic F T := by
+    intro t
+    change oTraceFlux B beta K (a (t+T)) (v (t+T)) (r (t+T)) = _
+    rw [hpa t,hpv t,hpr t]
+  have hca : Continuous a := continuous_iff_continuousAt.mpr (fun t => (ha t).continuousAt)
+  have hcv : Continuous v := continuous_iff_continuousAt.mpr (fun t => (hv t).continuousAt)
+  have hc : Continuous f := by
+    dsimp [f,oTraceBulk]
+    fun_prop
+  have hd : ∀ t, HasDerivAt F (f t) t := fun t =>
+    o_trace_flux_derivative B beta K Lambda a v w r q t (ha t) (hv t) (hr t) (ht t)
+  have hz := n_periodic_primitive_nonnegative F f T hT hp hc hd
+    (fun t => o_trace_bulk_nonnegative K Lambda (a t) (v t) (hpos t) hK hL)
+  have he (t : ℝ) := o_zero_bulk_forces_stationarity K Lambda (a t) (v t)
+    (hpos t) hK hL (hz t)
+  exact ⟨fun t => (he t).1,(he 0).2⟩
+
+/-- Bridge from proper-time FLRW curvature identities to the weighted trace
+law. The geometric identities are supplied in denominator-free form. -/
+theorem o_weighted_trace_from_geometry (B beta K Lambda a v w H x y R r q : ℝ)
+    (hx : a^2*x=v^2+K) (hy : a*y=w) (hH : a*H=v) (hR : R=6*(x+y))
+    (ht : R-4*Lambda=B*x*y+beta*(q+3*H*r)) :
+    6*(a^2*w+a*(v^2+K))-4*Lambda*a^3 =
+      B*(v^2+K)*w+beta*(a^3*q+3*a^2*v*r) := by
+  have hxy : a^3*x*y=(v^2+K)*w := by
+    rw [← hx,← hy]
+    ring
+  have hRic : a^3*R=6*(a^2*w+a*(v^2+K)) := by
+    rw [hR,← hx,← hy]
+    ring
+  have hbox : a^3*(q+3*H*r)=a^3*q+3*a^2*v*r := by
+    rw [← hH]
+    ring
+  linear_combination a^3*ht-hRic+B*hxy+beta*hbox
+
+/-- A positive nonconstant scale profile is incompatible with the full
+reduced trace law for K <= 0 and Lambda >= 0, even with nonzero box-R
+coupling, assuming a common period for a, v and the curvature derivative.
+No first integral or spectral ansatz is imposed. -/
+theorem o_geometric_periodic_trace_no_go (B beta K Lambda T : ℝ)
+    (a v w H x y R r q : ℝ → ℝ) (hT : 0 < T) (hK : K ≤ 0) (hL : 0 ≤ Lambda)
+    (hpos : ∀ t, 0 < a t) (ha : ∀ t, HasDerivAt a (v t) t)
+    (hv : ∀ t, HasDerivAt v (w t) t) (hr : ∀ t, HasDerivAt r (q t) t)
+    (hpa : Function.Periodic a T) (hpv : Function.Periodic v T)
+    (hpr : Function.Periodic r T)
+    (hx : ∀ t, a t^2*x t=v t^2+K) (hy : ∀ t, a t*y t=w t)
+    (hH : ∀ t, a t*H t=v t) (hR : ∀ t, R t=6*(x t+y t))
+    (ht : ∀ t, R t-4*Lambda=B*x t*y t+beta*(q t+3*H t*r t)) :
+    (∀ t, v t=0) ∧ K=0 ∧ Lambda=0 := by
+  apply o_periodic_trace_no_go B beta K Lambda T a v w r q hT hK hL hpos
+    ha hv hr hpa hpv hpr
+  intro t
+  exact o_weighted_trace_from_geometry B beta K Lambda (a t) (v t) (w t)
+    (H t) (x t) (y t) (R t) (r t) (q t) (hx t) (hy t) (hH t) (hR t) (ht t)
+
 end EBP
 
 #print axioms EBP.background_X
@@ -1658,3 +1902,20 @@ end EBP
 #print axioms EBP.m_static_turning_polynomial_square
 #print axioms EBP.m_collision_requires_stationarity
 #print axioms EBP.m_collision_stationary_radius
+
+#print axioms EBP.n_periodic_attains_extrema
+#print axioms EBP.n_no_positive_periodic_constraint
+#print axioms EBP.n_periodic_primitive_nonnegative
+#print axioms EBP.o_R2_energy_equivalent
+#print axioms EBP.o_R2_constant_scalar
+#print axioms EBP.o_R2_stationary_energy
+#print axioms EBP.o_R2_conservation_jet
+#print axioms EBP.o_modified_stationary_constraint
+#print axioms EBP.o_flat_stationary_obstruction
+#print axioms EBP.o_weighted_trace_flux_jet
+#print axioms EBP.o_trace_flux_derivative
+#print axioms EBP.o_trace_bulk_nonnegative
+#print axioms EBP.o_zero_bulk_forces_stationarity
+#print axioms EBP.o_periodic_trace_no_go
+#print axioms EBP.o_weighted_trace_from_geometry
+#print axioms EBP.o_geometric_periodic_trace_no_go
