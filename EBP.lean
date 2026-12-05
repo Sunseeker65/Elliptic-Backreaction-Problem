@@ -5049,7 +5049,7 @@ theorem aj_lower_flow_weight (m n : ℕ) (hm : 0 < m) (hmn : m < n)
   · subst x
     left
     simp only [List.length_cons,List.length_nil,List.sum_cons,List.sum_nil,add_zero]
-    exact ⟨rfl, by omega⟩
+    exact ⟨True.intro, by omega⟩
   · right
     obtain ⟨h₁,h₂⟩ := hg x h
     exact ⟨h₁,by omega⟩
@@ -5588,7 +5588,11 @@ theorem ak_nonvacuous_global_hierarchy : ∃ (u z V : ℝ → ℂ) (ε : ℝ),
       have he := Real.sq_sqrt (by norm_num : (0:ℝ)≤1/2)
       have hc : b^2=(1/2:ℂ) := by
         change (↑(Real.sqrt (1/2)):ℂ)^2=(1/2:ℂ)
-        exact_mod_cast he
+        calc
+          (↑(Real.sqrt (1/2)):ℂ)^2 =
+              ((Real.sqrt (1/2)^2 : ℝ):ℂ) := (Complex.ofReal_pow _ _).symm
+          _ = ((1/2 : ℝ):ℂ) := congrArg Complex.ofReal he
+          _ = (1/2:ℂ) := by norm_num
       rw [hc]
       norm_num
     apply aj_global_stationary_exclusion b 1 (1/8) 1 0 hb (by norm_num) (by norm_num) hb2
