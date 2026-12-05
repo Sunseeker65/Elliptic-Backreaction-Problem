@@ -34,7 +34,8 @@ jobs:
         run: |
           set -euo pipefail
           LOG="ebp-verification-${GITHUB_SHA:0:7}.log"
-          printf 'Commit: %s\nExpected theorem reports: 33\n' "$GITHUB_SHA" > "$LOG"
+          COUNT=$(grep -c '^theorem ' EBP.lean)
+          printf 'Commit: %s\nExpected theorem reports: %s\n' "$GITHUB_SHA" "$COUNT" > "$LOG"
           lake env lean EBP.lean 2>&1 | tee -a "$LOG"
           python3 scripts/audit.py "$LOG" | tee -a "$LOG"
       - name: Archive verification log
