@@ -144,7 +144,7 @@ theorem stress_derivative (B C l D a : ℝ) (ha : a ≠ 0) :
     (mul_ne_zero (by norm_num) (pow_ne_zero 8 ha))
   have h := (h₁.add h₂).add (hasDerivAt_const a (B*l^2/4))
   have hρ : HasDerivAt (rho B C l D) _ a := h
-  simp only [id_eq, zero_mul, zero_add, add_zero, one_mul, mul_one, zero_sub] at hρ
+  simp only [id_eq, zero_mul, zero_add, add_zero, mul_one, zero_sub] at hρ
   have he : -4*D/a^5-2*B*C^2/a^9 =
       -(D*(4*a^3))/(a^4)^2 +
       -(B*C^2*(4*(8*a^7)))/(4*a^8)^2 := by
@@ -209,6 +209,103 @@ theorem curve_quotient (g L C K a y : ℝ) (ha : a ≠ 0) :
         a^4*(g*((y/a)^2+K)^2-a^2*((y/a)^2+K)+L*(a^2)^2+C) := by field_simp
       _ = 0 := by rw [h, mul_zero]
 
+/-! Package B: differential identities and uniqueness of conserved isotropic stress.
+The reduced FLRW curvature formulas and the trace anomaly remain external physical inputs. -/
+
+theorem b_ricci_from_jets (C K l a v w : ℝ) (ha : a ≠ 0)
+    (hf : v^2 = C-K*a^2-l*a^4) (hw : w = -K*a-2*l*a^3) :
+    ricci (X K a v) (Y a v w) = -12*l := by
+  rw [background_X C K l a v ha hf, background_Y C K l a v w ha hf hw,
+    background_ricci]
+
+theorem b_euler_from_jets (C K l a v w : ℝ) (ha : a ≠ 0)
+    (hf : v^2 = C-K*a^2-l*a^4) (hw : w = -K*a-2*l*a^3) :
+    euler (X K a v) (Y a v w) = 24*(l^2-C^2/a^8) := by
+  rw [background_X C K l a v ha hf, background_Y C K l a v w ha hf hw,
+    background_euler]
+  field_simp [ha]
+  all_goals ring
+
+theorem b_acceleration_from_first_integral (a v : ℝ → ℝ) (C K l t u w : ℝ)
+    (ha : HasDerivAt a u t) (hv : HasDerivAt v w t)
+    (hu : u = v t) (hn : v t ≠ 0)
+    (hf : ∀ s : ℝ, v s ^ 2 + K*a s^2 + l*a s^4 = C) :
+    w = -K*a t-2*l*a t^3 := by
+  have h := (((hv.pow 2).add ((hasDerivAt_const t K).mul (ha.pow 2))).add
+    ((hasDerivAt_const t l).mul (ha.pow 4)))
+  have hc : (fun s => v s^2 + K*a s^2 + l*a s^4) = fun _ => C := funext hf
+  change HasDerivAt (fun s => v s^2 + K*a s^2 + l*a s^4) _ t at h
+  rw [hc] at h
+  have hz := h.unique (hasDerivAt_const t C)
+  norm_num at hz
+  rw [hu] at hz
+  have he : 2*v t*(w+K*a t+2*l*a t^3) = 0 := by
+    nlinarith [hz]
+  have hne : 2*v t ≠ 0 := mul_ne_zero (by norm_num) hn
+  have hh := (mul_eq_zero.mp he).resolve_left hne
+  linarith
+
+theorem b_ricci_derivative_zero (R : ℝ → ℝ) (l t : ℝ)
+    (h : ∀ s, R s = -12*l) : HasDerivAt R 0 t := by
+  rw [show R = fun _ => -12*l from funext h]
+  exact hasDerivAt_const t _
+
+theorem b_trace_determines_pressure (r p A : ℝ) (h : -r+3*p=A) :
+    p = (A+r)/3 := by linarith
+
+theorem b_conservation_trace_equiv (a r p A dr : ℝ) (h : -r+3*p=A) :
+    a*dr+3*(r+p)=0 ↔ a*dr+4*r+A=0 := by
+  constructor
+  · intro hh
+    linarith
+  · intro hh
+    linarith
+
+theorem b_reconstruction_weighted_derivative (B C l D a : ℝ) (ha : a ≠ 0) :
+    HasDerivAt (fun x => x^4*rho B C l D x)
+      (-a^3*anomaly B C l a) a := by
+  have h := ((hasDerivAt_id a).pow 4).mul (stress_derivative B C l D a ha)
+  have he : (4:ℝ)*a^3*rho B C l D a +
+      a^4*(-4*D/a^5-2*B*C^2/a^9) = -a^3*anomaly B C l a := by
+    unfold rho anomaly
+    field_simp [ha]
+    all_goals ring
+  convert h using 1
+  all_goals first | rfl | (simp; nlinarith [he])
+
+theorem b_weighted_difference_derivative (r s : ℝ → ℝ) (a dr ds A : ℝ)
+    (hr : HasDerivAt r dr a) (hs : HasDerivAt s ds a)
+    (h₁ : a*dr+4*r a+A=0) (h₂ : a*ds+4*s a+A=0) :
+    HasDerivAt (fun x => x^4*(r x-s x)) 0 a := by
+  have h := ((hasDerivAt_id a).pow 4).mul (hr.sub hs)
+  have he : (4:ℝ)*a^3*(r a-s a)+a^4*(dr-ds)=0 := by
+    linear_combination a^3*(h₁-h₂)
+  convert h using 1
+  all_goals first | rfl | (simp; nlinarith [he])
+
+theorem b_reconstruction_pointwise (B C l a r p : ℝ) (ha : a ≠ 0)
+    (h : -r+3*p=anomaly B C l a) :
+    ∃ D : ℝ, r=rho B C l D a ∧ p=pressure B C l D a := by
+  let D := a^4*(r-B*C^2/(4*a^8)-B*l^2/4)
+  have hr : r=rho B C l D a := by
+    dsimp [rho, D]
+    field_simp [ha]
+    all_goals ring
+  refine ⟨D, hr, ?_⟩
+  have ht := stress_trace B C l D a ha
+  linarith
+
+theorem b_reconstruction_constant_unique (B C l D E a : ℝ) (ha : a ≠ 0)
+    (h : rho B C l D a=rho B C l E a) : D=E := by
+  have hh := stress_difference B C l D E a
+  rw [h, sub_self] at hh
+  have hz : D-E=0 := by
+    have hd : (D-E)/a^4=0 := hh.symm
+    field_simp [ha] at hd
+    exact hd
+  exact sub_eq_zero.mp hz
+
+
 end EBP
 
 #print axioms EBP.background_X
@@ -234,3 +331,14 @@ end EBP
 #print axioms EBP.discriminant_nonnegative
 #print axioms EBP.restricted_minimum_scale
 #print axioms EBP.curve_quotient
+
+#print axioms EBP.b_ricci_from_jets
+#print axioms EBP.b_euler_from_jets
+#print axioms EBP.b_acceleration_from_first_integral
+#print axioms EBP.b_ricci_derivative_zero
+#print axioms EBP.b_trace_determines_pressure
+#print axioms EBP.b_conservation_trace_equiv
+#print axioms EBP.b_reconstruction_weighted_derivative
+#print axioms EBP.b_weighted_difference_derivative
+#print axioms EBP.b_reconstruction_pointwise
+#print axioms EBP.b_reconstruction_constant_unique
