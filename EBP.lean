@@ -137,15 +137,21 @@ theorem stress_difference (B C l D E a : ℝ) :
 
 theorem stress_derivative (B C l D a : ℝ) (ha : a ≠ 0) :
     HasDerivAt (rho B C l D) (-4*D/a^5-2*B*C^2/a^9) a := by
-  unfold rho
-  convert (((hasDerivAt_const a D).div ((hasDerivAt_id a).pow 4) (pow_ne_zero 4 ha)).add
-    ((hasDerivAt_const a (B*C^2)).div ((hasDerivAt_const a (4:ℝ)).mul ((hasDerivAt_id a).pow 8))
-      (mul_ne_zero (by norm_num) (pow_ne_zero 8 ha)))).add
-    (hasDerivAt_const a (B*l^2/4)) using 1
-  all_goals try simp
-  all_goals
+  have h₁ := (hasDerivAt_const a D).div ((hasDerivAt_id a).pow 4)
+    (pow_ne_zero 4 ha)
+  have h₂ := (hasDerivAt_const a (B*C^2)).div
+    ((hasDerivAt_const a (4:ℝ)).mul ((hasDerivAt_id a).pow 8))
+    (mul_ne_zero (by norm_num) (pow_ne_zero 8 ha))
+  have h := (h₁.add h₂).add (hasDerivAt_const a (B*l^2/4))
+  have hρ : HasDerivAt (rho B C l D) _ a := h
+  simp only [id_eq, zero_mul, zero_add, add_zero, one_mul, mul_one, zero_sub] at hρ
+  have he : -4*D/a^5-2*B*C^2/a^9 =
+      -(D*(4*a^3))/(a^4)^2 +
+      -(B*C^2*(4*(8*a^7)))/(4*a^8)^2 := by
     field_simp [ha]
     ring
+  rw [he]
+  exact hρ
 
 theorem stress_conservation_algebra (B C l D a : ℝ) (ha : a ≠ 0) :
     a*(-4*D/a^5-2*B*C^2/a^9)+3*(rho B C l D a+pressure B C l D a)=0 := by
