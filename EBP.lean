@@ -5817,7 +5817,7 @@ theorem ao_resolvent_cancellation {A : Type*} [CommRing A]
   obtain ⟨u,hu⟩ := hu
   rw [← hu] at h
   have he := congrArg (fun x : A => (↑(u⁻¹):A)*x) h
-  simpa [← mul_assoc] using he
+  exact sub_eq_zero.mp (by simpa [← mul_assoc] using he)
 
 /-- Local commutator [L,A_f], L=-D²+V, A_f=fD-f'/2.
 The jet expression on the left is the full Leibniz expansion. -/
@@ -5937,9 +5937,9 @@ theorem ao_conv_split (f g : ℕ → ℂ) (n : ℕ) :
   simp only [Nat.sub_zero,Nat.sub_self]
   ring
 
+set_option maxHeartbeats 4000000 in
 /-- Coefficient recursion of the actual AJ list representation after
 semantic evaluation. The recursive cut-off is discharged at each index. -/
-set_option maxHeartbeats 4000000 in
 theorem ao_evaluated_step (V : ℝ → ℂ) (r : ℝ) (n : ℕ) :
     aoF V 0 (n+2) r=aoF V 2 (n+1) r-4*V r*aoF V 0 (n+1) r+
     (∑ i ∈ Finset.range n, (aoF V 0 (i+1) r*aoF V 2 (n-i) r-
@@ -5975,6 +5975,7 @@ theorem ao_evaluated_step (V : ℝ → ℂ) (r : ℝ) (n : ℕ) :
     intro i hi
     have hi' := Finset.mem_range.mp hi
     rw [ao_value_scale,ao_value_prod,hf (i+1) (by omega),hf (n+1-i) (by omega)]
+    rfl
   rw [hsum,hsum₂]
   simp only [aoF,aoIter]
   ring
@@ -6054,6 +6055,9 @@ theorem ao_differentiated_coeff (V : ℝ → ℂ) (r : ℝ) (n : ℕ)
       aoConv (fun i => aoF V 1 i t) (fun i => aoF V 1 i t) n-
       4*V t*aoConv (fun i => aoF V 0 i t) (fun i => aoF V 0 i t) n) :=
     funext (fun t => ao_resolvent_coeff V t n)
+  change HasDerivAt (fun t => 2*aoConv (fun i => aoF V 0 i t) (fun i => aoF V 2 i t) n-
+      aoConv (fun i => aoF V 1 i t) (fun i => aoF V 1 i t) n-
+      4*V t*aoConv (fun i => aoF V 0 i t) (fun i => aoF V 0 i t) n) _ r at hr
   rw [← he] at hr
   exact hl.unique hr
 
@@ -6073,14 +6077,14 @@ theorem ao_differentiated_series (V : ℝ → ℂ) (r : ℝ)
   cases n with
   | zero =>
     have h0 := ao_f_initial V r
-    simp [map_add,ao_series_conv,aoConv,Finset.sum_range_succ,h0.1,h0.2.1]
+    simp [map_add,ao_series_conv,aoConv,h0.1,h0.2.1]
   | succ n =>
     simpa only [map_add,map_sub,PowerSeries.coeff_succ_X_mul,PowerSeries.coeff_C_mul,
       ao_series_conv] using ao_differentiated_coeff V r n h
 
+set_option maxHeartbeats 4000000 in
 /-- All-order classical Lenard recursion for the existing AJ coefficients.
 This is the coefficient-level bridge rather than an assumed weight rule. -/
-set_option maxHeartbeats 4000000 in
 theorem ao_lenard_all_orders (V : ℝ → ℂ) (r : ℝ)
     (h : ∀ i : ℕ, DifferentiableAt ℝ (agActual V i) r) (n : ℕ) :
     aoF V 1 (n+1) r=aoF V 3 n r-4*V r*aoF V 1 n r-2*agActual V 1 r*aoF V 0 n r := by
@@ -6090,9 +6094,9 @@ theorem ao_lenard_all_orders (V : ℝ → ℂ) (r : ℝ)
   let W : PowerSeries ℂ := PowerSeries.C (V r)
   let W1 : PowerSeries ℂ := PowerSeries.C (agActual V 1 r)
   have hd := ao_differentiated_series V r h
-  have h4 : PowerSeries.C (4*V r)=4*W := by simp [W,map_mul]
-  have h4' : PowerSeries.C (4*agActual V 1 r)=4*W1 := by simp [W1,map_mul]
-  have h2 : PowerSeries.C (2:ℂ)=(2:PowerSeries ℂ) := by norm_num
+  have h4 : PowerSeries.C (4*V r)=4*W := by simp only [W,map_mul,map_ofNat]
+  have h4' : PowerSeries.C (4*agActual V 1 r)=4*W1 := by simp only [W1,map_mul,map_ofNat]
+  have h2 : PowerSeries.C (2:ℂ)=(2:PowerSeries ℂ) := by simp only [map_ofNat]
   rw [h4,h4',h2] at hd
   have he : (2*R)*(R1-PowerSeries.X*(R3-4*W*R1-2*W1*R))=0 := by
     dsimp [R,R1,R3,W,W1]
@@ -6102,11 +6106,16 @@ theorem ao_lenard_all_orders (V : ℝ → ℂ) (r : ℝ)
     have hc := congrArg (PowerSeries.coeff 0) hz
     have hf := (ao_f_initial V r).1
     simp [R,aoSeries,hf] at hc
+  have htwo : (2:PowerSeries ℂ) ≠ 0 := by
+    rw [← h2]
+    intro hz
+    have hc := congrArg (PowerSeries.coeff 0) hz
+    simpa using hc
   have hr : R1=PowerSeries.X*(R3-4*W*R1-2*W1*R) :=
-    sub_eq_zero.mp ((mul_eq_zero.mp he).resolve_left (mul_ne_zero (by norm_num) hR0))
+    sub_eq_zero.mp ((mul_eq_zero.mp he).resolve_left (mul_ne_zero htwo hR0))
   have hcoef := congrArg (PowerSeries.coeff (n+1)) hr
   have hw4 : 4*W=PowerSeries.C (4*V r) := h4.symm
-  have hw2 : 2*W1=PowerSeries.C (2*agActual V 1 r) := by simp [W1,map_mul]
+  have hw2 : 2*W1=PowerSeries.C (2*agActual V 1 r) := by simp only [W1,map_mul,map_ofNat]
   rw [hw4,hw2] at hcoef
   simpa only [R,R1,R3,aoSeries,PowerSeries.coeff_mk,PowerSeries.coeff_succ_X_mul,
     map_sub,PowerSeries.coeff_C_mul,mul_assoc] using hcoef
@@ -6140,7 +6149,8 @@ theorem ao_operator_telescoping {A : Type*} [Ring A] (L : A) (d : ℕ → A)
       apply Finset.sum_congr rfl
       intro j hj
       have hj' := Finset.mem_range.mp hj
-      rw [show n+1-1-j=(n-1-j)+1 by omega,pow_succ,mul_assoc]
+      rw [show n+1-1-j=(n-1-j)+1 by omega,pow_succ]
+      exact (mul_assoc _ _ _).symm
     rw [he,ih,show n+1-1-n=0 by omega,pow_zero,mul_one]
     noncomm_ring
 
@@ -6279,7 +6289,11 @@ theorem ap_general_regular_witness (g L C K u₀ : ℝ) (hg : 0<g) (hu₀ : 0<u�
       2*g*((z t)^2+K)<u t ∧ conic g L C (u t) ((z t)^2+K)=0 ∧
       HasDerivAt u (2*u t*z t) t ∧ DifferentiableAt ℝ z t := by
   let Z := apZ g L C K
-  have hZ : Continuous Z := by dsimp [Z,apZ,apInner,apRad]; fun_prop
+  have hZ : Continuous Z := by
+    change Continuous (fun x => Real.sqrt (apInner g L C K x))
+    apply Real.continuous_sqrt.comp
+    unfold apInner apRad
+    fun_prop
   let F : ℝ → ℝ := fun x => 2*x*Z x
   have hF : Continuous F := (continuous_const.mul continuous_id).mul hZ
   have hF₀ : 0<F u₀ := mul_pos (mul_pos (by norm_num) hu₀) (Real.sqrt_pos.2 hz₀)
@@ -6311,7 +6325,10 @@ theorem ap_general_regular_witness (g L C K u₀ : ℝ) (hg : 0<g) (hu₀ : 0<u�
   have hgap : 2*g*((z t)^2+K)=u t-Real.sqrt (apRad g L C (u t)) := by
     rw [hs]; unfold apInner; field_simp [ne_of_gt hg]
     ring
-  refine ⟨ha,Real.sqrt_pos.2 hj,by rw [hgap]; linarith [Real.sqrt_pos.2 hr],
+  refine ⟨ha,Real.sqrt_pos.2 hj,by
+    rw [hgap]
+    have hspos : 0 < Real.sqrt (apRad g L C (u t)) := Real.sqrt_pos.2 hr
+    linarith,
     ap_branch_constraint g L C K _ (ne_of_gt hg) hr.le hj.le,hd t htε,?_⟩
   exact (ap_branch_differentiable g L C K _ (ne_of_gt hg) hr hj).comp t (hd t htε).differentiableAt
 
@@ -6369,16 +6386,17 @@ noncomputable def aqEta (i j : Fin 4) : ℝ := aqSign i*aqDelta i j
 noncomputable def aqGamma (z : ℝ) (i j k : Fin 4) : ℝ :=
   z*(aqDelta i j*aqDelta k 0+aqDelta i k*aqDelta j 0+aqDelta i 0*aqEta j k)
 
+set_option maxHeartbeats 4000000 in
 /-- Levi-Civita formula from the diagonal conformal metric and its sole
 nonzero coordinate derivative, after multiplying by the inverse metric. -/
-set_option maxHeartbeats 4000000 in
 theorem aq_connection_from_metric_jet (a v : ℝ) (ha : a≠0) (i j k : Fin 4) :
     aqGamma (v/a) i j k = (1/2:ℝ)*∑ m : Fin 4,
       (aqEta i m/a^2)*(2*a*v*(aqDelta j 0*aqEta m k+
         aqDelta k 0*aqEta m j-aqDelta m 0*aqEta j k)) := by
   fin_cases i <;> fin_cases j <;> fin_cases k <;>
-    norm_num [aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_succ] <;>
-    field_simp [ha] <;> ring
+    norm_num [aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ] <;>
+    field_simp [ha]
+  all_goals ring
 
 noncomputable def aqRiemann (z dz : ℝ) (i j k l : Fin 4) : ℝ :=
   aqDelta k 0*aqGamma dz i l j-aqDelta l 0*aqGamma dz i k j+
@@ -6390,12 +6408,12 @@ set_option maxHeartbeats 4000000 in
 theorem aq_ricci_components (z dz : ℝ) (j l : Fin 4) :
     aqRicci z dz j l = if j=l then (if j=0 then -3*dz else dz+2*z^2) else 0 := by
   fin_cases j <;> fin_cases l <;>
-    norm_num [aqRicci,aqRiemann,aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_succ] <;> ring
+    norm_num [aqRicci,aqRiemann,aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ] <;> ring
 
 theorem aq_scalar_contraction (a z dz : ℝ) :
     (∑ i : Fin 4, aqSign i*aqRicci z dz i i)/a^2 = ricci (z^2/a^2) (dz/a^2) := by
-  simp only [aq_ricci_components,if_pos rfl]
-  norm_num [aqSign,Fin.sum_univ_succ,ricci]
+  simp only [aq_ricci_components]
+  norm_num [aqSign,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ,ricci]
   ring
 
 set_option maxHeartbeats 4000000 in
@@ -6405,7 +6423,7 @@ theorem aq_ricci_square_contraction (a z dz : ℝ) :
   by_cases ha : a=0
   · simp [ha,ricciSq]
   · simp only [aq_ricci_components]
-    norm_num [aqSign,Fin.sum_univ_succ,ricciSq]
+    norm_num [aqSign,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ,ricciSq]
     field_simp [ha]; ring
 
 /-- Orthonormal FLRW curvature tensor in sectional components, valid also
@@ -6417,13 +6435,13 @@ set_option maxHeartbeats 4000000 in
 theorem aq_flat_frame_curvature (a z dz : ℝ) (i j k l : Fin 4) :
     aqSign i*aqRiemann z dz i j k l/a^2=aqFrameR (z^2/a^2) (dz/a^2) i j k l := by
   fin_cases i <;> fin_cases j <;> fin_cases k <;> fin_cases l <;>
-    norm_num [aqFrameR,aqRiemann,aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_succ] <;> ring
+    norm_num [aqFrameR,aqRiemann,aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ] <;> ring
 
 set_option maxHeartbeats 4000000 in
 theorem aq_riemann_square_contraction (x y : ℝ) :
     (∑ i : Fin 4, ∑ j : Fin 4, ∑ k : Fin 4, ∑ l : Fin 4,
       aqSign i*aqSign j*aqSign k*aqSign l*(aqFrameR x y i j k l)^2)=riemannSq x y := by
-  norm_num [aqFrameR,aqSign,aqDelta,Fin.sum_univ_succ,riemannSq]
+  norm_num [aqFrameR,aqSign,aqDelta,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ,riemannSq]
   ring
 
 noncomputable def aqFrameRicci (x y : ℝ) (j l : Fin 4) : ℝ :=
@@ -6432,7 +6450,7 @@ noncomputable def aqFrameRicci (x y : ℝ) (j l : Fin 4) : ℝ :=
 theorem aq_frame_ricci (x y : ℝ) (j l : Fin 4) :
     aqFrameRicci x y j l=if j=l then (if j=0 then -3*y else y+2*x) else 0 := by
   fin_cases j <;> fin_cases l <;>
-    norm_num [aqFrameRicci,aqFrameR,aqDelta,aqSign,Fin.sum_univ_succ] <;> ring
+    norm_num [aqFrameRicci,aqFrameR,aqDelta,aqSign,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ] <;> ring
 
 set_option maxHeartbeats 4000000 in
 theorem aq_weyl_zero (x y : ℝ) (i j k l : Fin 4) :
@@ -6455,7 +6473,7 @@ theorem aq_R2_trace_from_contractions (H x y r q : ℝ) :
 kernel's restriction away from the diagonal is still a physical input. -/
 noncomputable def arBump (a b : ℝ) (r : ℝ) : ℝ := expNegInvGlue ((r-a)*(b-r))
 
-theorem ar_bump_smooth (a b : ℝ) : ContDiff ℝ ∞ (arBump a b) := by
+theorem ar_bump_smooth (a b : ℝ) : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (arBump a b) := by
   unfold arBump
   exact expNegInvGlue.contDiff.comp (by fun_prop)
 
@@ -6495,7 +6513,7 @@ theorem ar_smooth_history_response (k a b : ℝ) (ha : 0<a) (hab : a<b)
 /-- A smooth compactly supported separated history has a strictly negative
 response for every spatial momentum. No contact term can detect its germ. -/
 theorem ar_smooth_history_all_momenta (k : ℝ) :
-    ∃ (a b : ℝ) (f : ℝ → ℝ), 0<a ∧ a<b ∧ ContDiff ℝ ∞ f ∧ HasCompactSupport f ∧
+    ∃ (a b : ℝ) (f : ℝ → ℝ), 0<a ∧ a<b ∧ ContDiff ℝ ((⊤ : ENat) : WithTop ENat) f ∧ HasCompactSupport f ∧
       f =ᶠ[𝓝 (0:ℝ)] (fun _ => 0) ∧ (∫ r in a..b, xTensorTail k r*f r)<0 := by
   obtain ⟨ε,hε,he⟩ := ah_tail_negative_near_zero k
   have ha : 0<ε/3 := by positivity
@@ -6507,7 +6525,7 @@ theorem ar_smooth_history_all_momenta (k : ℝ) :
   exact he r ⟨lt_trans ha hr.1,by linarith [hr.2]⟩
 
 theorem ar_smooth_operator_not_germ_local (k : ℝ) :
-    ∃ a b : ℝ, 0<a ∧ a<b ∧ ¬ ∀ f g : ℝ → ℝ, ContDiff ℝ ∞ f → ContDiff ℝ ∞ g →
+    ∃ a b : ℝ, 0<a ∧ a<b ∧ ¬ ∀ f g : ℝ → ℝ, ContDiff ℝ ((⊤ : ENat) : WithTop ENat) f → ContDiff ℝ ((⊤ : ENat) : WithTop ENat) g →
       HasCompactSupport f → HasCompactSupport g → f =ᶠ[𝓝 (0:ℝ)] g →
       (∫ r in a..b, xTensorTail k r*f r)=(∫ r in a..b, xTensorTail k r*g r) := by
   obtain ⟨a,b,f,ha,hab,hf,hc,hg,hn⟩ := ar_smooth_history_all_momenta k
@@ -6631,10 +6649,12 @@ theorem ap_weak_selfconsistent_witness (g η : ℝ) (hg : 0<g) (hη : 0<η) :
     obtain ⟨hp,hzp,_,hc,hud,hzd⟩ := hd t ht
     refine ⟨hp,hzp,hud,hzd,?_,?_⟩
     · unfold conic at hc
-      have hzero : g*(z t)^4-u t*(z t)^2+C=0 := by simpa using hc
+      have hzero : g*(z t)^4-u t*(z t)^2+C=0 := by
+        simp only [add_zero, mul_zero, zero_mul, sub_zero] at hc
+        linear_combination hc
       have he : g*((z t)^2/u t)^2-(z t)^2/u t+C/(u t)^2=
           (g*(z t)^4-u t*(z t)^2+C)/(u t)^2 := by
-        field_simp [ne_of_gt hp]; ring
+        field_simp [ne_of_gt hp]
       rw [he,hzero,zero_div]
     · have he := ap_trace_from_actual_conic g 0 C 0 u z (Set.Ioo (-ε) ε) isOpen_Ioo t
         (deriv z t) ht (ne_of_gt hp) (ne_of_gt hzp) hud hzd.hasDerivAt
@@ -6666,25 +6686,26 @@ theorem aq_hessian_frame (a H r q : ℝ) (ha : a≠0) (i j : Fin 4) :
       if i=j then (if i=0 then q else -H*r) else 0 := by
   fin_cases i <;> fin_cases j <;>
     norm_num [aqHessian,aqGamma,aqEta,aqSign,aqDelta] <;>
-    field_simp [ha] <;> ring
+    field_simp [ha]
+  all_goals ring
 
 theorem aq_box_homogeneous (a H r q : ℝ) (ha : a≠0) :
     (∑ i : Fin 4, aqSign i*(aqHessian (a*H) (a*r) (a^2*q+a^2*H*r) i i/a^2))=
       -q-3*H*r := by
-  simp only [aq_hessian_frame a H r q ha,if_pos rfl]
-  norm_num [aqSign,Fin.sum_univ_succ]
+  simp only [aq_hessian_frame a H r q ha]
+  norm_num [aqSign,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ]
   ring
 
 theorem aq_frame_scalar (x y : ℝ) : (∑ i : Fin 4, aqSign i*aqFrameRicci x y i i)=ricci x y := by
-  simp only [aq_frame_ricci,if_pos rfl]
-  norm_num [aqSign,Fin.sum_univ_succ,ricci]
+  simp only [aq_frame_ricci]
+  norm_num [aqSign,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ,ricci]
   ring
 
 set_option maxHeartbeats 4000000 in
 theorem aq_frame_ricci_square (x y : ℝ) :
     (∑ i : Fin 4, ∑ j : Fin 4, aqSign i*aqSign j*(aqFrameRicci x y i j)^2)=ricciSq x y := by
   simp only [aq_frame_ricci]
-  norm_num [aqSign,Fin.sum_univ_succ,ricciSq]
+  norm_num [aqSign,Fin.sum_univ_succ,Fin.ext_iff,Fin.val_succ,ricciSq]
   ring
 
 theorem aq_frame_euler (x y : ℝ) :
