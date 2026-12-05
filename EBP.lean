@@ -988,6 +988,206 @@ theorem h_compensating_nec_obstruction (B C l E Q a : ℝ) (ha : a ≠ 0)
   rw [he] at hm
   linarith
 
+/-! Package I: reduced dynamical rigidity, including a branch-independent
+necessary condition for two distinct positive turning radii. -/
+
+theorem i_turning_two_roots (g L C K u v : ℝ) (hne : u ≠ v)
+    (hu : L*u^2-K*u+g*K^2+C=0)
+    (hv : L*v^2-K*v+g*K^2+C=0) :
+    L*(u+v)=K ∧ L*u*v=g*K^2+C := by
+  have h : (u-v)*(L*(u+v)-K)=0 := by linear_combination hu-hv
+  have hs := sub_eq_zero.mp ((mul_eq_zero.mp h).resolve_left (sub_ne_zero.mpr hne))
+  refine ⟨hs, ?_⟩
+  linear_combination -hu + u*hs
+
+theorem i_turning_positive_parameters (g L C K u v : ℝ)
+    (hg : 0 < g) (hC : 0 < C) (hu : 0 < u) (hv : 0 < v) (hne : u ≠ v)
+    (h₁ : L*u^2-K*u+g*K^2+C=0)
+    (h₂ : L*v^2-K*v+g*K^2+C=0) : 0 < L ∧ 0 < K := by
+  obtain ⟨hs,hp⟩ := i_turning_two_roots g L C K u v hne h₁ h₂
+  have hq : 0 < g*K^2+C := add_pos_of_nonneg_of_pos (mul_nonneg hg.le (sq_nonneg K)) hC
+  have hL : 0 < L := by
+    by_contra! hn
+    have hh := mul_nonpos_of_nonpos_of_nonneg (mul_nonpos_of_nonpos_of_nonneg hn hu.le) hv.le
+    linarith
+  refine ⟨hL, ?_⟩
+  rw [← hs]
+  exact mul_pos hL (add_pos hu hv)
+
+theorem i_turning_discriminant (g L C K u v : ℝ) (hne : u ≠ v)
+    (h₁ : L*u^2-K*u+g*K^2+C=0)
+    (h₂ : L*v^2-K*v+g*K^2+C=0) :
+    K^2-4*L*(g*K^2+C)=L^2*(u-v)^2 := by
+  obtain ⟨hs,hp⟩ := i_turning_two_roots g L C K u v hne h₁ h₂
+  rw [← hp, ← hs]
+  ring
+
+theorem i_no_two_turning_nonpositive_curvature (g L C K u v : ℝ)
+    (hg : 0 < g) (hC : 0 < C) (hK : K ≤ 0) (hu : 0 < u) (hv : 0 < v)
+    (h₁ : L*u^2-K*u+g*K^2+C=0)
+    (h₂ : L*v^2-K*v+g*K^2+C=0) : u=v := by
+  by_contra hne
+  exact (not_lt_of_ge hK) (i_turning_positive_parameters g L C K u v hg hC hu hv hne h₁ h₂).2
+
+theorem i_classical_branch_curvature_order (g C a x y : ℝ)
+    (hC : 0 < C) (ha : a ≠ 0) (hb : 0 < 1-2*g*x)
+    (hr : (1-2*g*x)*(y-x) = -2*C/a^4) : y < x := by
+  have hn : -2*C/a^4 < 0 := div_neg_of_neg_of_pos (by linarith) (by positivity)
+  by_contra! h
+  have hp := mul_nonneg hb.le (sub_nonneg.mpr h)
+  linarith
+
+theorem i_quantum_branch_curvature_order (g C a x y : ℝ)
+    (hC : 0 < C) (ha : a ≠ 0) (hb : 1-2*g*x < 0)
+    (hr : (1-2*g*x)*(y-x) = -2*C/a^4) : x < y := by
+  have hn : -2*C/a^4 < 0 := div_neg_of_neg_of_pos (by linarith) (by positivity)
+  by_contra! h
+  have hp := mul_nonneg_of_nonpos_of_nonpos hb.le (sub_nonpos.mpr h)
+  linarith
+
+theorem i_regular_response_excludes_collision (g C a x y : ℝ)
+    (hC : 0 < C) (ha : a ≠ 0)
+    (hr : (1-2*g*x)*(y-x) = -2*C/a^4) : 1-2*g*x ≠ 0 := by
+  intro h
+  rw [h, zero_mul] at hr
+  have hn : -2*C/a^4 < 0 := div_neg_of_neg_of_pos (by linarith) (by positivity)
+  linarith
+
+theorem i_no_classical_bounce_nonpositive_curvature (g C K a x y : ℝ)
+    (hC : 0 < C) (ha : a ≠ 0) (hK : K ≤ 0) (hb : 0 < 1-2*g*x)
+    (hx : x=K/a^2) (hr : (1-2*g*x)*(y-x) = -2*C/a^4) : y < 0 := by
+  have hx0 : x ≤ 0 := by
+    rw [hx]
+    exact div_nonpos_of_nonpos_of_nonneg hK (sq_nonneg a)
+  exact lt_of_lt_of_le (i_classical_branch_curvature_order g C a x y hC ha hb hr) hx0
+
+/-! Package J: global attained-extrema no-go, with explicit kinematic input.
+No periodic-extrema existence or general semiclassical stability is assumed proved. -/
+
+theorem j_stationary_turning_equation (g L C K a v : ℝ) (hv : v=0)
+    (hf : conic g L C (a^2) ((v/a)^2+K)=0) :
+    L*a^4-K*a^2+g*K^2+C=0 := by
+  rw [hv, zero_div] at hf
+  exact (d_turning_fiber g L C K a).mp hf
+
+theorem j_distinct_stationary_radii_require_closed (g L C K a b : ℝ)
+    (hg : 0 < g) (hC : 0 < C) (ha : 0 < a) (hb : 0 < b) (hne : a ≠ b)
+    (h₁ : conic g L C (a^2) (0^2+K)=0)
+    (h₂ : conic g L C (b^2) (0^2+K)=0) : 0 < L ∧ 0 < K := by
+  have hsq : a^2 ≠ b^2 := by
+    intro h
+    apply hne
+    have hz : (a-b)*(a+b)=0 := by linear_combination h
+    exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_right (ne_of_gt (add_pos ha hb)))
+  apply i_turning_positive_parameters g L C K (a^2) (b^2) hg hC (by positivity) (by positivity) hsq
+  · have h := (d_turning_fiber g L C K a).mp h₁
+    linear_combination h
+  · have h := (d_turning_fiber g L C K b).mp h₂
+    linear_combination h
+
+theorem j_attained_extrema_require_closed (g L C K : ℝ) (a : ℝ → ℝ)
+    (s t : ℝ) (hg : 0 < g) (hC : 0 < C) (ha : ∀ r, 0 < a r)
+    (hmin : IsLocalMin a s) (hmax : IsLocalMax a t) (hne : a s ≠ a t)
+    (hf : ∀ r, conic g L C (a r^2) ((deriv a r/a r)^2+K)=0) :
+    0 < L ∧ 0 < K := by
+  have hs := hf s
+  have ht := hf t
+  rw [hmin.deriv_eq_zero, zero_div] at hs
+  rw [hmax.deriv_eq_zero, zero_div] at ht
+  exact j_distinct_stationary_radii_require_closed g L C K (a s) (a t) hg hC (ha s) (ha t) hne hs ht
+
+theorem j_global_extrema_no_go (g L C K : ℝ) (a : ℝ → ℝ) (s t : ℝ)
+    (hg : 0 < g) (hC : 0 < C) (hK : K ≤ 0 ∨ L ≤ 0)
+    (ha : ∀ r, 0 < a r) (hmin : IsLocalMin a s) (hmax : IsLocalMax a t)
+    (hlo : ∀ r, a s ≤ a r) (hhi : ∀ r, a r ≤ a t)
+    (hf : ∀ r, conic g L C (a r^2) ((deriv a r/a r)^2+K)=0) :
+    ∀ r, a r=a s := by
+  have he : a s=a t := by
+    by_contra hn
+    obtain ⟨hL,hK'⟩ := j_attained_extrema_require_closed g L C K a s t hg hC ha hmin hmax hn hf
+    rcases hK with hk | hl
+    · exact (not_lt_of_ge hk) hK'
+    · exact (not_lt_of_ge hl) hL
+  intro r
+  apply le_antisymm _ (hlo r)
+  rw [he]
+  exact hhi r
+
+/-! Side branch: the obstruction has an exact algebraic escape locus.
+These are necessary turning conditions, not sufficient existence of a cycle. -/
+
+theorem j_two_turning_gap (g L C K u v : ℝ) (hne : u ≠ v) (hL : L ≠ 0)
+    (h₁ : L*u^2-K*u+g*K^2+C=0)
+    (h₂ : L*v^2-K*v+g*K^2+C=0) :
+    0 < K^2-4*L*(g*K^2+C) := by
+  rw [i_turning_discriminant g L C K u v hne h₁ h₂]
+  exact mul_pos (sq_pos_of_ne_zero hL) (sq_pos_of_ne_zero (sub_ne_zero.mpr hne))
+
+theorem j_two_turning_upper_coupling (g L C K u v : ℝ)
+    (hg : 0 < g) (hC : 0 < C) (hu : 0 < u) (hv : 0 < v) (hne : u ≠ v)
+    (h₁ : L*u^2-K*u+g*K^2+C=0)
+    (h₂ : L*v^2-K*v+g*K^2+C=0) : 4*g*L < 1 := by
+  obtain ⟨hL,hK⟩ := i_turning_positive_parameters g L C K u v hg hC hu hv hne h₁ h₂
+  have hd := j_two_turning_gap g L C K u v hne (ne_of_gt hL) h₁ h₂
+  by_contra! hn
+  have hp := mul_nonneg (sub_nonneg.mpr hn) (sq_nonneg K)
+  have hc : 0 < 4*L*C := by positivity
+  nlinarith only [hd,hp,hc]
+
+/-! Stronger obstruction: the upper turning radius cannot be a regular maximum
+when the reduced acceleration equation extends to it. -/
+
+theorem j_upper_turning_classical (g L C K u v : ℝ)
+    (hg : 0 < g) (hC : 0 < C) (hu : 0 < u) (huv : u < v)
+    (h₁ : L*u^2-K*u+g*K^2+C=0)
+    (h₂ : L*v^2-K*v+g*K^2+C=0) : 2*g*K < v := by
+  have hv := lt_trans hu huv
+  have hne := ne_of_lt huv
+  obtain ⟨hL,hK⟩ := i_turning_positive_parameters g L C K u v hg hC hu hv hne h₁ h₂
+  obtain ⟨hs,_⟩ := i_turning_two_roots g L C K u v hne h₁ h₂
+  have hc := j_two_turning_upper_coupling g L C K u v hg hC hu hv hne h₁ h₂
+  have hlt : K < 2*L*v := by
+    have hh := mul_lt_mul_of_pos_left huv hL
+    nlinarith only [hs,hh]
+  have hh := mul_lt_mul_of_pos_left hlt (show 0 < 2*g by positivity)
+  have hk := mul_lt_mul_of_pos_right hc hv
+  nlinarith only [hh,hk]
+
+theorem j_regular_upper_turning_acceleration (g L C K u v y : ℝ)
+    (hg : 0 < g) (hC : 0 < C) (hu : 0 < u) (huv : u < v)
+    (h₁ : L*u^2-K*u+g*K^2+C=0)
+    (h₂ : L*v^2-K*v+g*K^2+C=0)
+    (hr : (1-2*g*(K/v))*(y-K/v) = -2*C/v^2) : 0 < y := by
+  have hv := lt_trans hu huv
+  have hn := ne_of_gt hv
+  have hne := ne_of_lt huv
+  obtain ⟨hL,_⟩ := i_turning_positive_parameters g L C K u v hg hC hu hv hne h₁ h₂
+  obtain ⟨hs,hp⟩ := i_turning_two_roots g L C K u v hne h₁ h₂
+  have hb := j_upper_turning_classical g L C K u v hg hC hu huv h₁ h₂
+  have he : (v-2*g*K)*v*y=K*v-2*(g*K^2+C) := by
+    have hh := congrArg (fun z : ℝ => z*v^2) hr
+    have hleft : (1-2*g*(K/v))*(y-K/v)*v^2 = (v-2*g*K)*(v*y-K) := by
+      field_simp [hn]; ring
+    have hright : (-2*C/v^2)*v^2 = -2*C := by
+      exact div_mul_cancel₀ _ (pow_ne_zero 2 hn)
+    change (1-2*g*(K/v))*(y-K/v)*v^2 = (-2*C/v^2)*v^2 at hh
+    rw [hleft,hright] at hh
+    linear_combination hh
+  have he' : K*v-2*(g*K^2+C)=L*v*(v-u) := by
+    linear_combination -v*hs+2*hp
+  rw [he'] at he
+  have hpos : 0 < L*v*(v-u) := mul_pos (mul_pos hL hv) (sub_pos.mpr huv)
+  by_contra! hy
+  have hnon := mul_nonpos_of_nonneg_of_nonpos (mul_pos (sub_pos.mpr hb) hv).le hy
+  linarith
+
+theorem j_no_regular_two_turning_cycle (g L C K u v y : ℝ)
+    (hg : 0 < g) (hC : 0 < C) (hu : 0 < u) (huv : u < v)
+    (h₁ : L*u^2-K*u+g*K^2+C=0)
+    (h₂ : L*v^2-K*v+g*K^2+C=0)
+    (hr : (1-2*g*(K/v))*(y-K/v) = -2*C/v^2) (hy : y ≤ 0) : False := by
+  exact (not_lt_of_ge hy) (j_regular_upper_turning_acceleration g L C K u v y hg hC hu huv h₁ h₂ hr)
+
 end EBP
 
 #print axioms EBP.background_X
@@ -1091,3 +1291,22 @@ end EBP
 #print axioms EBP.h_compensating_pressure
 #print axioms EBP.h_compensating_nec_identity
 #print axioms EBP.h_compensating_nec_obstruction
+
+#print axioms EBP.i_turning_two_roots
+#print axioms EBP.i_turning_positive_parameters
+#print axioms EBP.i_turning_discriminant
+#print axioms EBP.i_no_two_turning_nonpositive_curvature
+#print axioms EBP.i_classical_branch_curvature_order
+#print axioms EBP.i_quantum_branch_curvature_order
+#print axioms EBP.i_regular_response_excludes_collision
+#print axioms EBP.i_no_classical_bounce_nonpositive_curvature
+#print axioms EBP.j_stationary_turning_equation
+#print axioms EBP.j_distinct_stationary_radii_require_closed
+#print axioms EBP.j_attained_extrema_require_closed
+#print axioms EBP.j_global_extrema_no_go
+#print axioms EBP.j_two_turning_gap
+#print axioms EBP.j_two_turning_upper_coupling
+
+#print axioms EBP.j_upper_turning_classical
+#print axioms EBP.j_regular_upper_turning_acceleration
+#print axioms EBP.j_no_regular_two_turning_cycle
