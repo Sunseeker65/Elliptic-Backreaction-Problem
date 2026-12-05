@@ -3164,6 +3164,443 @@ theorem w_no_rational_frequency_absorption (b k : ℝ) (P Q : Polynomial ℝ)
     exact (mul_eq_zero.mp he.symm).resolve_left (w_timelike_nonzero_absorption b _ hb hs)
   exact hQ (Polynomial.eq_zero_of_infinite_isRoot Q hq)
 
+/-! Package X: nonlocal tensor response. The physical distribution and
+its covariant coefficients are imported from the cited linear-response
+formula, not derived from an axiomatization of QFT in Lean. -/
+
+noncomputable def xBareKernel (k r : ℝ) : ℝ := -2*Real.cos (k*r)/r
+
+/-- Algebraic combination of the second and fourth derivative jets of the
+regular kernel on r>0. The derivative jet values are separately derived
+in the research record. -/
+noncomputable def xTensorTail (k r : ℝ) : ℝ :=
+  16*((k^2*r^2-3)*Real.cos (k*r)-3*k*r*Real.sin (k*r))/r^5
+
+theorem x_bare_kernel_derivative (k r : ℝ) (hr : r ≠ 0) :
+    HasDerivAt (xBareKernel k)
+      (2*k*Real.sin (k*r)/r+2*Real.cos (k*r)/r^2) r := by
+  have hlin : HasDerivAt (fun t : ℝ => k*t) k r := by
+    have hh := (hasDerivAt_const r k).mul (hasDerivAt_id r)
+    exact hh.congr_deriv (by simp)
+  have hc := hlin.cos
+  have hh := ((hasDerivAt_const r (-2:ℝ)).mul hc).div (hasDerivAt_id r) hr
+  have hf : ((fun _ : ℝ => (-2:ℝ)) * (fun t => Real.cos (k*t))) / (fun t => t) = xBareKernel k := by
+    funext t
+    rfl
+  rw [hf] at hh
+  apply hh.congr_deriv
+  simp only [Pi.mul_apply, mul_zero, zero_mul, zero_add, one_mul, id_eq]
+  field_simp [hr]
+  all_goals ring
+
+theorem x_tensor_tail_jet (k r c s : ℝ) (hr : r ≠ 0) :
+    (-2*(k^4*c/r-4*k^3*s/r^2-12*k^2*c/r^3+24*k*s/r^4+24*c/r^5)) +
+      2*k^2*(-2*(-k^2*c/r+2*k*s/r^2+2*c/r^3))+k^4*(-2*c/r) =
+      16*((k^2*r^2-3)*c-3*k*r*s)/r^5 := by
+  field_simp [hr]
+  ring
+
+theorem x_tensor_tail_scaled (k r : ℝ) (hr : r ≠ 0) :
+    r^5*xTensorTail k r=16*((k^2*r^2-3)*Real.cos (k*r)-3*k*r*Real.sin (k*r)) := by
+  unfold xTensorTail
+  field_simp [hr]
+
+theorem x_tensor_tail_zero_momentum (r : ℝ) : xTensorTail 0 r = -48/r^5 := by
+  simp [xTensorTail]
+  all_goals ring
+
+theorem x_tensor_tail_negative_small (k r : ℝ) (hr : 0 < r)
+    (hkr : 0 ≤ k*r) (hsmall : k^2*r^2 < 3)
+    (hc : 0 < Real.cos (k*r)) (hs : 0 ≤ Real.sin (k*r)) :
+    xTensorTail k r < 0 := by
+  have h1 := mul_neg_of_neg_of_pos (sub_neg.mpr hsmall) hc
+  have h2 := mul_nonneg (show 0 ≤ 3*k*r by linarith only [hkr]) hs
+  unfold xTensorTail
+  exact div_neg_of_neg_of_pos (mul_neg_of_pos_of_neg (by norm_num) (sub_neg.mpr (lt_of_lt_of_le h1 h2))) (pow_pos hr 5)
+
+/-- The scale-normalized off-diagonal tail has a nonzero continuous
+extension to the diagonal. This proves existence of nonzero tails for
+arbitrarily small positive separations without any sign hypotheses. -/
+theorem x_scaled_tail_limit (k : ℝ) :
+    Filter.Tendsto (fun r : ℝ => 16*((k^2*r^2-3)*Real.cos (k*r)-3*k*r*Real.sin (k*r)))
+      (𝓝 0) (𝓝 (-48)) := by
+  have hc : Continuous (fun r : ℝ => 16*((k^2*r^2-3)*Real.cos (k*r)-3*k*r*Real.sin (k*r))) := by
+    fun_prop
+  have ht : ContinuousAt _ (0:ℝ) := hc.continuousAt
+  simpa [ContinuousAt] using ht
+
+theorem x_weighted_tail_nonzero (b a r k : ℝ) (hb : b ≠ 0) (ha : a ≠ 0)
+    (ht : xTensorTail k r ≠ 0) : b/a^2*xTensorTail k r ≠ 0 := by
+  exact mul_ne_zero (div_ne_zero hb (pow_ne_zero 2 ha)) ht
+
+/-- Local operators depend only on the germ at the observation point.
+A nonzero response to a perturbation vanishing near that point rules out
+any representation by such an operator, of any finite differential order. -/
+theorem x_germ_locality_obstruction (L N : (ℝ → ℝ) → ℝ → ℝ) (t : ℝ)
+    (hL : ∀ f g, f =ᶠ[𝓝 t] g → L f t=L g t)
+    (f : ℝ → ℝ) (hf : f =ᶠ[𝓝 t] (fun _ => 0))
+    (hN : N f t ≠ N (fun _ => 0) t) :
+    ¬ ∀ g h, g =ᶠ[𝓝 t] h → L g t+N g t=L h t+N h t := by
+  intro he
+  apply hN
+  have hh := he f (fun _ => 0) hf
+  rw [hL f (fun _ => 0) hf] at hh
+  linarith
+
+/-! Package Y: scale covariance, the Ward identity for the mixed tensor
+and common anomaly coefficients. -/
+
+noncomputable def ySpin2Coefficient : ℝ := 1/(120*(4*Real.pi)^2)
+noncomputable def yEulerCoefficient : ℝ := -1/(360*(4*Real.pi)^2)
+
+theorem y_scalar_anomaly_ratio : ySpin2Coefficient = -3*yEulerCoefficient := by
+  unfold ySpin2Coefficient yEulerCoefficient
+  ring
+
+theorem y_spin2_positive : 0 < ySpin2Coefficient := by
+  unfold ySpin2Coefficient
+  positivity
+
+theorem y_background_coupling (κ : ℝ) (hκ : 0 < κ) :
+    0 < -2*κ*yEulerCoefficient ∧ -2*κ*yEulerCoefficient=2*κ*ySpin2Coefficient/3 := by
+  have he := y_scalar_anomaly_ratio
+  have hp := y_spin2_positive
+  constructor <;> nlinarith [mul_pos hκ hp, congrArg (fun x : ℝ => κ*x) he]
+
+/-- The full complex frequency symbol, not only its imaginary part, is
+scale invariant when the independent Weyl coefficient runs. -/
+theorem y_renormalized_symbol_invariant (b α μ ν x : ℝ)
+    (hμ : 0 < μ) (hν : 0 < ν) (hx : x ≠ 0) :
+    (((α+b*Real.log (ν^2/μ^2))*x^2:ℝ):ℂ)+wRetardedSymbol b ν x =
+      ((α*x^2:ℝ):ℂ)+wRetardedSymbol b μ x := by
+  have hlog : Real.log (|x|/ν^2)+Real.log (ν^2/μ^2)=Real.log (|x|/μ^2) := by
+    rw [Real.log_div (abs_ne_zero.mpr hx) (pow_ne_zero 2 (ne_of_gt hν)),
+      Real.log_div (pow_ne_zero 2 (ne_of_gt hν)) (pow_ne_zero 2 (ne_of_gt hμ)),
+      Real.log_div (abs_ne_zero.mpr hx) (pow_ne_zero 2 (ne_of_gt hμ))]
+    ring
+  unfold wRetardedSymbol
+  apply Complex.ext
+  · simp only [Complex.add_re,Complex.ofReal_re,Complex.mul_re,Complex.ofReal_im,
+      Complex.I_re,Complex.I_im,mul_zero,zero_mul,sub_zero,add_zero]
+    linear_combination b*x^2*hlog
+  · simp only [Complex.add_im,Complex.ofReal_im,Complex.mul_im,Complex.ofReal_re,
+      Complex.I_im,Complex.I_re,mul_one,mul_zero,add_zero,zero_add]
+
+/-- The linearized trace of a mixed tensor includes the inverse metric
+variation if expressed in covariant components. This is an exact
+finite-index contraction certificate, not a covariant derivative proof. -/
+theorem y_trace_variation {ι : Type*} [Fintype ι]
+    (g dg T dT : ι → ι → ℝ) :
+    (∑ i, ∑ j, (dg i j*T i j+g i j*dT i j)) =
+      (∑ i, ∑ j, dg i j*T i j)+(∑ i, ∑ j, g i j*dT i j) := by
+  simp only [Finset.sum_add_distrib]
+
+/-- Coordinate mixed-tensor divergence evaluated on first-order jets.
+The derivative array represents partial derivatives of T, not a connection. -/
+def yDivergenceJet {ι : Type*} [Fintype ι]
+    (P : ι → ι → ι → ℝ) (G : ι → ι → ι → ℝ)
+    (T : ι → ι → ℝ) (j : ι) : ℝ :=
+  (∑ i, P i i j) + (∑ i, ∑ l, G i i l*T l j-G l i j*T i l)
+
+/-- First-order coefficient of the mixed-tensor Ward residual. The
+quadratic remainder is retained exactly; this is a coordinate jet identity. -/
+theorem y_ward_linearization {ι : Type*} [Fintype ι]
+    (P dP G dG : ι → ι → ι → ℝ) (T dT : ι → ι → ℝ) (j : ι) (e : ℝ) :
+    yDivergenceJet (fun i l m => P i l m+e*dP i l m)
+      (fun i l m => G i l m+e*dG i l m) (fun i l => T i l+e*dT i l) j =
+    yDivergenceJet P G T j + e*((∑ i, dP i i j) +
+      (∑ i, ∑ l, dG i i l*T l j+G i i l*dT l j-dG l i j*T i l-G l i j*dT i l)) +
+    e^2*(∑ i, ∑ l, dG i i l*dT l j-dG l i j*dT i l) := by
+  have h (i l : ι) :
+      (G i i l+e*dG i i l)*(T l j+e*dT l j)-
+        (G l i j+e*dG l i j)*(T i l+e*dT i l) =
+      (G i i l*T l j-G l i j*T i l)+
+        e*(dG i i l*T l j+G i i l*dT l j-dG l i j*T i l-G l i j*dT i l)+
+        e^2*(dG i i l*dT l j-dG l i j*dT i l) := by ring
+  unfold yDivergenceJet
+  simp only [h,Finset.sum_add_distrib,← Finset.mul_sum]
+  ring
+
+/-! Package Z: complex pole obstruction and physical flat-reference
+stability diagnostics. No assertion of full FLRW stability. -/
+
+/-- A rational double-cover function has an actual simple meromorphic
+pole at zero if B is nonzero. -/
+theorem z_cover_simple_pole (A B K : ℂ) (hB : B ≠ 0) :
+    MeromorphicAt (fun t : ℂ => (A*t^2-K*t+B)/t) 0 ∧
+    meromorphicOrderAt (fun t : ℂ => (A*t^2-K*t+B)/t) 0 = (-1:WithTop ℤ) := by
+  let N : ℂ → ℂ := fun t => A*t^2-K*t+B
+  have hN : AnalyticAt ℂ N 0 := ((analyticAt_const.mul (analyticAt_id.pow 2)).sub
+    (analyticAt_const.mul analyticAt_id)).add analyticAt_const
+  have hN0 : N 0 ≠ 0 := by simpa [N] using hB
+  have ht : AnalyticAt ℂ (fun t : ℂ => t) 0 := analyticAt_id
+  have ho := t_analytic_to_meromorphic_order (fun t : ℂ => t) 1 ht t_ordinary_coordinate_order
+  constructor
+  · exact hN.meromorphicAt.fun_div ht.meromorphicAt
+  · change meromorphicOrderAt (fun t => N t/t) 0 = _
+    rw [fun_meromorphicOrderAt_div hN.meromorphicAt ht.meromorphicAt,
+      t_analytic_unit_order N hN hN0,ho]
+    change (((0:ℤ)-1:ℤ):WithTop ℤ)=(-1:WithTop ℤ)
+    norm_num
+
+/-- No meromorphic germ squares to a function of odd order. -/
+theorem z_no_meromorphic_square_simple_pole (F H : ℂ → ℂ)
+    (hF : MeromorphicAt F 0) (hH : meromorphicOrderAt H 0 = (-1:WithTop ℤ))
+    (he : (fun t => F t*F t) =ᶠ[𝓝[≠] (0:ℂ)] H) : False := by
+  have hh := fun_meromorphicOrderAt_mul hF hF
+  rw [meromorphicOrderAt_congr he,hH] at hh
+  have hn : meromorphicOrderAt F 0 ≠ ⊤ := by
+    intro ht
+    rw [ht] at hh
+    simp at hh
+  obtain ⟨j,hj⟩ := WithTop.ne_top_iff_exists.mp hn
+  rw [← hj,← WithTop.coe_add] at hh
+  have hi : (-1:ℤ)=j+j := WithTop.coe_injective hh
+  omega
+
+theorem z_cover_not_meromorphic_square (A B K : ℂ) (hB : B ≠ 0) :
+    ¬ ∃ F : ℂ → ℂ, MeromorphicAt F 0 ∧
+      (fun t => F t*F t) =ᶠ[𝓝[≠] (0:ℂ)] (fun t => (A*t^2-K*t+B)/t) := by
+  rintro ⟨F,hF,he⟩
+  exact z_no_meromorphic_square_simple_pole F _ hF (z_cover_simple_pole A B K hB).2 he
+
+/-- The flat TT inverse response symbol in the conventions of AMM (2009)
+Eq. 2.19a. x=omega²-k². The sign is fixed by K²=-x. -/
+noncomputable def zFlatInverse (κ b α μ x : ℝ) : ℂ :=
+  ((-x/2+κ*α*x^2:ℝ):ℂ)+((κ:ℝ):ℂ)*wRetardedSymbol b μ x
+
+theorem z_flat_inverse_im (κ b α μ x : ℝ) :
+    (zFlatInverse κ b α μ x).im=κ*wAbsorptive b x := by
+  simp only [zFlatInverse,Complex.add_im,Complex.ofReal_im,Complex.mul_im,
+    Complex.ofReal_re,zero_mul,add_zero,zero_add,w_symbol_imaginary_part]
+
+theorem z_no_real_timelike_tensor_zero (κ b α μ x : ℝ)
+    (hκ : κ ≠ 0) (hb : b ≠ 0) (hx : 0 < x) : zFlatInverse κ b α μ x ≠ 0 := by
+  intro he
+  have hi := z_flat_inverse_im κ b α μ x
+  rw [he,Complex.zero_im] at hi
+  exact mul_ne_zero hκ (w_timelike_nonzero_absorption b x hb hx) hi.symm
+
+theorem z_null_tensor_mode (κ b α μ : ℝ) : zFlatInverse κ b α μ 0 = 0 := by
+  simp [zFlatInverse,wRetardedSymbol,wAbsorptive]
+
+/-- Exact lower bound for the real positive-Laplace dispersion function.
+This does not exclude complex growing roots or establish FLRW stability. -/
+noncomputable def zLaplaceFactor (κ b ystar y : ℝ) : ℝ :=
+  1+2*κ*b*y*(Real.log (y/ystar)-1)
+
+theorem z_laplace_minimum (κ b ystar y : ℝ) (hκ : 0 < κ) (hb : 0 < b)
+    (hs : 0 < ystar) (hy : 0 < y) :
+    1-2*κ*b*ystar ≤ zLaplaceFactor κ b ystar y := by
+  have h := Real.log_le_sub_one_of_pos (div_pos hs hy)
+  have hlog : Real.log (ystar/y) = -Real.log (y/ystar) := by
+    rw [Real.log_div (ne_of_gt hs) (ne_of_gt hy),Real.log_div (ne_of_gt hy) (ne_of_gt hs)]
+    ring
+  rw [hlog] at h
+  have h1 : -(y*Real.log (y/ystar)) ≤ ystar-y := by
+    have hh := mul_le_mul_of_nonneg_right h hy.le
+    have he : ystar/y*y=ystar := div_mul_cancel₀ _ (ne_of_gt hy)
+    rw [sub_mul,he,one_mul,neg_mul] at hh
+    simpa only [mul_comm] using hh
+  have h2 := mul_le_mul_of_nonneg_left (show 0 ≤ y*(Real.log (y/ystar)-1)+ystar by linarith only [h1, show y*(Real.log (y/ystar)-1)=y*Real.log (y/ystar)-y by ring]) (show 0 ≤ 2*κ*b by positivity)
+  unfold zLaplaceFactor
+  linarith only [h2, show 2*κ*b*(y*(Real.log (y/ystar)-1)+ystar)=2*κ*b*y*(Real.log (y/ystar)-1)+2*κ*b*ystar by ring]
+
+theorem z_laplace_minimum_attained (κ b ystar : ℝ) (hs : 0 < ystar) :
+    zLaplaceFactor κ b ystar ystar=1-2*κ*b*ystar := by
+  rw [zLaplaceFactor,div_self (ne_of_gt hs),Real.log_one]
+  ring
+
+theorem z_no_positive_real_laplace_root (κ b ystar y : ℝ)
+    (hκ : 0 < κ) (hb : 0 < b) (hs : 0 < ystar) (hy : 0 < y)
+    (hsmall : 2*κ*b*ystar < 1) : zLaplaceFactor κ b ystar y ≠ 0 := by
+  exact ne_of_gt (lt_of_lt_of_le (sub_pos.mpr hsmall) (z_laplace_minimum κ b ystar y hκ hb hs hy))
+
+theorem z_critical_laplace_root (κ b ystar : ℝ) (hs : 0 < ystar)
+    (he : 2*κ*b*ystar=1) : zLaplaceFactor κ b ystar ystar=0 := by
+  rw [z_laplace_minimum_attained κ b ystar hs,he,sub_self]
+
+
+/-- Nonzero temporal response arbitrarily close to the diagonal: the
+scaled tail is continuous and nonzero at zero. This is an actual germ
+statement, not a sign assumption on trigonometric functions. -/
+theorem x_tail_eventually_nonzero (k : ℝ) :
+    ∀ᶠ r in 𝓝[≠] (0:ℝ), xTensorTail k r ≠ 0 := by
+  let F : ℝ → ℝ := fun r => 16*((k^2*r^2-3)*Real.cos (k*r)-3*k*r*Real.sin (k*r))
+  have hc : Continuous F := by dsimp [F]; fun_prop
+  have h0 : F 0 ≠ 0 := by norm_num [F]
+  have he : ∀ᶠ r in 𝓝[≠] (0:ℝ), F r ≠ 0 :=
+    (hc.continuousAt.eventually_ne h0).filter_mono nhdsWithin_le_nhds
+  have hn : ∀ᶠ r in 𝓝[≠] (0:ℝ), r ≠ 0 := self_mem_nhdsWithin
+  filter_upwards [he,hn] with r h hr
+  exact div_ne_zero h (pow_ne_zero 5 hr)
+
+/-- The opposite coordinate t=1/s changes the pole at infinity into a
+simple pole at zero. The two possibilities exhaust the cover in V. -/
+theorem z_cover_some_nonsquare_germ (A B K : ℂ) (h : A ≠ 0 ∨ B ≠ 0) :
+    (¬ ∃ F : ℂ → ℂ, MeromorphicAt F 0 ∧
+      (fun t => F t*F t) =ᶠ[𝓝[≠] (0:ℂ)] (fun t => (A*t^2-K*t+B)/t)) ∨
+    (¬ ∃ F : ℂ → ℂ, MeromorphicAt F 0 ∧
+      (fun t => F t*F t) =ᶠ[𝓝[≠] (0:ℂ)] (fun t => (B*t^2-K*t+A)/t)) := by
+  rcases h with hA | hB
+  · exact Or.inr (z_cover_not_meromorphic_square B A K hA)
+  · exact Or.inl (z_cover_not_meromorphic_square A B K hB)
+
+/-- Actual cover coefficients from V satisfy the nonsquare germ theorem. -/
+theorem z_physical_cover_nonsquare_germ (b g C K : ℂ)
+    (hb : b ≠ 0) (hg : g ≠ 0) (hC : C ≠ 0) :
+    let A := (b+1)/(4*g*b)
+    let B := (1-b)*C/b
+    (¬ ∃ F : ℂ → ℂ, MeromorphicAt F 0 ∧
+      (fun t => F t*F t) =ᶠ[𝓝[≠] (0:ℂ)] (fun t => (A*t^2-K*t+B)/t)) ∨
+    (¬ ∃ F : ℂ → ℂ, MeromorphicAt F 0 ∧
+      (fun t => F t*F t) =ᶠ[𝓝[≠] (0:ℂ)] (fun t => (B*t^2-K*t+A)/t)) := by
+  dsimp
+  exact z_cover_some_nonsquare_germ _ _ K (v_cover_pole_coefficient_nonzero b g C hb hg hC)
+
+/-- Identify the positive Laplace parameter with the spacelike value of
+ the flat inverse symbol. y=sigma^2+k^2 for real exponential rate sigma. -/
+noncomputable def zLaplaceScale (b α μ : ℝ) : ℝ := μ^2*Real.exp (-1-α/b)
+
+theorem z_laplace_scale_positive (b α μ : ℝ) (hμ : 0 < μ) :
+    0 < zLaplaceScale b α μ := by
+  unfold zLaplaceScale
+  positivity
+
+theorem z_flat_inverse_spacelike_factor (κ b α μ y : ℝ)
+    (hb : b ≠ 0) (hμ : 0 < μ) (hy : 0 < y) :
+    zFlatInverse κ b α μ (-y) = ((y/2*zLaplaceFactor κ b (zLaplaceScale b α μ) y:ℝ):ℂ) := by
+  have hm : μ^2 ≠ 0 := pow_ne_zero 2 (ne_of_gt hμ)
+  have hs : zLaplaceScale b α μ ≠ 0 := ne_of_gt (z_laplace_scale_positive b α μ hμ)
+  have hl : Real.log (y/zLaplaceScale b α μ) = Real.log (y/μ^2)+1+α/b := by
+    rw [Real.log_div (ne_of_gt hy) hs, Real.log_div (ne_of_gt hy) hm, zLaplaceScale,
+      Real.log_mul hm (Real.exp_ne_zero _), Real.log_exp]
+    ring
+  have habs : |(-y)|=y := by rw [abs_neg,abs_of_pos hy]
+  unfold zFlatInverse wRetardedSymbol zLaplaceFactor
+  rw [habs,hl,w_spacelike_no_absorption b (-y) (by linarith)]
+  apply Complex.ext
+  · simp only [Complex.add_re,Complex.mul_re,Complex.ofReal_re,Complex.ofReal_im,
+      Complex.I_re,Complex.I_im,zero_mul,mul_zero,sub_zero,add_zero]
+    field_simp [hb]
+    all_goals ring
+  · simp only [Complex.add_im,Complex.mul_im,Complex.ofReal_im,Complex.ofReal_re,
+      Complex.I_re,Complex.I_im,zero_mul,mul_zero,zero_add,add_zero,mul_one]
+
+theorem z_no_real_exponential_tensor_root (κ b α μ σ k : ℝ)
+    (hκ : 0 < κ) (hb : 0 < b) (hμ : 0 < μ) (hσ : 0 < σ)
+    (hsmall : 2*κ*b*zLaplaceScale b α μ < 1) :
+    zFlatInverse κ b α μ (-(σ^2+k^2)) ≠ 0 := by
+  have hy : 0 < σ^2+k^2 := add_pos_of_pos_of_nonneg (pow_pos hσ 2) (sq_nonneg k)
+  rw [z_flat_inverse_spacelike_factor κ b α μ _ (ne_of_gt hb) hμ hy]
+  have hn := z_no_positive_real_laplace_root κ b (zLaplaceScale b α μ) _ hκ hb
+    (z_laplace_scale_positive b α μ hμ) hy hsmall
+  exact_mod_cast (mul_ne_zero (div_ne_zero (ne_of_gt hy) (by norm_num : (2:ℝ) ≠ 0)) hn)
+
+noncomputable def xKernelJet1 (k r : ℝ) : ℝ :=
+  (2:ℝ)*k^1*Real.sin (k*r)/r^1 + (2:ℝ)*k^0*Real.cos (k*r)/r^2
+
+noncomputable def xKernelJet2 (k r : ℝ) : ℝ :=
+  (2:ℝ)*k^2*Real.cos (k*r)/r^1 + (-4:ℝ)*k^1*Real.sin (k*r)/r^2 + (-4:ℝ)*k^0*Real.cos (k*r)/r^3
+
+noncomputable def xKernelJet3 (k r : ℝ) : ℝ :=
+  (-2:ℝ)*k^3*Real.sin (k*r)/r^1 + (-6:ℝ)*k^2*Real.cos (k*r)/r^2 + (12:ℝ)*k^1*Real.sin (k*r)/r^3 + (12:ℝ)*k^0*Real.cos (k*r)/r^4
+
+noncomputable def xKernelJet4 (k r : ℝ) : ℝ :=
+  (-2:ℝ)*k^4*Real.cos (k*r)/r^1 + (8:ℝ)*k^3*Real.sin (k*r)/r^2 + (24:ℝ)*k^2*Real.cos (k*r)/r^3 + (-48:ℝ)*k^1*Real.sin (k*r)/r^4 + (-48:ℝ)*k^0*Real.cos (k*r)/r^5
+
+/-- Derivative of each elementary kernel jet term. -/
+theorem x_cos_quotient_jet (c k r : ℝ) (n : ℕ) (hr : r ≠ 0) :
+    HasDerivAt (fun t => c*Real.cos (k*t)/t^n)
+      ((c*(-Real.sin (k*r)*k)*r^n-c*Real.cos (k*r)*(n*r^(n-1)))/(r^n)^2) r := by
+  have hlin : HasDerivAt (fun t : ℝ => k*t) k r := by
+    have hh := (hasDerivAt_const r k).mul (hasDerivAt_id r)
+    exact hh.congr_deriv (by simp)
+  have hh := ((hasDerivAt_const r c).mul hlin.cos).div ((hasDerivAt_id r).pow n) (pow_ne_zero n hr)
+  have hf : ((fun _ : ℝ => c)*(fun t => Real.cos (k*t)))/(fun t : ℝ => t)^n =
+      (fun t => c*Real.cos (k*t)/t^n) := by funext t; rfl
+  rw [hf] at hh
+  apply hh.congr_deriv
+  simp [Pi.mul_apply,Pi.pow_apply]
+  all_goals ring
+
+theorem x_sin_quotient_jet (c k r : ℝ) (n : ℕ) (hr : r ≠ 0) :
+    HasDerivAt (fun t => c*Real.sin (k*t)/t^n)
+      ((c*(Real.cos (k*r)*k)*r^n-c*Real.sin (k*r)*(n*r^(n-1)))/(r^n)^2) r := by
+  have hlin : HasDerivAt (fun t : ℝ => k*t) k r := by
+    have hh := (hasDerivAt_const r k).mul (hasDerivAt_id r)
+    exact hh.congr_deriv (by simp)
+  have hh := ((hasDerivAt_const r c).mul hlin.sin).div ((hasDerivAt_id r).pow n) (pow_ne_zero n hr)
+  have hf : ((fun _ : ℝ => c)*(fun t => Real.sin (k*t)))/(fun t : ℝ => t)^n =
+      (fun t => c*Real.sin (k*t)/t^n) := by funext t; rfl
+  rw [hf] at hh
+  apply hh.congr_deriv
+  simp [Pi.mul_apply,Pi.pow_apply]
+  all_goals ring
+
+theorem x_kernel_jet1_derivative (k r : ℝ) (hr : r ≠ 0) :
+    HasDerivAt (xKernelJet1 k) (xKernelJet2 k r) r := by
+  have h0 := x_sin_quotient_jet ((2:ℝ)*k^1) k r 1 hr
+  have h1 := x_cos_quotient_jet ((2:ℝ)*k^0) k r 2 hr
+  have hh := (h0.add h1)
+  have hf : ((fun t : ℝ => (2:ℝ)*k^1*Real.sin (k*t)/t^1) + (fun t : ℝ => (2:ℝ)*k^0*Real.cos (k*t)/t^2)) = xKernelJet1 k := by funext t; rfl
+  rw [hf] at hh
+  apply hh.congr_deriv
+  unfold xKernelJet2
+  norm_num
+  all_goals field_simp [hr]
+  all_goals ring
+
+theorem x_kernel_jet2_derivative (k r : ℝ) (hr : r ≠ 0) :
+    HasDerivAt (xKernelJet2 k) (xKernelJet3 k r) r := by
+  have h0 := x_cos_quotient_jet ((2:ℝ)*k^2) k r 1 hr
+  have h1 := x_sin_quotient_jet ((-4:ℝ)*k^1) k r 2 hr
+  have h2 := x_cos_quotient_jet ((-4:ℝ)*k^0) k r 3 hr
+  have hh := ((h0.add h1).add h2)
+  have hf : ((fun t : ℝ => (2:ℝ)*k^2*Real.cos (k*t)/t^1) + (fun t : ℝ => (-4:ℝ)*k^1*Real.sin (k*t)/t^2) + (fun t : ℝ => (-4:ℝ)*k^0*Real.cos (k*t)/t^3)) = xKernelJet2 k := by funext t; rfl
+  rw [hf] at hh
+  apply hh.congr_deriv
+  unfold xKernelJet3
+  norm_num
+  all_goals field_simp [hr]
+  all_goals ring
+
+theorem x_kernel_jet3_derivative (k r : ℝ) (hr : r ≠ 0) :
+    HasDerivAt (xKernelJet3 k) (xKernelJet4 k r) r := by
+  have h0 := x_sin_quotient_jet ((-2:ℝ)*k^3) k r 1 hr
+  have h1 := x_cos_quotient_jet ((-6:ℝ)*k^2) k r 2 hr
+  have h2 := x_sin_quotient_jet ((12:ℝ)*k^1) k r 3 hr
+  have h3 := x_cos_quotient_jet ((12:ℝ)*k^0) k r 4 hr
+  have hh := (((h0.add h1).add h2).add h3)
+  have hf : ((fun t : ℝ => (-2:ℝ)*k^3*Real.sin (k*t)/t^1) + (fun t : ℝ => (-6:ℝ)*k^2*Real.cos (k*t)/t^2) + (fun t : ℝ => (12:ℝ)*k^1*Real.sin (k*t)/t^3) + (fun t : ℝ => (12:ℝ)*k^0*Real.cos (k*t)/t^4)) = xKernelJet3 k := by funext t; rfl
+  rw [hf] at hh
+  apply hh.congr_deriv
+  unfold xKernelJet4
+  norm_num
+  all_goals field_simp [hr]
+  all_goals ring
+
+/-- Identify the first jet with the genuine derivative on the punctured line. -/
+theorem x_kernel_first_jet (k r : ℝ) (hr : r ≠ 0) :
+    HasDerivAt (xBareKernel k) (xKernelJet1 k r) r := by
+  apply (x_bare_kernel_derivative k r hr).congr_deriv
+  simp [xKernelJet1]
+
+/-- The explicit genuine derivative chain implies the tensor-tail formula.
+The HasDerivAt statements hold away from the diagonal; no distributional
+extension is asserted here. -/
+theorem x_tensor_tail_actual_jets (k r : ℝ) (hr : r ≠ 0) :
+    HasDerivAt (xBareKernel k) (xKernelJet1 k r) r ∧
+    HasDerivAt (xKernelJet1 k) (xKernelJet2 k r) r ∧
+    HasDerivAt (xKernelJet2 k) (xKernelJet3 k r) r ∧
+    HasDerivAt (xKernelJet3 k) (xKernelJet4 k r) r ∧
+    xKernelJet4 k r+2*k^2*xKernelJet2 k r+k^4*xBareKernel k r=xTensorTail k r := by
+  refine ⟨x_kernel_first_jet k r hr,x_kernel_jet1_derivative k r hr,
+    x_kernel_jet2_derivative k r hr,x_kernel_jet3_derivative k r hr,?_⟩
+  unfold xKernelJet4 xKernelJet2 xBareKernel xTensorTail
+  field_simp [hr]
+  all_goals ring
+
 end EBP
 
 #print axioms EBP.background_X
@@ -3419,3 +3856,41 @@ end EBP
 #print axioms EBP.w_real_local_counterterm_preserves_absorption
 #print axioms EBP.w_conformal_weight_preserves_absorption
 #print axioms EBP.w_no_rational_frequency_absorption
+
+#print axioms EBP.x_bare_kernel_derivative
+#print axioms EBP.x_tensor_tail_jet
+#print axioms EBP.x_tensor_tail_scaled
+#print axioms EBP.x_tensor_tail_zero_momentum
+#print axioms EBP.x_tensor_tail_negative_small
+#print axioms EBP.x_scaled_tail_limit
+#print axioms EBP.x_weighted_tail_nonzero
+#print axioms EBP.x_germ_locality_obstruction
+#print axioms EBP.y_scalar_anomaly_ratio
+#print axioms EBP.y_spin2_positive
+#print axioms EBP.y_background_coupling
+#print axioms EBP.y_renormalized_symbol_invariant
+#print axioms EBP.y_trace_variation
+#print axioms EBP.y_ward_linearization
+#print axioms EBP.z_cover_simple_pole
+#print axioms EBP.z_no_meromorphic_square_simple_pole
+#print axioms EBP.z_cover_not_meromorphic_square
+#print axioms EBP.z_flat_inverse_im
+#print axioms EBP.z_no_real_timelike_tensor_zero
+#print axioms EBP.z_null_tensor_mode
+#print axioms EBP.z_laplace_minimum
+#print axioms EBP.z_laplace_minimum_attained
+#print axioms EBP.z_no_positive_real_laplace_root
+#print axioms EBP.z_critical_laplace_root
+#print axioms EBP.x_tail_eventually_nonzero
+#print axioms EBP.z_cover_some_nonsquare_germ
+#print axioms EBP.z_physical_cover_nonsquare_germ
+#print axioms EBP.z_laplace_scale_positive
+#print axioms EBP.z_flat_inverse_spacelike_factor
+#print axioms EBP.z_no_real_exponential_tensor_root
+#print axioms EBP.x_cos_quotient_jet
+#print axioms EBP.x_sin_quotient_jet
+#print axioms EBP.x_kernel_jet1_derivative
+#print axioms EBP.x_kernel_jet2_derivative
+#print axioms EBP.x_kernel_jet3_derivative
+#print axioms EBP.x_kernel_first_jet
+#print axioms EBP.x_tensor_tail_actual_jets
