@@ -5804,6 +5804,942 @@ theorem am_static_positive_classification (g L C K : ℝ) (hg : 0<g) (hC : 0<C) 
     obtain ⟨hf,hr⟩ := (am_static_iff g L C K u hu).2 ⟨hb,hl⟩
     exact ⟨u,hu,hf,hr⟩
 
+/-! AO. Resolvent-to-Lax algebra. These statements isolate the exact
+cancellation and differential-expression identity. The subsequent coefficient proof uses the actual ajGD definition. -/
+
+theorem ao_resolvent_cancellation {A : Type*} [CommRing A]
+    (q R R1 R2 R3 V V1 : A) (hR : IsUnit R) (h2 : IsUnit (2:A))
+    (hd : 2*R*R1=q*(2*R1*R2+2*R*R3-2*R1*R2-4*V1*R^2-8*V*R*R1)) :
+    R1=q*(R3-4*V*R1-2*V1*R) := by
+  have h : (2*R)*(R1-q*(R3-4*V*R1-2*V1*R))=0 := by
+    linear_combination hd
+  have hu := h2.mul hR
+  obtain ⟨u,hu⟩ := hu
+  rw [← hu] at h
+  have he := congrArg (fun x : A => (↑(u⁻¹):A)*x) h
+  simpa [← mul_assoc] using he
+
+/-- Local commutator [L,A_f], L=-D²+V, A_f=fD-f'/2.
+The jet expression on the left is the full Leibniz expansion. -/
+theorem ao_lax_commutator_jet (f f1 f2 f3 V V1 ψ ψ1 ψ2 ψ3 : ℂ) :
+    -(f2*ψ1+2*f1*ψ2+f*ψ3-(f3*ψ+2*f2*ψ1+f1*ψ2)/2)
+      +V*(f*ψ1-f1*ψ/2)
+      -(f*(-ψ3+V1*ψ+V*ψ1)-f1*(-ψ2+V*ψ)/2)
+    = -2*f1*ψ2+(f3/2-f*V1)*ψ := by ring
+
+theorem ao_lax_eigenfunction_reduction (f f1 f3 V V1 E ψ ψ2 : ℂ)
+    (h : ψ2=(V-E)*ψ) :
+    -2*f1*ψ2+(f3/2-f*V1)*ψ =
+      ((f3-4*V*f1-2*V1*f)/2+2*E*f1)*ψ := by
+  rw [h]; ring
+
+/-- A coefficient satisfying the classical normalized Lenard relation gives
+exactly the telescoping commutator coefficient with spectral parameter -1/(4q). -/
+theorem ao_lenard_lax_step (f f1 f3 V V1 next E : ℂ)
+    (h : next=f3-4*V*f1-2*V1*f) :
+    (f3/2-f*V1)-2*f1*(V-E)=next/2+2*E*f1 := by rw [h]; ring
+
+theorem ao_lax_telescoping (n : ℕ) (E : ℂ) (d : ℕ → ℂ) (h0 : d 0=0) :
+    (∑ j ∈ Finset.range n, (-(4*E))^(n-1-j)*(d (j+1)/2+2*E*d j))=d n/2 := by
+  induction n with
+  | zero => simp [h0]
+  | succ n ih =>
+    rw [Finset.sum_range_succ]
+    have hsum : (∑ j ∈ Finset.range n, (-(4*E))^(n+1-1-j)*(d (j+1)/2+2*E*d j))=
+        (-(4*E))*(∑ j ∈ Finset.range n, (-(4*E))^(n-1-j)*(d (j+1)/2+2*E*d j)) := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro j hj
+      have hj' := Finset.mem_range.mp hj
+      have he : n+1-1-j=(n-1-j)+1 := by omega
+      rw [he,pow_succ]; ring
+    rw [hsum,ih]
+    rw [show n+1-1-n=0 by omega,pow_zero,one_mul]; ring
+
+
+/-! AO continuation. Evaluate the existing list representation as genuine
+commutative differential polynomials, then compare all resolvent
+coefficients. No analyticity in the formal parameter is assumed. -/
+
+theorem ao_monomial_append (V : ℝ → ℂ) (xs ys : List ℕ) (r : ℝ) :
+    agActualMon V (xs++ys) r=agActualMon V xs r*agActualMon V ys r := by
+  induction xs with
+  | nil => simp [agActualMon]
+  | cons j js ih =>
+    change agActual V j r*agActualMon V (js++ys) r=
+      (agActual V j r*agActualMon V js r)*agActualMon V ys r
+    rw [ih,mul_assoc]
+
+theorem ao_value_scale (V : ℝ → ℂ) (c : ℂ) (p : ajPoly) (r : ℝ) :
+    ajValue V (ajScale c p) r=c*ajValue V p r := by
+  induction p with
+  | nil => simp [ajValue,ajScale]
+  | cons x p ih =>
+    change ajValue V ((c*x.1,x.2)::ajScale c p) r=c*ajValue V (x::p) r
+    rw [aj_value_cons,aj_value_cons,ih]; ring
+
+theorem ao_value_map_prod (V : ℝ → ℂ) (x : ℂ × List ℕ) (p : ajPoly) (r : ℝ) :
+    ajValue V (p.map (fun y => (x.1*y.1,x.2++y.2))) r=
+      (x.1*agActualMon V x.2 r)*ajValue V p r := by
+  induction p with
+  | nil => simp [ajValue]
+  | cons y p ih =>
+    rw [List.map_cons,aj_value_cons,aj_value_cons,ih,ao_monomial_append]; ring
+
+theorem ao_value_prod (V : ℝ → ℂ) (p q : ajPoly) (r : ℝ) :
+    ajValue V (ajProd p q) r=ajValue V p r*ajValue V q r := by
+  induction p with
+  | nil => simp [ajValue,ajProd]
+  | cons x p ih =>
+    change ajValue V ((q.map (fun y => (x.1*y.1,x.2++y.2)))++ajProd p q) r=
+      ajValue V (x::p) r*ajValue V q r
+    rw [aj_value_append,ao_value_map_prod,ih,aj_value_cons]; ring
+
+theorem ao_value_flat_range (V : ℝ → ℂ) (f : ℕ → ajPoly) (n : ℕ) (r : ℝ) :
+    ajValue V ((List.range n).flatMap f) r=∑ i ∈ Finset.range n, ajValue V (f i) r := by
+  induction n with
+  | zero => simp [ajValue]
+  | succ n ih =>
+    rw [List.range_succ,List.flatMap_append]
+    simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,aj_value_append,ih,Finset.sum_range_succ]
+
+noncomputable def aoIter (j : ℕ) (p : ajPoly) : ajPoly :=
+  match j with
+  | 0 => p
+  | j+1 => ajDiff (aoIter j p)
+
+noncomputable def aoF (V : ℝ → ℂ) (j n : ℕ) (r : ℝ) : ℂ := ajValue V (aoIter j (ajGD n)) r
+
+theorem ao_f_derivative (V : ℝ → ℂ) (j n : ℕ) (r : ℝ)
+    (h : ∀ i : ℕ, DifferentiableAt ℝ (agActual V i) r) :
+    HasDerivAt (aoF V j n) (aoF V (j+1) n r) r :=
+  aj_value_diff V r h (aoIter j (ajGD n))
+
+theorem ao_f_initial (V : ℝ → ℂ) (r : ℝ) :
+    aoF V 0 0 r=1 ∧ aoF V 1 0 r=0 ∧ aoF V 2 0 r=0 ∧ aoF V 3 0 r=0 ∧
+    aoF V 0 1 r=-2*V r := by
+  simp [aoF,aoIter,ajGD,ajDiff,ajDMon,ajValue,agActualMon,agActual]
+
+noncomputable def aoConv (f g : ℕ → ℂ) (n : ℕ) : ℂ :=
+  ∑ i ∈ Finset.range (n+1), f i*g (n-i)
+
+theorem ao_conv_split (f g : ℕ → ℂ) (n : ℕ) :
+    aoConv f g (n+1)=f 0*g (n+1)+(∑ i ∈ Finset.range n, f (i+1)*g (n-i))+
+      f (n+1)*g 0 := by
+  unfold aoConv
+  rw [Finset.sum_range_succ,Finset.sum_range_succ']
+  have he : (∑ i ∈ Finset.range n, f (i+1)*g (n+1-(i+1)))=
+      ∑ i ∈ Finset.range n, f (i+1)*g (n-i) := by
+    apply Finset.sum_congr rfl
+    intro i _
+    rw [show n+1-(i+1)=n-i by omega]
+  rw [he]
+  simp only [Nat.sub_zero,Nat.sub_self]
+  ring
+
+/-- Coefficient recursion of the actual AJ list representation after
+semantic evaluation. The recursive cut-off is discharged at each index. -/
+set_option maxHeartbeats 4000000 in
+theorem ao_evaluated_step (V : ℝ → ℂ) (r : ℝ) (n : ℕ) :
+    aoF V 0 (n+2) r=aoF V 2 (n+1) r-4*V r*aoF V 0 (n+1) r+
+    (∑ i ∈ Finset.range n, (aoF V 0 (i+1) r*aoF V 2 (n-i) r-
+      aoF V 1 (i+1) r*aoF V 1 (n-i) r/2-
+      2*V r*aoF V 0 (i+1) r*aoF V 0 (n-i) r))-
+    (∑ i ∈ Finset.range (n+1), aoF V 0 (i+1) r*aoF V 0 (n+1-i) r)/2 := by
+  let f : ℕ → ajPoly := fun i => if i<n+2 then ajGD i else []
+  have hf (i : ℕ) (hi : i<n+2) : f i=ajGD i := by simp [f,hi]
+  have hV : ajValue V ajV r=V r := by simp [ajV,ajValue,agActualMon,agActual]
+  change ajValue V (ajGD (n+2)) r=_
+  rw [ajGD]
+  change ajValue V (ajStep n f) r=_
+  unfold ajStep ajRest
+  rw [aj_value_append,aj_value_append,aj_value_append,ao_value_scale,ao_value_prod,hV,hf (n+1) (by omega),
+    ao_value_flat_range,ao_value_flat_range]
+  have hsum : (∑ i ∈ Finset.range n, ajValue V
+      (ajProd (f (i+1)) (ajDiff (ajDiff (f (n-i)))) ++
+       ajScale (-(1:ℂ)/2) (ajProd (ajDiff (f (i+1))) (ajDiff (f (n-i)))) ++
+       ajScale (-2) (ajProd ajV (ajProd (f (i+1)) (f (n-i))))) r)=
+      ∑ i ∈ Finset.range n, (aoF V 0 (i+1) r*aoF V 2 (n-i) r-
+      aoF V 1 (i+1) r*aoF V 1 (n-i) r/2-
+      2*V r*aoF V 0 (i+1) r*aoF V 0 (n-i) r) := by
+    apply Finset.sum_congr rfl
+    intro i hi
+    have hi' := Finset.mem_range.mp hi
+    simp only [aj_value_append,ao_value_scale,ao_value_prod,hV,hf (i+1) (by omega),hf (n-i) (by omega),aoF,aoIter]
+    ring
+  have hsum₂ : (∑ i ∈ Finset.range (n+1), ajValue V
+      (ajScale (-(1:ℂ)/2) (ajProd (f (i+1)) (f (n+1-i)))) r)=
+      (-(1:ℂ)/2)*(∑ i ∈ Finset.range (n+1), aoF V 0 (i+1) r*aoF V 0 (n+1-i) r) := by
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro i hi
+    have hi' := Finset.mem_range.mp hi
+    rw [ao_value_scale,ao_value_prod,hf (i+1) (by omega),hf (n+1-i) (by omega)]
+  rw [hsum,hsum₂]
+  simp only [aoF,aoIter]
+  ring
+
+/-- The full formal resolvent equation at every positive coefficient.
+The zero coefficient is the separate normalized constant f0=1. -/
+theorem ao_resolvent_coeff (V : ℝ → ℂ) (r : ℝ) (n : ℕ) :
+    aoConv (fun i => aoF V 0 i r) (fun i => aoF V 0 i r) (n+1)=
+      2*aoConv (fun i => aoF V 0 i r) (fun i => aoF V 2 i r) n-
+      aoConv (fun i => aoF V 1 i r) (fun i => aoF V 1 i r) n-
+      4*V r*aoConv (fun i => aoF V 0 i r) (fun i => aoF V 0 i r) n := by
+  obtain ⟨h0,h1,h2,_,h01⟩ := ao_f_initial V r
+  cases n with
+  | zero => simp [aoConv,Finset.sum_range_succ,h0,h1,h2,h01]; ring
+  | succ n =>
+    rw [ao_conv_split,ao_conv_split,ao_conv_split,ao_conv_split]
+    simp only [h0,h1,h2,one_mul,mul_one,mul_zero,zero_mul,add_zero,zero_add]
+    have h := ao_evaluated_step V r n
+    have hsum : (∑ i ∈ Finset.range n, (aoF V 0 (i+1) r*aoF V 2 (n-i) r-
+      aoF V 1 (i+1) r*aoF V 1 (n-i) r/2-
+      2*V r*aoF V 0 (i+1) r*aoF V 0 (n-i) r)) =
+      (∑ i ∈ Finset.range n, aoF V 0 (i+1) r*aoF V 2 (n-i) r)-
+      (∑ i ∈ Finset.range n, aoF V 1 (i+1) r*aoF V 1 (n-i) r)/2-
+      2*V r*(∑ i ∈ Finset.range n, aoF V 0 (i+1) r*aoF V 0 (n-i) r) := by
+      have hB : (∑ i ∈ Finset.range n, aoF V 1 (i+1) r*aoF V 1 (n-i) r/2)=
+          (∑ i ∈ Finset.range n, aoF V 1 (i+1) r*aoF V 1 (n-i) r)/2 := by
+        simp only [div_eq_mul_inv,Finset.sum_mul]
+      have hC : (∑ i ∈ Finset.range n, 2*V r*aoF V 0 (i+1) r*aoF V 0 (n-i) r)=
+          2*V r*(∑ i ∈ Finset.range n, aoF V 0 (i+1) r*aoF V 0 (n-i) r) := by
+        rw [Finset.mul_sum]
+        apply Finset.sum_congr rfl
+        intro i _; ring
+      rw [Finset.sum_sub_distrib,Finset.sum_sub_distrib,hB,hC]
+    rw [hsum] at h
+    linear_combination 2*h
+
+theorem ao_conv_derivative (V : ℝ → ℂ) (j k n : ℕ) (r : ℝ)
+    (h : ∀ i : ℕ, DifferentiableAt ℝ (agActual V i) r) :
+    HasDerivAt (fun t => aoConv (fun i => aoF V j i t) (fun i => aoF V k i t) n)
+      (aoConv (fun i => aoF V (j+1) i r) (fun i => aoF V k i r) n+
+       aoConv (fun i => aoF V j i r) (fun i => aoF V (k+1) i r) n) r := by
+  unfold aoConv
+  rw [← Finset.sum_add_distrib]
+  apply HasDerivAt.fun_sum
+  intro i _
+  exact (ao_f_derivative V j i r h).mul (ao_f_derivative V k (n-i) r h)
+
+noncomputable def aoSeries (V : ℝ → ℂ) (j : ℕ) (r : ℝ) : PowerSeries ℂ :=
+  PowerSeries.mk (fun i => aoF V j i r)
+
+theorem ao_series_conv (V : ℝ → ℂ) (j k n : ℕ) (r : ℝ) :
+    PowerSeries.coeff n (aoSeries V j r*aoSeries V k r)=
+      aoConv (fun i => aoF V j i r) (fun i => aoF V k i r) n := by
+  rw [PowerSeries.coeff_mul,Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
+  simp [aoSeries,aoConv]
+
+/-- Differentiation of the nonlinear resolvent coefficient identity, using
+actual derivatives of differential monomials. -/
+theorem ao_differentiated_coeff (V : ℝ → ℂ) (r : ℝ) (n : ℕ)
+    (h : ∀ i : ℕ, DifferentiableAt ℝ (agActual V i) r) :
+    aoConv (fun i => aoF V 1 i r) (fun i => aoF V 0 i r) (n+1)+
+    aoConv (fun i => aoF V 0 i r) (fun i => aoF V 1 i r) (n+1)=
+    2*(aoConv (fun i => aoF V 1 i r) (fun i => aoF V 2 i r) n+
+       aoConv (fun i => aoF V 0 i r) (fun i => aoF V 3 i r) n)-
+    (aoConv (fun i => aoF V 2 i r) (fun i => aoF V 1 i r) n+
+       aoConv (fun i => aoF V 1 i r) (fun i => aoF V 2 i r) n)-
+    (4*agActual V 1 r*aoConv (fun i => aoF V 0 i r) (fun i => aoF V 0 i r) n+
+     4*V r*(aoConv (fun i => aoF V 1 i r) (fun i => aoF V 0 i r) n+
+       aoConv (fun i => aoF V 0 i r) (fun i => aoF V 1 i r) n)) := by
+  have hv : HasDerivAt V (agActual V 1 r) r := (h 0).hasDerivAt
+  have hl := ao_conv_derivative V 0 0 (n+1) r h
+  have hr := (((ao_conv_derivative V 0 2 n r h).const_mul 2).sub
+    (ao_conv_derivative V 1 1 n r h)).sub
+      ((hv.const_mul 4).mul (ao_conv_derivative V 0 0 n r h))
+  have he : (fun t => aoConv (fun i => aoF V 0 i t) (fun i => aoF V 0 i t) (n+1))=
+      (fun t => 2*aoConv (fun i => aoF V 0 i t) (fun i => aoF V 2 i t) n-
+      aoConv (fun i => aoF V 1 i t) (fun i => aoF V 1 i t) n-
+      4*V t*aoConv (fun i => aoF V 0 i t) (fun i => aoF V 0 i t) n) :=
+    funext (fun t => ao_resolvent_coeff V t n)
+  rw [← he] at hr
+  exact hl.unique hr
+
+/-- All coefficients of the differentiated formal resolvent, including
+coefficient zero. Constants are embedded by C, never by analytic summation. -/
+theorem ao_differentiated_series (V : ℝ → ℂ) (r : ℝ)
+    (h : ∀ i : ℕ, DifferentiableAt ℝ (agActual V i) r) :
+    aoSeries V 1 r*aoSeries V 0 r+aoSeries V 0 r*aoSeries V 1 r=
+      PowerSeries.X*(PowerSeries.C (2:ℂ)*(aoSeries V 1 r*aoSeries V 2 r+
+        aoSeries V 0 r*aoSeries V 3 r)-
+        (aoSeries V 2 r*aoSeries V 1 r+aoSeries V 1 r*aoSeries V 2 r)-
+        (PowerSeries.C (4*agActual V 1 r)*(aoSeries V 0 r*aoSeries V 0 r)+
+        PowerSeries.C (4*V r)*(aoSeries V 1 r*aoSeries V 0 r+
+          aoSeries V 0 r*aoSeries V 1 r))) := by
+  apply PowerSeries.ext
+  intro n
+  cases n with
+  | zero =>
+    have h0 := ao_f_initial V r
+    simp [map_add,ao_series_conv,aoConv,Finset.sum_range_succ,h0.1,h0.2.1]
+  | succ n =>
+    simpa only [map_add,map_sub,PowerSeries.coeff_succ_X_mul,PowerSeries.coeff_C_mul,
+      ao_series_conv] using ao_differentiated_coeff V r n h
+
+/-- All-order classical Lenard recursion for the existing AJ coefficients.
+This is the coefficient-level bridge rather than an assumed weight rule. -/
+set_option maxHeartbeats 4000000 in
+theorem ao_lenard_all_orders (V : ℝ → ℂ) (r : ℝ)
+    (h : ∀ i : ℕ, DifferentiableAt ℝ (agActual V i) r) (n : ℕ) :
+    aoF V 1 (n+1) r=aoF V 3 n r-4*V r*aoF V 1 n r-2*agActual V 1 r*aoF V 0 n r := by
+  let R := aoSeries V 0 r
+  let R1 := aoSeries V 1 r
+  let R3 := aoSeries V 3 r
+  let W : PowerSeries ℂ := PowerSeries.C (V r)
+  let W1 : PowerSeries ℂ := PowerSeries.C (agActual V 1 r)
+  have hd := ao_differentiated_series V r h
+  have h4 : PowerSeries.C (4*V r)=4*W := by simp [W,map_mul]
+  have h4' : PowerSeries.C (4*agActual V 1 r)=4*W1 := by simp [W1,map_mul]
+  have h2 : PowerSeries.C (2:ℂ)=(2:PowerSeries ℂ) := by norm_num
+  rw [h4,h4',h2] at hd
+  have he : (2*R)*(R1-PowerSeries.X*(R3-4*W*R1-2*W1*R))=0 := by
+    dsimp [R,R1,R3,W,W1]
+    linear_combination hd
+  have hR0 : R≠0 := by
+    intro hz
+    have hc := congrArg (PowerSeries.coeff 0) hz
+    have hf := (ao_f_initial V r).1
+    simp [R,aoSeries,hf] at hc
+  have hr : R1=PowerSeries.X*(R3-4*W*R1-2*W1*R) :=
+    sub_eq_zero.mp ((mul_eq_zero.mp he).resolve_left (mul_ne_zero (by norm_num) hR0))
+  have hcoef := congrArg (PowerSeries.coeff (n+1)) hr
+  have hw4 : 4*W=PowerSeries.C (4*V r) := h4.symm
+  have hw2 : 2*W1=PowerSeries.C (2*agActual V 1 r) := by simp [W1,map_mul]
+  rw [hw4,hw2] at hcoef
+  simpa only [R,R1,R3,aoSeries,PowerSeries.coeff_mk,PowerSeries.coeff_succ_X_mul,
+    map_sub,PowerSeries.coeff_C_mul,mul_assoc] using hcoef
+
+/-- The normalized Lax telescoping identity for actual AJ coefficients. -/
+theorem ao_actual_lax_telescoping (V : ℝ → ℂ) (E : ℂ) (t : ℝ)
+    (h : ∀ i : ℕ, DifferentiableAt ℝ (agActual V i) t) (n : ℕ) :
+    (∑ j ∈ Finset.range n, (-(4*E))^(n-1-j)*
+      (aoF V 3 j t/2-aoF V 0 j t*agActual V 1 t-
+        2*aoF V 1 j t*(V t-E)))=aoF V 1 n t/2 := by
+  rw [← ao_lax_telescoping n E (fun j => aoF V 1 j t) (ao_f_initial V t).2.1]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [ao_lenard_all_orders V t h j]
+  ring
+
+
+/-! AO: operator-ring telescoping, without assuming the multiplication
+operators commute with the Schrödinger operator. This supplies the
+noncommutative algebra behind the local commutator jet. -/
+theorem ao_operator_telescoping {A : Type*} [Ring A] (L : A) (d : ℕ → A)
+    (h0 : d 0=0) (n : ℕ) :
+    (∑ j ∈ Finset.range n, (d (j+1)+4*d j*L)*(-4*L)^(n-1-j))=d n := by
+  induction n with
+  | zero => simp [h0]
+  | succ n ih =>
+    rw [Finset.sum_range_succ]
+    have he : (∑ j ∈ Finset.range n, (d (j+1)+4*d j*L)*(-4*L)^(n+1-1-j))=
+        (∑ j ∈ Finset.range n, (d (j+1)+4*d j*L)*(-4*L)^(n-1-j))*(-4*L) := by
+      rw [Finset.sum_mul]
+      apply Finset.sum_congr rfl
+      intro j hj
+      have hj' := Finset.mem_range.mp hj
+      rw [show n+1-1-j=(n-1-j)+1 by omega,pow_succ,mul_assoc]
+    rw [he,ih,show n+1-1-n=0 by omega,pow_zero,mul_one]
+    noncomm_ring
+
+theorem ao_operator_power_commute {A : Type*} [Ring A] (L : A) (n : ℕ) :
+    (-4*L)^n*L=L*(-4*L)^n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [pow_succ]
+    calc
+      (-4*L)^n*(-4*L)*L = (-4*L)^n*L*(-4*L) := by noncomm_ring
+      _ = L*((-4*L)^n*(-4*L)) := by rw [ih,mul_assoc]
+
+theorem ao_operator_lax_sum {A : Type*} [Ring A] (L : A) (P d : ℕ → A)
+    (h0 : d 0=0) (n : ℕ)
+    (h : ∀ j<n, L*P j-P j*L=d (j+1)+4*d j*L) :
+    L*(∑ j ∈ Finset.range n, P j*(-4*L)^(n-1-j))-
+      (∑ j ∈ Finset.range n, P j*(-4*L)^(n-1-j))*L=d n := by
+  rw [Finset.mul_sum,Finset.sum_mul,← Finset.sum_sub_distrib,← ao_operator_telescoping L d h0 n]
+  apply Finset.sum_congr rfl
+  intro j hj
+  rw [← h j (Finset.mem_range.mp hj),mul_assoc,ao_operator_power_commute L (n-1-j),sub_mul]
+  noncomm_ring
+
+/-- All actual derivative orders are differentiable on a regular cover,
+so the coefficient-level Lenard result applies there. -/
+theorem ao_regular_cover_all_jets (M H S R : Polynomial ℂ) (F : agPair)
+    (t w V : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (hcover : ∀ r∈U, (w r)^2=M.eval (t r))
+    (hH : ∀ r∈U, H.eval (t r)≠0)
+    (ht : ∀ r∈U, HasDerivAt t (S.eval (t r)*w r/H.eval (t r)) r)
+    (hw : ∀ r∈U, HasDerivAt w (R.eval (t r)/H.eval (t r)) r)
+    (hV : ∀ r∈U, V r=agRational H F 1 (t r) (w r))
+    (r : ℝ) (hr : r∈U) (n : ℕ) : DifferentiableAt ℝ (agActual V n) r := by
+  have hdt : H.eval (t r)*(S.eval (t r)*w r/H.eval (t r))=S.eval (t r)*w r := by
+    field_simp [hH r hr]
+  have hdw : H.eval (t r)*(R.eval (t r)/H.eval (t r))=R.eval (t r) := by
+    field_simp [hH r hr]
+  have hd := ag_rational_path_derivative M H S R (agNum M H S R F n) t w r _ _ n
+    (ht r hr) (hw r hr) (hcover r hr) (hH r hr) hdt hdw
+  have he : agActual V n =ᶠ[𝓝 r]
+      (fun x => agRational H (agNum M H S R F n) (2*n+1) (t x) (w x)) := by
+    filter_upwards [hU.mem_nhds hr] with x hx
+    exact ag_actual_jets M H S R F t w V U hU hcover hH ht hw hV n x hx
+  exact (hd.congr_of_eventuallyEq he).differentiableAt
+
+/-! AP. Local dynamical existence for any continuous positive speed and
+regular classical branch. The global clamped clock is an auxiliary extension,
+not a claim about the global physical dynamics. -/
+
+theorem ap_local_positive_ode (F : ℝ → ℝ) (x₀ : ℝ) (hc : Continuous F)
+    (hp : 0<F x₀) : ∃ (u : ℝ → ℝ) (ε : ℝ), 0<ε ∧ u 0=x₀ ∧ StrictMono u ∧
+      Continuous u ∧ ∀ t∈Set.Ioo (-ε) ε, HasDerivAt u (F (u t)) t := by
+  let lo := F x₀/2
+  let hi := 2*F x₀
+  let S : ℝ → ℝ := fun x => max lo (min hi (F x))
+  have hlo : 0<lo := by dsimp [lo]; linarith
+  have hhi : 0<hi := by dsimp [hi]; linarith
+  have hle : lo≤hi := by dsimp [lo,hi]; linarith
+  have hs : Continuous S := continuous_const.max (continuous_const.min hc)
+  have hl (x : ℝ) : lo≤S x := le_max_left _ _
+  have hh (x : ℝ) : S x≤hi := max_le hle (min_le_left _ _)
+  have hpos (x : ℝ) : 0<S x := lt_of_lt_of_le hlo (hl x)
+  have hcs : Continuous (fun x : ℝ => (S (x+x₀))⁻¹) :=
+    (hs.comp (continuous_id.add continuous_const)).inv₀ (fun x => ne_of_gt (hpos _))
+  let T : ℝ → ℝ := fun x => ∫ t in (0:ℝ)..x, (S (t+x₀))⁻¹
+  have hd (x : ℝ) : HasDerivAt T ((S (x+x₀))⁻¹) x :=
+    (intervalIntegral.integral_hasStrictDerivAt_right (hcs.intervalIntegrable (μ := volume) 0 x)
+      (hcs.stronglyMeasurableAtFilter _ _) hcs.continuousAt).hasDerivAt
+  have hT : T 0=0 := by simp [T]
+  have hb (x : ℝ) : hi⁻¹≤(S (x+x₀))⁻¹ := (inv_le_inv₀ hhi (hpos _)).2 (hh _)
+  obtain ⟨θ,_,hleft,hm,hder⟩ := ak_clock_global_inverse T
+    (fun x => (S (x+x₀))⁻¹) hi⁻¹ (inv_pos.mpr hhi) hd hb hT
+  have hθ : θ 0=0 := by simpa only [hT] using hleft 0
+  let u : ℝ → ℝ := fun t => θ t+x₀
+  have hu : u 0=x₀ := by simp [u,hθ]
+  have hum : StrictMono u := by
+    intro x y hxy
+    simpa only [u,add_comm] using add_lt_add_right (hm hxy) x₀
+  have hud (t : ℝ) : HasDerivAt u (S (u t)) t := by
+    simpa [u] using (hder t).add_const x₀
+  have huc : Continuous u := continuous_iff_continuousAt.2 (fun t => (hud t).continuousAt)
+  have hfc := hc.comp huc
+  have hlow : lo<F (u 0) := by rw [hu]; dsimp [lo]; linarith
+  have hhigh : F (u 0)<hi := by rw [hu]; dsimp [hi]; linarith
+  have he : ∀ᶠ t in 𝓝 (0:ℝ), lo<F (u t) ∧ F (u t)<hi := by
+    filter_upwards [continuousAt_const.eventually_lt hfc.continuousAt hlow,
+      hfc.continuousAt.eventually_lt continuousAt_const hhigh] with t hl' hh'
+    exact ⟨hl',hh'⟩
+  obtain ⟨ε,hε,hball⟩ := Metric.mem_nhds_iff.mp he
+  refine ⟨u,ε,hε,hu,hum,huc,?_⟩
+  intro t ht
+  have ht' : t∈Metric.ball (0:ℝ) ε := by
+    rw [Metric.mem_ball,Real.dist_eq,sub_zero,abs_lt]; exact ht
+  obtain ⟨h₁,h₂⟩ := hball ht'
+  have heq : S (u t)=F (u t) := by dsimp [S]; rw [min_eq_right h₂.le,max_eq_right h₁.le]
+  rw [← heq]; exact hud t
+
+noncomputable def apRad (g L C u : ℝ) : ℝ := (1-4*g*L)*u^2-4*g*C
+noncomputable def apInner (g L C K u : ℝ) : ℝ := (u-Real.sqrt (apRad g L C u))/(2*g)-K
+noncomputable def apZ (g L C K u : ℝ) : ℝ := Real.sqrt (apInner g L C K u)
+
+theorem ap_branch_constraint (g L C K u : ℝ) (hg : g≠0)
+    (hr : 0≤apRad g L C u) (hz : 0≤apInner g L C K u) :
+    conic g L C u ((apZ g L C K u)^2+K)=0 := by
+  have hs : (apZ g L C K u)^2=apInner g L C K u := Real.sq_sqrt hz
+  let v := (apZ g L C K u)^2+K
+  have hv : 2*g*v-u= -Real.sqrt (apRad g L C u) := by
+    dsimp [v]
+    rw [hs]
+    unfold apInner
+    field_simp [hg]; ring
+  have hsq : (2*g*v-u)^2=(1-4*g*L)*u^2-4*g*C := by
+    rw [hv,neg_sq]
+    exact Real.sq_sqrt hr
+  have he : 4*g*conic g L C u v=0 := by
+    unfold conic
+    linear_combination hsq
+  exact (mul_eq_zero.mp he).resolve_left (mul_ne_zero (by norm_num) hg)
+
+theorem ap_branch_differentiable (g L C K u : ℝ) (_hg : g≠0)
+    (hr : 0<apRad g L C u) (hz : 0<apInner g L C K u) :
+    DifferentiableAt ℝ (apZ g L C K) u := by
+  have h₁ : DifferentiableAt ℝ (apRad g L C) u := by unfold apRad; fun_prop
+  have h₂ := h₁.hasDerivAt.sqrt (ne_of_gt hr)
+  have h₃ := (((hasDerivAt_id u).sub h₂).div_const (2*g)).sub_const K
+  exact (h₃.sqrt (ne_of_gt hz)).differentiableAt
+
+/-- Local real classical-branch trajectory for every regular expanding
+initial point. No global-in-time or quantum-state assertion is made. -/
+theorem ap_general_regular_witness (g L C K u₀ : ℝ) (hg : 0<g) (hu₀ : 0<u₀)
+    (hr₀ : 0<apRad g L C u₀) (hz₀ : 0<apInner g L C K u₀) :
+    ∃ (u z : ℝ → ℝ) (ε : ℝ), 0<ε ∧ u 0=u₀ ∧ z 0=apZ g L C K u₀ ∧
+    StrictMono u ∧ (Set.range (fun t : Set.Ioo (-ε) ε => u t)).Infinite ∧
+    ∀ t∈Set.Ioo (-ε) ε, 0<u t ∧ 0<z t ∧
+      2*g*((z t)^2+K)<u t ∧ conic g L C (u t) ((z t)^2+K)=0 ∧
+      HasDerivAt u (2*u t*z t) t ∧ DifferentiableAt ℝ z t := by
+  let Z := apZ g L C K
+  have hZ : Continuous Z := by dsimp [Z,apZ,apInner,apRad]; fun_prop
+  let F : ℝ → ℝ := fun x => 2*x*Z x
+  have hF : Continuous F := (continuous_const.mul continuous_id).mul hZ
+  have hF₀ : 0<F u₀ := mul_pos (mul_pos (by norm_num) hu₀) (Real.sqrt_pos.2 hz₀)
+  obtain ⟨u,ε,hε,hu,hm,huc,hd⟩ := ap_local_positive_ode F u₀ hF hF₀
+  let z := Z ∘ u
+  let R := apRad g L C ∘ u
+  let J := apInner g L C K ∘ u
+  have hR : Continuous R := by dsimp [R,apRad,Function.comp_def]; fun_prop
+  have hJ : Continuous J := by dsimp [J,apInner,apRad,Function.comp_def]; fun_prop
+  have hR₀ : 0<R 0 := by dsimp [R]; rw [hu]; exact hr₀
+  have hJ₀ : 0<J 0 := by dsimp [J]; rw [hu]; exact hz₀
+  have hU₀ : 0<u 0 := by rwa [hu]
+  have he : ∀ᶠ t in 𝓝 (0:ℝ), 0<u t ∧ 0<R t ∧ 0<J t := by
+    filter_upwards [continuousAt_const.eventually_lt huc.continuousAt hU₀,
+      continuousAt_const.eventually_lt hR.continuousAt hR₀,
+      continuousAt_const.eventually_lt hJ.continuousAt hJ₀] with t a b c
+    exact ⟨a,b,c⟩
+  obtain ⟨δ,hδ,hball⟩ := Metric.mem_nhds_iff.mp he
+  let e := min ε δ
+  have hepos : 0<e := lt_min hε hδ
+  refine ⟨u,z,e,hepos,hu,by simp [z,Z,hu],hm,ak_strict_mono_infinite_range u hm _ _ (by linarith),?_⟩
+  intro t ht
+  have htε : t∈Set.Ioo (-ε) ε := ⟨by linarith [ht.1,min_le_left ε δ],by linarith [ht.2,min_le_left ε δ]⟩
+  have htδ : t∈Metric.ball (0:ℝ) δ := by
+    rw [Metric.mem_ball,Real.dist_eq,sub_zero,abs_lt]
+    exact ⟨by linarith [ht.1,min_le_right ε δ],by linarith [ht.2,min_le_right ε δ]⟩
+  obtain ⟨ha,hr,hj⟩ := hball htδ
+  have hs : (z t)^2=apInner g L C K (u t) := Real.sq_sqrt hj.le
+  have hgap : 2*g*((z t)^2+K)=u t-Real.sqrt (apRad g L C (u t)) := by
+    rw [hs]; unfold apInner; field_simp [ne_of_gt hg]
+    ring
+  refine ⟨ha,Real.sqrt_pos.2 hj,by rw [hgap]; linarith [Real.sqrt_pos.2 hr],
+    ap_branch_constraint g L C K _ (ne_of_gt hg) hr.le hj.le,hd t htε,?_⟩
+  exact (ap_branch_differentiable g L C K _ (ne_of_gt hg) hr hj).comp t (hd t htε).differentiableAt
+
+/-- Arbitrarily weak dimensionless correction at a regular initial point,
+for every fixed positive anomaly coupling. L=K=0 and C is positive. -/
+theorem ap_weak_initial_data (g η : ℝ) (hg : 0<g) (hη : 0<η) :
+    ∃ C u : ℝ, 0<C ∧ 0<u ∧ 0<apRad g 0 C u ∧ 0<apInner g 0 C 0 u ∧
+      0<g*(apZ g 0 C 0 u)^2/u ∧ g*(apZ g 0 C 0 u)^2/u<η := by
+  let d := min (η/2) (1/4)
+  have hd : 0<d := lt_min (by linarith) (by norm_num)
+  have hd₁ : d≤1/4 := min_le_right _ _
+  have hd₂ : d≤η/2 := min_le_left _ _
+  let C := d*(1-d)/g
+  have hC : 0<C := div_pos (mul_pos hd (by linarith)) hg
+  have hr : apRad g 0 C 1=(1-2*d)^2 := by
+    unfold apRad; dsimp [C]; field_simp [ne_of_gt hg]; ring
+  have hsq : Real.sqrt (apRad g 0 C 1)=1-2*d := by rw [hr,Real.sqrt_sq (by linarith)]
+  have hi : apInner g 0 C 0 1=d/g := by
+    unfold apInner; rw [hsq]; field_simp [ne_of_gt hg]; ring
+  have hip : 0<apInner g 0 C 0 1 := by rw [hi]; exact div_pos hd hg
+  have hz : (apZ g 0 C 0 1)^2=d/g := (Real.sq_sqrt hip.le).trans hi
+  refine ⟨C,1,hC,by norm_num,?_,hip,?_,?_⟩
+  · rw [hr]; exact pow_pos (by linarith) 2
+  · rw [hz]
+    have he : g*(d/g)/1=d := by field_simp [ne_of_gt hg]
+    rwa [he]
+  · rw [hz]
+    have he : g*(d/g)/1=d := by field_simp [ne_of_gt hg]
+    rw [he]; linarith
+
+/-- The reduced trace follows from the actual differentiated conic on a
+nonstationary interval. Here x=(z²+K)/u, y=z'/u (conformal time). -/
+theorem ap_trace_from_actual_conic (g L C K : ℝ) (u z : ℝ → ℝ)
+    (U : Set ℝ) (hU : IsOpen U) (t dz : ℝ) (ht : t∈U)
+    (hu0 : u t≠0) (hz0 : z t≠0)
+    (hu : HasDerivAt u (2*u t*z t) t) (hz : HasDerivAt z dz t)
+    (hf : ∀ s∈U, conic g L C (u s) ((z s)^2+K)=0) :
+    ricci ((z t^2+K)/u t) (dz/u t)-12*L-
+      12*g*((z t^2+K)/u t)*(dz/u t)=0 := by
+  have h := q_conic_derivative_on_open g L C K u z U hU t _ dz ht hu hz hf
+  have he : (2*L*u t-z t^2-K)*u t+(2*g*(z t^2+K)-u t)*dz=0 := by
+    have hh : 2*z t*((2*L*u t-z t^2-K)*u t+(2*g*(z t^2+K)-u t)*dz)=0 := by linear_combination h
+    exact (mul_eq_zero.mp hh).resolve_left (mul_ne_zero (by norm_num) hz0)
+  unfold ricci
+  field_simp [hu0]
+  linear_combination -6*he
+
+/-! AQ. Spatially flat conformal FLRW in Cartesian coordinates. Explicit
+finite-index connection and curvature, with metric jet input a'=v, z=v/a.
+No assertion that a general curved spatial chart has been constructed. -/
+
+noncomputable def aqSign (i : Fin 4) : ℝ := if i=0 then -1 else 1
+noncomputable def aqDelta (i j : Fin 4) : ℝ := if i=j then 1 else 0
+noncomputable def aqEta (i j : Fin 4) : ℝ := aqSign i*aqDelta i j
+noncomputable def aqGamma (z : ℝ) (i j k : Fin 4) : ℝ :=
+  z*(aqDelta i j*aqDelta k 0+aqDelta i k*aqDelta j 0+aqDelta i 0*aqEta j k)
+
+/-- Levi-Civita formula from the diagonal conformal metric and its sole
+nonzero coordinate derivative, after multiplying by the inverse metric. -/
+set_option maxHeartbeats 4000000 in
+theorem aq_connection_from_metric_jet (a v : ℝ) (ha : a≠0) (i j k : Fin 4) :
+    aqGamma (v/a) i j k = (1/2:ℝ)*∑ m : Fin 4,
+      (aqEta i m/a^2)*(2*a*v*(aqDelta j 0*aqEta m k+
+        aqDelta k 0*aqEta m j-aqDelta m 0*aqEta j k)) := by
+  fin_cases i <;> fin_cases j <;> fin_cases k <;>
+    norm_num [aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_succ] <;>
+    field_simp [ha] <;> ring
+
+noncomputable def aqRiemann (z dz : ℝ) (i j k l : Fin 4) : ℝ :=
+  aqDelta k 0*aqGamma dz i l j-aqDelta l 0*aqGamma dz i k j+
+  ∑ m : Fin 4, (aqGamma z i k m*aqGamma z m l j-aqGamma z i l m*aqGamma z m k j)
+
+noncomputable def aqRicci (z dz : ℝ) (j l : Fin 4) : ℝ := ∑ i : Fin 4, aqRiemann z dz i j i l
+
+set_option maxHeartbeats 4000000 in
+theorem aq_ricci_components (z dz : ℝ) (j l : Fin 4) :
+    aqRicci z dz j l = if j=l then (if j=0 then -3*dz else dz+2*z^2) else 0 := by
+  fin_cases j <;> fin_cases l <;>
+    norm_num [aqRicci,aqRiemann,aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_succ] <;> ring
+
+theorem aq_scalar_contraction (a z dz : ℝ) :
+    (∑ i : Fin 4, aqSign i*aqRicci z dz i i)/a^2 = ricci (z^2/a^2) (dz/a^2) := by
+  simp only [aq_ricci_components,if_pos rfl]
+  norm_num [aqSign,Fin.sum_univ_succ,ricci]
+  ring
+
+set_option maxHeartbeats 4000000 in
+theorem aq_ricci_square_contraction (a z dz : ℝ) :
+    (∑ i : Fin 4, ∑ j : Fin 4, aqSign i*aqSign j*(aqRicci z dz i j)^2)/a^4 =
+      ricciSq (z^2/a^2) (dz/a^2) := by
+  by_cases ha : a=0
+  · simp [ha,ricciSq]
+  · simp only [aq_ricci_components]
+    norm_num [aqSign,Fin.sum_univ_succ,ricciSq]
+    field_simp [ha]; ring
+
+/-- Orthonormal FLRW curvature tensor in sectional components, valid also
+with constant spatial curvature once the warped-product identity is supplied. -/
+noncomputable def aqFrameR (x y : ℝ) (i j k l : Fin 4) : ℝ :=
+  (if i=0 ∨ j=0 then -y else x)*(aqDelta i k*aqDelta j l-aqDelta i l*aqDelta j k)
+
+set_option maxHeartbeats 4000000 in
+theorem aq_flat_frame_curvature (a z dz : ℝ) (i j k l : Fin 4) :
+    aqSign i*aqRiemann z dz i j k l/a^2=aqFrameR (z^2/a^2) (dz/a^2) i j k l := by
+  fin_cases i <;> fin_cases j <;> fin_cases k <;> fin_cases l <;>
+    norm_num [aqFrameR,aqRiemann,aqGamma,aqEta,aqSign,aqDelta,Fin.sum_univ_succ] <;> ring
+
+set_option maxHeartbeats 4000000 in
+theorem aq_riemann_square_contraction (x y : ℝ) :
+    (∑ i : Fin 4, ∑ j : Fin 4, ∑ k : Fin 4, ∑ l : Fin 4,
+      aqSign i*aqSign j*aqSign k*aqSign l*(aqFrameR x y i j k l)^2)=riemannSq x y := by
+  norm_num [aqFrameR,aqSign,aqDelta,Fin.sum_univ_succ,riemannSq]
+  ring
+
+noncomputable def aqFrameRicci (x y : ℝ) (j l : Fin 4) : ℝ :=
+  ∑ i : Fin 4, aqSign i*aqFrameR x y i j i l
+
+theorem aq_frame_ricci (x y : ℝ) (j l : Fin 4) :
+    aqFrameRicci x y j l=if j=l then (if j=0 then -3*y else y+2*x) else 0 := by
+  fin_cases j <;> fin_cases l <;>
+    norm_num [aqFrameRicci,aqFrameR,aqDelta,aqSign,Fin.sum_univ_succ] <;> ring
+
+set_option maxHeartbeats 4000000 in
+theorem aq_weyl_zero (x y : ℝ) (i j k l : Fin 4) :
+    aqFrameR x y i j k l-
+      (aqEta i k*aqFrameRicci x y j l-aqEta i l*aqFrameRicci x y j k-
+       aqEta j k*aqFrameRicci x y i l+aqEta j l*aqFrameRicci x y i k)/2+
+      ricci x y/6*(aqEta i k*aqEta j l-aqEta i l*aqEta j k)=0 := by
+  fin_cases i <;> fin_cases j <;> fin_cases k <;> fin_cases l <;>
+    norm_num [aqFrameR,aq_frame_ricci,aqEta,aqDelta,aqSign,ricci] <;> ring
+
+theorem aq_R2_energy_from_contractions (H x y r q : ℝ) :
+    2*ricci x y*(-3*y)+(ricci x y)^2/2+2*(-(-q-3*H*r)-q)=
+      oR2Energy H x (ricci x y) r := by unfold ricci oR2Energy; ring
+
+theorem aq_R2_trace_from_contractions (H x y r q : ℝ) :
+    2*(ricci x y)^2-2*(ricci x y)^2+6*(-q-3*H*r)=oR2Trace H r q := by
+  unfold oR2Trace; ring
+
+/-! AR. Smooth compactly supported separated histories. The distributional
+kernel's restriction away from the diagonal is still a physical input. -/
+noncomputable def arBump (a b : ℝ) (r : ℝ) : ℝ := expNegInvGlue ((r-a)*(b-r))
+
+theorem ar_bump_smooth (a b : ℝ) : ContDiff ℝ ∞ (arBump a b) := by
+  unfold arBump
+  exact expNegInvGlue.contDiff.comp (by fun_prop)
+
+theorem ar_bump_positive (a b r : ℝ) (hr : r∈Set.Ioo a b) : 0<arBump a b r :=
+  expNegInvGlue.pos_of_pos (mul_pos (sub_pos.mpr hr.1) (sub_pos.mpr hr.2))
+
+theorem ar_bump_zero_outside (a b r : ℝ) (hab : a≤b) (hr : r∉Set.Ioo a b) : arBump a b r=0 := by
+  apply expNegInvGlue.zero_of_nonpos
+  by_cases h : r≤a
+  · exact mul_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr h) (sub_nonneg.mpr (le_trans h hab))
+  · have h' : b≤r := le_of_not_gt (fun h' => hr ⟨lt_of_not_ge h,h'⟩)
+    exact mul_nonpos_of_nonneg_of_nonpos (sub_nonneg.mpr (le_of_lt (lt_of_not_ge h))) (sub_nonpos.mpr h')
+
+theorem ar_bump_compact_support (a b : ℝ) (hab : a≤b) : HasCompactSupport (arBump a b) := by
+  apply HasCompactSupport.of_support_subset_isCompact (K := Set.Icc a b) isCompact_Icc
+  intro r hr
+  by_contra hn
+  exact hr (ar_bump_zero_outside a b r hab (fun h => hn ⟨h.1.le,h.2.le⟩))
+
+theorem ar_bump_germ_zero (a b : ℝ) (ha : 0<a) (hab : a≤b) :
+    arBump a b =ᶠ[𝓝 (0:ℝ)] (fun _ => 0) := by
+  have h : ∀ᶠ r : ℝ in 𝓝 0, r<a := Iio_mem_nhds ha
+  filter_upwards [h] with r hr
+  exact ar_bump_zero_outside a b r hab (fun h' => (not_lt_of_ge hr.le) h'.1)
+
+theorem ar_smooth_history_response (k a b : ℝ) (ha : 0<a) (hab : a<b)
+    (hs : ∀ r∈Set.Ioo a b, xTensorTail k r<0) :
+    (∫ r in a..b, xTensorTail k r*arBump a b r)<0 := by
+  have hc : ContinuousOn (fun r => -(xTensorTail k r*arBump a b r)) (Set.Icc a b) :=
+    ((ab_tail_continuous_separated k a b ha).mul (ar_bump_smooth a b).continuous.continuousOn).neg
+  have hi := intervalIntegral.intervalIntegral_pos_of_pos_on
+    (hc.intervalIntegrable_of_Icc hab.le)
+    (fun r hr => neg_pos.mpr (mul_neg_of_neg_of_pos (hs r hr) (ar_bump_positive a b r hr))) hab
+  rw [intervalIntegral.integral_neg] at hi
+  linarith only [hi]
+
+/-- A smooth compactly supported separated history has a strictly negative
+response for every spatial momentum. No contact term can detect its germ. -/
+theorem ar_smooth_history_all_momenta (k : ℝ) :
+    ∃ (a b : ℝ) (f : ℝ → ℝ), 0<a ∧ a<b ∧ ContDiff ℝ ∞ f ∧ HasCompactSupport f ∧
+      f =ᶠ[𝓝 (0:ℝ)] (fun _ => 0) ∧ (∫ r in a..b, xTensorTail k r*f r)<0 := by
+  obtain ⟨ε,hε,he⟩ := ah_tail_negative_near_zero k
+  have ha : 0<ε/3 := by positivity
+  have hab : ε/3<2*ε/3 := by linarith
+  refine ⟨ε/3,2*ε/3,arBump _ _,ha,hab,ar_bump_smooth _ _,ar_bump_compact_support _ _ hab.le,
+    ar_bump_germ_zero _ _ ha hab.le,?_⟩
+  apply ar_smooth_history_response k _ _ ha hab
+  intro r hr
+  exact he r ⟨lt_trans ha hr.1,by linarith [hr.2]⟩
+
+theorem ar_smooth_operator_not_germ_local (k : ℝ) :
+    ∃ a b : ℝ, 0<a ∧ a<b ∧ ¬ ∀ f g : ℝ → ℝ, ContDiff ℝ ∞ f → ContDiff ℝ ∞ g →
+      HasCompactSupport f → HasCompactSupport g → f =ᶠ[𝓝 (0:ℝ)] g →
+      (∫ r in a..b, xTensorTail k r*f r)=(∫ r in a..b, xTensorTail k r*g r) := by
+  obtain ⟨a,b,f,ha,hab,hf,hc,hg,hn⟩ := ar_smooth_history_all_momenta k
+  refine ⟨a,b,ha,hab,?_⟩
+  intro h
+  have he := h f (fun _ => 0) hf contDiff_const (by simp) hg
+  have hz : (∫ r in a..b, xTensorTail k r*(0:ℝ))=0 := by simp
+  rw [hz] at he
+  linarith only [hn,he]
+
+/-! AS. Joint physical parameter realization in the flat, conformal,
+free-scalar sector with positive classical radiation and D=0 in the
+reference conformal vacuum. Existence of that Hadamard state, and its
+renormalized stress tensor with this normalization, are cited QFT inputs,
+not Lean constructions. -/
+
+noncomputable def asB : ℝ := -24*yEulerCoefficient
+noncomputable def asG (κ : ℝ) : ℝ := κ*asB/12
+
+theorem as_scalar_coupling (κ : ℝ) (hκ : 0<κ) :
+    0<asG κ ∧ asG κ= -2*κ*yEulerCoefficient ∧ asG κ=2*κ*ySpin2Coefficient/3 := by
+  have he : asG κ= -2*κ*yEulerCoefficient := by unfold asG asB; ring
+  have hp := y_background_coupling κ hκ
+  refine ⟨?_,he,he.trans hp.2⟩
+  rw [he]
+  exact hp.1
+
+theorem as_scalar_reduced_friedmann (κ C a x L : ℝ) :
+    3*x=3*L+3*C/a^4+κ*(asB*x^2/4) ↔ asG κ*x^2-x+L+C/a^4=0 := by
+  simpa [asG] using c_friedmann_reduction κ asB x L C a 0
+
+theorem as_scalar_trace_consistency (κ x y : ℝ) :
+    κ*(-asB*x*y) = -12*asG κ*x*y := by unfold asG; ring
+
+theorem as_radiation_realization (κ C : ℝ) (hκ : 0<κ) (hC : 0<C) :
+    ∃ ρ₀ : ℝ, 0<ρ₀ ∧ κ*ρ₀/3=C := by
+  refine ⟨3*C/κ,div_pos (by positivity) hκ,?_⟩
+  field_simp [ne_of_gt hκ]
+
+/-- A positive g from the conformal scalar admits arbitrary weak regular
+initial data and a positive classical radiation density. -/
+theorem as_joint_weak_initial_data (κ η : ℝ) (hκ : 0<κ) (hη : 0<η) :
+    ∃ C u ρ₀ : ℝ, 0<C ∧ 0<u ∧ 0<ρ₀ ∧ κ*ρ₀/3=C ∧
+      0<apRad (asG κ) 0 C u ∧ 0<apInner (asG κ) 0 C 0 u ∧
+      0<asG κ*(apZ (asG κ) 0 C 0 u)^2/u ∧ asG κ*(apZ (asG κ) 0 C 0 u)^2/u<η := by
+  obtain ⟨C,u,hC,hu,hr,hj,hw,hη'⟩ := ap_weak_initial_data (asG κ) η (as_scalar_coupling κ hκ).1 hη
+  obtain ⟨ρ₀,hρ,hρ'⟩ := as_radiation_realization κ C hκ hC
+  exact ⟨C,u,ρ₀,hC,hu,hρ,hρ',hr,hj,hw,hη'⟩
+
+/-! AP continuation. A reusable real-to-complex bridge with no restriction
+on the positive radiation coefficient, and the weak-coupling consequence. -/
+
+noncomputable def apPotential (z : ℝ → ℝ) (K : ℝ) : ℝ → ℂ :=
+  fun t => ((deriv z t : ℝ):ℂ)+(z t:ℂ)^2+(K:ℂ)
+
+theorem ap_real_stationary_exclusion (g L C K : ℝ) (hg : 0<g) (hC : 0<C)
+    (hb : 0<1-4*g*L) (u z : ℝ → ℝ) (U : Set ℝ) (hU : IsOpen U)
+    (hi : (Set.range (fun r : U => u r)).Infinite)
+    (hreg : ∀ r∈U, 0<u r ∧ 0<z r)
+    (hcon : ∀ r∈U, conic g L C (u r) ((z r)^2+K)=0)
+    (hu : ∀ r∈U, HasDerivAt u (2*u r*z r) r)
+    (hz : ∀ r∈U, DifferentiableAt ℝ z r) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) :
+    ¬ ∀ r∈U, ajValue (apPotential z K) (ajStationary n c) r=0 := by
+  let uc : ℝ → ℂ := fun r => (u r:ℂ)
+  let zc : ℝ → ℂ := fun r => (z r:ℂ)
+  let b : ℂ := (Real.sqrt (1-4*g*L):ℝ)
+  have hb0 : b≠0 := by
+    change (↑(Real.sqrt (1-4*g*L)):ℂ)≠0
+    exact_mod_cast (ne_of_gt (Real.sqrt_pos.2 hb))
+  have hb2 : b^2=1-4*(g:ℂ)*(L:ℂ) := by
+    change (↑(Real.sqrt (1-4*g*L)):ℂ)^2=1-4*(g:ℂ)*(L:ℂ)
+    have he := congrArg Complex.ofReal (Real.sq_sqrt hb.le)
+    push_cast at he
+    exact he
+  have hgc : (g:ℂ)≠0 := by exact_mod_cast (ne_of_gt hg)
+  have hCc : (C:ℂ)≠0 := by exact_mod_cast (ne_of_gt hC)
+  have hic : (Set.range (fun r : U => uc r)).Infinite := by
+    have hi' : (Complex.ofReal '' (Set.range (fun r : U => u r))).Infinite :=
+      hi.image Complex.ofReal_injective.injOn
+    apply hi'.mono
+    rintro x ⟨y,⟨r,rfl⟩,rfl⟩
+    exact ⟨r,rfl⟩
+  apply aj_global_stationary_exclusion b g L C K hb0 hgc hCc hb2 uc zc (apPotential z K) U hU n hn c hic
+  · intro r hr
+    constructor
+    · change (↑(u r):ℂ)≠0
+      exact_mod_cast (ne_of_gt (hreg r hr).1)
+    · change (↑(z r):ℂ)≠0
+      exact_mod_cast (ne_of_gt (hreg r hr).2)
+  · intro r hr
+    have he := hcon r hr
+    unfold conic at he
+    have hc := congrArg Complex.ofReal he
+    push_cast at hc
+    exact hc
+  · intro r hr
+    have he := (hu r hr).ofReal_comp
+    push_cast at he
+    exact he
+  · intro r hr
+    have he := (hz r hr).hasDerivAt.ofReal_comp
+    change HasDerivAt (fun t => (z t:ℂ)) (((deriv z r:ℝ):ℂ)+(z r:ℂ)^2+(K:ℂ)-(z r:ℂ)^2-(K:ℂ)) r
+    apply he.congr_deriv
+    ring
+
+/-- Exact energy and trace balance on the same weak-backreaction trajectory.
+The bound here is at the initial point; no global weak-field claim is made. -/
+theorem ap_weak_selfconsistent_witness (g η : ℝ) (hg : 0<g) (hη : 0<η) :
+    ∃ (C : ℝ) (u z : ℝ → ℝ) (ε : ℝ), 0<C ∧ 0<ε ∧
+      0<g*(z 0)^2/u 0 ∧ g*(z 0)^2/u 0<η ∧
+      (∀ t∈Set.Ioo (-ε) ε, 0<u t ∧ 0<z t ∧
+        HasDerivAt u (2*u t*z t) t ∧ DifferentiableAt ℝ z t ∧
+        g*((z t)^2/u t)^2-(z t)^2/u t+C/(u t)^2=0 ∧
+        ricci ((z t)^2/u t) (deriv z t/u t)-12*g*((z t)^2/u t)*(deriv z t/u t)=0) ∧
+      ∀ n : ℕ, 0<n → ∀ c : ℕ → ℂ,
+        ¬ ∀ t∈Set.Ioo (-ε) ε, ajValue (apPotential z 0) (ajStationary n c) t=0 := by
+  obtain ⟨C,u₀,hC,hu₀,hr₀,hz₀,hw,hη'⟩ := ap_weak_initial_data g η hg hη
+  obtain ⟨u,z,ε,hε,hu,hz,_,hi,hd⟩ := ap_general_regular_witness g 0 C 0 u₀ hg hu₀ hr₀ hz₀
+  refine ⟨C,u,z,ε,hC,hε,by rwa [hu,hz],by rwa [hu,hz],?_,?_⟩
+  · intro t ht
+    obtain ⟨hp,hzp,_,hc,hud,hzd⟩ := hd t ht
+    refine ⟨hp,hzp,hud,hzd,?_,?_⟩
+    · unfold conic at hc
+      have hzero : g*(z t)^4-u t*(z t)^2+C=0 := by simpa using hc
+      have he : g*((z t)^2/u t)^2-(z t)^2/u t+C/(u t)^2=
+          (g*(z t)^4-u t*(z t)^2+C)/(u t)^2 := by
+        field_simp [ne_of_gt hp]; ring
+      rw [he,hzero,zero_div]
+    · have he := ap_trace_from_actual_conic g 0 C 0 u z (Set.Ioo (-ε) ε) isOpen_Ioo t
+        (deriv z t) ht (ne_of_gt hp) (ne_of_gt hzp) hud hzd.hasDerivAt
+        (fun s hs => (hd s hs).2.2.2.1)
+      simpa using he
+  · intro n hn c
+    apply ap_real_stationary_exclusion g 0 C 0 hg hC (by norm_num) u z _ isOpen_Ioo hi
+      (fun t ht => ⟨(hd t ht).1,(hd t ht).2.1⟩) (fun t ht => (hd t ht).2.2.2.1)
+      (fun t ht => (hd t ht).2.2.2.2.1) (fun t ht => (hd t ht).2.2.2.2.2) n hn c
+
+/-! AQ continuation. Actual time jets for metric and connection, and the
+homogeneous Hessian contraction used by the local curvature counterterm. -/
+
+theorem aq_metric_actual_jet (a : ℝ → ℝ) (t v : ℝ) (ha : HasDerivAt a v t)
+    (i j : Fin 4) :
+    HasDerivAt (fun r => (a r)^2*aqEta i j) (2*a t*v*aqEta i j) t := by
+  apply ((ha.pow 2).mul_const (aqEta i j)).congr_deriv
+  norm_num
+
+theorem aq_connection_actual_jet (z : ℝ → ℝ) (t dz : ℝ) (hz : HasDerivAt z dz t)
+    (i j k : Fin 4) : HasDerivAt (fun r => aqGamma (z r) i j k) (aqGamma dz i j k) t :=
+  hz.mul_const _
+
+noncomputable def aqHessian (z r s : ℝ) (i j : Fin 4) : ℝ :=
+  aqDelta i 0*aqDelta j 0*s-aqGamma z 0 i j*r
+
+theorem aq_hessian_frame (a H r q : ℝ) (ha : a≠0) (i j : Fin 4) :
+    aqHessian (a*H) (a*r) (a^2*q+a^2*H*r) i j/a^2=
+      if i=j then (if i=0 then q else -H*r) else 0 := by
+  fin_cases i <;> fin_cases j <;>
+    norm_num [aqHessian,aqGamma,aqEta,aqSign,aqDelta] <;>
+    field_simp [ha] <;> ring
+
+theorem aq_box_homogeneous (a H r q : ℝ) (ha : a≠0) :
+    (∑ i : Fin 4, aqSign i*(aqHessian (a*H) (a*r) (a^2*q+a^2*H*r) i i/a^2))=
+      -q-3*H*r := by
+  simp only [aq_hessian_frame a H r q ha,if_pos rfl]
+  norm_num [aqSign,Fin.sum_univ_succ]
+  ring
+
+theorem aq_frame_scalar (x y : ℝ) : (∑ i : Fin 4, aqSign i*aqFrameRicci x y i i)=ricci x y := by
+  simp only [aq_frame_ricci,if_pos rfl]
+  norm_num [aqSign,Fin.sum_univ_succ,ricci]
+  ring
+
+set_option maxHeartbeats 4000000 in
+theorem aq_frame_ricci_square (x y : ℝ) :
+    (∑ i : Fin 4, ∑ j : Fin 4, aqSign i*aqSign j*(aqFrameRicci x y i j)^2)=ricciSq x y := by
+  simp only [aq_frame_ricci]
+  norm_num [aqSign,Fin.sum_univ_succ,ricciSq]
+  ring
+
+theorem aq_frame_euler (x y : ℝ) :
+    (∑ i : Fin 4, ∑ j : Fin 4, ∑ k : Fin 4, ∑ l : Fin 4,
+      aqSign i*aqSign j*aqSign k*aqSign l*(aqFrameR x y i j k l)^2)-
+    4*(∑ i : Fin 4, ∑ j : Fin 4, aqSign i*aqSign j*(aqFrameRicci x y i j)^2)+
+    (∑ i : Fin 4, aqSign i*aqFrameRicci x y i i)^2=euler x y := by
+  rw [aq_riemann_square_contraction,aq_frame_ricci_square,aq_frame_scalar]
+  unfold riemannSq ricciSq ricci euler
+  ring
+
+/-! AS continuation. The homogeneous Einstein energy and spatial equations
+hold together for the reference scalar and classical radiation source.
+The state interpretation remains subject to the cited QFT input. -/
+
+noncomputable def asDensity (ρ₀ u x : ℝ) : ℝ := ρ₀/u^2+asB*x^2/4
+noncomputable def asPressure (ρ₀ u x y : ℝ) : ℝ := (asDensity ρ₀ u x-asB*x*y)/3
+
+theorem as_both_einstein_components (κ C ρ₀ u x y : ℝ) (_hu : u≠0)
+    (hC : κ*ρ₀/3=C)
+    (hF : asG κ*x^2-x+C/u^2=0)
+    (hT : ricci x y-12*asG κ*x*y=0) :
+    3*x=κ*asDensity ρ₀ u x ∧ -(2*y+x)=κ*asPressure ρ₀ u x y := by
+  have hE : 3*x=κ*asDensity ρ₀ u x := by
+    unfold asG at hF
+    unfold asDensity
+    rw [← hC] at hF
+    linear_combination -3*hF
+  refine ⟨hE,?_⟩
+  unfold asPressure
+  unfold ricci asG at hT
+  linear_combination (1:ℝ)/3*hE-(1:ℝ)/3*hT
+
+/-- Joint weak-backreaction solution with a scalar anomaly coefficient,
+positive classical radiation, both Einstein equations, and the AJ exclusion
+on the very same interval. The value D=0 is a reference-state input. -/
+theorem as_scalar_weak_selfconsistent (κ η : ℝ) (hκ : 0<κ) (hη : 0<η) :
+    ∃ (ρ₀ : ℝ) (u z : ℝ → ℝ) (ε : ℝ), 0<ρ₀ ∧ 0<ε ∧
+      0<asG κ*(z 0)^2/u 0 ∧ asG κ*(z 0)^2/u 0<η ∧
+      (∀ t∈Set.Ioo (-ε) ε, 0<u t ∧ 0<z t ∧
+        HasDerivAt u (2*u t*z t) t ∧ DifferentiableAt ℝ z t ∧
+        3*((z t)^2/u t)=κ*asDensity ρ₀ (u t) ((z t)^2/u t) ∧
+        -(2*(deriv z t/u t)+(z t)^2/u t)=κ*asPressure ρ₀ (u t) ((z t)^2/u t) (deriv z t/u t)) ∧
+      ∀ n : ℕ, 0<n → ∀ c : ℕ → ℂ,
+        ¬ ∀ t∈Set.Ioo (-ε) ε, ajValue (apPotential z 0) (ajStationary n c) t=0 := by
+  obtain ⟨C,u,z,ε,hC,hε,hw,hη',hd,hobs⟩ := ap_weak_selfconsistent_witness (asG κ) η (as_scalar_coupling κ hκ).1 hη
+  obtain ⟨ρ₀,hρ,hC'⟩ := as_radiation_realization κ C hκ hC
+  refine ⟨ρ₀,u,z,ε,hρ,hε,hw,hη',?_,hobs⟩
+  intro t ht
+  obtain ⟨hu,hz,hud,hzd,hF,hT⟩ := hd t ht
+  obtain ⟨hE,hP⟩ := as_both_einstein_components κ C ρ₀ (u t) ((z t)^2/u t) (deriv z t/u t)
+    (ne_of_gt hu) hC' hF hT
+  exact ⟨hu,hz,hud,hzd,hE,hP⟩
+
+
 end EBP
 
 #print axioms EBP.background_X
@@ -6215,3 +7151,69 @@ end EBP
 #print axioms EBP.am_classical_quartic_iff
 #print axioms EBP.am_zero_radiation_real_roots
 #print axioms EBP.am_static_positive_classification
+
+#print axioms EBP.ao_resolvent_cancellation
+#print axioms EBP.ao_lax_commutator_jet
+#print axioms EBP.ao_lax_eigenfunction_reduction
+#print axioms EBP.ao_lenard_lax_step
+#print axioms EBP.ao_lax_telescoping
+#print axioms EBP.ao_monomial_append
+#print axioms EBP.ao_value_scale
+#print axioms EBP.ao_value_map_prod
+#print axioms EBP.ao_value_prod
+#print axioms EBP.ao_value_flat_range
+#print axioms EBP.ao_f_derivative
+#print axioms EBP.ao_f_initial
+#print axioms EBP.ao_conv_split
+#print axioms EBP.ao_evaluated_step
+#print axioms EBP.ao_resolvent_coeff
+#print axioms EBP.ao_conv_derivative
+#print axioms EBP.ao_series_conv
+#print axioms EBP.ao_differentiated_coeff
+#print axioms EBP.ao_differentiated_series
+#print axioms EBP.ao_lenard_all_orders
+#print axioms EBP.ao_actual_lax_telescoping
+#print axioms EBP.ao_operator_telescoping
+#print axioms EBP.ao_operator_power_commute
+#print axioms EBP.ao_operator_lax_sum
+#print axioms EBP.ao_regular_cover_all_jets
+#print axioms EBP.ap_local_positive_ode
+#print axioms EBP.ap_branch_constraint
+#print axioms EBP.ap_branch_differentiable
+#print axioms EBP.ap_general_regular_witness
+#print axioms EBP.ap_weak_initial_data
+#print axioms EBP.ap_trace_from_actual_conic
+#print axioms EBP.aq_connection_from_metric_jet
+#print axioms EBP.aq_ricci_components
+#print axioms EBP.aq_scalar_contraction
+#print axioms EBP.aq_ricci_square_contraction
+#print axioms EBP.aq_flat_frame_curvature
+#print axioms EBP.aq_riemann_square_contraction
+#print axioms EBP.aq_frame_ricci
+#print axioms EBP.aq_weyl_zero
+#print axioms EBP.aq_R2_energy_from_contractions
+#print axioms EBP.aq_R2_trace_from_contractions
+#print axioms EBP.ar_bump_smooth
+#print axioms EBP.ar_bump_positive
+#print axioms EBP.ar_bump_zero_outside
+#print axioms EBP.ar_bump_compact_support
+#print axioms EBP.ar_bump_germ_zero
+#print axioms EBP.ar_smooth_history_response
+#print axioms EBP.ar_smooth_history_all_momenta
+#print axioms EBP.ar_smooth_operator_not_germ_local
+#print axioms EBP.as_scalar_coupling
+#print axioms EBP.as_scalar_reduced_friedmann
+#print axioms EBP.as_scalar_trace_consistency
+#print axioms EBP.as_radiation_realization
+#print axioms EBP.as_joint_weak_initial_data
+#print axioms EBP.ap_real_stationary_exclusion
+#print axioms EBP.ap_weak_selfconsistent_witness
+#print axioms EBP.aq_metric_actual_jet
+#print axioms EBP.aq_connection_actual_jet
+#print axioms EBP.aq_hessian_frame
+#print axioms EBP.aq_box_homogeneous
+#print axioms EBP.aq_frame_scalar
+#print axioms EBP.aq_frame_ricci_square
+#print axioms EBP.aq_frame_euler
+#print axioms EBP.as_both_einstein_components
+#print axioms EBP.as_scalar_weak_selfconsistent
