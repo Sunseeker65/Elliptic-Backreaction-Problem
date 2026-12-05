@@ -6110,7 +6110,7 @@ theorem ao_lenard_all_orders (V : ℝ → ℂ) (r : ℝ)
     rw [← h2]
     intro hz
     have hc := congrArg (PowerSeries.coeff 0) hz
-    simpa using hc
+    simp at hc
   have hr : R1=PowerSeries.X*(R3-4*W*R1-2*W1*R) :=
     sub_eq_zero.mp ((mul_eq_zero.mp he).resolve_left (mul_ne_zero htwo hR0))
   have hcoef := congrArg (PowerSeries.coeff (n+1)) hr
@@ -6428,7 +6428,7 @@ theorem aq_ricci_square_contraction (a z dz : ℝ) :
   · simp [ha,ricciSq]
   · simp only [aq_ricci_components]
     simp (disch := decide) only [aqSign,Fin.sum_univ_four,ricciSq,if_pos,if_neg]
-    all_goals (field_simp [ha] <;> ring)
+    all_goals (field_simp [ha]; ring)
 
 /-- Orthonormal FLRW curvature tensor in sectional components, valid also
 with constant spatial curvature once the warped-product identity is supplied. -/
