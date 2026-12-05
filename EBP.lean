@@ -4954,7 +4954,7 @@ theorem aj_rest_grade (n : ℕ) (f : ℕ → ajPoly)
   · apply aj_grade_append
     · apply aj_grade_scale
       have h := aj_grade_prod 1 1 2 (2*(n+1)) ajV (f (n+1)) hV (hf _ (by omega) (by omega))
-      convert h using 1 <;> omega
+      convert h using 1 ; omega
     · apply aj_grade_flatMap
       intro i hi
       have hin := List.mem_range.mp hi
@@ -4966,22 +4966,22 @@ theorem aj_rest_grade (n : ℕ) (f : ℕ → ajPoly)
       apply aj_grade_append
       · apply aj_grade_append
         · have h := aj_grade_prod _ _ _ _ _ _ h₁ hdd₂
-          convert h using 1 <;> omega
+          convert h using 1 ; omega
         · apply aj_grade_scale
           have h := aj_grade_prod _ _ _ _ _ _ hd₁ hd₂
-          convert h using 1 <;> omega
+          convert h using 1 ; omega
       · apply aj_grade_scale
         have hp := aj_grade_prod _ _ _ _ _ _ h₁ h₂
         have h := aj_grade_prod _ _ _ _ _ _ hV hp
         have h' := aj_grade_weaken 2 3 _ _ (by omega) h
-        convert h' using 1 <;> omega
+        convert h' using 1 ; omega
   · apply aj_grade_flatMap
     intro i hi
     have hin := List.mem_range.mp hi
     apply aj_grade_scale
     have h := aj_grade_prod _ _ _ _ _ _ (hf (i+1) (by omega) (by omega))
       (hf (n+1-i) (by omega) (by omega))
-    convert h using 1 <;> omega
+    convert h using 1 ; omega
 
 /-- Every positive-order coefficient has exactly one syntactic linear term,
 with nonzero coefficient -2 and the correct highest derivative; all other
@@ -5020,7 +5020,7 @@ theorem aj_gd_normal (n : ℕ) (hn : 0<n) :
       simp only [List.cons_append,he]
     · apply aj_grade_append
       · have h := aj_grade_diff _ _ _ (aj_grade_diff _ _ _ hg)
-        convert h using 1 <;> omega
+        convert h using 1 ; omega
       · exact aj_rest_grade k f hf
 
 theorem aj_gd_flow_normal (n : ℕ) (hn : 0<n) :
@@ -5049,7 +5049,7 @@ theorem aj_lower_flow_weight (m n : ℕ) (hm : 0 < m) (hmn : m < n)
   · subst x
     left
     simp only [List.length_cons,List.length_nil,List.sum_cons,List.sum_nil,add_zero]
-    omega
+    exact ⟨rfl, by omega⟩
   · right
     obtain ⟨h₁,h₂⟩ := hg x h
     exact ⟨h₁,by omega⟩
@@ -5564,7 +5564,9 @@ theorem ak_nonvacuous_global_hierarchy : ∃ (u z V : ℝ → ℂ) (ε : ℝ),
     have he' : (zr r)^4-ur r*(zr r)^2+(1/8)*(ur r)^2+1=0 := by
       linear_combination he
     change (↑(zr r):ℂ)^4-↑(ur r)*(↑(zr r):ℂ)^2+(1/8)*(↑(ur r):ℂ)^2+1=0
-    exact_mod_cast he'
+    have hc := congrArg Complex.ofReal he'
+    push_cast at hc
+    exact hc
   have hud (r : ℝ) (hr : r∈U) : HasDerivAt u (2*u r*z r) r := by
     have he := ((h r hr).2.2.2.2.1).ofReal_comp
     change HasDerivAt (fun r => (ur r : ℂ)) (2*(ur r : ℂ)*(zr r : ℂ)) r
@@ -5574,7 +5576,7 @@ theorem ak_nonvacuous_global_hierarchy : ∃ (u z V : ℝ → ℂ) (ε : ℝ),
     have he := ((h r hr).2.2.2.2.2).hasDerivAt.ofReal_comp
     change HasDerivAt (fun r => (zr r : ℂ)) (((deriv zr r : ℝ) : ℂ)+(z r)^2-(z r)^2) r
     simpa only [add_sub_cancel_right] using he
-  refine ⟨u,z,ε,hε,by simp [u,hu0],by simp [z,hz0],hci,?_,?_⟩
+  refine ⟨u,z,V,ε,hε,by simp [u,hu0],by simp [z,hz0],hci,?_,?_⟩
   · intro r hr
     exact ⟨(hreg r hr).1,(hreg r hr).2,hcon r hr,hud r hr,hzd r hr⟩
   · intro n hn c
