@@ -451,7 +451,6 @@ theorem c_differentiated_constraint (a x : ℝ → ℝ) (g L C t da dx : ℝ)
   -- The derivative of the quotient is normalized independently.
   have hz' : g*(2*x t*dx)-dx + -(C*(4*a t^3*da))/(a t^4)^2=0 := by
     convert hz using 1
-    all_goals ring
   rw [hq] at hz'
   linear_combination -hz' 
 
@@ -561,6 +560,276 @@ theorem d_time_differential_identity (a v z : ℝ) (ha : a ≠ 0)
   field_simp [ha]
 
 
+/-! Package E: complex projective quartic and exceptional loci.
+The gradient calculation is a prerequisite for the plane-curve genus formula,
+not a formalization of that formula or of complex uniformization. -/
+
+noncomputable def eQuartic (g L C K a z b : ℂ) : ℂ :=
+  g*(z^2+K*b^2)^2-a^2*(z^2+K*b^2)+L*a^4+C*b^4
+
+theorem e_homogeneous (g L C K a z b s : ℂ) :
+    eQuartic g L C K (s*a) (s*z) (s*b)=s^4*eQuartic g L C K a z b := by
+  unfold eQuartic
+  ring
+
+theorem e_euler_gradient (g L C K a z b : ℂ) :
+    a*(2*a*(2*L*a^2-z^2-K*b^2))+
+    z*(2*z*(2*g*(z^2+K*b^2)-a^2))+
+    b*(2*b*(2*g*K*(z^2+K*b^2)-K*a^2+2*C*b^2))=
+    4*eQuartic g L C K a z b := by
+  unfold eQuartic
+  ring
+
+theorem e_affine_gradient_regular (g L C K a z : ℂ)
+    (hg : g ≠ 0) (hC : C ≠ 0)
+    (h0 : g*K^2+C ≠ 0) (h1 : 4*L*(g*K^2+C)-K^2 ≠ 0)
+    (h : eQuartic g L C K a z 1=0) :
+    ¬ (2*a*(2*L*a^2-z^2-K)=0 ∧ 2*z*(2*g*(z^2+K)-a^2)=0) := by
+  rintro ⟨ha,hz⟩
+  have hh : g*(z^2+K)^2-a^2*(z^2+K)+L*a^4+C=0 := by
+    simpa [eQuartic] using h
+  have hA := (mul_eq_zero.mp ha).resolve_left
+  have hZ := (mul_eq_zero.mp hz).resolve_left
+  by_cases ha0 : a=0
+  · by_cases hz0 : z=0
+    · apply h0
+      simpa [ha0,hz0] using hh
+    · have hv : 2*g*(z^2+K)-a^2=0 := hZ (mul_ne_zero (by norm_num) hz0)
+      have hv0 : z^2+K=0 := by
+        have ht : (2*g)*(z^2+K)=0 := by linear_combination hv + ha0*a
+        exact (mul_eq_zero.mp ht).resolve_left (mul_ne_zero (by norm_num) hg)
+      apply hC
+      simpa [ha0,hv0] using hh
+  · have hu : 2*L*a^2-z^2-K=0 := hA (mul_ne_zero (by norm_num) ha0)
+    by_cases hz0 : z=0
+    · have hu' : 2*L*a^2-K=0 := by simpa [hz0] using hu
+      have hh' : g*K^2-a^2*K+L*a^4+C=0 := by simpa [hz0] using hh
+      apply h1
+      linear_combination 4*L*hh' + (2*L*a^2+K)*hu'
+    · have hv : 2*g*(z^2+K)-a^2=0 := hZ (mul_ne_zero (by norm_num) hz0)
+      apply hC
+      linear_combination hh - a^2/2*hu - (z^2+K)/2*hv
+
+theorem e_infinity_gradient_regular (g L C K a z : ℂ)
+    (hg : g ≠ 0) (hL : L ≠ 0) (hd : 4*g*L-1 ≠ 0)
+    (hp : a ≠ 0 ∨ z ≠ 0) (h : eQuartic g L C K a z 0=0) :
+    ¬ (2*a*(2*L*a^2-z^2)=0 ∧ 2*z*(2*g*z^2-a^2)=0) := by
+  rintro ⟨ha,hz⟩
+  have hh : g*z^4-a^2*z^2+L*a^4=0 := by
+    unfold eQuartic at h
+    linear_combination h
+  have ha0 : a ≠ 0 := by
+    intro h0
+    have hzz : g*z^4=0 := by simpa [h0] using hh
+    have hz0 : z=0 := by
+      by_contra hn
+      exact (pow_ne_zero 4 hn) ((mul_eq_zero.mp hzz).resolve_left hg)
+    rcases hp with hp | hp
+    · exact hp h0
+    · exact hp hz0
+  have hz0 : z ≠ 0 := by
+    intro h0
+    have haa : L*a^4=0 := by simpa [h0] using hh
+    exact (pow_ne_zero 4 ha0) ((mul_eq_zero.mp haa).resolve_left hL)
+  have hu := (mul_eq_zero.mp ha).resolve_left (mul_ne_zero (by norm_num) ha0)
+  have hv := (mul_eq_zero.mp hz).resolve_left (mul_ne_zero (by norm_num) hz0)
+  have ht : (4*g*L-1)*a^2=0 := by linear_combination 2*g*hu+hv
+  exact (mul_ne_zero hd (pow_ne_zero 2 ha0)) ht
+
+theorem e_infinity_slope (g L C K a z : ℂ) (ha : a ≠ 0)
+    (h : eQuartic g L C K a z 0=0) :
+    g*(z^2/a^2)^2-z^2/a^2+L=0 := by
+  have hh : g*z^4-a^2*z^2+L*a^4=0 := by
+    unfold eQuartic at h
+    linear_combination h
+  have ht : a^4*(g*(z^2/a^2)^2-z^2/a^2+L)=0 := by
+    calc
+      a^4*(g*(z^2/a^2)^2-z^2/a^2+L) = g*z^4-a^2*z^2+L*a^4 := by
+        field_simp [ha]
+        ring
+      _ = 0 := hh
+  exact (mul_eq_zero.mp ht).resolve_left (pow_ne_zero 4 ha)
+
+theorem e_distinct_infinity_slopes (g L r s : ℂ)
+    (hr : g*r^2-r+L=0) (hs : g*s^2-s+L=0)
+    (hne : r ≠ s) : g*(r+s)=1 := by
+  have ht : (r-s)*(g*(r+s)-1)=0 := by linear_combination hr-hs
+  exact sub_eq_zero.mp ((mul_eq_zero.mp ht).resolve_left (sub_ne_zero.mpr hne))
+
+theorem e_collision_nonzero_coordinates (g L C u v : ℂ)
+    (hg : g ≠ 0) (hC : C ≠ 0)
+    (h : g*v^2-u*v+L*u^2+C=0) (hc : 2*g*v-u=0) : u ≠ 0 ∧ v ≠ 0 := by
+  have hv : v ≠ 0 := by
+    intro hv0
+    have hu0 : u=0 := by linear_combination -hc + 2*g*hv0
+    apply hC
+    simpa [hu0,hv0] using h
+  refine ⟨?_,hv⟩
+  intro hu0
+  have ht : 2*g*v=0 := by linear_combination hc+hu0
+  exact (mul_ne_zero (mul_ne_zero (by norm_num) hg) hv) ht
+
+theorem e_collision_simple_projection (g L C u v : ℂ)
+    (hC : C ≠ 0) (h : g*v^2-u*v+L*u^2+C=0)
+    (hc : 2*g*v-u=0) : 2*L*u-v ≠ 0 := by
+  intro hu
+  apply hC
+  linear_combination h-u/2*hu-v/2*hc
+
+theorem e_collision_tangent (g L C u v du dv : ℂ)
+    (hC : C ≠ 0) (h : g*v^2-u*v+L*u^2+C=0)
+    (hc : 2*g*v-u=0)
+    (ht : (2*L*u-v)*du+(2*g*v-u)*dv=0) : du=0 := by
+  rw [hc,zero_mul,add_zero] at ht
+  exact (mul_eq_zero.mp ht).resolve_left (e_collision_simple_projection g L C u v hC h hc)
+
+/-! Package F: exact differential constraints and obstruction to polynomial
+first integrals for the scale-squared profile. This is not a general
+finite-gap classification. -/
+
+theorem f_scale_squared_constraint (g L C K u z du : ℝ)
+    (h : conic g L C u (z^2+K)=0) (hd : du=2*u*z) :
+    g*du^4-4*u^2*(u-2*g*K)*du^2+16*u^4*(L*u^2-K*u+g*K^2+C)=0 := by
+  rw [hd]
+  unfold conic at h
+  linear_combination 16*u^4*h
+
+theorem f_cubic_coefficients (g L C K A B u : ℝ) :
+    conic g L C u (A*u+B+K)=
+    (g*A^2-A+L)*u^2+(2*g*A*(B+K)-(B+K))*u+g*(B+K)^2+C := by
+  unfold conic
+  ring
+
+theorem f_quadratic_three_zeros (A B C x y z : ℝ)
+    (hxy : x ≠ y) (hxz : x ≠ z) (hyz : y ≠ z)
+    (hx : A*x^2+B*x+C=0) (hy : A*y^2+B*y+C=0)
+    (hz : A*z^2+B*z+C=0) : A=0 ∧ B=0 ∧ C=0 := by
+  have h₁ : (x-y)*(A*(x+y)+B)=0 := by linear_combination hx-hy
+  have h₂ : (x-z)*(A*(x+z)+B)=0 := by linear_combination hx-hz
+  have h₃ := (mul_eq_zero.mp h₁).resolve_left (sub_ne_zero.mpr hxy)
+  have h₄ := (mul_eq_zero.mp h₂).resolve_left (sub_ne_zero.mpr hxz)
+  have h₅ : A*(y-z)=0 := by linear_combination h₃-h₄
+  have hA := (mul_eq_zero.mp h₅).resolve_right (sub_ne_zero.mpr hyz)
+  have hB : B=0 := by simpa [hA] using h₃
+  exact ⟨hA,hB,by simpa [hA,hB] using hx⟩
+
+theorem f_affine_conic_obstruction (g L C K A B x y z : ℝ)
+    (hg : 0 < g) (hC : 0 < C) (hxy : x ≠ y) (hxz : x ≠ z) (hyz : y ≠ z)
+    (hx : conic g L C x (A*x+B+K)=0)
+    (hy : conic g L C y (A*y+B+K)=0)
+    (hz : conic g L C z (A*z+B+K)=0) : False := by
+  rw [f_cubic_coefficients] at hx hy hz
+  have hh := f_quadratic_three_zeros _ _ _ x y z hxy hxz hyz hx hy hz
+  have hp : 0 ≤ g*(B+K)^2 := mul_nonneg hg.le (sq_nonneg _)
+  linarith [hh.2.2]
+
+theorem f_velocity_affine (u z du A B : ℝ) (hu : u ≠ 0)
+    (hd : du=2*u*z) (hc : du^2=4*u^2*(A*u+B)) : z^2=A*u+B := by
+  rw [hd] at hc
+  have hh : (4*u^2)*(z^2-(A*u+B))=0 := by linear_combination hc
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hh).resolve_left (mul_ne_zero (by norm_num) (pow_ne_zero 2 hu)))
+
+theorem f_restricted_cubic_obstruction (g L C K A B : ℝ) (u z du : ℝ → ℝ)
+    (hg : 0 < g) (hC : 0 < C)
+    (hn : ∀ t, u t ≠ 0) (hd : ∀ t, du t=2*u t*z t)
+    (hf : ∀ t, conic g L C (u t) (z t^2+K)=0)
+    (hc : ∀ t, du t^2=4*u t^2*(A*u t+B))
+    (p q r : ℝ) (hpq : u p ≠ u q) (hpr : u p ≠ u r) (hqr : u q ≠ u r) : False := by
+  have h (t : ℝ) : conic g L C (u t) (A*u t+B+K)=0 := by
+    rw [← f_velocity_affine (u t) (z t) (du t) A B (hn t) (hd t) (hc t)]
+    exact hf t
+  exact f_affine_conic_obstruction g L C K A B _ _ _ hg hC hpq hpr hqr (h p) (h q) (h r)
+
+theorem f_collision_jet_obstruction (g L C K u z du dz : ℝ)
+    (hC : C ≠ 0) (hu : u ≠ 0) (hz : z ≠ 0)
+    (h : conic g L C u (z^2+K)=0) (hc : 2*g*(z^2+K)-u=0)
+    (hd : du=2*u*z)
+    (ht : (2*L*u-z^2-K)*du+(2*g*(z^2+K)-u)*(2*z*dz)=0) : False := by
+  have hv : 2*L*u-(z^2+K) ≠ 0 := by
+    intro hv
+    unfold conic at h
+    apply hC
+    linear_combination h-u/2*hv-(z^2+K)/2*hc
+  rw [hc,zero_mul,add_zero,hd] at ht
+  have hv' : 2*L*u-z^2-K ≠ 0 := by
+    intro he
+    apply hv
+    linear_combination he
+  exact (mul_ne_zero hv' (mul_ne_zero (mul_ne_zero (by norm_num) hu) hz)) ht
+
+theorem f_distinct_pole_coefficients (r s A : ℂ)
+    (hne : r ≠ s) (hr0 : r ≠ 0) (hs0 : s ≠ 0) (hA : A ≠ 0) :
+    A/r ≠ A/s := by
+  intro h
+  have hh := (div_eq_div_iff hr0 hs0).mp h
+  have ht : A*(r-s)=0 := by linear_combination -hh
+  exact (mul_ne_zero hA (sub_ne_zero.mpr hne)) ht
+
+theorem f_squared_discriminant (g L C K u q : ℝ)
+    (h : g*q^2-4*u^2*(u-2*g*K)*q+16*u^4*(L*u^2-K*u+g*K^2+C)=0) :
+    (g*q-2*u^2*(u-2*g*K))^2=4*u^4*((1-4*g*L)*u^2-4*g*C) := by
+  linear_combination g*h
+
+theorem f_negative_discriminant_witness (g L C : ℝ) (hg : 0 < g) (hC : 0 < C) :
+    ∃ u : ℝ, u ≠ 0 ∧ (1-4*g*L)*u^2-4*g*C < 0 := by
+  let d := 1-4*g*L
+  let v := 2*g*C/(|d|+1)
+  have hb : 0 < |d|+1 := by positivity
+  have hv : 0 < v := div_pos (by positivity) hb
+  have hs : (Real.sqrt v)^2=v := Real.sq_sqrt hv.le
+  have he : (|d|+1)*v=2*g*C := by
+    have hv' : v*(|d|+1)=2*g*C := (div_mul_cancel₀ _ (ne_of_gt hb))
+    simpa only [mul_comm] using hv'
+  have hm := mul_le_mul_of_nonneg_right (le_abs_self d) hv.le
+  have hp : 0 < g*C := mul_pos hg hC
+  refine ⟨Real.sqrt v, ne_of_gt (Real.sqrt_pos.2 hv), ?_⟩
+  change d*(Real.sqrt v)^2-4*g*C < 0
+  rw [hs]
+  nlinarith
+
+theorem f_no_polynomial_velocity_square (g L C K : ℝ) (P : Polynomial ℝ)
+    (hg : 0 < g) (hC : 0 < C)
+    (h : {u : ℝ | g*(P.eval u)^2-4*u^2*(u-2*g*K)*P.eval u+
+      16*u^4*(L*u^2-K*u+g*K^2+C)=0}.Infinite) : False := by
+  let T := Polynomial.X (R := ℝ)
+  let Q := Polynomial.C g*P^2-Polynomial.C 4*T^2*(T-Polynomial.C (2*g*K))*P+
+    Polynomial.C 16*T^4*(Polynomial.C L*T^2-Polynomial.C K*T+Polynomial.C (g*K^2+C))
+  have he (u : ℝ) : Q.eval u = g*(P.eval u)^2-4*u^2*(u-2*g*K)*P.eval u+
+      16*u^4*(L*u^2-K*u+g*K^2+C) := by
+    simp [Q,T,add_assoc]
+  have hroot : {u : ℝ | Q.IsRoot u}.Infinite := by
+    apply h.mono
+    intro u hu
+    change Q.eval u=0
+    rw [he]
+    exact hu
+  have hQ : Q=0 := Polynomial.eq_zero_of_infinite_isRoot Q hroot
+  obtain ⟨u,hu,hd⟩ := f_negative_discriminant_witness g L C hg hC
+  have hh : g*(P.eval u)^2-4*u^2*(u-2*g*K)*P.eval u+
+      16*u^4*(L*u^2-K*u+g*K^2+C)=0 := by
+    rw [← he,hQ,Polynomial.eval_zero]
+  have hs := f_squared_discriminant g L C K u (P.eval u) hh
+  have hp : 0 < 4*u^4 := mul_pos (by norm_num) (by
+    rw [show u^4=(u^2)^2 by ring]
+    exact sq_pos_of_ne_zero (pow_ne_zero 2 hu))
+  have hn := mul_neg_of_pos_of_neg hp hd
+  linarith [sq_nonneg (g*P.eval u-2*u^2*(u-2*g*K))]
+
+theorem f_no_polynomial_first_integral_profile (g L C K : ℝ) (P : Polynomial ℝ)
+    (u z du : ℝ → ℝ) (hg : 0 < g) (hC : 0 < C)
+    (hi : (Set.range u).Infinite)
+    (hd : ∀ t, du t=2*u t*z t)
+    (hf : ∀ t, conic g L C (u t) (z t^2+K)=0)
+    (hc : ∀ t, P.eval (u t)=du t^2) : False := by
+  apply f_no_polynomial_velocity_square g L C K P hg hC
+  apply hi.mono
+  intro x hx
+  obtain ⟨t,rfl⟩ := hx
+  change g*(P.eval (u t))^2-4*(u t)^2*(u t-2*g*K)*P.eval (u t)+
+    16*(u t)^4*(L*(u t)^2-K*u t+g*K^2+C)=0
+  rw [hc t]
+  linear_combination f_scale_squared_constraint g L C K (u t) (z t) (du t) (hf t) (hd t)
+
 end EBP
 
 #print axioms EBP.background_X
@@ -621,3 +890,25 @@ end EBP
 #print axioms EBP.d_turning_fiber
 #print axioms EBP.d_flat_turning_unique
 #print axioms EBP.d_time_differential_identity
+
+#print axioms EBP.e_homogeneous
+#print axioms EBP.e_euler_gradient
+#print axioms EBP.e_affine_gradient_regular
+#print axioms EBP.e_infinity_gradient_regular
+#print axioms EBP.e_infinity_slope
+#print axioms EBP.e_distinct_infinity_slopes
+#print axioms EBP.e_collision_nonzero_coordinates
+#print axioms EBP.e_collision_simple_projection
+#print axioms EBP.e_collision_tangent
+#print axioms EBP.f_scale_squared_constraint
+#print axioms EBP.f_cubic_coefficients
+#print axioms EBP.f_quadratic_three_zeros
+#print axioms EBP.f_affine_conic_obstruction
+#print axioms EBP.f_velocity_affine
+#print axioms EBP.f_restricted_cubic_obstruction
+#print axioms EBP.f_collision_jet_obstruction
+#print axioms EBP.f_distinct_pole_coefficients
+#print axioms EBP.f_squared_discriminant
+#print axioms EBP.f_negative_discriminant_witness
+#print axioms EBP.f_no_polynomial_velocity_square
+#print axioms EBP.f_no_polynomial_first_integral_profile
