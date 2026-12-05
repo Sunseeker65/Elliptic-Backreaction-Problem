@@ -2433,7 +2433,7 @@ theorem s_zero_anomaly_classical (L C K u z : ℝ)
   calc
     z^2+K = ((z^2+K)*u)/u := by field_simp [hu]
     _ = (L*u^2+C)/u := by rw [he]
-    _ = L*u+C/u := by field_simp [hu]; ring
+    _ = L*u+C/u := by field_simp [hu]
 
 /-- Zero radiation is a genuine exceptional sector; constant X solves the
 constraint for all positive scale factors when it is a vacuum root. -/
@@ -2520,6 +2520,417 @@ theorem s_generic_regular_witness :
       conic g L C u (z^2+K)=0 ∧ 2*g*(z^2+K)<u := by
   refine ⟨1,1/8,1,0,4,1,?_⟩
   norm_num [conic]
+
+/-! Package T: analytic and meromorphic orders of actual complex germs.
+The charts are local hypotheses; global construction/continuation on the
+normalization and the identification with a physical test operator remain
+separate obligations. No arbitrary integer valuation is assumed here. -/
+
+theorem t_analytic_factor_order (f h : ℂ → ℂ) (n : ℕ)
+    (hf : AnalyticAt ℂ f 0) (hh : AnalyticAt ℂ h 0) (hn : h 0 ≠ 0)
+    (he : ∀ᶠ s in 𝓝 (0:ℂ), f s=s^n*h s) :
+    analyticOrderAt f 0 = (n:ENat) := by
+  apply (hf.analyticOrderAt_eq_natCast).2
+  exact ⟨h,hh,hn,by simpa [smul_eq_mul] using he⟩
+
+theorem t_analytic_to_meromorphic_order (f : ℂ → ℂ) (n : ℕ)
+    (hf : AnalyticAt ℂ f 0) (ho : analyticOrderAt f 0 = (n:ENat)) :
+    meromorphicOrderAt f 0 = ((n:ℤ):WithTop ℤ) := by
+  rw [hf.meromorphicOrderAt_eq,ho]
+  rfl
+
+theorem t_analytic_unit_order (f : ℂ → ℂ)
+    (hf : AnalyticAt ℂ f 0) (hn : f 0 ≠ 0) :
+    meromorphicOrderAt f 0 = 0 := by
+  apply (meromorphicOrderAt_eq_int_iff (n := 0) hf.meromorphicAt).2
+  exact ⟨f,hf,hn,by simp⟩
+
+/-- Actual analytic time coordinate: a zero of order n in its derivative
+produces a zero of order n+1 in the centered time map. -/
+theorem t_time_order_from_derivative (tau : ℂ → ℂ) (n : ℕ)
+    (ht : AnalyticAt ℂ tau 0)
+    (hd : analyticOrderAt (deriv tau) 0 = (n:ENat)) :
+    analyticOrderAt (fun s => tau s-tau 0) 0 = ((n+1:ℕ):ENat) := by
+  calc
+    _ = analyticOrderAt (deriv tau) 0 + 1 := ht.analyticOrderAt_deriv_add_one.symm
+    _ = _ := by simp [hd]
+
+/-- A weighted time derivative, with an analytic nonvanishing denominator,
+determines the time ramification directly from the collision coordinate. -/
+theorem t_time_order_from_weighted_derivative (W D tau : ℂ → ℂ) (c : ℂ) (n : ℕ)
+    (hW : AnalyticAt ℂ W 0) (hD : AnalyticAt ℂ D 0) (ht : AnalyticAt ℂ tau 0)
+    (hD0 : D 0 ≠ 0) (hc : c ≠ 0)
+    (ho : analyticOrderAt W 0 = (n:ENat))
+    (he : ∀ᶠ s in 𝓝 (0:ℂ), D s*deriv tau s=c*W s) :
+    analyticOrderAt (fun s => tau s-tau 0) 0 = ((n+1:ℕ):ENat) := by
+  obtain ⟨q,hq,hq0,hfac⟩ := (hW.analyticOrderAt_eq_natCast).1 ho
+  let A : ℂ → ℂ := fun s => c*q s/D s
+  have hA : AnalyticAt ℂ A 0 := (analyticAt_const.mul hq).div hD hD0
+  have hA0 : A 0 ≠ 0 := div_ne_zero (mul_ne_zero hc hq0) hD0
+  apply t_time_order_from_derivative tau n ht
+  apply t_analytic_factor_order (deriv tau) A n ht.deriv hA hA0
+  filter_upwards [he,hfac,hD.continuousAt.eventually_ne hD0] with s hs hf hn
+  have hf' : W s=s^n*q s := by simpa [smul_eq_mul] using hf
+  rw [hf'] at hs
+  change deriv tau s=s^n*(c*q s/D s)
+  rw [← mul_div_assoc]
+  apply (eq_div_iff hn).2
+  linear_combination hs
+
+/-- The ordinary chart W=s has analytic order one. -/
+theorem t_ordinary_coordinate_order :
+    analyticOrderAt (fun s : ℂ => s) 0 = (1:ENat) := by
+  apply t_analytic_factor_order (fun s : ℂ => s) (fun _ : ℂ => 1) 1
+    analyticAt_id analyticAt_const one_ne_zero
+  filter_upwards with s
+  simp
+
+/-- At a stationary collision z=s the conic identities give a genuine
+analytic factor of order two, not just an assigned integer order. -/
+theorem t_stationary_coordinate_order (g d u0 : ℂ) (u W : ℂ → ℂ)
+    (hg : g ≠ 0) (hd : d ≠ 0) (hu0 : u0 ≠ 0)
+    (hu : AnalyticAt ℂ u 0) (hW : AnalyticAt ℂ W 0)
+    (huv : u 0=u0) (hW0 : W 0=0)
+    (he : ∀ᶠ s in 𝓝 (0:ℂ), W s^2=d*(u s-u0)*(u s+u0))
+    (hs : ∀ᶠ s in 𝓝 (0:ℂ), W s+(u s-u0)=2*g*s^2) :
+    analyticOrderAt W 0 = (2:ENat) := by
+  let D : ℂ → ℂ := fun s => W s+d*(u s+u0)
+  let N : ℂ → ℂ := fun s => 2*g*d*(u s+u0)
+  have hD : AnalyticAt ℂ D 0 := hW.add (analyticAt_const.mul (hu.add analyticAt_const))
+  have hN : AnalyticAt ℂ N 0 := analyticAt_const.mul (hu.add analyticAt_const)
+  have hsum : u0+u0 ≠ 0 := by
+    intro h
+    apply hu0
+    linear_combination h/2
+  have hD0 : D 0 ≠ 0 := by
+    change W 0+d*(u 0+u0) ≠ 0
+    rw [hW0,huv,zero_add]
+    exact mul_ne_zero hd hsum
+  have hN0 : N 0 ≠ 0 := by
+    change 2*g*d*(u 0+u0) ≠ 0
+    rw [huv]
+    exact mul_ne_zero (mul_ne_zero (mul_ne_zero (by norm_num) hg) hd) hsum
+  let A : ℂ → ℂ := fun s => N s/D s
+  have hA : AnalyticAt ℂ A 0 := hN.div hD hD0
+  have hA0 : A 0 ≠ 0 := div_ne_zero hN0 hD0
+  apply t_analytic_factor_order W A 2 hW hA hA0
+  filter_upwards [he,hs,hD.continuousAt.eventually_ne hD0] with s hf hj hn
+  change W s=s^2*(N s/D s)
+  rw [← mul_div_assoc]
+  apply (eq_div_iff hn).2
+  dsimp [D,N]
+  linear_combination hf+d*(u s+u0)*hj
+
+noncomputable def tCurvePotential (g d C : ℂ) (u W : ℂ → ℂ) : ℂ → ℂ :=
+  fun s => (u s*W s+d*u s^2-2*g*C)/(g*W s)
+
+/-- The curve potential is genuinely meromorphic in the curve chart and
+has order minus the order of W; the numerator is an analytic unit. -/
+theorem t_curve_potential_order (g d C : ℂ) (u W : ℂ → ℂ) (n : ℕ)
+    (hg : g ≠ 0) (hC : C ≠ 0)
+    (hu : AnalyticAt ℂ u 0) (hW : AnalyticAt ℂ W 0)
+    (hW0 : W 0=0) (hc : d*u 0^2=4*g*C)
+    (ho : analyticOrderAt W 0 = (n:ENat)) :
+    MeromorphicAt (tCurvePotential g d C u W) 0 ∧
+      meromorphicOrderAt (tCurvePotential g d C u W) 0 = ((-(n:ℤ)):WithTop ℤ) := by
+  let A : ℂ → ℂ := fun s => u s*W s+d*u s^2-2*g*C
+  let D : ℂ → ℂ := fun s => g*W s
+  have hA : AnalyticAt ℂ A 0 :=
+    ((hu.mul hW).add (analyticAt_const.mul (hu.pow 2))).sub analyticAt_const
+  have hG : AnalyticAt ℂ (fun _ : ℂ => g) 0 := analyticAt_const
+  have hD : AnalyticAt ℂ D 0 := hG.mul hW
+  have hAeq : A 0=2*g*C := by
+    change u 0*W 0+d*u 0^2-2*g*C=2*g*C
+    rw [hW0]
+    linear_combination hc
+  have hA0 : A 0 ≠ 0 := by
+    rw [hAeq]
+    exact mul_ne_zero (mul_ne_zero (by norm_num) hg) hC
+  have hAo := t_analytic_unit_order A hA hA0
+  have hGo := t_analytic_unit_order (fun _ : ℂ => g) hG hg
+  have hWo := t_analytic_to_meromorphic_order W n hW ho
+  have hDo : meromorphicOrderAt D 0 = ((n:ℤ):WithTop ℤ) := by
+    change meromorphicOrderAt (fun s => g*W s) 0 = _
+    rw [fun_meromorphicOrderAt_mul hG.meromorphicAt hW.meromorphicAt,hGo,hWo,zero_add]
+  constructor
+  · exact hA.meromorphicAt.fun_div hD.meromorphicAt
+  · change meromorphicOrderAt (fun s => A s/D s) 0 = _
+    rw [fun_meromorphicOrderAt_div hA.meromorphicAt hD.meromorphicAt,hAo,hDo]
+    change ((0-(n:ℤ):ℤ):WithTop ℤ)=((-(n:ℤ)):WithTop ℤ)
+    simp
+
+/-- The actual order-composition theorem for meromorphic functions gives
+an obstruction to descent through a ramified analytic time map. -/
+theorem t_ramified_meromorphic_obstruction (V tau : ℂ → ℂ) (k : ℕ) (p : ℤ)
+    (hk : k ≠ 0) (hdiv : ¬ ∃ j : ℤ, j*(k:ℤ) = -p)
+    (ht : AnalyticAt ℂ tau 0)
+    (hto : analyticOrderAt (fun s => tau s-tau 0) 0 = (k:ENat))
+    (hVo : meromorphicOrderAt V 0 = ((-p):WithTop ℤ)) :
+    ¬ ∃ F : ℂ → ℂ, MeromorphicAt F (tau 0) ∧ (F ∘ tau) =ᶠ[𝓝[≠] (0:ℂ)] V := by
+  rintro ⟨F,hF,he⟩
+  have hnc : ¬ Filter.EventuallyConst tau (𝓝 (0:ℂ)) := by
+    intro hc
+    have hh := eventuallyConst_iff_analyticOrderAt_sub_eq_top.mp hc
+    rw [hto] at hh
+    exact ENat.coe_ne_top hh
+  have hh := hF.meromorphicOrderAt_comp ht hnc
+  rw [meromorphicOrderAt_congr he,hVo,hto] at hh
+  have hmap : ENat.map (Nat.cast : ℕ → ℤ) (k:ENat)=((k:ℤ):WithTop ℤ) := rfl
+  rw [hmap] at hh
+  have hk' : (k:ℤ) ≠ 0 := by exact_mod_cast hk
+  have hk'' : ((k:ℤ):WithTop ℤ) ≠ 0 := by exact_mod_cast hk'
+  have hfinite : meromorphicOrderAt F (tau 0) ≠ ⊤ := by
+    intro htop
+    rw [htop,WithTop.top_mul hk''] at hh
+    exact WithTop.coe_ne_top hh
+  obtain ⟨j,hj⟩ := WithTop.ne_top_iff_exists.mp hfinite
+  rw [← hj,← WithTop.coe_mul] at hh
+  exact hdiv ⟨j,(WithTop.coe_injective hh).symm⟩
+
+/-- Ordinary collision: explicit analytic chart W=s and the weighted time
+identity imply failure of meromorphic descent. -/
+theorem t_ordinary_collision_no_meromorphic (g d C : ℂ) (u z tau : ℂ → ℂ)
+    (hg : g ≠ 0) (hC : C ≠ 0) (hd : d ≠ 0) (hu0 : u 0 ≠ 0) (hz0 : z 0 ≠ 0)
+    (hu : AnalyticAt ℂ u 0) (hz : AnalyticAt ℂ z 0) (ht : AnalyticAt ℂ tau 0)
+    (hc : d*u 0^2=4*g*C)
+    (he : ∀ᶠ s in 𝓝 (0:ℂ), 2*d*u s^2*z s*deriv tau s=s) :
+    ¬ ∃ F : ℂ → ℂ, MeromorphicAt F (tau 0) ∧
+      (F ∘ tau) =ᶠ[𝓝[≠] (0:ℂ)] tCurvePotential g d C u (fun s => s) := by
+  let D : ℂ → ℂ := fun s => 2*d*u s^2*z s
+  have hD : AnalyticAt ℂ D 0 := (analyticAt_const.mul (hu.pow 2)).mul hz
+  have hD0 : D 0 ≠ 0 := mul_ne_zero (mul_ne_zero (mul_ne_zero (by norm_num) hd)
+    (pow_ne_zero 2 hu0)) hz0
+  have hW : AnalyticAt ℂ (fun s : ℂ => s) 0 := analyticAt_id
+  have hto := t_time_order_from_weighted_derivative (fun s : ℂ => s) D tau 1 1
+    hW hD ht hD0 one_ne_zero t_ordinary_coordinate_order (by simpa [D] using he)
+  have hp := (t_curve_potential_order g d C u (fun s => s) 1 hg hC hu hW rfl hc
+    t_ordinary_coordinate_order).2
+  apply t_ramified_meromorphic_obstruction _ tau 2 1 (by norm_num) ?_ ht hto hp
+  rintro ⟨j,hj⟩
+  omega
+
+/-- Stationary collision: z=s, W has order two and the time map order three.
+The exceptional stationary point is not an escape from the analytic no-go. -/
+theorem t_stationary_collision_no_meromorphic (g d C u0 : ℂ) (u W tau : ℂ → ℂ)
+    (hg : g ≠ 0) (hC : C ≠ 0) (hd : d ≠ 0) (hu0 : u0 ≠ 0)
+    (hu : AnalyticAt ℂ u 0) (hW : AnalyticAt ℂ W 0) (ht : AnalyticAt ℂ tau 0)
+    (huv : u 0=u0) (hW0 : W 0=0) (hc : d*u 0^2=4*g*C)
+    (he : ∀ᶠ s in 𝓝 (0:ℂ), W s^2=d*(u s-u0)*(u s+u0))
+    (hs : ∀ᶠ s in 𝓝 (0:ℂ), W s+(u s-u0)=2*g*s^2)
+    (hj : ∀ᶠ s in 𝓝 (0:ℂ), (W s+d*u s)*u s*deriv tau s=2*g*W s) :
+    ¬ ∃ F : ℂ → ℂ, MeromorphicAt F (tau 0) ∧
+      (F ∘ tau) =ᶠ[𝓝[≠] (0:ℂ)] tCurvePotential g d C u W := by
+  have hWo := t_stationary_coordinate_order g d u0 u W hg hd hu0 hu hW huv hW0 he hs
+  let D : ℂ → ℂ := fun s => (W s+d*u s)*u s
+  have hD : AnalyticAt ℂ D 0 := (hW.add (analyticAt_const.mul hu)).mul hu
+  have hD0 : D 0 ≠ 0 := by
+    change (W 0+d*u 0)*u 0 ≠ 0
+    rw [hW0,huv,zero_add]
+    exact mul_ne_zero (mul_ne_zero hd hu0) hu0
+  have hto := t_time_order_from_weighted_derivative W D tau (2*g) 2 hW hD ht hD0
+    (mul_ne_zero (by norm_num) hg) hWo hj
+  have hp := (t_curve_potential_order g d C u W 2 hg hC hu hW hW0 hc hWo).2
+  apply t_ramified_meromorphic_obstruction _ tau 3 2 (by norm_num) ?_ ht hto hp
+  rintro ⟨j,hj⟩
+  omega
+
+/-! Package U: existence of ordinary complex collisions, exact orders of
+iterated time derivatives, and noncancellation of differential monomials.
+Global irreducibility, analytic continuation on a normalization and the
+finite-gap/KdV correspondence are not being formalized by these lemmas. -/
+
+theorem u_ordinary_complex_collision_exists (g L C K : ℂ)
+    (hg : g ≠ 0) (hC : C ≠ 0) (hd : 1-4*g*L ≠ 0) :
+    ∃ u z : ℂ, u ≠ 0 ∧ z ≠ 0 ∧
+      g*(z^2+K)^2-u*(z^2+K)+L*u^2+C=0 ∧ 2*g*(z^2+K)-u=0 := by
+  obtain ⟨r,hr⟩ := IsAlgClosed.exists_pow_nat_eq (4*g*C/(1-4*g*L)) (n := 2) (by norm_num)
+  have hrc : (1-4*g*L)*r^2=4*g*C := by
+    rw [hr]
+    field_simp [hd]
+  have hr0 := (r_collision_nonzero_discriminant g L C r hg hC hrc).1
+  have hx : ∃ u : ℂ, (1-4*g*L)*u^2=4*g*C ∧ u ≠ 0 ∧ u ≠ 2*g*K := by
+    rcases s_collision_opposite_nonstationary g K r hr0 with h | h
+    · exact ⟨r,hrc,hr0,h⟩
+    · refine ⟨-r,?_,neg_ne_zero.mpr hr0,h⟩
+      simpa using hrc
+  obtain ⟨u,hu,hu0,huK⟩ := hx
+  have hg2 : 2*g ≠ 0 := mul_ne_zero (by norm_num) hg
+  obtain ⟨z,hz⟩ := IsAlgClosed.exists_pow_nat_eq (u/(2*g)-K) (n := 2) (by norm_num)
+  have hW : 2*g*(z^2+K)-u=0 := by
+    rw [hz]
+    field_simp [hg2]
+    ring
+  have hz0 : z ≠ 0 := by
+    intro h
+    apply huK
+    rw [h] at hW
+    linear_combination -hW
+  refine ⟨u,z,hu0,hz0,?_,hW⟩
+  have h : 4*g*(g*(z^2+K)^2-u*(z^2+K)+L*u^2+C)=0 := by
+    linear_combination (2*g*(z^2+K)-u)*hW-hu
+  exact (mul_eq_zero.mp h).resolve_left (mul_ne_zero (by norm_num) hg)
+
+/-- Iteration of the actual time derivative in a local curve chart. -/
+noncomputable def uTimeD (D V : ℂ → ℂ) : ℕ → ℂ → ℂ
+  | 0 => V
+  | n+1 => fun s => deriv (uTimeD D V n) s / D s
+
+/-- All iterated time derivatives have the predicted exact pole orders.
+Here D is the derivative of the time map in the chosen curve coordinate. -/
+theorem u_iterated_time_derivative_order (D V : ℂ → ℂ) (k p : ℤ)
+    (hk : 0 < k) (hp : 0 < p)
+    (hD : MeromorphicAt D 0) (hV : MeromorphicAt V 0)
+    (hDo : meromorphicOrderAt D 0 = ((k-1):WithTop ℤ))
+    (hVo : meromorphicOrderAt V 0 = ((-p):WithTop ℤ)) (n : ℕ) :
+    MeromorphicAt (uTimeD D V n) 0 ∧
+      meromorphicOrderAt (uTimeD D V n) 0 = ((-p-(n:ℤ)*k):WithTop ℤ) := by
+  induction n with
+  | zero => simpa [uTimeD] using And.intro hV hVo
+  | succ n ih =>
+    have hneg : -p-(n:ℤ)*k < 0 := by
+      have h := mul_nonneg (show 0 ≤ (n:ℤ) by positivity) hk.le
+      linarith
+    have hn : ((-p-(n:ℤ)*k):WithTop ℤ) ≠ 0 := by
+      exact_mod_cast ne_of_lt hneg
+    have hder := meromorphicOrderAt_deriv_eq_sub_one hn ih.2
+    have hmd := ih.1.deriv
+    constructor
+    · exact hmd.fun_div hD
+    · change meromorphicOrderAt (fun s => deriv (uTimeD D V n) s/D s) 0 = _
+      rw [fun_meromorphicOrderAt_div hmd hD,hder,hDo]
+      change (((-p-(n:ℤ)*k-1)-(k-1):ℤ):WithTop ℤ)=_
+      apply congrArg (fun j : ℤ => (j:WithTop ℤ))
+      push_cast
+      ring
+
+/-- A differential monomial indexed by a list of derivative orders. -/
+noncomputable def uMonomial (D V : ℂ → ℂ) : List ℕ → ℂ → ℂ
+  | [] => fun _ => 1
+  | j::js => fun s => uTimeD D V j s*uMonomial D V js s
+
+/-- The pole order of every actual differential monomial is the sum of
+its constituent pole orders, including the empty constant monomial. -/
+theorem u_differential_monomial_order (D V : ℂ → ℂ) (k p : ℤ)
+    (hk : 0 < k) (hp : 0 < p)
+    (hD : MeromorphicAt D 0) (hV : MeromorphicAt V 0)
+    (hDo : meromorphicOrderAt D 0 = ((k-1):WithTop ℤ))
+    (hVo : meromorphicOrderAt V 0 = ((-p):WithTop ℤ)) (js : List ℕ) :
+    MeromorphicAt (uMonomial D V js) 0 ∧
+      meromorphicOrderAt (uMonomial D V js) 0 =
+        ((-(js.length:ℤ)*p-(js.sum:ℤ)*k):WithTop ℤ) := by
+  induction js with
+  | nil =>
+    have h : AnalyticAt ℂ (fun _ : ℂ => (1:ℂ)) 0 := analyticAt_const
+    exact ⟨h.meromorphicAt,by simpa [uMonomial] using
+      t_analytic_unit_order (fun _ : ℂ => (1:ℂ)) h one_ne_zero⟩
+  | cons j js ih =>
+    obtain ⟨hm,ho⟩ := u_iterated_time_derivative_order D V k p hk hp hD hV hDo hVo j
+    constructor
+    · exact hm.fun_mul ih.1
+    · change meromorphicOrderAt (fun s => uTimeD D V j s*uMonomial D V js s) 0 = _
+      rw [fun_meromorphicOrderAt_mul hm ih.1,ho,ih.2]
+      change (((-p-(j:ℤ)*k)+(-(js.length:ℤ)*p-(js.sum:ℤ)*k):ℤ):WithTop ℤ)=_
+      apply congrArg (fun j : ℤ => (j:WithTop ℤ))
+      simp only [List.length_cons,List.sum_cons,Nat.cast_add,Nat.cast_one]
+      ring
+
+/-- A complete finite sum with strictly larger orders cannot cancel a
+nonzero principal term. This statement concerns actual meromorphic germs. -/
+theorem u_zero_germ_order : meromorphicOrderAt (0:ℂ → ℂ) 0 = ⊤ := by
+  apply meromorphicOrderAt_eq_top_iff.2
+  filter_upwards with s
+  rfl
+
+theorem u_finite_sum_order_above {ι : Type*} (s : Finset ι) (f : ι → ℂ → ℂ)
+    (b : ℤ) (hm : ∀ i ∈ s, MeromorphicAt (f i) 0)
+    (ho : ∀ i ∈ s, (b:WithTop ℤ) < meromorphicOrderAt (f i) 0) :
+    MeromorphicAt (s.sum f) 0 ∧ (b:WithTop ℤ) < meromorphicOrderAt (s.sum f) 0 := by
+  classical
+  induction s using Finset.induction_on with
+  | empty =>
+    rw [Finset.sum_empty,u_zero_germ_order]
+    exact ⟨by exact (analyticAt_const : AnalyticAt ℂ (fun _ : ℂ => (0:ℂ)) 0).meromorphicAt,
+      WithTop.coe_lt_top _⟩
+  | @insert i s hi ih =>
+    have hmi := hm i (Finset.mem_insert_self i s)
+    have hoi := ho i (Finset.mem_insert_self i s)
+    obtain ⟨hms,hos⟩ := ih (fun j hj => hm j (Finset.mem_insert_of_mem hj))
+      (fun j hj => ho j (Finset.mem_insert_of_mem hj))
+    rw [Finset.sum_insert hi]
+    exact ⟨hmi.add hms,lt_of_lt_of_le (lt_min hoi hos) (meromorphicOrderAt_add hmi hms)⟩
+
+theorem u_leading_order_no_cancellation {ι : Type*} (s : Finset ι)
+    (f : ι → ℂ → ℂ) (lead : ℂ → ℂ) (b : ℤ)
+    (hl : meromorphicOrderAt lead 0 = (b:WithTop ℤ))
+    (hm : ∀ i ∈ s, MeromorphicAt (f i) 0)
+    (ho : ∀ i ∈ s, (b:WithTop ℤ) < meromorphicOrderAt (f i) 0) :
+    ¬ (lead+s.sum f) =ᶠ[𝓝[≠] (0:ℂ)] (0:ℂ → ℂ) := by
+  intro hz
+  obtain ⟨hms,hos⟩ := u_finite_sum_order_above s f b hm ho
+  have hh : meromorphicOrderAt (lead+s.sum f) 0 = (b:WithTop ℤ) := by
+    rw [meromorphicOrderAt_add_eq_left_of_lt hms (by rwa [hl]),hl]
+  rw [meromorphicOrderAt_congr hz,u_zero_germ_order] at hh
+  exact WithTop.coe_ne_top hh.symm
+
+/-- The order bound for all lower terms of a normalized stationary KdV
+polynomial of highest derivative order N. The list records its factors. -/
+theorem u_weighted_monomial_gap (k p N f d : ℤ) (hk : 0 < k) (hp : 0 < p)
+    (hN : 0 ≤ N) (hgap : p < 2*k)
+    (hw : (f=0 ∧ d=0) ∨ (f=1 ∧ d<N) ∨ (2≤f ∧ 2*f+d≤2+N)) :
+    f*p+d*k < p+N*k := by
+  rcases hw with ⟨hf,hd⟩ | ⟨hf,hd⟩ | ⟨hf,hd⟩
+  · rw [hf,hd,zero_mul,zero_mul,zero_add]
+    exact add_pos_of_pos_of_nonneg hp (mul_nonneg hN hk.le)
+  · rw [hf,one_mul]
+    exact s_kdv_lower_linear_order_gap k p d N hk hd
+  · exact s_kdv_nonlinear_order_gap k p f d N hk hgap hf hd
+
+/-- An actual differential-polynomial equation with the stationary KdV
+weight structure cannot vanish on the punctured curve germ. The leading
+coefficient is normalized to one. Zero coefficients are allowed. -/
+theorem u_stationary_weighted_equation_obstruction {ι : Type*}
+    (D V : ℂ → ℂ) (k p : ℤ) (N : ℕ) (s : Finset ι)
+    (js : ι → List ℕ) (c : ι → ℂ)
+    (hk : 0 < k) (hp : 0 < p) (hgap : p < 2*k)
+    (hD : MeromorphicAt D 0) (hV : MeromorphicAt V 0)
+    (hDo : meromorphicOrderAt D 0 = ((k-1):WithTop ℤ))
+    (hVo : meromorphicOrderAt V 0 = ((-p):WithTop ℤ))
+    (hw : ∀ i ∈ s, ((js i).length=0 ∧ (js i).sum=0) ∨
+      ((js i).length=1 ∧ (js i).sum<N) ∨
+      (2≤(js i).length ∧ 2*(js i).length+(js i).sum≤2+N)) :
+    ¬ (uTimeD D V N+s.sum (fun i => fun z => c i*uMonomial D V (js i) z))
+       =ᶠ[𝓝[≠] (0:ℂ)] (0:ℂ → ℂ) := by
+  let f : ι → ℂ → ℂ := fun i z => c i*uMonomial D V (js i) z
+  have hlead := (u_iterated_time_derivative_order D V k p hk hp hD hV hDo hVo N).2
+  apply u_leading_order_no_cancellation s f (uTimeD D V N) (-p-(N:ℤ)*k) hlead
+  · intro i hi
+    have hc : AnalyticAt ℂ (fun _ : ℂ => c i) 0 := analyticAt_const
+    exact hc.meromorphicAt.fun_mul
+      (u_differential_monomial_order D V k p hk hp hD hV hDo hVo (js i)).1
+  · intro i hi
+    by_cases hci : c i=0
+    · have he : f i=0 := by
+        funext z
+        simp [f,hci]
+      rw [he,u_zero_germ_order]
+      exact WithTop.coe_lt_top _
+    · have hc : AnalyticAt ℂ (fun _ : ℂ => c i) 0 := analyticAt_const
+      have hco := t_analytic_unit_order (fun _ : ℂ => c i) hc hci
+      obtain ⟨hmi,hoi⟩ := u_differential_monomial_order D V k p hk hp hD hV hDo hVo (js i)
+      change ((-p-(N:ℤ)*k):WithTop ℤ) <
+        meromorphicOrderAt (fun z => c i*uMonomial D V (js i) z) 0
+      rw [fun_meromorphicOrderAt_mul hc.meromorphicAt hmi,hco,zero_add,hoi]
+      apply WithTop.coe_lt_coe.mpr
+      have hweight : (((js i).length:ℤ)=0 ∧ ((js i).sum:ℤ)=0) ∨
+          (((js i).length:ℤ)=1 ∧ ((js i).sum:ℤ)<(N:ℤ)) ∨
+          (2≤((js i).length:ℤ) ∧ 2*((js i).length:ℤ)+((js i).sum:ℤ)≤2+(N:ℤ)) := by
+        rcases hw i hi with ⟨ha,hb⟩ | ⟨ha,hb⟩ | ⟨ha,hb⟩
+        · exact Or.inl ⟨by exact_mod_cast ha,by exact_mod_cast hb⟩
+        · exact Or.inr (Or.inl ⟨by exact_mod_cast ha,by exact_mod_cast hb⟩)
+        · exact Or.inr (Or.inr ⟨by exact_mod_cast ha,by exact_mod_cast hb⟩)
+      have hgap' := u_weighted_monomial_gap k p (N:ℤ) ((js i).length:ℤ)
+        ((js i).sum:ℤ) hk hp (by positivity) hgap hweight
+      linarith only [hgap']
 
 end EBP
 
@@ -2737,3 +3148,23 @@ end EBP
 #print axioms EBP.r_time_differential_jet
 #print axioms EBP.r_stationary_time_differential_jet
 #print axioms EBP.s_generic_regular_witness
+
+#print axioms EBP.t_analytic_factor_order
+#print axioms EBP.t_analytic_to_meromorphic_order
+#print axioms EBP.t_analytic_unit_order
+#print axioms EBP.t_time_order_from_derivative
+#print axioms EBP.t_time_order_from_weighted_derivative
+#print axioms EBP.t_ordinary_coordinate_order
+#print axioms EBP.t_stationary_coordinate_order
+#print axioms EBP.t_curve_potential_order
+#print axioms EBP.t_ramified_meromorphic_obstruction
+#print axioms EBP.t_ordinary_collision_no_meromorphic
+#print axioms EBP.t_stationary_collision_no_meromorphic
+#print axioms EBP.u_ordinary_complex_collision_exists
+#print axioms EBP.u_iterated_time_derivative_order
+#print axioms EBP.u_differential_monomial_order
+#print axioms EBP.u_zero_germ_order
+#print axioms EBP.u_finite_sum_order_above
+#print axioms EBP.u_leading_order_no_cancellation
+#print axioms EBP.u_weighted_monomial_gap
+#print axioms EBP.u_stationary_weighted_equation_obstruction
