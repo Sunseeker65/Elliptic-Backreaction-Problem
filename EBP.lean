@@ -1657,12 +1657,23 @@ theorem o_trace_flux_derivative (B beta K Lambda : ℝ) (a v w r q : ℝ → ℝ
     ((hasDerivAt_const t K).mul hv))
   have h3 := (hasDerivAt_const t beta).mul ((ha.pow 3).mul hr)
   have h := (h1.sub h2).sub h3
-  convert h using 1
-  · funext s
+  have hf : ((fun _ : ℝ => (6 : ℝ)) * (a ^ 2 * v) -
+      (fun _ : ℝ => B) * ((fun x => (v ^ 3) x / 3) + (fun _ : ℝ => K) * v) -
+      (fun _ : ℝ => beta) * (a ^ 3 * r)) =
+      (fun s => oTraceFlux B beta K (a s) (v s) (r s)) := by
+    funext s
     simp only [oTraceFlux, Pi.mul_apply, Pi.sub_apply, Pi.add_apply, Pi.pow_apply]
     ring
-  · norm_num [oTraceBulk, Pi.mul_apply, Pi.pow_apply, Pi.add_apply, Pi.sub_apply]
+  rw [hf] at h
+  have he : oTraceBulk K Lambda (a t) (v t) =
+      (0 * (a ^ 2 * v) t + 6 * ((↑(2 : ℕ) : ℝ) * a t ^ (2 - 1) * v t * v t + (a ^ 2) t * w t) -
+        (0 * ((fun x => (v ^ 3) x / 3) + (fun _ : ℝ => K) * v) t +
+          B * ((↑(3 : ℕ) : ℝ) * v t ^ (3 - 1) * w t / 3 + (0 * v t + K * w t))) -
+        (0 * (a ^ 3 * r) t + beta * ((↑(3 : ℕ) : ℝ) * a t ^ (3 - 1) * v t * r t + (a ^ 3) t * q t))) := by
+    norm_num [oTraceBulk, Pi.mul_apply, Pi.pow_apply, Pi.add_apply, Pi.sub_apply]
     linear_combination -ht
+  rw [he]
+  exact h
 
 theorem o_trace_bulk_nonnegative (K Lambda a v : ℝ)
     (ha : 0 < a) (hK : K ≤ 0) (hL : 0 ≤ Lambda) :
