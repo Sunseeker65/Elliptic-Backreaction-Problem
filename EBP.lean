@@ -3617,13 +3617,14 @@ theorem aa_cover_numerator_degree (A B K : ℂ) (hA : A ≠ 0) :
     (aaCoverNumerator A B K).natDegree = 2 := by
   apply Polynomial.natDegree_eq_of_le_of_coeff_ne_zero
   · unfold aaCoverNumerator
-    apply Polynomial.natDegree_add_le_of_le
-    · apply Polynomial.natDegree_add_le_of_le
-      · first | exact Polynomial.natDegree_monomial_le _ | exact Polynomial.natDegree_monomial_le
-      · have h : (Polynomial.monomial 1 (-K)).natDegree ≤ 1 := by
-          first | exact Polynomial.natDegree_monomial_le _ | exact Polynomial.natDegree_monomial_le
-        omega
-    · simp
+    have h2 : (Polynomial.monomial 2 A).natDegree ≤ 2 := by
+      first | exact Polynomial.natDegree_monomial_le _ | exact Polynomial.natDegree_monomial_le
+    have h1 : (Polynomial.monomial 1 (-K)).natDegree ≤ 1 := by
+      first | exact Polynomial.natDegree_monomial_le _ | exact Polynomial.natDegree_monomial_le
+    have h0 : (Polynomial.C B).natDegree ≤ 0 := by simp
+    have h21 := Polynomial.natDegree_add_le_of_le h2 h1
+    have h210 := Polynomial.natDegree_add_le_of_le h21 h0
+    simpa using h210
   · simpa [aaCoverNumerator, Polynomial.coeff_monomial] using hA
 
 theorem aa_cover_numerator_trailing (A B K : ℂ) (hB : B ≠ 0) :
@@ -3726,8 +3727,9 @@ theorem aa_cover_pair_product (p q r s z H : ℂ) (hz : z^2=H) :
 theorem aa_cover_pair_inverse (p q z H : ℂ) (hz : z^2=H)
     (hn : p^2-H*q^2 ≠ 0) :
     (p+z*q)*((p-z*q)/(p^2-H*q^2))=1 := by
-  field_simp [hn]
-  linear_combination -q^2*hz
+  have he : (p+z*q)*(p-z*q)=p^2-H*q^2 := by
+    linear_combination -q^2*hz
+  rw [← mul_div_assoc, he, div_self hn]
 
 /-- Actual off-diagonal tail, restricted to separated time intervals.
 No distributional extension at r=0 is used. -/
@@ -3748,7 +3750,7 @@ theorem ab_separated_tail_integral_negative (k a b : ℝ) (ha : 0 < a) (hab : a 
   have hc := (ab_tail_continuous_separated k a b ha).neg
   have hi : 0 < (∫ r in a..b, -xTensorTail k r) :=
     intervalIntegral.integral_pos hab hc
-      (fun r hr => neg_nonneg.mpr (hs r hr).le)
+      (fun r hr => neg_nonneg.mpr (hs r ⟨hr.1.le, hr.2⟩).le)
       ⟨a,⟨le_rfl,hab.le⟩,neg_pos.mpr (hs a ⟨le_rfl,hab.le⟩)⟩
   rw [intervalIntegral.integral_neg] at hi
   linarith
@@ -3806,7 +3808,7 @@ theorem ac_laplace_scale_invariant (b α μ ν : ℝ) (hb : b ≠ 0)
     ring
   unfold zLaplaceScale
   rw [he, Real.exp_add, Real.exp_neg, Real.exp_log hq]
-  field_simp [hm,hn] <;> ring
+  field_simp [hm,hn]
 
 /-- At the critical coupling a real exponential root exists precisely
 at the minimum whenever the chosen momentum is below its scale. -/
@@ -3874,8 +3876,14 @@ theorem ad_ward_path_derivative {ι : Type*} [Fintype ι]
     intro i hi
     apply HasDerivAt.fun_sum
     intro l hl
-    simpa only [add_comm, mul_comm] using
-      (((hg i i l).mul (ht l j)).sub ((hg l i j).mul (ht i l)))
+    have hh := ((hg i i l).mul (ht l j)).sub ((hg l i j).mul (ht i l))
+    have he : ((fun e => G e i i l) * (fun e => T e l j) -
+        (fun e => G e l i j) * (fun e => T e i l)) =
+        (fun e => G e i i l * T e l j - G e l i j * T e i l) := by
+      funext e
+      rfl
+    rw [he] at hh
+    simpa only [add_comm, mul_comm] using hh
 
 /-- Conservation of the exact family implies the linearized Ward equation. -/
 theorem ad_conserved_family_linearized {ι : Type*} [Fintype ι]
