@@ -357,7 +357,7 @@ theorem c_geometry_kinematic_identity (H dH k x y : ℝ)
 theorem c_conformal_stress_trace (B x y r : ℝ) :
     -r+3*((r-B*x*y)/3) = -B*x*y := by ring
 
-theorem c_conformal_conservation (B H x y a D dx : ℝ) (ha : a ≠ 0)
+theorem c_conformal_conservation (B H x y a D dx : ℝ) (_ha : a ≠ 0)
     (hx : dx=2*H*(y-x)) :
     B/2*x*dx-4*H*(D/a^4)+4*H*(B*x^2/4+D/a^4)-H*B*x*y=0 := by
   rw [hx]
@@ -448,7 +448,6 @@ theorem c_differentiated_constraint (a x : ℝ → ℝ) (g L C t da dx : ℝ)
   norm_num at hz
   have hq : -(C*(4*a t^3*da))/(a t^4)^2 = -4*C*da/a t^5 := by
     field_simp [hn]
-    ring
   -- The derivative of the quotient is normalized independently.
   have hz' : g*(2*x t*dx)-dx + -(C*(4*a t^3*da))/(a t^4)^2=0 := by
     convert hz using 1
@@ -560,7 +559,6 @@ theorem d_time_differential_identity (a v z : ℝ) (ha : a ≠ 0)
     (hz : z=v/a) : 2*a*v=2*a^2*z := by
   rw [hz]
   field_simp [ha]
-  all_goals ring
 
 
 end EBP
