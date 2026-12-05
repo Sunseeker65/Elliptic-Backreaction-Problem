@@ -1188,6 +1188,329 @@ theorem j_no_regular_two_turning_cycle (g L C K u v y : ℝ)
     (hr : (1-2*g*(K/v))*(y-K/v) = -2*C/v^2) (hy : y ≤ 0) : False := by
   exact (not_lt_of_ge hy) (j_regular_upper_turning_acceleration g L C K u v y hg hC hu huv h₁ h₂ hr)
 
+open Filter Topology
+
+/-! Package K: a constraint-only global obstruction. No second derivative,
+acceleration equation, or differentiability at a branch collision is used. -/
+
+theorem k_turning_polynomial_factor (g L C K u v r : ℝ) (hne : u ≠ v)
+    (hu : L*u^2-K*u+g*K^2+C=0) (hv : L*v^2-K*v+g*K^2+C=0) :
+    L*r^2-K*r+g*K^2+C=L*(r-u)*(r-v) := by
+  obtain ⟨hs,hp⟩ := i_turning_two_roots g L C K u v hne hu hv
+  linear_combination r*hs-hp
+
+theorem k_turning_polynomial_negative (g L C K u v r : ℝ) (hg : 0 < g)
+    (hC : 0 < C) (hu : 0 < u) (hur : u < r) (hrv : r < v)
+    (h₁ : L*u^2-K*u+g*K^2+C=0) (h₂ : L*v^2-K*v+g*K^2+C=0) :
+    L*r^2-K*r+g*K^2+C < 0 := by
+  have huv := lt_trans hur hrv
+  have hv := lt_trans hu huv
+  obtain ⟨hL,_⟩ := i_turning_positive_parameters g L C K u v hg hC hu hv
+    (ne_of_lt huv) h₁ h₂
+  rw [k_turning_polynomial_factor g L C K u v r (ne_of_lt huv) h₁ h₂]
+  exact mul_neg_of_pos_of_neg (mul_pos hL (sub_pos.mpr hur)) (sub_neg.mpr hrv)
+
+theorem k_conic_shift_identity (g L C K r z : ℝ) :
+    conic g L C r (z^2+K) =
+      (L*r^2-K*r+g*K^2+C)+z^2*(g*z^2+2*g*K-r) := by
+  unfold conic
+  ring
+
+theorem k_classical_branch_turning_polynomial_nonnegative (g L C K r z : ℝ)
+    (hg : 0 < g) (hf : conic g L C r (z^2+K)=0)
+    (hb : 2*g*(z^2+K) ≤ r) : 0 ≤ L*r^2-K*r+g*K^2+C := by
+  have hp : 0 ≤ g*z^2 := mul_nonneg hg.le (sq_nonneg z)
+  have hq : g*z^2+2*g*K-r ≤ 0 := by linarith
+  have hn := mul_nonpos_of_nonneg_of_nonpos (sq_nonneg z) hq
+  rw [k_conic_shift_identity] at hf
+  linarith
+
+theorem k_intermediate_radius_quantum_branch (g L C K u v r z : ℝ)
+    (hg : 0 < g) (hC : 0 < C) (hu : 0 < u) (hur : u < r) (hrv : r < v)
+    (h₁ : L*u^2-K*u+g*K^2+C=0) (h₂ : L*v^2-K*v+g*K^2+C=0)
+    (hf : conic g L C r (z^2+K)=0) : r < 2*g*(z^2+K) := by
+  by_contra! hb
+  exact (not_lt_of_ge (k_classical_branch_turning_polynomial_nonnegative g L C K r z hg hf hb))
+    (k_turning_polynomial_negative g L C K u v r hg hC hu hur hrv h₁ h₂)
+
+theorem k_upper_fiber_zero_or_gap (g L C K v z : ℝ)
+    (h : L*v^2-K*v+g*K^2+C=0) (hf : conic g L C v (z^2+K)=0) :
+    z=0 ∨ g*z^2=v-2*g*K := by
+  rw [k_conic_shift_identity,h,zero_add] at hf
+  rcases mul_eq_zero.mp hf with hz | he
+  · left
+    by_contra hn
+    exact (pow_ne_zero 2 hn) hz
+  · right
+    linarith
+
+/-- A continuous real velocity profile cannot visit two positive turning
+radii while attaining the upper radius as a global maximum. -/
+theorem k_no_continuous_two_turning_profile (g L C K u v : ℝ) (r z : ℝ → ℝ)
+    (hg : 0 < g) (hC : 0 < C) (hu : 0 < u) (huv : u < v)
+    (h₁ : L*u^2-K*u+g*K^2+C=0) (h₂ : L*v^2-K*v+g*K^2+C=0)
+    (hr : Continuous r) (hz : Continuous z) (hhi : ∀ t, r t ≤ v)
+    (hf : ∀ t, conic g L C (r t) (z t^2+K)=0)
+    (s t : ℝ) (hs : r s=u) (ht : r t=v) (hzt : z t=0) : False := by
+  have hb := j_upper_turning_classical g L C K u v hg hC hu huv h₁ h₂
+  let S : Set ℝ := {x | r x=v ∧ z x=0}
+  have hclosed : IsClosed S := (isClosed_eq hr continuous_const).inter
+    (isClosed_eq hz continuous_const)
+  have hgap : Continuous (fun x => 2*g*(z x^2+K)-r x) := by fun_prop
+  have hopen : IsOpen S := by
+    apply isOpen_iff_mem_nhds.mpr
+    intro x hx
+    change r x=v ∧ z x=0 at hx
+    have hU : {y : ℝ | u < r y} ∈ 𝓝 x :=
+      (isOpen_lt continuous_const hr).mem_nhds (show u < r x by rw [hx.1]; exact huv)
+    have hV : {y : ℝ | 2*g*(z y^2+K)-r y < 0} ∈ 𝓝 x :=
+      (isOpen_lt hgap continuous_const).mem_nhds (show 2*g*(z x^2+K)-r x < 0 by
+        rw [hx.1,hx.2]
+        simpa using sub_neg.mpr hb)
+    filter_upwards [hU,hV] with y hy₁ hy₂
+    change u < r y at hy₁
+    change 2*g*(z y^2+K)-r y < 0 at hy₂
+    have hyr : r y=v := by
+      by_contra hne
+      have hlt := lt_of_le_of_ne (hhi y) hne
+      have hq := k_intermediate_radius_quantum_branch g L C K u v (r y) (z y)
+        hg hC hu hy₁ hlt h₁ h₂ (hf y)
+      linarith
+    have hfy := hf y
+    rw [hyr] at hfy
+    have hyz : z y=0 := by
+      rcases k_upper_fiber_zero_or_gap g L C K v (z y) h₂ hfy with h | h
+      · exact h
+      · rw [hyr] at hy₂
+        exfalso
+        linarith
+    exact ⟨hyr,hyz⟩
+  have hcl : IsClopen S := by constructor <;> assumption
+  have hall : S=Set.univ := hcl.eq_univ ⟨t,ht,hzt⟩
+  have hmem : s∈S := by rw [hall]; exact Set.mem_univ s
+  change r s=v ∧ z s=0 at hmem
+  linarith [hmem.1]
+
+/-- Global attained-extrema obstruction for a positive C1 scale factor.
+The constraint alone is sufficient; no acceleration equation is required. -/
+theorem k_no_C1_attained_extrema_cycle (g L C K : ℝ) (a : ℝ → ℝ) (s t : ℝ)
+    (hg : 0 < g) (hC : 0 < C) (ha : ∀ x, 0 < a x)
+    (hc : Continuous a) (hd : Continuous (deriv a))
+    (hmin : IsLocalMin a s) (hmax : IsLocalMax a t)
+    (hlo : ∀ x, a s ≤ a x) (hhi : ∀ x, a x ≤ a t)
+    (hf : ∀ x, conic g L C (a x^2) ((deriv a x/a x)^2+K)=0) :
+    ∀ x, a x=a s := by
+  have he : a s=a t := by
+    by_contra hne
+    have hlt := lt_of_le_of_ne (hlo t) hne
+    have hsq : a s^2 < a t^2 := by
+      nlinarith only [mul_pos (sub_pos.mpr hlt) (add_pos (ha t) (ha s))]
+    have h₁ := j_stationary_turning_equation g L C K (a s) (deriv a s)
+      hmin.deriv_eq_zero (hf s)
+    have h₂ := j_stationary_turning_equation g L C K (a t) (deriv a t)
+      hmax.deriv_eq_zero (hf t)
+    have hs : L*(a s^2)^2-K*a s^2+g*K^2+C=0 := by linear_combination h₁
+    have ht : L*(a t^2)^2-K*a t^2+g*K^2+C=0 := by linear_combination h₂
+    have hcr : Continuous (fun x => a x^2) := hc.pow 2
+    have hcz : Continuous (fun x => deriv a x/a x) := hd.div hc (fun x => ne_of_gt (ha x))
+    have hbound : ∀ x, a x^2 ≤ a t^2 := by
+      intro x
+      nlinarith only [mul_nonneg (sub_nonneg.mpr (hhi x)) (add_nonneg (ha t).le (ha x).le)]
+    have hzero : deriv a t/a t=0 := by rw [hmax.deriv_eq_zero,zero_div]
+    exact k_no_continuous_two_turning_profile g L C K (a s^2) (a t^2)
+      (fun x => a x^2) (fun x => deriv a x/a x) hg hC (by positivity) hsq hs ht
+      hcr hcz hbound hf s t rfl rfl hzero
+  intro x
+  apply le_antisymm _ (hlo x)
+  rw [he]
+  exact hhi x
+
+/-! Package L: constant scalar curvature rigidity beyond the original quartic
+ansatz. FLRW trace and kinematic identities remain explicit physical inputs. -/
+
+theorem l_constant_sum_product_roots (R E x y p q : ℝ)
+    (hs : x+y=R) (hp : x*y=E) (hs' : p+q=R) (hp' : p*q=E) :
+    x=p ∨ x=q := by
+  have h : (x-p)*(x-q)=0 := by linear_combination x*hs-hp-x*hs'+hp'
+  rcases mul_eq_zero.mp h with h | h
+  · exact Or.inl (sub_eq_zero.mp h)
+  · exact Or.inr (sub_eq_zero.mp h)
+
+theorem l_continuous_two_value_profile (x : ℝ → ℝ) (p q : ℝ)
+    (hc : Continuous x) (h : ∀ t, x t=p ∨ x t=q) (s : ℝ) (hs : x s=p) :
+    ∀ t, x t=p := by
+  by_cases hpq : p=q
+  · intro t
+    rcases h t with ht | ht
+    · exact ht
+    · exact ht.trans hpq.symm
+  · let S : Set ℝ := {t | x t=p}
+    have hclosed : IsClosed S := isClosed_eq hc continuous_const
+    have hopen : IsOpen S := by
+      have he : S=({t : ℝ | x t=q})ᶜ := by
+        ext t
+        change x t=p ↔ x t≠q
+        constructor
+        · intro ht
+          rw [ht]
+          exact hpq
+        · intro ht
+          exact (h t).resolve_right ht
+      rw [he]
+      exact (isClosed_eq hc (continuous_const : Continuous (fun _ : ℝ => q))).isOpen_compl
+    have hcl : IsClopen S := by constructor <;> assumption
+    have hall : S=Set.univ := hcl.eq_univ ⟨s,hs⟩
+    intro t
+    have ht : t∈S := by rw [hall]; exact Set.mem_univ t
+    exact ht
+
+theorem l_constant_ricci_euler_profile (x y : ℝ → ℝ) (R E : ℝ)
+    (hc : Continuous x) (hs : ∀ t, ricci (x t) (y t)=R)
+    (he : ∀ t, euler (x t) (y t)=E) (s : ℝ) :
+    ∀ t, x t=x s ∧ y t=y s := by
+  have hsum (t : ℝ) : x t+y t=R/6 := by
+    have hh := hs t
+    unfold ricci at hh
+    linarith
+  have hprod (t : ℝ) : x t*y t=E/24 := by
+    have hh := he t
+    unfold euler at hh
+    linarith
+  have htwo (t : ℝ) : x t=x s ∨ x t=y s :=
+    l_constant_sum_product_roots (R/6) (E/24) (x t) (y t) (x s) (y s)
+      (hsum t) (hprod t) (hsum s) (hprod s)
+  have hx := l_continuous_two_value_profile x (x s) (y s) hc htwo s rfl
+  intro t
+  refine ⟨hx t,?_⟩
+  linarith [hsum t,hsum s,hx t]
+
+/-- Constant Ricci scalar and a constant total trace, with a nonzero Euler
+anomaly coefficient and no other varying trace, force both reduced curvature
+variables to be constant. -/
+theorem l_constant_ricci_trace_rigidity (x y : ℝ → ℝ) (R B T A : ℝ)
+    (hB : B ≠ 0) (hc : Continuous x) (hs : ∀ t, ricci (x t) (y t)=R)
+    (ht : ∀ t, -B*x t*y t+T=A) (s : ℝ) : ∀ t, x t=x s ∧ y t=y s := by
+  have he (t : ℝ) : euler (x t) (y t)=euler (x s) (y s) := by
+    have hz : B*(x t*y t-x s*y s)=0 := by linear_combination ht s-ht t
+    have hp := sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left hB)
+    unfold euler
+    rw [show 24*x t*y t=24*(x t*y t) by ring, hp]
+    ring
+  exact l_constant_ricci_euler_profile x y R (euler (x s) (y s)) hc hs he s
+
+theorem l_nonstatic_constant_curvature (x y H : ℝ → ℝ) (R B T A : ℝ)
+    (hB : B ≠ 0) (hc : Continuous x) (hs : ∀ t, ricci (x t) (y t)=R)
+    (ht : ∀ t, -B*x t*y t+T=A)
+    (hk : ∀ t, HasDerivAt x (2*H t*(y t-x t)) t)
+    (s : ℝ) (hn : H s ≠ 0) : ∀ t, x t=R/12 ∧ y t=R/12 := by
+  have hconst := l_constant_ricci_trace_rigidity x y R B T A hB hc hs ht s
+  have he : x=fun _ => x s := funext (fun t => (hconst t).1)
+  have hd := hk s
+  have hd' : HasDerivAt (fun _ : ℝ => x s) (2*H s*(y s-x s)) s := by
+    rw [← he]
+    exact hd
+  have hz := hd'.unique (hasDerivAt_const s (x s))
+  have hxy : y s=x s := sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left
+    (mul_ne_zero (by norm_num) hn))
+  have hh := hs s
+  unfold ricci at hh
+  have hx : x s=R/12 := by linarith
+  intro t
+  exact ⟨(hconst t).1.trans hx,(hconst t).2.trans (hxy.trans hx)⟩
+
+/-- A nonzero radiation integration constant is incompatible with constant
+X on a nonconstant positive scale-factor profile in the reduced constraint. -/
+theorem l_constant_X_excludes_radiation_motion (g L C x a b : ℝ)
+    (hC : C ≠ 0) (ha : 0 < a) (hb : 0 < b)
+    (h₁ : g*x^2-x+L+C/a^4=0) (h₂ : g*x^2-x+L+C/b^4=0) : a=b := by
+  have he : C/a^4=C/b^4 := by linarith
+  have hh := (div_eq_div_iff (pow_ne_zero 4 (ne_of_gt ha))
+    (pow_ne_zero 4 (ne_of_gt hb))).mp he
+  have hz : C*(b^4-a^4)=0 := by linear_combination hh
+  have hpow := sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left hC)
+  rcases lt_trichotomy a b with h | h | h
+  · have hp : a^4 < b^4 := by gcongr
+    linarith
+  · exact h
+  · have hp : b^4 < a^4 := by gcongr
+    linarith
+
+/-! Package M: exact static escape locus and rigidity of finite branch changes.
+These are algebraic conditions, not a stability or existence theorem. -/
+
+theorem m_static_balance (g L C K u : ℝ) (hu : 0 < u)
+    (hf : L*u^2-K*u+g*K^2+C=0)
+    (hr : (1-2*g*(K/u))*(0-K/u) = -2*C/u^2) :
+    K*u=2*(g*K^2+C) ∧ 2*L*u=K := by
+  have hn := ne_of_gt hu
+  have h : (u-2*g*K)*(-K)= -2*C := by
+    have hh := congrArg (fun z : ℝ => z*u^2) hr
+    have hleft : (1-2*g*(K/u))*(0-K/u)*u^2=(u-2*g*K)*(-K) := by field_simp [hn]
+    have hright : (-2*C/u^2)*u^2 = -2*C := div_mul_cancel₀ _ (pow_ne_zero 2 hn)
+    change (1-2*g*(K/u))*(0-K/u)*u^2=(-2*C/u^2)*u^2 at hh
+    rw [hleft,hright] at hh
+    exact hh
+  have hK : K*u=2*(g*K^2+C) := by linear_combination -h
+  refine ⟨hK,?_⟩
+  have hz : u*(2*L*u-K)=0 := by linear_combination 2*hf+hK
+  exact (mul_eq_zero.mp hz).resolve_left hn
+
+theorem m_static_positive_parameters (g L C K u : ℝ)
+    (hg : 0 < g) (hC : 0 < C) (hu : 0 < u)
+    (hb : K*u=2*(g*K^2+C)) (hl : 2*L*u=K) : 0 < K ∧ 0 < L := by
+  have hp : 0 < g*K^2+C := add_pos_of_nonneg_of_pos (mul_nonneg hg.le (sq_nonneg K)) hC
+  have hK : 0 < K := by
+    by_contra! hn
+    have hnon := mul_nonpos_of_nonpos_of_nonneg hn hu.le
+    linarith
+  refine ⟨hK,?_⟩
+  by_contra! hn
+  have hnon := mul_nonpos_of_nonpos_of_nonneg (show 2*L ≤ 0 by linarith) hu.le
+  linarith
+
+theorem m_static_discriminant_zero (g L C K u : ℝ)
+    (hb : K*u=2*(g*K^2+C)) (hl : 2*L*u=K) :
+    K^2-4*L*(g*K^2+C)=0 := by linear_combination 2*L*hb-K*hl
+
+theorem m_static_radius_unique (g C K u v : ℝ) (hK : K ≠ 0)
+    (hu : K*u=2*(g*K^2+C)) (hv : K*v=2*(g*K^2+C)) : u=v := by
+  have hz : K*(u-v)=0 := by linear_combination hu-hv
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left hK)
+
+theorem m_static_classical_branch (g C K u : ℝ) (hC : 0 < C) (hK : 0 < K)
+    (hb : K*u=2*(g*K^2+C)) : 2*g*K < u := by
+  by_contra! hn
+  have hh := mul_le_mul_of_nonneg_left hn hK.le
+  nlinarith only [hb,hh,hC]
+
+theorem m_static_turning_polynomial_square (g L C K u r : ℝ)
+    (hb : K*u=2*(g*K^2+C)) (hl : 2*L*u=K) :
+    L*r^2-K*r+g*K^2+C=L*(r-u)^2 := by
+  linear_combination (r-u/2)*hl-hb/2
+
+/-- At a smooth collision, a nonzero scale radius forces the Hubble
+coordinate to vanish if the differentiated conic constraint holds. -/
+theorem m_collision_requires_stationarity (g L C K u z du dz : ℝ)
+    (hC : C ≠ 0) (hu : u ≠ 0) (hf : conic g L C u (z^2+K)=0)
+    (hc : 2*g*(z^2+K)-u=0) (hd : du=2*u*z)
+    (ht : (2*L*u-z^2-K)*du+(2*g*(z^2+K)-u)*(2*z*dz)=0) : z=0 := by
+  by_contra hn
+  exact f_collision_jet_obstruction g L C K u z du dz hC hu hn hf hc hd ht
+
+theorem m_collision_stationary_radius (g L C K u : ℝ) (hg : 0 < g)
+    (hu : 0 < u) (hf : conic g L C u (0^2+K)=0)
+    (hc : 2*g*K=u) : 0 < K ∧ (1-4*g*L)*g*K^2=C := by
+  have hK : 0 < K := by
+    by_contra! hn
+    have hh := mul_nonpos_of_nonneg_of_nonpos (show 0 ≤ 2*g by positivity) hn
+    linarith
+  refine ⟨hK,?_⟩
+  unfold conic at hf
+  norm_num at hf
+  rw [← hc] at hf
+  linear_combination -hf
+
+
 end EBP
 
 #print axioms EBP.background_X
@@ -1310,3 +1633,26 @@ end EBP
 #print axioms EBP.j_upper_turning_classical
 #print axioms EBP.j_regular_upper_turning_acceleration
 #print axioms EBP.j_no_regular_two_turning_cycle
+
+#print axioms EBP.k_turning_polynomial_factor
+#print axioms EBP.k_turning_polynomial_negative
+#print axioms EBP.k_conic_shift_identity
+#print axioms EBP.k_classical_branch_turning_polynomial_nonnegative
+#print axioms EBP.k_intermediate_radius_quantum_branch
+#print axioms EBP.k_upper_fiber_zero_or_gap
+#print axioms EBP.k_no_continuous_two_turning_profile
+#print axioms EBP.k_no_C1_attained_extrema_cycle
+#print axioms EBP.l_constant_sum_product_roots
+#print axioms EBP.l_continuous_two_value_profile
+#print axioms EBP.l_constant_ricci_euler_profile
+#print axioms EBP.l_constant_ricci_trace_rigidity
+#print axioms EBP.l_nonstatic_constant_curvature
+#print axioms EBP.l_constant_X_excludes_radiation_motion
+#print axioms EBP.m_static_balance
+#print axioms EBP.m_static_positive_parameters
+#print axioms EBP.m_static_discriminant_zero
+#print axioms EBP.m_static_radius_unique
+#print axioms EBP.m_static_classical_branch
+#print axioms EBP.m_static_turning_polynomial_square
+#print axioms EBP.m_collision_requires_stationarity
+#print axioms EBP.m_collision_stationary_radius
