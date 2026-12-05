@@ -927,7 +927,7 @@ theorem h_compensation_conservation (a r s dr ds A T Q : ℝ)
 
 theorem h_constant_trace_solution (Q D a : ℝ) (ha : a ≠ 0) :
     a*(-4*D/a^5)+4*(D/a^4-Q/4)+Q=0 := by
-  field_simp [ha] <;> ring
+  field_simp [ha]; ring
 
 theorem h_compensation_density (B C l D E Q a : ℝ) :
     rho B C l D a + (E/a^4-Q/4-B*C^2/(4*a^8)-B*l^2/4) =
@@ -942,7 +942,7 @@ theorem h_compensation_negative_near_zero (B C l E Q a : ℝ)
     E/a^4-Q/4-B*C^2/(4*a^8)-B*l^2/4 < 0 := by
   have hp : 0 < a^8 := by positivity
   have he : (E/a^4-B*C^2/(4*a^8))*a^8=E*a^4-B*C^2/4 := by
-    field_simp [ha] <;> ring
+    field_simp [ha]
   have hn : E/a^4-B*C^2/(4*a^8)<0 := by
     by_contra! hh
     have hm := mul_nonneg hh hp.le
@@ -961,10 +961,10 @@ theorem h_compensating_pressure (B C l E Q a r p : ℝ) (ha : a ≠ 0)
   -- The rational denominators must be normalized before linear elimination.
   have he : E/(3*a^4)=E/a^4/3 := by field_simp [ha]
   have hb : 5*B*C^2/(12*a^8)=5/3*(B*C^2/(4*a^8)) := by
-    field_simp [ha] <;> ring
+    field_simp [ha]; ring
   rw [he,hb]
   have hc : B*(C^2/a^8-l^2)=4*(B*C^2/(4*a^8))-B*l^2 := by
-    field_simp [ha] <;> ring
+    field_simp [ha]
   rw [hc] at ht
   linarith
 
@@ -972,7 +972,7 @@ theorem h_compensating_nec_identity (B C l E Q a : ℝ) (ha : a ≠ 0) :
     (E/a^4-Q/4-B*C^2/(4*a^8)-B*l^2/4)+
     (E/(3*a^4)+Q/4-5*B*C^2/(12*a^8)+B*l^2/4)=
     4*E/(3*a^4)-2*B*C^2/(3*a^8) := by
-  field_simp [ha] <;> ring
+  field_simp [ha]; ring
 
 theorem h_compensating_nec_obstruction (B C l E Q a : ℝ) (ha : a ≠ 0)
     (h : 2*E*a^4 < B*C^2) :
@@ -982,7 +982,7 @@ theorem h_compensating_nec_obstruction (B C l E Q a : ℝ) (ha : a ≠ 0)
   have hp : 0 < a^8 := by positivity
   have he : (4*E/(3*a^4)-2*B*C^2/(3*a^8))*a^8=
       (2/3)*(2*E*a^4-B*C^2) := by
-    field_simp [ha] <;> ring
+    field_simp [ha]; ring
   by_contra! hn
   have hm := mul_nonneg hn hp.le
   rw [he] at hm
