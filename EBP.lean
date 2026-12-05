@@ -3184,7 +3184,7 @@ theorem x_bare_kernel_derivative (k r : ℝ) (hr : r ≠ 0) :
     exact hh.congr_deriv (by simp)
   have hc := hlin.cos
   have hh := ((hasDerivAt_const r (-2:ℝ)).mul hc).div (hasDerivAt_id r) hr
-  have hf : ((fun _ : ℝ => (-2:ℝ)) * (fun t => Real.cos (k*t))) / (fun t => t) = xBareKernel k := by
+  have hf : ((fun _ : ℝ => (-2:ℝ)) * (fun t => Real.cos (k*t))) / (id : ℝ → ℝ) = xBareKernel k := by
     funext t
     rfl
   rw [hf] at hh
@@ -3227,7 +3227,8 @@ theorem x_scaled_tail_limit (k : ℝ) :
   have hc : Continuous (fun r : ℝ => 16*((k^2*r^2-3)*Real.cos (k*r)-3*k*r*Real.sin (k*r))) := by
     fun_prop
   have ht : ContinuousAt _ (0:ℝ) := hc.continuousAt
-  simpa [ContinuousAt] using ht
+  norm_num [ContinuousAt] at ht
+  exact ht
 
 theorem x_weighted_tail_nonzero (b a r k : ℝ) (hb : b ≠ 0) (ha : a ≠ 0)
     (ht : xTensorTail k r ≠ 0) : b/a^2*xTensorTail k r ≠ 0 := by
@@ -3300,7 +3301,7 @@ The derivative array represents partial derivatives of T, not a connection. -/
 def yDivergenceJet {ι : Type*} [Fintype ι]
     (P : ι → ι → ι → ℝ) (G : ι → ι → ι → ℝ)
     (T : ι → ι → ℝ) (j : ι) : ℝ :=
-  (∑ i, P i i j) + (∑ i, ∑ l, G i i l*T l j-G l i j*T i l)
+  (∑ i, P i i j) + (∑ i, ∑ l, (G i i l*T l j-G l i j*T i l))
 
 /-- First-order coefficient of the mixed-tensor Ward residual. The
 quadratic remainder is retained exactly; this is a coordinate jet identity. -/
@@ -3309,8 +3310,8 @@ theorem y_ward_linearization {ι : Type*} [Fintype ι]
     yDivergenceJet (fun i l m => P i l m+e*dP i l m)
       (fun i l m => G i l m+e*dG i l m) (fun i l => T i l+e*dT i l) j =
     yDivergenceJet P G T j + e*((∑ i, dP i i j) +
-      (∑ i, ∑ l, dG i i l*T l j+G i i l*dT l j-dG l i j*T i l-G l i j*dT i l)) +
-    e^2*(∑ i, ∑ l, dG i i l*dT l j-dG l i j*dT i l) := by
+      (∑ i, ∑ l, (dG i i l*T l j+G i i l*dT l j-dG l i j*T i l-G l i j*dT i l))) +
+    e^2*(∑ i, ∑ l, (dG i i l*dT l j-dG l i j*dT i l)) := by
   have h (i l : ι) :
       (G i i l+e*dG i i l)*(T l j+e*dT l j)-
         (G l i j+e*dG l i j)*(T i l+e*dT i l) =
@@ -3319,7 +3320,7 @@ theorem y_ward_linearization {ι : Type*} [Fintype ι]
         e^2*(dG i i l*dT l j-dG l i j*dT i l) := by ring
   unfold yDivergenceJet
   simp only [h,Finset.sum_add_distrib,← Finset.mul_sum]
-  ring
+  all_goals ring
 
 /-! Package Z: complex pole obstruction and physical flat-reference
 stability diagnostics. No assertion of full FLRW stability. -/
@@ -3485,7 +3486,7 @@ theorem z_flat_inverse_spacelike_factor (κ b α μ y : ℝ)
     field_simp [hb]
     all_goals ring
   · simp only [Complex.add_im,Complex.mul_im,Complex.ofReal_im,Complex.ofReal_re,
-      Complex.I_re,Complex.I_im,zero_mul,mul_zero,zero_add,add_zero,mul_one]
+      Complex.I_re,Complex.I_im,zero_mul,mul_zero,add_zero,mul_one]
 
 theorem z_no_real_exponential_tensor_root (κ b α μ σ k : ℝ)
     (hκ : 0 < κ) (hb : 0 < b) (hμ : 0 < μ) (hσ : 0 < σ)
@@ -3517,7 +3518,7 @@ theorem x_cos_quotient_jet (c k r : ℝ) (n : ℕ) (hr : r ≠ 0) :
     have hh := (hasDerivAt_const r k).mul (hasDerivAt_id r)
     exact hh.congr_deriv (by simp)
   have hh := ((hasDerivAt_const r c).mul hlin.cos).div ((hasDerivAt_id r).pow n) (pow_ne_zero n hr)
-  have hf : ((fun _ : ℝ => c)*(fun t => Real.cos (k*t)))/(fun t : ℝ => t)^n =
+  have hf : ((fun _ : ℝ => c)*(fun t => Real.cos (k*t)))/(id : ℝ → ℝ)^n =
       (fun t => c*Real.cos (k*t)/t^n) := by funext t; rfl
   rw [hf] at hh
   apply hh.congr_deriv
@@ -3531,7 +3532,7 @@ theorem x_sin_quotient_jet (c k r : ℝ) (n : ℕ) (hr : r ≠ 0) :
     have hh := (hasDerivAt_const r k).mul (hasDerivAt_id r)
     exact hh.congr_deriv (by simp)
   have hh := ((hasDerivAt_const r c).mul hlin.sin).div ((hasDerivAt_id r).pow n) (pow_ne_zero n hr)
-  have hf : ((fun _ : ℝ => c)*(fun t => Real.sin (k*t)))/(fun t : ℝ => t)^n =
+  have hf : ((fun _ : ℝ => c)*(fun t => Real.sin (k*t)))/(id : ℝ → ℝ)^n =
       (fun t => c*Real.sin (k*t)/t^n) := by funext t; rfl
   rw [hf] at hh
   apply hh.congr_deriv
