@@ -2789,10 +2789,10 @@ theorem u_iterated_time_derivative_order (D V : ℂ → ℂ) (k p : ℤ)
     have hneg : -p-(n:ℤ)*k < 0 := by
       have h := mul_nonneg (show 0 ≤ (n:ℤ) by positivity) hk.le
       linarith
-    have hn : ((-p-(n:ℤ)*k:ℤ):WithTop ℤ) ≠ 0 := by
-      intro h
-      exact (ne_of_lt hneg) (WithTop.coe_injective h)
-    have hder := meromorphicOrderAt_deriv_eq_sub_one (n := -p-(n:ℤ)*k) hn ih.2
+    have hn : ((-p-(n:ℤ)*k:ℤ):ℂ) ≠ 0 := by
+      exact_mod_cast (ne_of_lt hneg)
+    have hder := meromorphicOrderAt_deriv_eq_sub_one
+      (f := uTimeD D V n) (x := (0:ℂ)) (n := -p-(n:ℤ)*k) hn ih.2
     have hmd := ih.1.deriv
     constructor
     · exact hmd.fun_div hD
@@ -2915,7 +2915,8 @@ theorem u_stationary_weighted_equation_obstruction {ι : Type*}
         funext z
         simp [f,hci]
       rw [he,u_zero_germ_order]
-      simp
+      change ((-p-(N:ℤ)*k:ℤ):WithTop ℤ) < ⊤
+      exact WithTop.coe_lt_top _
     · have hc : AnalyticAt ℂ (fun _ : ℂ => c i) 0 := analyticAt_const
       have hco := t_analytic_unit_order (fun _ : ℂ => c i) hc hci
       obtain ⟨hmi,hoi⟩ := u_differential_monomial_order D V k p hk hp hD hV hDo hVo (js i)
