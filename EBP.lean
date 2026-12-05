@@ -1318,7 +1318,7 @@ theorem k_no_C1_attained_extrema_cycle (g L C K : ℝ) (a : ℝ → ℝ) (s t : 
       nlinarith only [mul_nonneg (sub_nonneg.mpr (hhi x)) (add_nonneg (ha t).le (ha x).le)]
     have hzero : deriv a t/a t=0 := by rw [hmax.deriv_eq_zero,zero_div]
     exact k_no_continuous_two_turning_profile g L C K (a s^2) (a t^2)
-      (fun x => a x^2) (fun x => deriv a x/a x) hg hC (by positivity) hsq hs ht
+      (fun x => a x^2) (fun x => deriv a x/a x) hg hC (pow_pos (ha s) 2) hsq hs ht
       hcr hcz hbound hf s t rfl rfl hzero
   intro x
   apply le_antisymm _ (hlo x)
@@ -1445,7 +1445,9 @@ theorem m_static_balance (g L C K u : ℝ) (hu : 0 < u)
   have hn := ne_of_gt hu
   have h : (u-2*g*K)*(-K)= -2*C := by
     have hh := congrArg (fun z : ℝ => z*u^2) hr
-    have hleft : (1-2*g*(K/u))*(0-K/u)*u^2=(u-2*g*K)*(-K) := by field_simp [hn]
+    have hleft : (1-2*g*(K/u))*(0-K/u)*u^2=(u-2*g*K)*(-K) := by
+      field_simp [hn]
+      ring
     have hright : (-2*C/u^2)*u^2 = -2*C := div_mul_cancel₀ _ (pow_ne_zero 2 hn)
     change (1-2*g*(K/u))*(0-K/u)*u^2=(-2*C/u^2)*u^2 at hh
     rw [hleft,hright] at hh
@@ -1453,7 +1455,7 @@ theorem m_static_balance (g L C K u : ℝ) (hu : 0 < u)
   have hK : K*u=2*(g*K^2+C) := by linear_combination -h
   refine ⟨hK,?_⟩
   have hz : u*(2*L*u-K)=0 := by linear_combination 2*hf+hK
-  exact (mul_eq_zero.mp hz).resolve_left hn
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left hn)
 
 theorem m_static_positive_parameters (g L C K u : ℝ)
     (hg : 0 < g) (hC : 0 < C) (hu : 0 < u)
