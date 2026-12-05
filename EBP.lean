@@ -1167,7 +1167,7 @@ theorem j_regular_upper_turning_acceleration (g L C K u v y : ℝ)
   have he : (v-2*g*K)*v*y=K*v-2*(g*K^2+C) := by
     have hh := congrArg (fun z : ℝ => z*v^2) hr
     have hleft : (1-2*g*(K/v))*(y-K/v)*v^2 = (v-2*g*K)*(v*y-K) := by
-      field_simp [hn]; ring
+      field_simp [hn]
     have hright : (-2*C/v^2)*v^2 = -2*C := by
       exact div_mul_cancel₀ _ (pow_ne_zero 2 hn)
     change (1-2*g*(K/v))*(y-K/v)*v^2 = (-2*C/v^2)*v^2 at hh
