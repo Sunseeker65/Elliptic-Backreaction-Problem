@@ -4816,6 +4816,986 @@ theorem ai_all_momentum_real_growth_iff (κ b α μ k : ℝ)
   · exact ai_high_momentum_growth_iff κ b α μ k hκ hb hμ (le_of_not_gt hk)
 
 
+
+/-! AJ. All-order grading of the normalized Gel'fand--Dikii recurrence.
+The normalization is R=1+sum f_j q^j, with
+R²=1+q(2 R R''-(R')²-4 V R²). Thus f_1=-2V.
+Lists represent actual differential polynomials, retaining repeated terms
+and coefficients (no quotient or cancellation is required for the proof).
+The standard equivalence with the stationary KdV/Lax hierarchy is an
+external classical theorem, not a new axiom of this file. -/
+
+abbrev ajPoly := List (ℂ × List ℕ)
+
+def ajDMon : List ℕ → List (List ℕ)
+  | [] => []
+  | j :: js => ((j+1) :: js) :: (ajDMon js).map (fun ks => j :: ks)
+
+noncomputable def ajDiff (p : ajPoly) : ajPoly :=
+  p.flatMap (fun x => (ajDMon x.2).map (fun js => (x.1,js)))
+
+noncomputable def ajProd (p q : ajPoly) : ajPoly :=
+  p.flatMap (fun x => q.map (fun y => (x.1*y.1,x.2++y.2)))
+
+noncomputable def ajScale (c : ℂ) (p : ajPoly) : ajPoly :=
+  p.map (fun x => (c*x.1,x.2))
+
+def ajGrade (k m : ℕ) (p : ajPoly) : Prop :=
+  ∀ x ∈ p, k ≤ x.2.length ∧ 2*x.2.length+x.2.sum=m
+
+theorem aj_dmon_stats (js ks : List ℕ) (h : ks ∈ ajDMon js) :
+    ks.length=js.length ∧ ks.sum=js.sum+1 := by
+  induction js generalizing ks with
+  | nil => simp [ajDMon] at h
+  | cons j js ih =>
+    simp only [ajDMon,List.mem_cons,List.mem_map] at h
+    rcases h with h | ⟨ls,hl,rfl⟩
+    · subst ks
+      simp only [List.length_cons,List.sum_cons]
+      omega
+    · obtain ⟨h₁,h₂⟩ := ih ls hl
+      simp only [List.length_cons,List.sum_cons]
+      omega
+
+theorem aj_grade_append (k m : ℕ) (p q : ajPoly)
+    (hp : ajGrade k m p) (hq : ajGrade k m q) : ajGrade k m (p++q) := by
+  intro x hx
+  rcases List.mem_append.mp hx with h | h
+  · exact hp x h
+  · exact hq x h
+
+theorem aj_grade_weaken (k l m : ℕ) (p : ajPoly) (hkl : k≤l)
+    (hp : ajGrade l m p) : ajGrade k m p := by
+  intro x hx
+  exact ⟨le_trans hkl (hp x hx).1,(hp x hx).2⟩
+
+theorem aj_grade_scale (k m : ℕ) (c : ℂ) (p : ajPoly)
+    (hp : ajGrade k m p) : ajGrade k m (ajScale c p) := by
+  intro x hx
+  unfold ajScale at hx
+  obtain ⟨y,hy,rfl⟩ := List.mem_map.mp hx
+  exact hp y hy
+
+theorem aj_grade_prod (k l m n : ℕ) (p q : ajPoly)
+    (hp : ajGrade k m p) (hq : ajGrade l n q) :
+    ajGrade (k+l) (m+n) (ajProd p q) := by
+  intro x hx
+  unfold ajProd at hx
+  obtain ⟨y,hy,hx⟩ := List.mem_flatMap.mp hx
+  obtain ⟨z,hz,rfl⟩ := List.mem_map.mp hx
+  obtain ⟨hy₁,hy₂⟩ := hp y hy
+  obtain ⟨hz₁,hz₂⟩ := hq z hz
+  change k+l ≤ (y.2++z.2).length ∧ 2*(y.2++z.2).length+(y.2++z.2).sum=m+n
+  rw [List.length_append,List.sum_append]
+  omega
+
+theorem aj_grade_diff (k m : ℕ) (p : ajPoly) (hp : ajGrade k m p) :
+    ajGrade k (m+1) (ajDiff p) := by
+  intro x hx
+  unfold ajDiff at hx
+  obtain ⟨y,hy,hx⟩ := List.mem_flatMap.mp hx
+  obtain ⟨js,hjs,rfl⟩ := List.mem_map.mp hx
+  obtain ⟨hl,hs⟩ := aj_dmon_stats y.2 js hjs
+  obtain ⟨hy₁,hy₂⟩ := hp y hy
+  change k≤js.length ∧ 2*js.length+js.sum=m+1
+  omega
+
+theorem aj_grade_flatMap (k m : ℕ) (is : List ℕ) (f : ℕ → ajPoly)
+    (h : ∀ i ∈ is, ajGrade k m (f i)) : ajGrade k m (is.flatMap f) := by
+  intro x hx
+  obtain ⟨i,hi,hx⟩ := List.mem_flatMap.mp hx
+  exact h i hi x hx
+
+theorem aj_diff_cons_linear (c : ℂ) (j : ℕ) (p : ajPoly) :
+    ajDiff ((c,[j])::p)=(c,[j+1])::ajDiff p := by
+  rfl
+
+theorem aj_grade_linear (j : ℕ) (c : ℂ) : ajGrade 1 (j+2) [(c,[j])] := by
+  intro x hx
+  have h : x=(c,[j]) := by simpa using hx
+  subst x
+  simp only [List.length_cons,List.length_nil,List.sum_cons,List.sum_nil]
+  omega
+
+noncomputable def ajV : ajPoly := [(1,[0])]
+
+/-- Coefficients other than the two derivatives of f_(n+1) in f_(n+2).
+The three inner products come from RR'', (R')², and VR²; the final
+convolution comes from R² on the left hand side. -/
+noncomputable def ajRest (n : ℕ) (f : ℕ → ajPoly) : ajPoly :=
+  (ajScale (-4) (ajProd ajV (f (n+1))) ++
+  (List.range n).flatMap (fun i =>
+    (ajProd (f (i+1)) (ajDiff (ajDiff (f (n-i)))) ++
+    ajScale (-(1:ℂ)/2) (ajProd (ajDiff (f (i+1))) (ajDiff (f (n-i))))) ++
+    ajScale (-2) (ajProd ajV (ajProd (f (i+1)) (f (n-i)))))) ++
+  (List.range (n+1)).flatMap (fun i =>
+    ajScale (-(1:ℂ)/2) (ajProd (f (i+1)) (f (n+1-i))))
+
+noncomputable def ajStep (n : ℕ) (f : ℕ → ajPoly) : ajPoly :=
+  ajDiff (ajDiff (f (n+1))) ++ ajRest n f
+
+/-- The normalized coefficient recursion is well-founded: every referenced
+coefficient has strictly smaller index. -/
+noncomputable def ajGD : ℕ → ajPoly
+  | 0 => [(1,[])]
+  | 1 => [(-2,[0])]
+  | n+2 => ajStep n (fun i => if h : i<n+2 then ajGD i else [])
+termination_by n => n
+decreasing_by omega
+
+theorem aj_rest_grade (n : ℕ) (f : ℕ → ajPoly)
+    (hf : ∀ i, 0<i → i≤n+1 → ajGrade 1 (2*i) (f i)) :
+    ajGrade 2 (2*(n+2)) (ajRest n f) := by
+  have hV : ajGrade 1 2 ajV := by simpa [ajV] using aj_grade_linear 0 (1:ℂ)
+  unfold ajRest
+  apply aj_grade_append
+  · apply aj_grade_append
+    · apply aj_grade_scale
+      have h := aj_grade_prod 1 1 2 (2*(n+1)) ajV (f (n+1)) hV (hf _ (by omega) (by omega))
+      convert h using 1 <;> omega
+    · apply aj_grade_flatMap
+      intro i hi
+      have hin := List.mem_range.mp hi
+      have h₁ := hf (i+1) (by omega) (by omega)
+      have h₂ := hf (n-i) (by omega) (by omega)
+      have hd₁ := aj_grade_diff _ _ _ h₁
+      have hd₂ := aj_grade_diff _ _ _ h₂
+      have hdd₂ := aj_grade_diff _ _ _ hd₂
+      apply aj_grade_append
+      · apply aj_grade_append
+        · have h := aj_grade_prod _ _ _ _ _ _ h₁ hdd₂
+          convert h using 1 <;> omega
+        · apply aj_grade_scale
+          have h := aj_grade_prod _ _ _ _ _ _ hd₁ hd₂
+          convert h using 1 <;> omega
+      · apply aj_grade_scale
+        have hp := aj_grade_prod _ _ _ _ _ _ h₁ h₂
+        have h := aj_grade_prod _ _ _ _ _ _ hV hp
+        have h' := aj_grade_weaken 2 3 _ _ (by omega) h
+        convert h' using 1 <;> omega
+  · apply aj_grade_flatMap
+    intro i hi
+    have hin := List.mem_range.mp hi
+    apply aj_grade_scale
+    have h := aj_grade_prod _ _ _ _ _ _ (hf (i+1) (by omega) (by omega))
+      (hf (n+1-i) (by omega) (by omega))
+    convert h using 1 <;> omega
+
+/-- Every positive-order coefficient has exactly one syntactic linear term,
+with nonzero coefficient -2 and the correct highest derivative; all other
+terms are homogeneous nonlinear differential monomials. -/
+theorem aj_gd_normal (n : ℕ) (hn : 0<n) :
+    ∃ p : ajPoly, ajGD n=(-2,[2*n-2])::p ∧ ajGrade 2 (2*n) p := by
+  revert hn
+  induction n using Nat.strong_induction_on
+  rename_i n ih
+  intro hn
+  by_cases h1 : n=1
+  · subst n
+    refine ⟨[],?_,?_⟩
+    · simp [ajGD]
+    · intro x hx
+      simp at hx
+  · obtain ⟨k,rfl⟩ : ∃ k : ℕ, n=k+2 := ⟨n-2,by omega⟩
+    let f : ℕ → ajPoly := fun i => if _h : i<k+2 then ajGD i else []
+    have hfn (i : ℕ) (hi : i≤k+1) : f i=ajGD i := by
+      have he : i<k+2 := by omega
+      simp [f,he]
+    have hf (i : ℕ) (hi : 0<i) (hil : i≤k+1) : ajGrade 1 (2*i) (f i) := by
+      obtain ⟨p,hp,hg⟩ := ih i (by omega) hi
+      rw [hfn i hil,hp]
+      have hh := aj_grade_linear (2*i-2) (-2:ℂ)
+      have hl : 2*i-2+2=2*i := by omega
+      rw [hl] at hh
+      exact aj_grade_append _ _ [(-2,[2*i-2])] p hh (aj_grade_weaken 1 2 _ _ (by omega) hg)
+    obtain ⟨p,hp,hg⟩ := ih (k+1) (by omega) (by omega)
+    refine ⟨ajDiff (ajDiff p) ++ ajRest k f,?_,?_⟩
+    · rw [ajGD]
+      change ajStep k f = _
+      unfold ajStep
+      rw [hfn (k+1) (by omega),hp,aj_diff_cons_linear,aj_diff_cons_linear]
+      have he : 2*(k+1)-2+1+1=2*(k+2)-2 := by omega
+      rw [he]
+    · apply aj_grade_append
+      · have h := aj_grade_diff _ _ _ (aj_grade_diff _ _ _ hg)
+        convert h using 1 <;> omega
+      · exact aj_rest_grade k f hf
+
+theorem aj_gd_flow_normal (n : ℕ) (hn : 0<n) :
+    ∃ p : ajPoly, ajDiff (ajGD n)=(-2,[2*n-1])::p ∧ ajGrade 2 (2*n+1) p := by
+  obtain ⟨p,hp,hg⟩ := aj_gd_normal n hn
+  refine ⟨ajDiff p,?_,aj_grade_diff _ _ _ hg⟩
+  rw [hp,aj_diff_cons_linear]
+  have he : 2*n-2+1=2*n-1 := by omega
+  rw [he]
+
+theorem aj_nonlinear_flow_weight (n : ℕ) (p : ajPoly)
+    (hg : ajGrade 2 (2*n+1) p) (x : ℂ × List ℕ) (hx : x∈p) :
+    2≤x.2.length ∧ 2*x.2.length+x.2.sum≤2+(2*n-1) := by
+  obtain ⟨h₁,h₂⟩ := hg x hx
+  exact ⟨h₁,by omega⟩
+
+/-- Arbitrary lower homogeneous hierarchy levels, including their nonlinear
+terms, satisfy the weight condition of the global obstruction. -/
+theorem aj_lower_flow_weight (m n : ℕ) (hm : 0<m) (hmn : m<n)
+    (x : ℂ × List ℕ) (hx : x∈ajDiff (ajGD m)) :
+    (x.2.length=1 ∧ x.2.sum<2*n-1) ∨
+    (2≤x.2.length ∧ 2*x.2.length+x.2.sum≤2+(2*n-1)) := by
+  obtain ⟨p,hp,hg⟩ := aj_gd_flow_normal m hm
+  rw [hp] at hx
+  rcases List.mem_cons.mp hx with h | h
+  · subst x
+    left
+    simp only [List.length_cons,List.length_nil,List.sum_cons,List.sum_nil,add_zero]
+    omega
+  · right
+    obtain ⟨h₁,h₂⟩ := hg x h
+    exact ⟨h₁,by omega⟩
+
+/-! AK. Constructive real nonstationary solution in the nondegenerate
+reduced model (g,L,C,K)=(1,1/8,1,0). A globally clipped positive speed is
+used only to construct a global inverse clock. On an open neighborhood of
+the initial point the clipping is inactive, so the local trajectory solves
+the original, unmodified constraint. This is not a construction of a
+Hadamard state or a solution of the general higher-derivative theory. -/
+open MeasureTheory
+
+noncomputable def akZ (u : ℝ) : ℝ := Real.sqrt ((u-Real.sqrt (u^2/2-4))/2)
+noncomputable def akSpeed (u : ℝ) : ℝ := max 1 (min 16 (2*u*akZ u))
+noncomputable def akClock (x : ℝ) : ℝ := ∫ t in (0:ℝ)..x, (akSpeed (t+4))⁻¹
+
+theorem ak_z_initial : akZ 4=1 := by
+  have h : Real.sqrt ((4:ℝ)^2/2-4)=2 := by norm_num
+  unfold akZ
+  rw [h]
+  norm_num
+
+theorem ak_z_constraint (u : ℝ) (hr : 0≤u^2/2-4)
+    (hz : 0≤(u-Real.sqrt (u^2/2-4))/2) : conic 1 (1/8) 1 u ((akZ u)^2+0)=0 := by
+  have h₁ := Real.sq_sqrt hr
+  have h₂ : (akZ u)^2=(u-Real.sqrt (u^2/2-4))/2 := Real.sq_sqrt hz
+  have h₃ : (2*(akZ u)^2-u)^2=u^2/2-4 := by
+    calc
+      (2*(akZ u)^2-u)^2 = (Real.sqrt (u^2/2-4))^2 := by rw [h₂]; ring
+      _ = u^2/2-4 := h₁
+  unfold conic
+  nlinarith only [h₃]
+
+theorem ak_z_differentiable (u : ℝ) (hr : 0<u^2/2-4)
+    (hz : 0<(u-Real.sqrt (u^2/2-4))/2) : DifferentiableAt ℝ akZ u := by
+  have h₁ : DifferentiableAt ℝ (fun x : ℝ => x^2/2-4) u := by fun_prop
+  have h₂ := h₁.hasDerivAt.sqrt (ne_of_gt hr)
+  have h₃ := ((hasDerivAt_id u).sub h₂).div_const 2
+  exact (h₃.sqrt (ne_of_gt hz)).differentiableAt
+
+theorem ak_clock_global_inverse (F g : ℝ → ℝ) (lowerBound : ℝ) (hm : 0 < lowerBound)
+    (hF : ∀ x, HasDerivAt F (g x) x) (hg : ∀ x, lowerBound ≤ g x) (h0 : F 0=0) :
+    ∃ θ : ℝ → ℝ, (∀ t, F (θ t)=t) ∧ (∀ x, θ (F x)=x) ∧ StrictMono θ ∧
+      (∀ t, HasDerivAt θ ((g (θ t))⁻¹) t) := by
+  have hmono : StrictMono F := strictMono_of_deriv_pos (fun x => by rw [(hF x).deriv]; exact lt_of_lt_of_le hm (hg x))
+  have hlin : Monotone (fun x => F x-lowerBound*x) := by
+    have hd (x : ℝ) : HasDerivAt (fun t => F t-lowerBound*t) (g x-lowerBound) x :=
+      ((hF x).sub ((hasDerivAt_id x).const_mul lowerBound)).congr_deriv (by ring)
+    exact monotone_of_deriv_nonneg (fun x => (hd x).differentiableAt)
+      (fun x => by rw [(hd x).deriv]; exact sub_nonneg.mpr (hg x))
+  have hcont : Continuous F := continuous_iff_continuousAt.2 (fun x => (hF x).continuousAt)
+  have hsurj : Function.Surjective F := by
+    intro y
+    let R := |y|/lowerBound+1
+    have hR : 0<R := by dsimp [R]; positivity
+    have hRm : lowerBound*R=|y|+lowerBound := by
+      dsimp [R]
+      calc
+        lowerBound * (|y| / lowerBound + 1) = (|y| / lowerBound) * lowerBound + lowerBound := by ring
+        _ = |y| + lowerBound := by rw [div_mul_cancel₀ _ (ne_of_gt hm)]
+    have hhi := hlin (show (0:ℝ)≤R from hR.le)
+    have hlo := hlin (show -R≤(0:ℝ) by linarith)
+    dsimp only at hhi hlo
+    rw [h0] at hhi hlo
+    have hy : y ∈ Set.Icc (F (-R)) (F R) := by
+      constructor <;> linarith [le_abs_self y,neg_abs_le y]
+    obtain ⟨x,_,hx⟩ := intermediate_value_Icc (show -R≤R by linarith) hcont.continuousOn hy
+    exact ⟨x,hx⟩
+  let e : ℝ ≃o ℝ :=
+    { toEquiv := Equiv.ofBijective F ⟨hmono.injective, hsurj⟩
+      map_rel_iff' := by
+        intro x y
+        exact hmono.le_iff_le }
+  let θ : ℝ → ℝ := e.symm
+  have hright (t : ℝ) : F (θ t)=t := e.apply_symm_apply t
+  have hleft (x : ℝ) : θ (F x)=x := e.symm_apply_apply x
+  have hc : Continuous θ := e.symm.continuous
+  refine ⟨θ,hright,hleft,e.symm.strictMono,?_⟩
+  intro t
+  exact HasDerivAt.of_local_left_inverse hc.continuousAt (hF (θ t))
+    (ne_of_gt (lt_of_lt_of_le hm (hg (θ t)))) (Eventually.of_forall hright)
+
+
+theorem ak_clock_solution : ∃ u : ℝ → ℝ, u 0=4 ∧ StrictMono u ∧
+    (∀ t, HasDerivAt u (akSpeed (u t)) t) := by
+  have hZ : Continuous akZ := by unfold akZ; fun_prop
+  have hS : Continuous akSpeed := by
+    unfold akSpeed
+    exact continuous_const.max (continuous_const.min ((continuous_const.mul continuous_id).mul hZ))
+  have hmin (x : ℝ) : 1≤akSpeed x := le_max_left _ _
+  have hmax (x : ℝ) : akSpeed x≤16 := max_le (by norm_num) (min_le_left _ _)
+  have hpos (x : ℝ) : 0<akSpeed x := lt_of_lt_of_le (by norm_num) (hmin x)
+  have hcS : Continuous (fun x : ℝ => akSpeed (x+4)) := hS.comp (continuous_id.add continuous_const)
+  have hc : Continuous (fun x : ℝ => (akSpeed (x+4))⁻¹) := hcS.inv₀ (fun x => ne_of_gt (hpos _))
+  have hF (x : ℝ) : HasDerivAt akClock ((akSpeed (x+4))⁻¹) x :=
+    (intervalIntegral.integral_hasStrictDerivAt_right (hc.intervalIntegrable (μ := volume) 0 x)
+      (hc.stronglyMeasurableAtFilter _ _) hc.continuousAt).hasDerivAt
+  have hF0 : akClock 0=0 := by simp [akClock]
+  have hbound (x : ℝ) : (16:ℝ)⁻¹≤(akSpeed (x+4))⁻¹ :=
+    (inv_le_inv₀ (by norm_num) (hpos _)).2 (hmax _)
+  obtain ⟨θ,_,hl,hm,hd⟩ := ak_clock_global_inverse akClock
+    (fun x => (akSpeed (x+4))⁻¹) (16:ℝ)⁻¹ (by norm_num) hF hbound hF0
+  have hθ0 : θ 0=0 := by simpa only [hF0] using hl 0
+  refine ⟨fun t => θ t+4,by simp [hθ0],?_,?_⟩
+  · intro x y hxy
+    exact add_lt_add_right (hm hxy) 4
+  · intro t
+    have h := (hd t).add_const 4
+    simpa using h
+
+/-- Strict monotonicity supplies an infinite range, not just two distinct
+algebraic samples. -/
+theorem ak_strict_mono_infinite_range (u : ℝ → ℝ) (hu : StrictMono u)
+    (a b : ℝ) (hab : a<b) : (Set.range (fun r : Set.Ioo a b => u r)).Infinite := by
+  have hi : (Set.Ioo a b).Infinite := Set.Ioo.infinite hab
+  have hj : (u '' Set.Ioo a b).Infinite := hi.image hu.injective.injOn
+  apply hj.mono
+  rintro y ⟨x,hx,rfl⟩
+  exact ⟨⟨x,hx⟩,rfl⟩
+
+/-- Genuine local solution on an open real interval, passing through the
+previous regular algebraic witness. -/
+theorem ak_regular_dynamic_witness : ∃ (u z : ℝ → ℝ) (ε : ℝ),
+    0<ε ∧ u 0=4 ∧ z 0=1 ∧ StrictMono u ∧
+    (Set.range (fun t : Set.Ioo (-ε) ε => u t)).Infinite ∧
+    (∀ t ∈ Set.Ioo (-ε) ε, 0<u t ∧ 0<z t ∧ 2*(z t)^2<u t ∧
+      conic 1 (1/8) 1 (u t) ((z t)^2+0)=0 ∧
+      HasDerivAt u (2*u t*z t) t ∧ DifferentiableAt ℝ z t) := by
+  obtain ⟨u,hu0,hm,hd⟩ := ak_clock_solution
+  let z : ℝ → ℝ := fun t => akZ (u t)
+  have hz0 : z 0=1 := by rw [show z 0=akZ (u 0) from rfl,hu0,ak_z_initial]
+  have hc : Continuous u := continuous_iff_continuousAt.2 (fun t => (hd t).continuousAt)
+  have hZ : Continuous akZ := by unfold akZ; fun_prop
+  have hcz : Continuous z := hZ.comp hc
+  let rad : ℝ → ℝ := fun t => (u t)^2/2-4
+  let inner : ℝ → ℝ := fun t => (u t-Real.sqrt (rad t))/2
+  let raw : ℝ → ℝ := fun t => 2*u t*z t
+  let gap : ℝ → ℝ := fun t => u t-2*(z t)^2
+  have hcr : Continuous rad := by dsimp [rad]; fun_prop
+  have hci : Continuous inner := by dsimp [inner]; fun_prop
+  have hcw : Continuous raw := by dsimp [raw]; fun_prop
+  have hcg : Continuous gap := by dsimp [gap]; fun_prop
+  have h₁ : 0<u 0 := by norm_num [hu0]
+  have h₂ : 0<z 0 := by norm_num [hz0]
+  have h₃ : 0<rad 0 := by norm_num [rad,hu0]
+  have h₄ : 0<inner 0 := by norm_num [inner,rad,hu0]
+  have h₅ : 1<raw 0 := by norm_num [raw,hu0,hz0]
+  have h₆ : raw 0<16 := by norm_num [raw,hu0,hz0]
+  have h₇ : 0<gap 0 := by norm_num [gap,hu0,hz0]
+  have he : ∀ᶠ t in 𝓝 (0:ℝ), 0<u t ∧ 0<z t ∧ 0<rad t ∧ 0<inner t ∧
+      1<raw t ∧ raw t<16 ∧ 0<gap t := by
+    filter_upwards [continuousAt_const.eventually_lt hc.continuousAt h₁,
+      continuousAt_const.eventually_lt hcz.continuousAt h₂,
+      continuousAt_const.eventually_lt hcr.continuousAt h₃,
+      continuousAt_const.eventually_lt hci.continuousAt h₄,
+      continuousAt_const.eventually_lt hcw.continuousAt h₅,
+      hcw.continuousAt.eventually_lt continuousAt_const h₆,
+      continuousAt_const.eventually_lt hcg.continuousAt h₇] with t a b c d e f g
+    exact ⟨a,b,c,d,e,f,g⟩
+  obtain ⟨ε,hε,hball⟩ := Metric.mem_nhds_iff.mp he
+  refine ⟨u,z,ε,hε,hu0,hz0,hm,ak_strict_mono_infinite_range u hm _ _ (by linarith),?_⟩
+  intro t ht
+  have hb : t∈Metric.ball (0:ℝ) ε := by
+    rw [Metric.mem_ball,Real.dist_eq,sub_zero,abs_lt]
+    exact ht
+  obtain ⟨ha,hz,hr,hi,hl,hh,hg⟩ := hball hb
+  have hspeed : akSpeed (u t)=2*u t*z t := by
+    unfold akSpeed
+    change max 1 (min 16 (raw t))=raw t
+    rw [min_eq_right hh.le,max_eq_right hl.le]
+  refine ⟨ha,hz,by dsimp [gap] at hg; linarith,ak_z_constraint _ hr.le hi.le,?_,?_⟩
+  · rw [← hspeed]
+    exact hd t
+  · exact (ak_z_differentiable (u t) hr hi).comp t (hd t).differentiableAt
+
+/-! AL. GLT uses the reduced tensor spectral parameter T with its curvature
+shift included. Its geometric potential is a''/a+K. These statements
+identify precisely that test-field operator, not the full nonlocal quantum
+response operator. No import of the separately versioned GLT repository. -/
+
+theorem al_tensor_rescale_jet (a v w h dh ddh K T : ℂ) (ha : a≠0) :
+    ddh+2*(v/a)*dh+(T-K)*h=0 ↔
+    -(w*h+2*v*dh+a*ddh)+(w/a+K)*(a*h)=T*(a*h) := by
+  have he : a*(ddh+2*(v/a)*dh+(T-K)*h)=
+      T*(a*h)-(-(w*h+2*v*dh+a*ddh)+(w/a+K)*(a*h)) := by
+    field_simp [ha] <;> ring
+  constructor
+  · intro h₀
+    rw [h₀,mul_zero] at he
+    exact (sub_eq_zero.mp he.symm).symm
+  · intro h₀
+    rw [h₀,sub_self] at he
+    exact (mul_eq_zero.mp he).resolve_left ha
+
+theorem al_classical_glt_potential (a w K lam : ℂ) (ha : a≠0)
+    (hw : w= -K*a-2*lam*a^3) : w/a+K= -2*lam*a^2 := by
+  rw [hw]
+  field_simp [ha] <;> ring
+
+/-- The actual scale factor and its first two derivative profiles yield
+exactly the hypotheses of the global EBOT theorem. -/
+theorem al_glt_global_obstruction {ι : Type*} (b g L C K : ℂ)
+    (hb : b≠0) (hg : g≠0) (hC : C≠0) (hb2 : b^2=1-4*g*L)
+    (a v w : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (N : ℕ) (s : Finset ι) (js : ι → List ℕ) (c : ι → ℂ)
+    (hweight : ∀ i ∈ s, (js i).length=0 ∧ (js i).sum=0 ∨
+      (js i).length=1 ∧ (js i).sum<N ∨
+      2≤(js i).length ∧ 2*(js i).length+(js i).sum≤2+N)
+    (hi : (Set.range (fun r : U => (a r)^2)).Infinite)
+    (hreg : ∀ r∈U, a r≠0 ∧ v r≠0)
+    (ha : ∀ r∈U, HasDerivAt a (v r) r) (hv : ∀ r∈U, HasDerivAt v (w r) r)
+    (hcon : ∀ r∈U, g*((v r)^2+K*(a r)^2)^2-(a r)^4*((v r)^2+K*(a r)^2)+
+      L*(a r)^8+C*(a r)^4=0) :
+    ¬ ∀ r∈U, agActual (fun r => w r/a r+K) N r+
+      ∑ i ∈ s,c i*agActualMon (fun r => w r/a r+K) (js i) r=0 := by
+  let u : ℝ → ℂ := fun r => (a r)^2
+  let z : ℝ → ℂ := fun r => v r/a r
+  let V : ℝ → ℂ := fun r => w r/a r+K
+  apply ag_ebot_global_spectral_rigidity b g L C K hb hg hC hb2 u z V U hU N s js c hweight hi
+  · intro r hr
+    exact ⟨pow_ne_zero 2 (hreg r hr).1,div_ne_zero (hreg r hr).2 (hreg r hr).1⟩
+  · intro r hr
+    have hn := (hreg r hr).1
+    have he : (a r)^4*(g*((z r)^2+K)^2-u r*((z r)^2+K)+L*(u r)^2+C)=
+        g*((v r)^2+K*(a r)^2)^2-(a r)^4*((v r)^2+K*(a r)^2)+L*(a r)^8+C*(a r)^4 := by
+      dsimp [z,u]
+      field_simp [hn] <;> ring
+    rw [hcon r hr] at he
+    exact (mul_eq_zero.mp he).resolve_left (pow_ne_zero 4 hn)
+  · intro r hr
+    have h := (ha r hr).pow 2
+    have he : a^2=u := by funext x; rfl
+    rw [he] at h
+    apply h.congr_deriv
+    dsimp [u,z]
+    field_simp [(hreg r hr).1] <;> ring
+  · intro r hr
+    have h := (hv r hr).div (ha r hr) (hreg r hr).1
+    have he : v/a=z := by funext x; rfl
+    rw [he] at h
+    apply h.congr_deriv
+    dsimp [V,z]
+    field_simp [(hreg r hr).1] <;> ring
+
+/-! AM. Exceptional parameter strata of the global obstruction. The
+classification concerns the reduced conic, not every higher-derivative
+semiclassical solution. -/
+
+theorem am_zero_radiation_root (g L u z K : ℝ) (hu : u≠0)
+    (h : conic g L 0 u (z^2+K)=0) :
+    g*((z^2+K)/u)^2-(z^2+K)/u+L=0 := by
+  have he : u^2*(g*((z^2+K)/u)^2-(z^2+K)/u+L)=conic g L 0 u (z^2+K) := by
+    unfold conic
+    field_simp [hu] <;> ring
+  rw [h] at he
+  exact (mul_eq_zero.mp he).resolve_left (pow_ne_zero 2 hu)
+
+theorem am_zero_radiation_two_roots (g L u z K p q : ℝ) (hu : u≠0) (hg : g≠0)
+    (hs : g*(p+q)=1) (hp : g*p*q=L)
+    (h : conic g L 0 u (z^2+K)=0) : (z^2+K)/u=p ∨ (z^2+K)/u=q := by
+  have hr := am_zero_radiation_root g L u z K hu h
+  let x := (z^2+K)/u
+  have he : g*((x-p)*(x-q))=0 := by
+    change g*x^2-x+L=0 at hr
+    linear_combination hr-x*hs+hp
+  rcases mul_eq_zero.mp ( (mul_eq_zero.mp he).resolve_left hg ) with h₁ | h₂
+  · exact Or.inl (sub_eq_zero.mp h₁)
+  · exact Or.inr (sub_eq_zero.mp h₂)
+
+theorem am_degenerate_discriminant_iff (g L C u v : ℝ)
+    (hd : 1-4*g*L=0) : conic g L C u v=0 ↔ (2*g*v-u)^2= -4*g*C := by
+  constructor
+  · intro h
+    have he := d_conic_discriminant g L C u v h
+    rw [hd] at he
+    linear_combination he
+  · intro h
+    have hg : g≠0 := by intro h₀; norm_num [h₀] at hd
+    unfold conic
+    have he : 4*g*(g*v^2-u*v+L*u^2+C)=0 := by
+      linear_combination h-u^2*hd
+    exact (mul_eq_zero.mp he).resolve_left (mul_ne_zero (by norm_num) hg)
+
+theorem am_degenerate_discriminant_sign (g L C u v : ℝ)
+    (hd : 1-4*g*L=0) (h : conic g L C u v=0) : g*C≤0 := by
+  have h₁ := (am_degenerate_discriminant_iff g L C u v hd).1 h
+  nlinarith only [h₁,sq_nonneg (2*g*v-u)]
+
+theorem am_degenerate_branches (g L C u v : ℝ) (hd : 1-4*g*L=0)
+    (h : conic g L C u v=0) :
+    v=(u+Real.sqrt (-4*g*C))/(2*g) ∨ v=(u-Real.sqrt (-4*g*C))/(2*g) := by
+  have hg : g≠0 := by intro h₀; norm_num [h₀] at hd
+  have h₁ := (am_degenerate_discriminant_iff g L C u v hd).1 h
+  have hs : 0≤ -4*g*C := by rw [← h₁]; positivity
+  have hs2 := Real.sq_sqrt hs
+  have he : (2*g*v-u-Real.sqrt (-4*g*C))*(2*g*v-u+Real.sqrt (-4*g*C))=0 := by
+    linear_combination h₁-hs2
+  rcases mul_eq_zero.mp he with h₁ | h₂
+  · left
+    apply (eq_div_iff (mul_ne_zero (by norm_num) hg)).2
+    nlinarith only [h₁]
+  · right
+    apply (eq_div_iff (mul_ne_zero (by norm_num) hg)).2
+    nlinarith only [h₂]
+
+theorem am_degenerate_velocity_cubic (g K u z du W : ℝ) (hg : g≠0)
+    (hW : W=2*g*(z^2+K)-u) (hdu : du=2*u*z) :
+    du^2=(2/g)*u^3+(2*W/g-4*K)*u^2 := by
+  have hv : z^2+K=(u+W)/(2*g) := by
+    apply (eq_div_iff (mul_ne_zero (by norm_num) hg)).2
+    linear_combination -hW
+  have hz : z^2=(u+W)/(2*g)-K := by linarith
+  rw [hdu]
+  calc
+    (2*u*z)^2=4*u^2*z^2 := by ring
+    _= (2/g)*u^3+(2*W/g-4*K)*u^2 := by rw [hz]; ring
+
+/-- The static balance is sufficient as well as necessary for the two
+reduced algebraic equations, for a positive radius. -/
+theorem am_static_iff (g L C K u : ℝ) (hu : 0<u) :
+    (L*u^2-K*u+g*K^2+C=0 ∧ (1-2*g*(K/u))*(0-K/u)= -2*C/u^2) ↔
+    (K*u=2*(g*K^2+C) ∧ 2*L*u=K) := by
+  constructor
+  · rintro ⟨hf,hr⟩
+    exact m_static_balance g L C K u hu hf hr
+  · rintro ⟨hb,hl⟩
+    constructor
+    · linear_combination u/2*hl-hb/2
+    · have he : (1-2*g*(K/u))*(0-K/u)=(-K*u+2*g*K^2)/u^2 := by
+        field_simp [ne_of_gt hu] <;> ring
+      rw [he]
+      have hn : -K*u+2*g*K^2= -2*C := by linear_combination -hb
+      rw [hn]
+
+theorem am_static_actual_witness : ∃ (a : ℝ → ℝ), (∀ t, 0<a t) ∧
+    (∀ t, HasDerivAt a 0 t) ∧
+    (∀ t, conic 1 (1/8) 1 ((a t)^2) ((0:ℝ)^2+1)=0) ∧
+    (∀ t, (1-2*(1/(a t)^2))*(0-1/(a t)^2)= -2/(a t)^4) := by
+  refine ⟨fun _ => 2,?_,?_,?_,?_⟩
+  · intro t; norm_num
+  · intro t; exact hasDerivAt_const t 2
+  · intro t; norm_num [conic]
+  · intro t; norm_num
+
+/-! AN. Robustness and hypothesis audit. Renormalization redistribution
+is separated from changing the physical total R² coupling. Positivity of
+the effective radiation constant is a physical restriction, not a theorem
+of QFT. The trace anomaly and the FLRW geometric identities remain stated
+physical inputs. -/
+
+theorem an_effective_radiation_condition (κ C D : ℝ) (hκ : 0<κ) :
+    0<C+κ*D/3 ↔ -3*C/κ<D := by
+  constructor
+  · intro h
+    apply (div_lt_iff₀ hκ).2
+    nlinarith only [h]
+  · intro h
+    have he := (div_lt_iff₀ hκ).1 h
+    nlinarith only [he]
+
+theorem an_R2_redistribution (g L C α β δ a H x R r : ℝ) :
+    pConstraint g L C ((α+δ)+(β-δ)) a H x R r=
+      pConstraint g L C (α+β) a H x R r := by
+  have h : (α+δ)+(β-δ)=α+β := by ring
+  rw [h]
+
+theorem an_R2_trace_redistribution (g L α β δ H x y R r q : ℝ) :
+    pTraceResidual g L ((α+δ)+(β-δ)) H x y R r q=
+      pTraceResidual g L (α+β) H x y R r q := by
+  have h : (α+δ)+(β-δ)=α+β := by ring
+  rw [h]
+
+theorem an_reduced_sector_not_generic (α β δ : ℝ) (h : α+β=0) (hδ : δ≠0) :
+    (α+δ)+β≠0 := by
+  intro he
+  apply hδ
+  linarith
+
+theorem an_scale_invariance_growth (κ b α μ ν k σ : ℝ) (hμ : 0<μ) (hν : 0<ν) :
+    zFlatInverse κ b (α+b*Real.log (ν^2/μ^2)) ν (-(σ^2+k^2))=0 ↔
+    zFlatInverse κ b α μ (-(σ^2+k^2))=0 := by
+  rw [ah_inverse_scale_invariant κ b α μ ν _ hμ hν]
+
+/-- On the original constant-curvature-scalar background even arbitrary
+finite R² trace shifts vanish. A constant trace shift cannot compensate
+for the radiation-dependent Euler anomaly. -/
+theorem an_trace_obstruction_all_local_shifts (g B C l L a b k α β Ha Hb ra rb qa qb : ℝ)
+    (hg : g≠0) (hB : B≠0) (hC : C≠0) (ha : 0<a) (hb : 0<b) (hab : a≠b)
+    (hra : ra=0) (hrb : rb=0) (hqa : qa=0) (hqb : qb=0)
+    (h₁ : traceResidual g B C l L a+k+α*(-qa-3*Ha*ra)=0)
+    (h₂ : traceResidual g B C l L b+k+β*(-qb-3*Hb*rb)=0) : False := by
+  rw [g_box_constant Ha ra qa hra hqa,mul_zero,add_zero] at h₁
+  rw [g_box_constant Hb rb qb hrb hqb,mul_zero,add_zero] at h₂
+  exact g_constant_trace_counterterm g B C l L a b k hg hB hC ha hb hab h₁ h₂
+
+/-! AJ/AK final bridges: the generated stationary polynomial is excluded
+without taking the AG weight condition as an extra hypothesis. The real
+witness is also transported into the complex-valued AG formulation. -/
+
+noncomputable def ajValue (V : ℝ → ℂ) (p : ajPoly) (r : ℝ) : ℂ :=
+  (p.map (fun x => x.1*agActualMon V x.2 r)).sum
+
+noncomputable def ajStationary (n : ℕ) (c : ℕ → ℂ) : ajPoly :=
+  ajDiff (ajGD n) ++ (List.range (n-1)).flatMap
+    (fun i => ajScale (c (i+1)) (ajDiff (ajGD (i+1))))
+
+theorem aj_value_cons (V : ℝ → ℂ) (x : ℂ × List ℕ) (p : ajPoly) (r : ℝ) :
+    ajValue V (x::p) r=x.1*agActualMon V x.2 r+ajValue V p r := by
+  rfl
+
+theorem aj_value_fin (V : ℝ → ℂ) (p : ajPoly) (r : ℝ) :
+    ajValue V p r=∑ i : Fin p.length, (p[i]).1*agActualMon V (p[i]).2 r := by
+  induction p with
+  | nil => simp [ajValue]
+  | cons x p ih =>
+    rw [aj_value_cons]
+    simp only [List.length_cons,Fin.sum_univ_succ]
+    change x.1*agActualMon V x.2 r+ajValue V p r=
+      x.1*agActualMon V x.2 r+∑ i : Fin p.length, (p[i]).1*agActualMon V (p[i]).2 r
+    rw [ih]
+
+theorem aj_stationary_normal (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) :
+    ∃ p : ajPoly, ajStationary n c=(-2,[2*n-1])::p ∧
+      ∀ x∈p, (x.2.length=1 ∧ x.2.sum<2*n-1) ∨
+        (2≤x.2.length ∧ 2*x.2.length+x.2.sum≤2+(2*n-1)) := by
+  obtain ⟨p,hp,hg⟩ := aj_gd_flow_normal n hn
+  refine ⟨p++(List.range (n-1)).flatMap (fun i => ajScale (c (i+1)) (ajDiff (ajGD (i+1)))),?_,?_⟩
+  · unfold ajStationary
+    rw [hp]
+  · intro x hx
+    rcases List.mem_append.mp hx with h | h
+    · exact Or.inr (aj_nonlinear_flow_weight n p hg x h)
+    · obtain ⟨i,hi,hx⟩ := List.mem_flatMap.mp h
+      unfold ajScale at hx
+      obtain ⟨y,hy,rfl⟩ := List.mem_map.mp hx
+      have hin := List.mem_range.mp hi
+      exact aj_lower_flow_weight (i+1) n (by omega) (by omega) y hy
+
+/-- All stationary levels of the explicitly generated hierarchy, with
+arbitrary lower-flow coefficients, are excluded on a regular nonconstant
+reduced trajectory. The weights are a conclusion of AJ, not an assumption. -/
+theorem aj_global_stationary_exclusion (b g L C K : ℂ)
+    (hb : b≠0) (hg : g≠0) (hC : C≠0) (hb2 : b^2=1-4*g*L)
+    (u z V : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (hi : (Set.range (fun r : U => u r)).Infinite)
+    (hreg : ∀ r∈U, u r≠0 ∧ z r≠0)
+    (hcon : ∀ r∈U, g*((z r)^2+K)^2-u r*((z r)^2+K)+L*(u r)^2+C=0)
+    (hu : ∀ r∈U, HasDerivAt u (2*u r*z r) r)
+    (hz : ∀ r∈U, HasDerivAt z (V r-(z r)^2-K) r) :
+    ¬ ∀ r∈U, ajValue V (ajStationary n c) r=0 := by
+  obtain ⟨p,hp,hw⟩ := aj_stationary_normal n hn c
+  let js : Fin p.length → List ℕ := fun i => (p[i]).2
+  let cs : Fin p.length → ℂ := fun i => -(1:ℂ)/2*(p[i]).1
+  have hweight : ∀ i ∈ (Finset.univ : Finset (Fin p.length)),
+      (js i).length=0 ∧ (js i).sum=0 ∨
+      (js i).length=1 ∧ (js i).sum<2*n-1 ∨
+      2≤(js i).length ∧ 2*(js i).length+(js i).sum≤2+(2*n-1) := by
+    intro i _
+    exact Or.inr (hw (p[i]) (List.getElem_mem i.isLt))
+  have hobs := ag_ebot_global_spectral_rigidity b g L C K hb hg hC hb2 u z V U hU
+    (2*n-1) Finset.univ js cs hweight hi hreg hcon hu hz
+  intro h
+  apply hobs
+  intro r hr
+  have he := h r hr
+  rw [hp,aj_value_cons,aj_value_fin] at he
+  simp only [agActualMon,mul_one] at he
+  have hsum : (∑ i : Fin p.length, cs i*agActualMon V (js i) r)=
+      (-(1:ℂ)/2)*∑ i : Fin p.length, (p[i]).1*agActualMon V (p[i]).2 r := by
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro i _
+    dsimp [cs,js]
+    ring
+  rw [hsum]
+  linear_combination (-(1:ℂ)/2)*he
+
+/-- The real clock witness satisfies the hypotheses of the complex-valued
+obstruction theorem with all parameters fixed explicitly. -/
+theorem ak_nonvacuous_global_hierarchy : ∃ (u z V : ℝ → ℂ) (ε : ℝ),
+    0<ε ∧ u 0=4 ∧ z 0=1 ∧
+    (Set.range (fun r : Set.Ioo (-ε) ε => u r)).Infinite ∧
+    (∀ r∈Set.Ioo (-ε) ε, u r≠0 ∧ z r≠0 ∧
+      (z r)^4-u r*(z r)^2+(1/8)*(u r)^2+1=0 ∧
+      HasDerivAt u (2*u r*z r) r ∧ HasDerivAt z (V r-(z r)^2) r) ∧
+    ∀ (n : ℕ), 0<n → ∀ c : ℕ → ℂ,
+      ¬ ∀ r∈Set.Ioo (-ε) ε, ajValue V (ajStationary n c) r=0 := by
+  obtain ⟨ur,zr,ε,hε,hu0,hz0,_,hi,h⟩ := ak_regular_dynamic_witness
+  let u : ℝ → ℂ := fun r => (ur r : ℂ)
+  let z : ℝ → ℂ := fun r => (zr r : ℂ)
+  let V : ℝ → ℂ := fun r => (deriv zr r : ℂ)+(z r)^2
+  let U := Set.Ioo (-ε) ε
+  have hU : IsOpen U := isOpen_Ioo
+  have hci : (Set.range (fun r : U => u r)).Infinite := by
+    have hi' : (Complex.ofReal '' (Set.range (fun r : U => ur r))).Infinite :=
+      hi.image Complex.ofReal_injective.injOn
+    apply hi'.mono
+    rintro x ⟨y,⟨r,rfl⟩,rfl⟩
+    exact ⟨r,rfl⟩
+  have hreg (r : ℝ) (hr : r∈U) : u r≠0 ∧ z r≠0 := by
+    constructor
+    · change (↑(ur r):ℂ)≠0
+      exact_mod_cast (ne_of_gt (h r hr).1)
+    · change (↑(zr r):ℂ)≠0
+      exact_mod_cast (ne_of_gt (h r hr).2.1)
+  have hcon (r : ℝ) (hr : r∈U) : (z r)^4-u r*(z r)^2+(1/8)*(u r)^2+1=0 := by
+    have he := (h r hr).2.2.2.1
+    unfold conic at he
+    simp only [add_zero,one_mul] at he
+    have he' : (zr r)^4-ur r*(zr r)^2+(1/8)*(ur r)^2+1=0 := by
+      linear_combination he
+    change (↑(zr r):ℂ)^4-↑(ur r)*(↑(zr r):ℂ)^2+(1/8)*(↑(ur r):ℂ)^2+1=0
+    exact_mod_cast he'
+  have hud (r : ℝ) (hr : r∈U) : HasDerivAt u (2*u r*z r) r := by
+    have he := ((h r hr).2.2.2.2.1).ofReal_comp
+    change HasDerivAt (fun r => (ur r : ℂ)) (2*(ur r : ℂ)*(zr r : ℂ)) r
+    push_cast at he
+    exact he
+  have hzd (r : ℝ) (hr : r∈U) : HasDerivAt z (V r-(z r)^2) r := by
+    have he := ((h r hr).2.2.2.2.2).hasDerivAt.ofReal_comp
+    change HasDerivAt (fun r => (zr r : ℂ)) ((deriv zr r : ℂ)+(z r)^2-(z r)^2) r
+    simpa only [add_sub_cancel_right] using he
+  refine ⟨u,z,ε,hε,by simp [u,hu0],by simp [z,hz0],hci,?_,?_⟩
+  · intro r hr
+    exact ⟨(hreg r hr).1,(hreg r hr).2,hcon r hr,hud r hr,hzd r hr⟩
+  · intro n hn c
+    let b : ℂ := (Real.sqrt (1/2):ℝ)
+    have hb : b≠0 := by
+      change (↑(Real.sqrt (1/2)):ℂ)≠0
+      exact_mod_cast (ne_of_gt (Real.sqrt_pos.2 (by norm_num : (0:ℝ)<1/2)))
+    have hb2 : b^2=1-4*(1:ℂ)*(1/8) := by
+      have he := Real.sq_sqrt (by norm_num : (0:ℝ)≤1/2)
+      have hc : b^2=(1/2:ℂ) := by
+        change (↑(Real.sqrt (1/2)):ℂ)^2=(1/2:ℂ)
+        exact_mod_cast he
+      rw [hc]
+      norm_num
+    apply aj_global_stationary_exclusion b 1 (1/8) 1 0 hb (by norm_num) (by norm_num) hb2
+      u z V U hU n hn c hci hreg
+    · intro r hr
+      have he := hcon r hr
+      simp only [add_zero,one_mul]
+      linear_combination he
+    · exact hud
+    · intro r hr
+      simpa using hzd r hr
+/-! AJ semantics of the differential-polynomial representation. -/
+
+theorem aj_list_sum_mul {α : Type*} (xs : List α) (f : α → ℂ) (c : ℂ) :
+    (xs.map (fun x => c*f x)).sum=c*(xs.map f).sum := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.map_cons,List.sum_cons,ih]
+    ring
+
+theorem aj_monomial_derivative (V : ℝ → ℂ) (r : ℝ)
+    (h : ∀ j : ℕ, DifferentiableAt ℝ (agActual V j) r) (js : List ℕ) :
+    HasDerivAt (agActualMon V js)
+      (((ajDMon js).map (fun ks => agActualMon V ks r)).sum) r := by
+  induction js with
+  | nil =>
+    exact hasDerivAt_const r (1:ℂ)
+  | cons j js ih =>
+    have hd : HasDerivAt (agActual V j) (agActual V (j+1) r) r := (h j).hasDerivAt
+    have hm := hd.mul ih
+    have he : agActual V j*agActualMon V js=agActualMon V (j::js) := by funext x; rfl
+    rw [he] at hm
+    apply hm.congr_deriv
+    change agActual V j r*((ajDMon js).map (fun ks => agActualMon V ks r)).sum+
+      agActualMon V js r*agActual V (j+1) r=
+      agActual V (j+1) r*agActualMon V js r+
+      (((ajDMon js).map (fun ks => j::ks)).map (fun ks => agActualMon V ks r)).sum
+    rw [List.map_map]
+    change _=agActual V (j+1) r*agActualMon V js r+
+      ((ajDMon js).map (fun ks => agActual V j r*agActualMon V ks r)).sum
+    rw [aj_list_sum_mul]
+    ring
+
+theorem aj_value_append (V : ℝ → ℂ) (p q : ajPoly) (r : ℝ) :
+    ajValue V (p++q) r=ajValue V p r+ajValue V q r := by
+  unfold ajValue
+  rw [List.map_append,List.sum_append]
+
+theorem aj_value_diff (V : ℝ → ℂ) (r : ℝ)
+    (h : ∀ j : ℕ, DifferentiableAt ℝ (agActual V j) r) (p : ajPoly) :
+    HasDerivAt (fun x => ajValue V p x) (ajValue V (ajDiff p) r) r := by
+  induction p with
+  | nil => exact hasDerivAt_const r (0:ℂ)
+  | cons x p ih =>
+    have hd := ((aj_monomial_derivative V r h x.2).const_mul x.1).add ih
+    have he : (fun y => x.1*agActualMon V x.2 y)+(fun r => ajValue V p r)=
+        (fun r => ajValue V (x::p) r) := by
+      funext y
+      rfl
+    change HasDerivAt ((fun y => x.1*agActualMon V x.2 y)+(fun r => ajValue V p r)) _ r at hd
+    rw [he] at hd
+    apply hd.congr_deriv
+    have hf : ajDiff (x::p)=(ajDMon x.2).map (fun js => (x.1,js))++ajDiff p := by rfl
+    rw [hf,aj_value_append]
+    have hscale : ajValue V ((ajDMon x.2).map (fun js => (x.1,js))) r=
+        x.1*((ajDMon x.2).map (fun ks => agActualMon V ks r)).sum := by
+      unfold ajValue
+      rw [List.map_map]
+      exact aj_list_sum_mul _ _ _
+    rw [hscale]
+
+/-! AK. Recover the actual positive scale factor rather than stopping at
+an auxiliary u=a² trajectory. The clock construction above is local for
+the physical equation; the following theorem does not assert a global
+solution of that equation. -/
+
+theorem ak_scale_factor_witness : ∃ (a v w : ℝ → ℝ) (ε : ℝ),
+    0<ε ∧ a 0=2 ∧ v 0=2 ∧
+    (Set.range (fun r : Set.Ioo (-ε) ε => (a r)^2)).Infinite ∧
+    (∀ r∈Set.Ioo (-ε) ε, 0<a r ∧ 0<v r ∧
+      HasDerivAt a (v r) r ∧ HasDerivAt v (w r) r ∧
+      (v r)^4-(a r)^4*(v r)^2+(1/8)*(a r)^8+(a r)^4=0) := by
+  obtain ⟨u,z,ε,hε,hu0,hz0,_,hi,h⟩ := ak_regular_dynamic_witness
+  let a : ℝ → ℝ := fun r => Real.sqrt (u r)
+  let v : ℝ → ℝ := fun r => a r*z r
+  let w : ℝ → ℝ := deriv v
+  have ha0 : a 0=2 := by norm_num [a,hu0]
+  have hv0 : v 0=2 := by simp [v,ha0,hz0]
+  have hs (r : ℝ) (hr : r∈Set.Ioo (-ε) ε) : (a r)^2=u r :=
+    Real.sq_sqrt (h r hr).1.le
+  have hap (r : ℝ) (hr : r∈Set.Ioo (-ε) ε) : 0<a r := Real.sqrt_pos.2 (h r hr).1
+  have had (r : ℝ) (hr : r∈Set.Ioo (-ε) ε) : HasDerivAt a (v r) r := by
+    have hd := ((h r hr).2.2.2.2.1).sqrt (ne_of_gt (h r hr).1)
+    apply hd.congr_deriv
+    change 2*u r*z r/(2*a r)=a r*z r
+    rw [← hs r hr]
+    field_simp [ne_of_gt (hap r hr)] <;> ring
+  have hvi : (Set.range (fun r : Set.Ioo (-ε) ε => (a r)^2)).Infinite := by
+    apply hi.mono
+    rintro y ⟨r,rfl⟩
+    exact ⟨r,hs r r.property⟩
+  refine ⟨a,v,w,ε,hε,ha0,hv0,hvi,?_⟩
+  intro r hr
+  have hvd : DifferentiableAt ℝ v r :=
+    (had r hr).differentiableAt.mul (h r hr).2.2.2.2.2
+  refine ⟨hap r hr,mul_pos (hap r hr) (h r hr).2.1,had r hr,hvd.hasDerivAt,?_⟩
+  have he := (h r hr).2.2.2.1
+  unfold conic at he
+  rw [← hs r hr] at he
+  dsimp [v]
+  linear_combination (a r)^4*he
+
+/-- The GLT potential itself excludes the full generated stationary
+hierarchy, with no separately assumed monomial weights. -/
+theorem al_glt_stationary_exclusion (b g L C K : ℂ)
+    (hb : b≠0) (hg : g≠0) (hC : C≠0) (hb2 : b^2=1-4*g*L)
+    (a v w : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (hi : (Set.range (fun r : U => (a r)^2)).Infinite)
+    (hreg : ∀ r∈U, a r≠0 ∧ v r≠0)
+    (ha : ∀ r∈U, HasDerivAt a (v r) r) (hv : ∀ r∈U, HasDerivAt v (w r) r)
+    (hcon : ∀ r∈U, g*((v r)^2+K*(a r)^2)^2-(a r)^4*((v r)^2+K*(a r)^2)+
+      L*(a r)^8+C*(a r)^4=0) :
+    ¬ ∀ r∈U, ajValue (fun r => w r/a r+K) (ajStationary n c) r=0 := by
+  let V : ℝ → ℂ := fun r => w r/a r+K
+  obtain ⟨p,hp,hw⟩ := aj_stationary_normal n hn c
+  let js : Fin p.length → List ℕ := fun i => (p[i]).2
+  let cs : Fin p.length → ℂ := fun i => -(1:ℂ)/2*(p[i]).1
+  have hweight : ∀ i ∈ (Finset.univ : Finset (Fin p.length)),
+      (js i).length=0 ∧ (js i).sum=0 ∨
+      (js i).length=1 ∧ (js i).sum<2*n-1 ∨
+      2≤(js i).length ∧ 2*(js i).length+(js i).sum≤2+(2*n-1) := by
+    intro i _
+    exact Or.inr (hw (p[i]) (List.getElem_mem i.isLt))
+  have hobs := al_glt_global_obstruction b g L C K hb hg hC hb2 a v w U hU
+    (2*n-1) Finset.univ js cs hweight hi hreg ha hv hcon
+  intro h
+  apply hobs
+  intro r hr
+  change agActual V (2*n-1) r+∑ i : Fin p.length, cs i*agActualMon V (js i) r=0
+  have he : ajValue V (ajStationary n c) r=0 := h r hr
+  rw [hp,aj_value_cons,aj_value_fin] at he
+  simp only [agActualMon,mul_one] at he
+  have hsum : (∑ i : Fin p.length, cs i*agActualMon V (js i) r)=
+      (-(1:ℂ)/2)*∑ i : Fin p.length, (p[i]).1*agActualMon V (p[i]).2 r := by
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro i _
+    dsimp [cs,js]
+    ring
+  rw [hsum]
+  linear_combination (-(1:ℂ)/2)*he
+
+/-! AM. The zero-anomaly and zero-radiation cases are not counterexamples
+inside the generic hypotheses. In each case the reduced constraint has
+the classical quartic form (with a constant effective vacuum root in
+the second case). -/
+
+theorem am_classical_quartic_iff (L C K a v : ℝ) (ha : a≠0) :
+    conic 0 L C (a^2) ((v/a)^2+K)=0 ↔ v^2=C-K*a^2+L*a^4 := by
+  have h : conic 0 L C (a^2) ((v/a)^2+K)=C-K*a^2+L*a^4-v^2 := by
+    unfold conic
+    field_simp [ha] <;> ring
+  rw [h]
+  constructor <;> intro he <;> linarith
+
+theorem am_zero_radiation_real_roots (g L u z K : ℝ) (hu : u≠0) (hg : g≠0)
+    (h : conic g L 0 u (z^2+K)=0) :
+    0≤1-4*g*L ∧ ((z^2+K)/u=(1-Real.sqrt (1-4*g*L))/(2*g) ∨
+      (z^2+K)/u=(1+Real.sqrt (1-4*g*L))/(2*g)) := by
+  have hr := am_zero_radiation_root g L u z K hu h
+  let x := (z^2+K)/u
+  change g*x^2-x+L=0 at hr
+  have hs : (2*g*x-1)^2=1-4*g*L := by linear_combination 4*g*hr
+  have hd : 0≤1-4*g*L := by rw [← hs]; positivity
+  refine ⟨hd,?_⟩
+  have hsq := Real.sq_sqrt hd
+  have hf : (2*g*x-1-Real.sqrt (1-4*g*L))*(2*g*x-1+Real.sqrt (1-4*g*L))=0 := by
+    linear_combination hs-hsq
+  rcases mul_eq_zero.mp hf with h₁ | h₂
+  · right
+    apply (eq_div_iff (mul_ne_zero (by norm_num) hg)).2
+    linear_combination h₁
+  · left
+    apply (eq_div_iff (mul_ne_zero (by norm_num) hg)).2
+    linear_combination h₂
+
+/-- Static positive radii in the physical sign sector are completely
+classified by the double-root condition. -/
+theorem am_static_positive_classification (g L C K : ℝ) (hg : 0<g) (hC : 0<C) :
+    (∃ u : ℝ, 0<u ∧ L*u^2-K*u+g*K^2+C=0 ∧
+      (1-2*g*(K/u))*(0-K/u)= -2*C/u^2) ↔
+    0<K ∧ 0<L ∧ K^2=4*L*(g*K^2+C) := by
+  constructor
+  · rintro ⟨u,hu,hf,hr⟩
+    obtain ⟨hb,hl⟩ := m_static_balance g L C K u hu hf hr
+    obtain ⟨hk,hL⟩ := m_static_positive_parameters g L C K u hg hC hu hb hl
+    exact ⟨hk,hL,by linarith [m_static_discriminant_zero g L C K u hb hl]⟩
+  · rintro ⟨hk,hL,he⟩
+    let u := K/(2*L)
+    have hu : 0<u := div_pos hk (by positivity)
+    have hden : 2*L≠0 := mul_ne_zero (by norm_num) (ne_of_gt hL)
+    have hl : 2*L*u=K := by dsimp [u]; field_simp [ne_of_gt hL]
+    have hb : K*u=2*(g*K^2+C) := by
+      dsimp [u]
+      rw [← mul_div_assoc]
+      apply (div_eq_iff hden).2
+      linear_combination he
+    obtain ⟨hf,hr⟩ := (am_static_iff g L C K u hu).2 ⟨hb,hl⟩
+    exact ⟨u,hu,hf,hr⟩
+
 end EBP
 
 #print axioms EBP.background_X
@@ -5174,3 +6154,56 @@ end EBP
 #print axioms EBP.ai_laplace_strict_increase
 #print axioms EBP.ai_high_momentum_growth_iff
 #print axioms EBP.ai_all_momentum_real_growth_iff
+
+#print axioms EBP.aj_dmon_stats
+#print axioms EBP.aj_grade_append
+#print axioms EBP.aj_grade_weaken
+#print axioms EBP.aj_grade_scale
+#print axioms EBP.aj_grade_prod
+#print axioms EBP.aj_grade_diff
+#print axioms EBP.aj_grade_flatMap
+#print axioms EBP.aj_diff_cons_linear
+#print axioms EBP.aj_grade_linear
+#print axioms EBP.aj_rest_grade
+#print axioms EBP.aj_gd_normal
+#print axioms EBP.aj_gd_flow_normal
+#print axioms EBP.aj_nonlinear_flow_weight
+#print axioms EBP.aj_lower_flow_weight
+#print axioms EBP.ak_z_initial
+#print axioms EBP.ak_z_constraint
+#print axioms EBP.ak_z_differentiable
+#print axioms EBP.ak_clock_global_inverse
+#print axioms EBP.ak_clock_solution
+#print axioms EBP.ak_strict_mono_infinite_range
+#print axioms EBP.ak_regular_dynamic_witness
+#print axioms EBP.al_tensor_rescale_jet
+#print axioms EBP.al_classical_glt_potential
+#print axioms EBP.al_glt_global_obstruction
+#print axioms EBP.am_zero_radiation_root
+#print axioms EBP.am_zero_radiation_two_roots
+#print axioms EBP.am_degenerate_discriminant_iff
+#print axioms EBP.am_degenerate_discriminant_sign
+#print axioms EBP.am_degenerate_branches
+#print axioms EBP.am_degenerate_velocity_cubic
+#print axioms EBP.am_static_iff
+#print axioms EBP.am_static_actual_witness
+#print axioms EBP.an_effective_radiation_condition
+#print axioms EBP.an_R2_redistribution
+#print axioms EBP.an_R2_trace_redistribution
+#print axioms EBP.an_reduced_sector_not_generic
+#print axioms EBP.an_scale_invariance_growth
+#print axioms EBP.an_trace_obstruction_all_local_shifts
+#print axioms EBP.aj_value_cons
+#print axioms EBP.aj_value_fin
+#print axioms EBP.aj_stationary_normal
+#print axioms EBP.aj_global_stationary_exclusion
+#print axioms EBP.ak_nonvacuous_global_hierarchy
+#print axioms EBP.aj_list_sum_mul
+#print axioms EBP.aj_monomial_derivative
+#print axioms EBP.aj_value_append
+#print axioms EBP.aj_value_diff
+#print axioms EBP.ak_scale_factor_witness
+#print axioms EBP.al_glt_stationary_exclusion
+#print axioms EBP.am_classical_quartic_iff
+#print axioms EBP.am_zero_radiation_real_roots
+#print axioms EBP.am_static_positive_classification
