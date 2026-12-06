@@ -13047,9 +13047,15 @@ theorem ax46_temperate_localized_fourier (R : avPairSpace → ℂ)
   apply integral_congr_ae
   apply Filter.Eventually.of_forall
   intro x
+  dsimp only
   rw [av_localized_test_eval, SchwartzMap.smulLeftCLM_apply_apply hR]
-  simp only [avLocalPhase, inner_neg_right, smul_eq_mul]
-  congr 1 <;> ring
+  have hphase : -2 * Real.pi * inner ℝ x (-q) =
+      2 * Real.pi * inner ℝ x q := by
+    rw [inner_neg_right]
+    ring
+  rw [hphase]
+  simp only [avLocalPhase, smul_eq_mul]
+  ring
 
 theorem ax46_temperate_localized_rapid (R : avPairSpace → ℂ)
     (hR : Function.HasTemperateGrowth R) (f : SchwartzMap avPairSpace ℂ) (N : ℕ) :
@@ -13367,8 +13373,7 @@ theorem ax47_normalized_curvature_trace (x y b : ℝ) :
   have hp : Real.pi ≠ 0 := ne_of_gt Real.pi_pos
   rw [ax47_curvature_coefficient_euler]
   unfold yEulerCoefficient
-  field_simp [hp]
-  <;> ring
+  field_simp [hp]; ring
 
 theorem ax47_curvature_trace_scheme_difference (x y b c : ℝ) :
     ax47CurvatureCoefficient x y b-ax47CurvatureCoefficient x y c=(b-c)/720 := by
