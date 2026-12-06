@@ -9754,21 +9754,31 @@ theorem av_outside_future_rapid (m : ℝ) (f : SchwartzMap avSpaceTime ℂ)
 noncomputable def avLocalPhase {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     (q x : E) : ℂ := Complex.exp ((↑(2*Real.pi*inner ℝ x q):ℂ)*Complex.I)
 
+theorem av25_cos_growth : Function.HasTemperateGrowth Real.cos := by
+  refine ⟨Real.contDiff_cos, fun n => ⟨0, 1, fun x => ?_⟩⟩
+  simpa [norm_iteratedFDeriv_eq_norm_iteratedDeriv] using Real.abs_iteratedDeriv_cos_le_one n x
+
+theorem av25_sin_growth : Function.HasTemperateGrowth Real.sin := by
+  refine ⟨Real.contDiff_sin, fun n => ⟨0, 1, fun x => ?_⟩⟩
+  simpa [norm_iteratedFDeriv_eq_norm_iteratedDeriv] using Real.abs_iteratedDeriv_sin_le_one n x
+
 theorem av_local_phase_temperate {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     (q : E) : Function.HasTemperateGrowth (avLocalPhase q) := by
   have h : Function.HasTemperateGrowth (fun x : E => 2*Real.pi*inner ℝ x q) := by
     have he : (fun x : E => inner ℝ x q) = (fun x => (innerSL ℝ q) x) := by
       funext x
       rw [innerSL_apply_apply,real_inner_comm x q]
-    rw [he]
-    exact (Function.HasTemperateGrowth.const (2*Real.pi)).fun_mul (innerSL ℝ q).hasTemperateGrowth
-  have hc := Function.Complex.hasTemperateGrowth_ofReal.comp (Real.hasTemperateGrowth_cos.comp h)
-  have hs := Function.Complex.hasTemperateGrowth_ofReal.comp (Real.hasTemperateGrowth_sin.comp h)
+    have hinner : Function.HasTemperateGrowth (fun x : E => inner ℝ x q) := by
+      rw [he]
+      exact (innerSL ℝ q).hasTemperateGrowth
+    exact (Function.HasTemperateGrowth.const (2*Real.pi)).fun_mul hinner
+  have hc := Function.Complex.hasTemperateGrowth_ofReal.comp (av25_cos_growth.comp h)
+  have hs := Function.Complex.hasTemperateGrowth_ofReal.comp (av25_sin_growth.comp h)
   have he : avLocalPhase q = (fun x => (Real.cos (2*Real.pi*inner ℝ x q):ℂ)+
       (Real.sin (2*Real.pi*inner ℝ x q):ℂ)*Complex.I) := by
     funext x
     unfold avLocalPhase
-    rw [Complex.exp_mul_I,Complex.ofReal_cos,Complex.ofReal_sin]
+    first | exact Complex.exp_ofReal_mul_I _ | rw [Complex.exp_mul_I,Complex.ofReal_cos,Complex.ofReal_sin]
   rw [he]
   exact hc.fun_add (hs.fun_mul (Function.HasTemperateGrowth.const Complex.I))
 
@@ -9793,6 +9803,7 @@ theorem av_localized_fourier_shift {E : Type*} [NormedAddCommGroup E] [InnerProd
   apply integral_congr_ae
   apply Filter.Eventually.of_forall
   intro x
+  dsimp only
   rw [av_localized_test_eval,avLocalPhase,inner_sub_right]
   simp only [smul_eq_mul,← mul_assoc,← Complex.exp_add]
   have he : (↑(-2*Real.pi*inner ℝ x p):ℂ)*Complex.I +
@@ -9909,18 +9920,18 @@ theorem aw_log_plus_temperate : awLogPlusMeasure.HasTemperateGrowth := by
   rw [← he,awLogPlusMeasure,integrable_withDensity_iff Real.measurable_log.ennreal_ofReal
     (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
   apply (hi.integrableOn : IntegrableOn (avDecay n) (Set.Ioi (1:ℝ)) volume).mono'
-  · exact (by fun_prop : Measurable (fun r : ℝ => (ENNReal.ofReal (Real.log r)).toReal • avDecay (n+1) r)).aestronglyMeasurable
+  · exact (Real.measurable_log.ennreal_ofReal.ennreal_toReal.smul (av_decay_continuous (E:=ℝ) (n+1)).measurable).aestronglyMeasurable
   · filter_upwards [ae_restrict_mem measurableSet_Ioi] with r hr
     have hl : 0≤Real.log r := Real.log_nonneg (le_of_lt hr)
-    simp only [ENNReal.toReal_ofReal hl,smul_eq_mul,Real.norm_eq_abs,abs_of_nonneg
-      (mul_nonneg hl (av_decay_positive _ _).le)]
+    simp only [ENNReal.toReal_ofReal hl,Real.norm_eq_abs]
+    rw [abs_of_nonneg (mul_nonneg (av_decay_positive _ _).le hl),mul_comm]
     exact aw_log_decay_bound r n hr
 
 theorem aw_log_minus_temperate : awLogMinusMeasure.HasTemperateGrowth := by
   constructor
   refine ⟨0,?_⟩
   simp only [Nat.cast_zero,neg_zero,Real.rpow_zero]
-  rw [awLogMinusMeasure,integrable_withDensity_iff Real.measurable_log.neg.ennreal_ofReal
+  rw [awLogMinusMeasure,integrable_withDensity_iff (show Measurable (fun r : ℝ => -Real.log r) from Real.measurable_log.neg).ennreal_ofReal
     (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
   apply aw_log_negative_local_integrable.congr
   filter_upwards [ae_restrict_mem measurableSet_Ioc] with r hr
@@ -9944,7 +9955,7 @@ theorem aw_log_plus_eval (f : SchwartzMap ℝ ℂ) :
 
 theorem aw_log_minus_eval (f : SchwartzMap ℝ ℂ) :
     (∫ r, f r ∂awLogMinusMeasure)=∫ r in Set.Ioc (0:ℝ) 1, ((-Real.log r:ℝ):ℂ)*f r := by
-  rw [awLogMinusMeasure,integral_withDensity_eq_integral_toReal_smul Real.measurable_log.neg.ennreal_ofReal
+  rw [awLogMinusMeasure,integral_withDensity_eq_integral_toReal_smul (show Measurable (fun r : ℝ => -Real.log r) from Real.measurable_log.neg).ennreal_ofReal
     (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
   apply integral_congr_ae
   filter_upwards [ae_restrict_mem measurableSet_Ioc] with r hr
@@ -9969,7 +9980,7 @@ theorem aw_log_primitive_causal : awCausal awLogPrimitive := by
     rw [← integral_zero ℝ ℂ]
     apply integral_congr_ae
     filter_upwards [ae_restrict_mem measurableSet_Ioi] with r hr
-    rw [hf r (by linarith : 0<r),mul_zero]
+    rw [hf r (lt_trans (by norm_num : (0:ℝ)<1) hr),mul_zero]
   have h₂ : (∫ r in Set.Ioc (0:ℝ) 1, (Real.log r:ℂ)*f r)=0 := by
     rw [← integral_zero ℝ ℂ]
     apply integral_congr_ae
@@ -9986,8 +9997,6 @@ theorem aw_D_eval (W : TemperedDistribution ℝ ℂ) (f : SchwartzMap ℝ ℂ) :
   unfold awD
   rw [TemperedDistribution.lineDerivOp_apply_apply,map_neg]
   congr 1
-  ext r
-  rw [SchwartzMap.lineDerivOp_apply_eq_fderiv,SchwartzMap.derivCLM_apply,fderiv_apply_one_eq_deriv]
 
 theorem aw_derivative_positive_zero (f : SchwartzMap ℝ ℂ) (hf : ∀ r : ℝ, 0<r → f r=0)
     (t : ℝ) (ht : 0<t) : deriv (f : ℝ → ℂ) t=0 := by
@@ -10023,7 +10032,7 @@ theorem aw_causal_multiplier (g : ℝ → ℂ) (hg : Function.HasTemperateGrowth
 noncomputable def awCosMultiplier (k r : ℝ) : ℂ := (Real.cos (k*r):ℂ)
 
 theorem aw_cos_multiplier_temperate (k : ℝ) : Function.HasTemperateGrowth (awCosMultiplier k) :=
-  Function.Complex.hasTemperateGrowth_ofReal.comp (Real.hasTemperateGrowth_cos.comp
+  Function.Complex.hasTemperateGrowth_ofReal.comp (av25_cos_growth.comp
     ((Function.HasTemperateGrowth.const k).fun_mul Function.HasTemperateGrowth.id))
 
 /-- A genuine causal extension of the singular bare kernel, defined by
@@ -10089,7 +10098,8 @@ theorem aw_contact_jet_causal (n : ℕ) : awCausal (awContactJet n) := by
     change f 0=0
     have h₁ : Continuous (f : ℝ → ℂ) := f.continuous
     have h₂ : (0:ℝ)∈closure (Set.Ioi (0:ℝ)) := by rw [closure_Ioi]; exact le_rfl
-    exact (closure_minimal (fun r hr => hf r hr) (isClosed_eq h₁ continuous_const)) h₂
+    have hsub : Set.Ioi (0:ℝ) ⊆ {r : ℝ | f r = 0} := fun r hr => hf r hr
+    exact (closure_minimal hsub (isClosed_eq h₁ continuous_const)) h₂
   | succ n ih => exact aw_causal_derivative _ ih
 
 end CausalResponseDistribution
@@ -10103,9 +10113,11 @@ theorem aw_log_plus_product_integrable (f : SchwartzMap ℝ ℂ) :
     IntegrableOn (fun r => (Real.log r:ℂ)*f r) (Set.Ioi (1:ℝ)) volume := by
   letI := aw_log_plus_temperate
   have hi : Integrable f awLogPlusMeasure := f.integrable
-  rw [awLogPlusMeasure,integrable_withDensity_iff Real.measurable_log.ennreal_ofReal
-    (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))] at hi
-  apply hi.congr
+  unfold awLogPlusMeasure at hi
+  have hi' := (integrable_withDensity_iff (f := (f : ℝ → ℂ))
+    Real.measurable_log.ennreal_ofReal
+    (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))).mp hi
+  apply hi'.congr
   filter_upwards [ae_restrict_mem measurableSet_Ioi] with r hr
   rw [ENNReal.toReal_ofReal (Real.log_nonneg (le_of_lt hr))]
   rfl
@@ -10114,9 +10126,11 @@ theorem aw_log_minus_product_integrable (f : SchwartzMap ℝ ℂ) :
     IntegrableOn (fun r => (Real.log r:ℂ)*f r) (Set.Ioc (0:ℝ) 1) volume := by
   letI := aw_log_minus_temperate
   have hi : Integrable f awLogMinusMeasure := f.integrable
-  rw [awLogMinusMeasure,integrable_withDensity_iff Real.measurable_log.neg.ennreal_ofReal
-    (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))] at hi
-  apply hi.neg.congr
+  unfold awLogMinusMeasure at hi
+  have hi' := (integrable_withDensity_iff (f := (f : ℝ → ℂ))
+    (show Measurable (fun r : ℝ => -Real.log r) from Real.measurable_log.neg).ennreal_ofReal
+    (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))).mp hi
+  apply hi'.neg.congr
   filter_upwards [ae_restrict_mem measurableSet_Ioc] with r hr
   rw [ENNReal.toReal_ofReal (neg_nonneg.mpr (Real.log_nonpos hr.1.le hr.2))]
   simp [neg_smul]
@@ -10166,7 +10180,7 @@ theorem aw_log_primitive_represents (a b : ℝ) (ha : 0<a) (hab : a<b) :
     rw [Set.indicator_of_mem hpos,Set.indicator_of_mem hr]
   · have hn : r∉Set.Ioo a b := fun hh => hr ⟨hh.1,hh.2.le⟩
     have hz := aw_test_zero_off_interval f a b r hf hn
-    simp [hz]
+    simp only [Set.indicator_apply,hz,mul_zero,ite_self]
 
 /-- Differentiation of a distribution agrees with differentiation of its
 smooth representative on separated intervals, by exact integration by parts. -/
@@ -10220,6 +10234,7 @@ theorem aw_represents_multiplier (W : TemperedDistribution ℝ ℂ) (g h : ℝ �
   rw [TemperedDistribution.smulLeftCLM_apply_apply,hW H hH]
   apply intervalIntegral.integral_congr
   intro r _
+  change g r * H r = (h r * g r) * f r
   unfold H
   rw [SchwartzMap.smulLeftCLM_apply_apply hh]
   simp only [smul_eq_mul]
@@ -10241,8 +10256,10 @@ theorem aw_represents_add (W V : TemperedDistribution ℝ ℂ) (g h : ℝ → �
     awRepresentsOn (W+V) (fun r => g r+h r) a b := by
   intro f hf
   change W f+V f=_
-  rw [hW f hf,hV f hf,← intervalIntegral.integral_add
-    (hg.mul f.continuous.continuousOn).intervalIntegrable (hh.mul f.continuous.continuousOn).intervalIntegrable]
+  rw [hW f hf,hV f hf]
+  have hg' : IntervalIntegrable (fun r => g r*f r) volume a b := (hg.mul f.continuous.continuousOn).intervalIntegrable
+  have hh' : IntervalIntegrable (fun r => h r*f r) volume a b := (hh.mul f.continuous.continuousOn).intervalIntegrable
+  rw [← intervalIntegral.integral_add hg' hh']
   apply intervalIntegral.integral_congr
   intro r _
   ring
@@ -10285,7 +10302,8 @@ theorem aw_retarded_tensor_represents (k a b : ℝ) (ha : 0<a) (hab : a<b) :
     intro r hr
     apply ContinuousAt.continuousWithinAt
     unfold xKernelJet4
-    fun_prop (disch := exact pow_ne_zero _ (hn r hr) <|> exact hn r hr)
+    have hn' (n : ℕ) : r^n ≠ 0 := pow_ne_zero n (hn r hr)
+    fun_prop (disch := aesop)
   have H₀ := aw_retarded_bare_represents k a b ha hab
   have H₁ := aw_represents_derivative _ _ _ a b hab H₀ h₁ hc₁
   have H₂ := aw_represents_derivative _ _ _ a b hab H₁ h₂ hc₂
@@ -10306,6 +10324,7 @@ theorem aw_retarded_tensor_represents (k a b : ℝ) (ha : 0<a) (hab : a<b) :
   rw [Set.uIcc_of_le hab.le] at hr
   have he := congrArg (fun x : ℝ => (x:ℂ)) (x_tensor_tail_actual_jets k r (hn r hr)).2.2.2.2
   push_cast at he
+  dsimp only
   rw [he]
 
 /-- A finite sum of contact terms leaves every separated test unchanged. -/
@@ -10325,7 +10344,10 @@ theorem aw_retarded_contact_independent (k a b : ℝ) (ha : 0<a) (hab : a<b)
   have he : (∑ n ∈ Finset.range N, c n • awContactJet n) f=0 := by
     induction N with
     | zero => simp
-    | succ N ih => rw [Finset.sum_range_succ]; change _+c N • awContactJet N f=0; rw [ih,hzero,smul_zero,add_zero]
+    | succ N ih =>
+      rw [Finset.sum_range_succ]
+      change ((∑ n ∈ Finset.range N, c n • awContactJet n) : TemperedDistribution ℝ ℂ) f + c N • awContactJet N f=0
+      rw [ih,hzero,smul_zero,add_zero]
   rw [he,add_zero]
   exact aw_retarded_tensor_represents k a b ha hab f hf
 
@@ -10345,7 +10367,7 @@ theorem at_factor_Q_derivative (z : ℝ → ℝ) (f : ℝ → ℂ) (t : ℝ)
     (hz : DifferentiableAt ℝ z t) (hf : DifferentiableAt ℝ f t)
     (hf' : DifferentiableAt ℝ (deriv f) t) :
     HasDerivAt (atFactorQ z f)
-      (deriv (deriv f) t-(deriv z t:ℂ)*f t-(z t:ℂ)*deriv f t) t := by
+      (deriv (deriv f) t-((deriv z t:ℝ):ℂ)*f t-(z t:ℂ)*deriv f t) t := by
   apply (hf'.hasDerivAt.sub (hz.hasDerivAt.ofReal_comp.mul hf.hasDerivAt)).congr_deriv
   ring
 
@@ -10357,8 +10379,8 @@ theorem at_factor_geometric_operator (z : ℝ → ℝ) (f : ℝ → ℂ) (t : �
   unfold atFactorAdj
   rw [h]
   unfold atFactorQ atL apPotential
-  change -(deriv (deriv f) t-(deriv z t:ℂ)*f t-(z t:ℂ)*deriv f t)-
-    (z t:ℂ)*(deriv f t-(z t:ℂ)*f t) = -deriv (deriv f) t+((deriv z t:ℂ)+(z t:ℂ)^2+0)*f t
+  change -(deriv (deriv f) t-((deriv z t:ℝ):ℂ)*f t-(z t:ℂ)*deriv f t)-
+    (z t:ℂ)*(deriv f t-(z t:ℂ)*f t) = -deriv (deriv f) t+(((deriv z t:ℝ):ℂ)+(z t:ℂ)^2+0)*f t
   ring
 
 /-- The factorization is the actual scale-factor operator, rather than
@@ -10371,7 +10393,7 @@ theorem at_factor_actual_scale (u z : ℝ → ℝ) (f : ℝ → ℂ) (U : Set �
       ((deriv (deriv (fun r => Real.sqrt (u r))) t / Real.sqrt (u t):ℝ):ℂ)*f t := by
   rw [at_factor_geometric_operator z f t hz hf hf',av_actual_tensor_potential u z U hU t ht hu hd hz]
   unfold atL apPotential
-  change -deriv (deriv f) t+((deriv z t:ℂ)+(z t:ℂ)^2+0)*f t = _
+  change -deriv (deriv f) t+(((deriv z t:ℝ):ℂ)+(z t:ℂ)^2+0)*f t = _
   push_cast
   ring
 
@@ -10430,15 +10452,20 @@ theorem at_real_factor_quadratic (z f : SchwartzMap ℝ ℝ) :
     rw [at_real_adj_eval,hZ]
     change f t*(-dq t-z t*q t)=_
     ring
-  rw [he₁,integral_sub (hi f dq).neg (hi f Zq),integral_neg,hibp,neg_neg]
+  rw [he₁]
+  have hneg : Integrable (fun t => -(f t*dq t)) volume := (hi f dq).neg
+  rw [integral_sub hneg (hi f Zq)]
+  have hnegint : (∫ t, -(f t*dq t)) = -(∫ t, f t*dq t) := integral_neg _
+  rw [hnegint,hibp,neg_neg]
   rw [← integral_sub (hi df q) (hi f Zq)]
   apply integral_congr_ae
   apply Filter.Eventually.of_forall
   intro t
+  change df t*q t-f t*Zq t=(q t)^2
   rw [hZ]
   have hq : q t=df t-z t*f t := at_real_Q_eval z f t
   rw [pow_two]
-  linear_combination q t*hq
+  linear_combination -q t*hq
 
 theorem at_real_factor_nonnegative (z f : SchwartzMap ℝ ℝ) :
     0≤∫ t, f t*atRealAdj z (atRealQ z f) t := by
@@ -10467,7 +10494,12 @@ theorem au_actual_trace_reconstruction (u z r p : ℝ → ℝ) (U : Set ℝ) (hU
   have hs (t : ℝ) (ht : t∈U) : DifferentiableAt ℝ s t := by
     unfold s avVacDensity
     have h := ((au_actual_X_derivative u z t (ne_of_gt (hu t ht)) (hd t ht) (hz t ht)).pow 2).const_mul (asB/4)
-    exact h.differentiableAt
+    have he : (fun r => asB*(z r^2/u r)^2/4) =
+        (fun r => asB/4*((fun r => z r^2/u r)^2) r) := by
+      funext r
+      simp only [Pi.pow_apply]
+      ring
+    exact he.symm ▸ h.differentiableAt
   have htrace' (t : ℝ) : -s t+3*P t= -asB*(z t^2/u t)*(deriv z t/u t) := av_vacuum_trace _ _
   have hc' (t : ℝ) (ht : t∈U) : deriv s t+3*z t*(s t+P t)=0 :=
     au_actual_vacuum_conservation u z t (ne_of_gt (hu t ht)) (hd t ht) (hz t ht)
@@ -11291,3 +11323,6 @@ end EBP
 #print axioms EBP.at_real_factor_quadratic
 #print axioms EBP.at_real_factor_nonnegative
 #print axioms EBP.au_actual_trace_reconstruction
+
+#print axioms EBP.av25_cos_growth
+#print axioms EBP.av25_sin_growth
