@@ -7462,23 +7462,36 @@ noncomputable def atDiagDomain {ι : Type*} (lam : ι → ℝ) : Submodule ℂ (
   carrier := {x | Memℓp (fun i => (lam i : ℂ)*x i) 2}
   zero_mem' := by
     change Memℓp (fun i => (lam i : ℂ)*(0:atSeq ι) i) 2
-    simpa only [lp.coeFn_zero, Pi.zero_apply, mul_zero] using
-      (lp.memℓp (0 : atSeq ι))
+    have he : (fun i : ι => (lam i : ℂ)*(0:atSeq ι) i) =
+        ((0:atSeq ι) : ι → ℂ) := by
+      funext i
+      simp
+    rw [he]
+    exact lp.memℓp (0 : atSeq ι)
   add_mem' := by
     intro x y hx hy
     change Memℓp (fun i => (lam i : ℂ)*x i) 2 at hx
     change Memℓp (fun i => (lam i : ℂ)*y i) 2 at hy
     change Memℓp (fun i => (lam i : ℂ)*(x+y) i) 2
-    simpa only [lp.coeFn_add, Pi.add_apply, mul_add] using hx.add hy
+    have he : (fun i : ι => (lam i : ℂ)*(x+y) i) =
+        ((fun i : ι => (lam i : ℂ)*x i) + (fun i : ι => (lam i : ℂ)*y i)) := by
+      funext i
+      change (lam i : ℂ)*(x i+y i)=(lam i : ℂ)*x i+(lam i : ℂ)*y i
+      ring
+    rw [he]
+    exact hx.add hy
   smul_mem' := by
     intro c x hx
     change Memℓp (fun i => (lam i : ℂ)*x i) 2 at hx
     change Memℓp (fun i => (lam i : ℂ)*(c • x) i) 2
     have h := hx.const_mul c
-    convert h using 1
-    funext i
-    change (lam i : ℂ)*(c*x i)=c*((lam i : ℂ)*x i)
-    ring
+    have he : (fun i : ι => (lam i : ℂ)*(c • x) i) =
+        (fun i : ι => c*((lam i : ℂ)*x i)) := by
+      funext i
+      change (lam i : ℂ)*(c*x i)=c*((lam i : ℂ)*x i)
+      ring
+    rw [he]
+    exact h
 
 noncomputable def atDiag {ι : Type*} (lam : ι → ℝ) : atSeq ι →ₗ.[ℂ] atSeq ι where
   domain := atDiagDomain lam
@@ -7510,7 +7523,13 @@ theorem at_diag_single_product {ι : Type*} [DecidableEq ι] (lam : ι → ℝ) 
   by_cases h : j=i
   · subst j
     simp only [lp.single_apply_self]
-  · rw [lp.single_apply_ne 2 i c h,lp.single_apply_ne 2 i ((lam i : ℂ)*c) h,mul_zero]
+  · have h₁ : (lp.single (E:=fun _ : ι => ℂ) 2 i c) j = 0 := by
+      apply lp.single_apply_ne
+      exact h
+    have h₂ : (lp.single (E:=fun _ : ι => ℂ) 2 i ((lam i : ℂ)*c)) j = 0 := by
+      apply lp.single_apply_ne
+      exact h
+    rw [h₁,h₂,mul_zero]
 
 theorem at_diag_single_mem {ι : Type*} [DecidableEq ι] (lam : ι → ℝ) (i : ι) (c : ℂ) :
     lp.single (E:=fun _ : ι => ℂ) 2 i c∈(atDiag lam).domain := by
@@ -7571,9 +7590,12 @@ theorem at_diag_selfadjoint {ι : Type*} (lam : ι → ℝ) : IsSelfAdjoint (atD
   intro y hy
   apply (at_diag_domain_iff lam y).mpr
   have h := lp.memℓp ((atDiag lam).adjoint ⟨y,hy⟩)
-  convert h using 1
-  funext i
-  exact (at_diag_adjoint_coordinate lam ⟨y,hy⟩ i).symm
+  have he : (fun i : ι => (lam i : ℂ)*y i) =
+      (((atDiag lam).adjoint ⟨y,hy⟩) : ι → ℂ) := by
+    funext i
+    exact (at_diag_adjoint_coordinate lam ⟨y,hy⟩ i).symm
+  rw [he]
+  exact h
 
 theorem at_diag_closed {ι : Type*} (lam : ι → ℝ) : (atDiag lam).IsClosed :=
   (at_diag_selfadjoint lam).isClosed
@@ -7606,9 +7628,12 @@ theorem at_diag_resolvent_surjective {ι : Type*} (lam : ι → ℝ) (ζ : ℂ) 
   have hx : x₀∈(atDiag lam).domain := by
     apply (at_diag_domain_iff lam x₀).mpr
     have h := (lp.memℓp y).add (hf.const_mul ζ)
-    convert h using 1
-    funext i
-    exact hmul i
+    have he : (fun i : ι => (lam i:ℂ)*x₀ i) =
+        ((y : ι → ℂ) + (fun i : ι => ζ*f i)) := by
+      funext i
+      exact hmul i
+    rw [he]
+    exact h
   refine ⟨⟨x₀,hx⟩,?_⟩
   apply lp.ext
   funext i
@@ -7734,7 +7759,7 @@ theorem au_general_fluid_conservation (C : ℝ) (a : ℝ → ℝ) (t v : ℝ) (n
   | succ n =>
     apply (au_power_redshift_derivative C (n+1) a t v ha hd).congr_deriv
     simp only [Nat.add_sub_cancel, Nat.cast_add, Nat.cast_one, pow_succ]
-    field_simp [ha] <;> ring
+    field_simp [ha]
 
 /-! AV: actual mass-shell measures and tempered distributions. The measure
 normalization uses cycles-per-length momentum (the Fourier convention with
@@ -8027,8 +8052,12 @@ theorem aw_dispersion_log_limit (m x : ℝ) (hm : 0 < m) (hx : 0 < x) :
     have he : 1+(m-x)*(R+x)⁻¹=(R+m)/(R+x) := by
       field_simp [ne_of_gt hp]
       all_goals ring
+    change Real.log (1+(m-x)*(R+x)⁻¹) = Real.log (R+m)-Real.log (R+x)
     rw [he,Real.log_div (ne_of_gt hq) (ne_of_gt hp)]
-  convert (hl'.sub_const (Real.log m)).add_const (Real.log x) using 1 <;> ring
+  have hfinal := (hl'.sub_const (Real.log m)).add_const (Real.log x)
+  have he : (0:ℝ)-Real.log m+Real.log x = Real.log x-Real.log m := by ring
+  rw [he] at hfinal
+  exact hfinal
 
 theorem aw_dispersion_integral_limit (m x : ℝ) (hm : 0 < m) (hx : 0 < x) :
     Tendsto (fun R : ℝ => ∫ s in (0:ℝ)..R, (1/(s+m)-1/(s+x)))
