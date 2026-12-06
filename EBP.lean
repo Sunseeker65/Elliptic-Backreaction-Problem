@@ -12963,7 +12963,13 @@ theorem ax40_entire_polynomial (F : ℂ → ℂ) (n : ℕ) (hF : Differentiable 
       have hne : ∀ᶠ z : ℂ in Bornology.cobounded ℂ, z ≠ 0 := by
         rw [Metric.cobounded_eq_cocompact]
         change {z : ℂ | z ≠ 0} ∈ Filter.cocompact ℂ
-        exact Filter.mem_cocompact.mpr ⟨{0}, isCompact_singleton, by simp⟩
+        exact Filter.mem_cocompact.mpr ⟨{0}, isCompact_singleton, by
+          intro z hz
+          change z ∉ ({0} : Set ℂ) at hz
+          change z ≠ 0
+          intro he
+          apply hz
+          simpa only [Set.mem_singleton_iff] using he⟩
       have hs : dslope F 0 =O[Bornology.cobounded ℂ] (fun z : ℂ => z^n) := by
         refine ((Asymptotics.isBigO_refl (fun z : ℂ => z⁻¹) _).mul hsub).congr' ?_ ?_
         · filter_upwards [hne] with z hz
