@@ -11054,83 +11054,83 @@ theorem ax30_monodromy_unimodular (V f g : ℝ → ℂ) (E : ℂ) (T : ℝ)
   simpa [mul_comm] using h
 
 /-- Characteristic polynomial of a unimodular two-by-two transfer map. -/
-theorem ax30_floquet_characteristic (a b c d λ : ℂ) (h : a*d-b*c=1) :
-    (a-λ)*(d-λ)-b*c=λ^2-(a+d)*λ+1 := by linear_combination h
+theorem ax30_floquet_characteristic (a b c d lam : ℂ) (h : a*d-b*c=1) :
+    (a-lam)*(d-lam)-b*c=lam^2-(a+d)*lam+1 := by linear_combination h
 
-theorem ax30_floquet_multiplier_nonzero (a b c d λ : ℂ) (h : a*d-b*c=1)
-    (hλ : (a-λ)*(d-λ)-b*c=0) : λ≠0 := by
+theorem ax30_floquet_multiplier_nonzero (a b c d lam : ℂ) (h : a*d-b*c=1)
+    (hlam : (a-lam)*(d-lam)-b*c=0) : lam≠0 := by
   intro hz
-  subst λ
-  simp at hλ
-  have hz : (1:ℂ)=0 := by linear_combination hλ-h
+  subst lam
+  simp at hlam
+  have hz : (1:ℂ)=0 := by linear_combination hlam-h
   exact one_ne_zero hz
 
-theorem ax30_floquet_reciprocal (a b c d λ : ℂ) (h : a*d-b*c=1)
-    (hλ : (a-λ)*(d-λ)-b*c=0) : (a-λ⁻¹)*(d-λ⁻¹)-b*c=0 := by
-  have hn := ax30_floquet_multiplier_nonzero a b c d λ h hλ
-  rw [ax30_floquet_characteristic _ _ _ _ _ h] at hλ ⊢
+theorem ax30_floquet_reciprocal (a b c d lam : ℂ) (h : a*d-b*c=1)
+    (hlam : (a-lam)*(d-lam)-b*c=0) : (a-lam⁻¹)*(d-lam⁻¹)-b*c=0 := by
+  have hn := ax30_floquet_multiplier_nonzero a b c d lam h hlam
+  rw [ax30_floquet_characteristic _ _ _ _ _ h] at hlam ⊢
   field_simp [hn]
-  first | linear_combination hλ | linear_combination -hλ
+  first | linear_combination hlam | linear_combination -hlam
 
-theorem ax30_floquet_trace (a b c d λ : ℂ) (h : a*d-b*c=1)
-    (hλ : (a-λ)*(d-λ)-b*c=0) : a+d=λ+λ⁻¹ := by
-  have hn := ax30_floquet_multiplier_nonzero a b c d λ h hλ
-  rw [ax30_floquet_characteristic _ _ _ _ _ h] at hλ
+theorem ax30_floquet_trace (a b c d lam : ℂ) (h : a*d-b*c=1)
+    (hlam : (a-lam)*(d-lam)-b*c=0) : a+d=lam+lam⁻¹ := by
+  have hn := ax30_floquet_multiplier_nonzero a b c d lam h hlam
+  rw [ax30_floquet_characteristic _ _ _ _ _ h] at hlam
   field_simp [hn]
-  linear_combination -hλ
+  linear_combination -hlam
 
-theorem ax30_floquet_eigen_characteristic (a b c d λ x y : ℂ)
-    (hxy : x≠0 ∨ y≠0) (hx : a*x+b*y=λ*x) (hy : c*x+d*y=λ*y) :
-    (a-λ)*(d-λ)-b*c=0 := by
+theorem ax30_floquet_eigen_characteristic (a b c d lam x y : ℂ)
+    (hxy : x≠0 ∨ y≠0) (hx : a*x+b*y=lam*x) (hy : c*x+d*y=lam*y) :
+    (a-lam)*(d-lam)-b*c=0 := by
   rcases hxy with hx0 | hy0
-  · have h : ((a-λ)*(d-λ)-b*c)*x=0 := by linear_combination (d-λ)*hx-b*hy
+  · have h : ((a-lam)*(d-lam)-b*c)*x=0 := by linear_combination (d-lam)*hx-b*hy
     exact (mul_eq_zero.mp h).resolve_right hx0
-  · have h : ((a-λ)*(d-λ)-b*c)*y=0 := by linear_combination (a-λ)*hy-c*hx
+  · have h : ((a-lam)*(d-lam)-b*c)*y=0 := by linear_combination (a-lam)*hy-c*hx
     exact (mul_eq_zero.mp h).resolve_right hy0
 
-theorem ax30_floquet_characteristic_eigen (a b c d λ : ℂ)
-    (hλ : (a-λ)*(d-λ)-b*c=0) :
-    ∃ x y : ℂ, (x≠0 ∨ y≠0) ∧ a*x+b*y=λ*x ∧ c*x+d*y=λ*y := by
+theorem ax30_floquet_characteristic_eigen (a b c d lam : ℂ)
+    (hlam : (a-lam)*(d-lam)-b*c=0) :
+    ∃ x y : ℂ, (x≠0 ∨ y≠0) ∧ a*x+b*y=lam*x ∧ c*x+d*y=lam*y := by
   by_cases hb : b=0
-  · by_cases ha : a=λ
+  · by_cases ha : a=lam
     · by_cases hc : c=0
       · exact ⟨1,0,Or.inl one_ne_zero,by simp [ha],by simp [hc]⟩
-      · refine ⟨d-λ,-c,Or.inr (neg_ne_zero.mpr hc),?_,?_⟩
+      · refine ⟨d-lam,-c,Or.inr (neg_ne_zero.mpr hc),?_,?_⟩
         · rw [ha,hb]; ring
         · ring
-    · have hd : d=λ := by
-        rw [hb,zero_mul,sub_zero] at hλ
-        exact sub_eq_zero.mp ((mul_eq_zero.mp hλ).resolve_left (sub_ne_zero.mpr ha))
+    · have hd : d=lam := by
+        rw [hb,zero_mul,sub_zero] at hlam
+        exact sub_eq_zero.mp ((mul_eq_zero.mp hlam).resolve_left (sub_ne_zero.mpr ha))
       exact ⟨0,1,Or.inr one_ne_zero,by simp [hb],by simp [hd]⟩
-  · refine ⟨b,λ-a,Or.inl hb,?_,?_⟩
+  · refine ⟨b,lam-a,Or.inl hb,?_,?_⟩
     · ring
-    · linear_combination -hλ
+    · linear_combination -hlam
 
-theorem ax30_floquet_unit_trace_bound (a b c d λ : ℂ) (h : a*d-b*c=1)
-    (hλ : (a-λ)*(d-λ)-b*c=0) (hu : ‖λ‖=1) : ‖a+d‖≤2 := by
-  rw [ax30_floquet_trace a b c d λ h hλ]
+theorem ax30_floquet_unit_trace_bound (a b c d lam : ℂ) (h : a*d-b*c=1)
+    (hlam : (a-lam)*(d-lam)-b*c=0) (hu : ‖lam‖=1) : ‖a+d‖≤2 := by
+  rw [ax30_floquet_trace a b c d lam h hlam]
   calc
-    ‖λ+λ⁻¹‖≤‖λ‖+‖λ⁻¹‖ := norm_add_le _ _
+    ‖lam+lam⁻¹‖≤‖lam‖+‖lam⁻¹‖ := norm_add_le _ _
     _=2 := by rw [norm_inv,hu]; norm_num
 
 theorem ax30_real_band_root (D : ℝ) (hD : |D|≤2) :
-    ∃ λ : ℂ, ‖λ‖=1 ∧ λ^2-(D:ℂ)*λ+1=0 := by
+    ∃ lam : ℂ, ‖lam‖=1 ∧ lam^2-(D:ℂ)*lam+1=0 := by
   have hb := abs_le.mp hD
   have hs : 0≤1-(D/2)^2 := by nlinarith [mul_nonneg (show 0≤2-D by linarith) (show 0≤2+D by linarith)]
   let y := Real.sqrt (1-(D/2)^2)
   have hy : y^2=1-(D/2)^2 := Real.sq_sqrt hs
-  let λ : ℂ := ⟨D/2,y⟩
-  refine ⟨λ,?_,?_⟩
-  · have h : ‖λ‖^2=1 := by
+  let lam : ℂ := ⟨D/2,y⟩
+  refine ⟨lam,?_,?_⟩
+  · have h : ‖lam‖^2=1 := by
       rw [← Complex.normSq_eq_norm_sq]
       change (D/2)*(D/2)+y*y=1
       nlinarith
-    nlinarith [norm_nonneg λ]
-  · apply Complex.ext <;> simp [λ,Complex.mul_re,Complex.mul_im,pow_two] <;> nlinarith
+    nlinarith [norm_nonneg lam]
+  · apply Complex.ext <;> simp [lam,Complex.mul_re,Complex.mul_im,pow_two] <;> nlinarith
 
 /-- Boundary form vanishes under a common unitary Floquet twist. -/
-theorem ax30_twisted_boundary_form (a b c d λ : ℂ) (hu : (starRingEnd ℂ) λ*λ=1) :
-    (starRingEnd ℂ) (λ*a)*(λ*d)-(starRingEnd ℂ) (λ*b)*(λ*c)=
+theorem ax30_twisted_boundary_form (a b c d lam : ℂ) (hu : (starRingEnd ℂ) lam*lam=1) :
+    (starRingEnd ℂ) (lam*a)*(lam*d)-(starRingEnd ℂ) (lam*b)*(lam*c)=
       (starRingEnd ℂ) a*d-(starRingEnd ℂ) b*c := by
   simp only [map_mul]
   linear_combination ((starRingEnd ℂ) a*d-(starRingEnd ℂ) b*c)*hu
@@ -11163,6 +11163,7 @@ theorem ax30_product_second_derivative (V f g : ℝ → ℂ) (E : ℂ) (t : ℝ)
   rw [heq]
   apply (((at_smooth_all_jets f hf 1 t).hasDerivAt.mul (at_smooth_all_jets g hg 0 t).hasDerivAt).add
     ((at_smooth_all_jets f hf 0 t).hasDerivAt.mul (at_smooth_all_jets g hg 1 t).hasDerivAt)).congr_deriv
+  simp only [agActual]
   rw [hfe,hge]
   ring
 
@@ -11185,6 +11186,7 @@ theorem ax30_product_third_derivative (V f g : ℝ → ℂ) (E : ℂ) (t : ℝ)
   have hdf' := (at_smooth_all_jets f hf 1 t).hasDerivAt
   have hdg' := (at_smooth_all_jets g hg 1 t).hasDerivAt
   apply ((((hdV.const_mul 2).mul hdf).mul hdg).add ((hdf'.const_mul 2).mul hdg')).congr_deriv
+  simp only [agActual, Pi.mul_apply, Pi.add_apply]
   linear_combination -2*deriv g t*hfe-2*deriv f t*hge
 
 theorem ax30_actual_product_resolvent (V f g : ℝ → ℂ) (E : ℂ) (t : ℝ)
@@ -11196,7 +11198,7 @@ theorem ax30_actual_product_resolvent (V f g : ℝ → ℂ) (E : ℂ) (t : ℝ)
   exact ax30_squared_eigenfunction_first_integral _ _ _ _ _ _
 
 /-- Darboux partner, with signs fixed by the first-order factors. -/
-noncomputable def ax30Partner (z : ℝ → ℝ) : ℝ → ℂ := fun t => (z t:ℂ)^2-(deriv z t:ℂ)
+noncomputable def ax30Partner (z : ℝ → ℝ) : ℝ → ℂ := fun t => (z t:ℂ)^2-((deriv z t:ℝ):ℂ)
 
 theorem ax30_reverse_factor (z : ℝ → ℝ) (f : ℝ → ℂ) (t : ℝ)
     (hz : DifferentiableAt ℝ z t) (hf : DifferentiableAt ℝ f t)
@@ -11206,7 +11208,7 @@ theorem ax30_reverse_factor (z : ℝ → ℝ) (f : ℝ → ℂ) (t : ℝ)
   unfold atFactorQ atFactorAdj
   rw [show deriv (fun t => -deriv f t-(z t:ℂ)*f t) t = _ from hd]
   unfold atL ax30Partner
-  change _ = -deriv (deriv f) t+((z t:ℂ)^2-(deriv z t:ℂ))*f t
+  change _ = -deriv (deriv f) t+((z t:ℂ)^2-((deriv z t:ℝ):ℂ))*f t
   ring
 
 theorem ax30_factor_smooth_adj (z : ℝ → ℝ) (f : ℝ → ℂ)
@@ -11242,6 +11244,7 @@ theorem ax30_plane_derivative (T θ : ℝ) (n : ℤ) (t : ℝ) :
     (Complex.I*(ax30Frequency T θ n:ℂ))).cexp
   apply h.congr_deriv
   unfold ax30Plane
+  simp only [id_eq, Complex.ofReal_one, mul_one]
   ring
 
 theorem ax30_plane_second (T θ : ℝ) (n : ℤ) (t : ℝ) :
@@ -11312,6 +11315,7 @@ theorem ax30_gauge_second (T θ : ℝ) (n : ℤ) (f : ℝ → ℂ) (t : ℝ)
       ((at_smooth_all_jets f hf 0 t).hasDerivAt.const_mul (Complex.I*(ax30Frequency T θ n:ℂ))))).congr_deriv
   unfold ax30Kinetic
   push_cast
+  simp only [agActual, Pi.add_apply]
   linear_combination (ax30Plane T θ n t*(ax30Frequency T θ n:ℂ)^2*f t)*Complex.I_sq
 
 theorem ax30_gauge_operator (T θ : ℝ) (n : ℤ) (V f : ℝ → ℂ) (t : ℝ)
@@ -11372,6 +11376,7 @@ theorem ax30_periodic_derivative_coeff (a b : ℝ) (hab : a<b) (f : ℝ → ℂ)
   have h := fourierCoeffOn_of_hasDerivAt hab hn
     (fun x _ => (at_smooth_all_jets f hf 0 x).hasDerivAt)
     ((at_smooth_deriv f hf).continuous.intervalIntegrable a b)
+  simp only [agActual] at h
   rw [hper,sub_self,mul_zero,zero_sub] at h
   have hπ : (Real.pi:ℂ)≠0 := by exact_mod_cast Real.pi_ne_zero
   have hnC : (n:ℂ)≠0 := by exact_mod_cast hn
