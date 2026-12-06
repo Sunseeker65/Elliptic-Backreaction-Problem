@@ -9261,6 +9261,344 @@ noncomputable def awContactDistribution (p : Polynomial ℝ) : TemperedDistribut
 
 end ActualStressSpectrum
 
+section LocalPhysicalClosure
+open scoped SchwartzMap
+
+/-- Integrable polynomial decay for the full physical measure. -/
+theorem av_shell_integrable_decay (m : ℝ) : ∃ n : ℕ,
+    Integrable (avDecay (E:=avSpaceTime) n) (avPhysicalShell m) := by
+  let μ := avPhysicalShell m
+  letI : μ.HasTemperateGrowth := av_physical_shell_temperate m
+  refine ⟨μ.integrablePower, ?_⟩
+  have he : avDecay (E:=avSpaceTime) μ.integrablePower =
+      (fun q : avSpaceTime => (1+‖q‖)^(-(μ.integrablePower:ℝ))) :=
+    funext (av_decay_eq_rpow _)
+  rw [he]
+  exact μ.integrable_pow_neg_integrablePower
+
+/-- A uniform separation in the past direction also controls the size
+of the positive-energy shell momentum. -/
+theorem av_past_cone_shell_norm (q p : avSpaceTime) (d : ℝ)
+    (hd : 0≤d) (hq : q.ofLp.1≤ -d*‖q‖)
+    (hp : 0≤p.ofLp.1) (hc : ‖p.ofLp.2‖≤p.ofLp.1) :
+    d*‖q‖ + ‖p.ofLp.2‖ ≤ ‖q-p‖ := by
+  exact le_trans (add_le_add_left hc _) (av_past_cone_separation q p d hq hp)
+
+/-- Split a high-order decay estimate into independent external and
+integration-variable decay factors. -/
+theorem av_decay_split_bound (N M : ℕ) (x y r : ℝ)
+    (hx : 0≤x) (hy : 0≤y) (h : x+y≤r) :
+    ((1+r)^(N+M))⁻¹ ≤ ((1+x)^N)⁻¹ * ((1+y)^M)⁻¹ := by
+  have hr : 0≤r := by linarith
+  have h₁ : (1+x)^N ≤ (1+r)^N := pow_le_pow_left₀ (by linarith) (by linarith) _
+  have h₂ : (1+y)^M ≤ (1+r)^M := pow_le_pow_left₀ (by linarith) (by linarith) _
+  have hh := mul_le_mul h₁ h₂ (by positivity) (by positivity)
+  rw [← pow_add] at hh
+  rw [← mul_inv]
+  exact (inv_le_inv₀ (by positivity) (by positivity)).2 hh
+
+/-- Quantitative bound for translated Schwartz profiles on the mass shell.
+The profile bound is explicit; no wavefront-set identity is assumed. -/
+theorem av_past_profile_bound (q p : avSpaceTime) (d A : ℝ) (N M : ℕ)
+    (hd : 0≤d) (hA : 0≤A) (hq : q.ofLp.1≤ -d*‖q‖)
+    (hp : 0≤p.ofLp.1) (hc : ‖p.ofLp.2‖≤p.ofLp.1)
+    (f : SchwartzMap avSpaceTime ℂ)
+    (hf : ∀ x, ‖f x‖≤A*avDecay (N+M) x) :
+    ‖f (q-p)‖ ≤ A*((1+d*‖q‖)^N)⁻¹ * avDecay M p.ofLp.2 := by
+  have h := av_decay_split_bound N M (d*‖q‖) ‖p.ofLp.2‖ ‖q-p‖
+    (mul_nonneg hd (norm_nonneg _)) (norm_nonneg _)
+    (av_past_cone_shell_norm q p d hd hq hp hc)
+  calc
+    ‖f (q-p)‖ ≤ A*avDecay (N+M) (q-p) := hf _
+    _ ≤ A*(((1+d*‖q‖)^N)⁻¹ * avDecay M p.ofLp.2) := mul_le_mul_of_nonneg_left h hA
+    _ = _ := by ring
+
+/-- The pointwise estimate is valid almost everywhere for the uncut shell. -/
+theorem av_past_profile_ae (m : ℝ) (q : avSpaceTime) (d A : ℝ) (N M : ℕ)
+    (hd : 0≤d) (hA : 0≤A) (hq : q.ofLp.1≤ -d*‖q‖)
+    (f : SchwartzMap avSpaceTime ℂ)
+    (hf : ∀ x, ‖f x‖≤A*avDecay (N+M) x) :
+    ∀ᵐ p ∂(avPhysicalShell m),
+      ‖f (q-p)‖≤A*((1+d*‖q‖)^N)⁻¹*avDecay M p.ofLp.2 := by
+  filter_upwards [av_physical_shell_future m,av_physical_shell_cone m] with p hp hc
+  exact av_past_profile_bound q p d A N M hd hA hq hp hc f hf
+
+/-- Local multiplication is independent of the multiplier extension on
+all tests vanishing outside the region of agreement. -/
+theorem av_pair_conformal_local_agreement (g h : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (hh : Function.HasTemperateGrowth h)
+    (U : Set avSpaceTime) (he : ∀ x∈U, g x=h x)
+    (W : TemperedDistribution avPairSpace ℂ) (f : SchwartzMap avPairSpace ℂ)
+    (hf : ∀ q, f q≠0 → avPairFirst q∈U ∧ avPairSecond q∈U) :
+    avPairConformal g W f=avPairConformal h W f := by
+  rw [av_pair_conformal_eval,av_pair_conformal_eval]
+  congr 1
+  ext q
+  rw [SchwartzMap.smulLeftCLM_apply_apply (av_pair_weight_temperate g hg),
+      SchwartzMap.smulLeftCLM_apply_apply (av_pair_weight_temperate h hh)]
+  by_cases hz : f q=0
+  · simp [hz]
+  · obtain ⟨h₁,h₂⟩ := hf q hz
+    simp only [avPairWeight,he _ h₁,he _ h₂]
+
+/-- The actual positive square-root scale has the required second jet. -/
+theorem av_actual_scale_second (u z : ℝ → ℝ) (U : Set ℝ) (hU : IsOpen U)
+    (t : ℝ) (ht : t∈U) (hu : ∀ r∈U, 0<u r)
+    (hd : ∀ r∈U, HasDerivAt u (2*u r*z r) r)
+    (hz : DifferentiableAt ℝ z t) :
+    deriv (deriv (fun r => Real.sqrt (u r))) t =
+      Real.sqrt (u t)*(z t^2+deriv z t) := by
+  have he : deriv (fun r => Real.sqrt (u r)) =ᶠ[𝓝 t]
+      (fun r => Real.sqrt (u r)*z r) := by
+    filter_upwards [hU.mem_nhds ht] with r hr
+    exact (av_actual_scale u z r (hu r hr) (hd r hr)).2.deriv
+  have h := ((av_actual_scale u z t (hu t ht) (hd t ht)).2.mul hz.hasDerivAt).congr_of_eventuallyEq he
+  rw [h.deriv]
+  ring
+
+/-- Direct identification of the geometric potential with a''/a. -/
+theorem av_actual_tensor_potential (u z : ℝ → ℝ) (U : Set ℝ) (hU : IsOpen U)
+    (t : ℝ) (ht : t∈U) (hu : ∀ r∈U, 0<u r)
+    (hd : ∀ r∈U, HasDerivAt u (2*u r*z r) r)
+    (hz : DifferentiableAt ℝ z t) :
+    deriv (deriv (fun r => Real.sqrt (u r))) t / Real.sqrt (u t) =
+      z t^2+deriv z t := by
+  rw [av_actual_scale_second u z U hU t ht hu hd hz]
+  field_simp [ne_of_gt (Real.sqrt_pos.2 (hu t ht))]
+
+/-- Local smoothness of the actual tensor potential, at every finite order. -/
+theorem at_actual_potential_smooth (z : ℝ → ℝ) (U : Set ℝ) (hU : IsOpen U)
+    (n : ℕ) (hz : ContDiffOn ℝ ((n+1:ℕ) : WithTop ENat) z U) :
+    ContDiffOn ℝ (n : WithTop ENat) (fun t => deriv z t+z t^2) U := by
+  have h := hz
+  rw [Nat.cast_add,Nat.cast_one,contDiffOn_succ_iff_deriv_of_isOpen hU] at h
+  exact h.2.2.add ((hz.of_le (by exact_mod_cast Nat.le_succ n)).pow 2)
+
+/-- An exact phase-space radial primitive for the massless two-body
+radial integral after cancelling the two energy denominators. -/
+theorem aw_massless_radial_primitive (r : ℝ) : HasDerivAt (fun x : ℝ => x/2) (1/2) r := by
+  simpa using (hasDerivAt_id r).div_const (2:ℝ)
+
+theorem aw_massless_radial_interval (a b : ℝ) :
+    (∫ _r in a..b, (1/2:ℝ))=(b-a)/2 := by
+  simp [div_eq_mul_inv, smul_eq_mul]
+
+end LocalPhysicalClosure
+
+section IntegratedPhysicalClosure
+open scoped SchwartzMap
+
+/-- Full norm separation in a closed strictly past-directed cone. -/
+theorem av_full_past_separation (q p : avSpaceTime) (d : ℝ)
+    (hd : 0 < d) (hd1 : d ≤ 1) (hq : q.ofLp.1 ≤ -d*‖q‖)
+    (hp : 0 ≤ p.ofLp.1) :
+    (d/4)*‖q‖+(d/4)*‖p‖ ≤ ‖q-p‖ := by
+  have h := av_past_cone_separation q p d hq hp
+  have hq' : d*‖q‖ ≤ ‖q-p‖ := by linarith
+  have ht : ‖p‖ ≤ ‖q-p‖+‖q‖ := by
+    calc
+      ‖p‖ = ‖(p-q)+q‖ := by rw [sub_add_cancel]
+      _ ≤ ‖p-q‖+‖q‖ := norm_add_le _ _
+      _ = _ := by rw [norm_sub_rev]
+  have hmul := mul_le_mul_of_nonneg_left ht hd.le
+  have hr := mul_le_mul_of_nonneg_right hd1 (norm_nonneg (q-p))
+  nlinarith only [hq',hmul,hr,norm_nonneg (q-p)]
+
+/-- Rescale polynomial decay without changing the decay order. -/
+theorem av_scaled_decay (c x : ℝ) (n : ℕ) (hc : 0<c) (hc1 : c≤1) (hx : 0≤x) :
+    ((1+c*x)^n)⁻¹ ≤ (c^n)⁻¹*((1+x)^n)⁻¹ := by
+  have h : c*(1+x) ≤ 1+c*x := by linarith
+  have hp := pow_le_pow_left₀ (mul_nonneg hc.le (by linarith : 0≤1+x)) h n
+  rw [mul_pow] at hp
+  rw [← mul_inv]
+  exact (inv_le_inv₀ (by positivity) (by positivity)).2 hp
+
+/-- Pointwise bound with integrable decay in the entire four-momentum. -/
+theorem av_full_past_profile (q p : avSpaceTime) (d A : ℝ) (N M : ℕ)
+    (hd : 0<d) (hd1 : d≤1) (hA : 0≤A)
+    (hq : q.ofLp.1≤ -d*‖q‖) (hp : 0≤p.ofLp.1)
+    (f : SchwartzMap avSpaceTime ℂ) (hf : ∀ x, ‖f x‖≤A*avDecay (N+M) x) :
+    ‖f (q-p)‖ ≤ (A*((1+(d/4)*‖q‖)^N)⁻¹*((d/4)^M)⁻¹)*avDecay M p := by
+  have hc : 0<d/4 := by linarith
+  have hc1 : d/4≤1 := by linarith
+  have hs := av_decay_split_bound N M ((d/4)*‖q‖) ((d/4)*‖p‖) ‖q-p‖
+    (mul_nonneg hc.le (norm_nonneg _)) (mul_nonneg hc.le (norm_nonneg _))
+    (av_full_past_separation q p d hd hd1 hq hp)
+  have ht := av_scaled_decay (d/4) ‖p‖ M hc hc1 (norm_nonneg p)
+  calc
+    ‖f (q-p)‖ ≤ A*avDecay (N+M) (q-p) := hf _
+    _ ≤ A*(((1+(d/4)*‖q‖)^N)⁻¹*((1+(d/4)*‖p‖)^M)⁻¹) :=
+      mul_le_mul_of_nonneg_left hs hA
+    _ ≤ A*(((1+(d/4)*‖q‖)^N)⁻¹*(((d/4)^M)⁻¹*avDecay M p)) :=
+      mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left ht (by positivity)) hA
+    _ = _ := by ring
+
+/-- Integrability of the localized spectral convolution, without cutoffs. -/
+theorem av_past_convolution_integrable (m : ℝ) (q : avSpaceTime) (d A : ℝ) (N M : ℕ)
+    (hd : 0<d) (hd1 : d≤1) (hA : 0≤A) (hq : q.ofLp.1≤ -d*‖q‖)
+    (f : SchwartzMap avSpaceTime ℂ) (hf : ∀ x, ‖f x‖≤A*avDecay (N+M) x)
+    (hM : Integrable (avDecay (E:=avSpaceTime) M) (avPhysicalShell m)) :
+    Integrable (fun p => f (q-p)) (avPhysicalShell m) := by
+  let B := A*((1+(d/4)*‖q‖)^N)⁻¹*((d/4)^M)⁻¹
+  apply (hM.const_mul B).mono'
+  · exact (f.continuous.comp (continuous_const.sub continuous_id)).aestronglyMeasurable
+  · filter_upwards [av_physical_shell_future m] with p hp
+    exact av_full_past_profile q p d A N M hd hd1 hA hq hp f hf
+
+/-- Integrated rapid decay estimate. The Schwartz seminorm bound is explicit. -/
+theorem av_past_convolution_bound (m : ℝ) (q : avSpaceTime) (d A : ℝ) (N M : ℕ)
+    (hd : 0<d) (hd1 : d≤1) (hA : 0≤A) (hq : q.ofLp.1≤ -d*‖q‖)
+    (f : SchwartzMap avSpaceTime ℂ) (hf : ∀ x, ‖f x‖≤A*avDecay (N+M) x)
+    (hM : Integrable (avDecay (E:=avSpaceTime) M) (avPhysicalShell m)) :
+    ‖∫ p, f (q-p) ∂(avPhysicalShell m)‖ ≤
+      (A*((1+(d/4)*‖q‖)^N)⁻¹*((d/4)^M)⁻¹)*(∫ p, avDecay M p ∂(avPhysicalShell m)) := by
+  let B := A*((1+(d/4)*‖q‖)^N)⁻¹*((d/4)^M)⁻¹
+  have hi := av_past_convolution_integrable m q d A N M hd hd1 hA hq f hf hM
+  calc
+    _ ≤ ∫ p, ‖f (q-p)‖ ∂(avPhysicalShell m) := norm_integral_le_integral_norm _
+    _ ≤ ∫ p, B*avDecay M p ∂(avPhysicalShell m) := by
+      apply integral_mono_ae hi.norm (hM.const_mul B)
+      filter_upwards [av_physical_shell_future m] with p hp
+      exact av_full_past_profile q p d A N M hd hd1 hA hq hp f hf
+    _ = _ := integral_const_mul B _
+
+/-- Actual derivative of the background curvature variable X. -/
+theorem au_actual_X_derivative (u z : ℝ → ℝ) (t : ℝ) (hu : u t≠0)
+    (hd : HasDerivAt u (2*u t*z t) t) (hz : DifferentiableAt ℝ z t) :
+    HasDerivAt (fun r => z r^2/u r)
+      (2*z t*(deriv z t/u t-z t^2/u t)) t := by
+  apply ((hz.hasDerivAt.pow 2).div hd hu).congr_deriv
+  field_simp [hu]
+  ring
+
+/-- Conservation of the geometric vacuum contribution on actual solutions. -/
+theorem au_actual_vacuum_conservation (u z : ℝ → ℝ) (t : ℝ) (hu : u t≠0)
+    (hd : HasDerivAt u (2*u t*z t) t) (hz : DifferentiableAt ℝ z t) :
+    deriv (fun r => avVacDensity (z r^2/u r)) t +
+      3*z t*(avVacDensity (z t^2/u t)+avVacPressure (z t^2/u t) (deriv z t/u t))=0 := by
+  have h := au_actual_X_derivative u z t hu hd hz
+  have h' := ((h.pow 2).const_mul (asB/4))
+  have he : HasDerivAt (fun r => avVacDensity (z r^2/u r))
+      (asB*(z t^2/u t)*(2*z t*(deriv z t/u t-z t^2/u t))/2) t := by
+    apply (h'.congr_deriv (by ring)).congr_of_eventuallyEq
+    exact Filter.Eventually.of_forall (fun r => by unfold avVacDensity; ring)
+  rw [he.deriv]
+  exact av_vacuum_conservation _ _ _ _ rfl
+
+/-- Exact conformal mode equation on the actual dynamical scale factor. -/
+theorem av_dynamic_conformal_mode (u z φ p : ℝ → ℝ) (U : Set ℝ) (hU : IsOpen U)
+    (t : ℝ) (ht : t∈U) (q k : ℝ)
+    (hu : ∀ r∈U, 0<u r) (hd : ∀ r∈U, HasDerivAt u (2*u r*z r) r)
+    (hz : DifferentiableAt ℝ z t) (hf : ∀ r∈U, HasDerivAt φ (p r) r)
+    (hp : HasDerivAt p q t) :
+    deriv (deriv (fun r => Real.sqrt (u r)*φ r)) t+k^2*(Real.sqrt (u t)*φ t)=
+      Real.sqrt (u t)*(q+2*z t*p t+(k^2+z t^2+deriv z t)*φ t) := by
+  have ha (r : ℝ) (hr : r∈U) := (av_actual_scale u z r (hu r hr) (hd r hr)).2
+  have hv := ((ha t ht).mul hz.hasDerivAt)
+  have hv' : HasDerivAt (fun r => Real.sqrt (u r)*z r)
+      (Real.sqrt (u t)*(z t^2+deriv z t)) t := by
+    apply hv.congr_deriv
+    ring
+  rw [av_actual_mode_rescaling (fun r => Real.sqrt (u r)) (fun r => Real.sqrt (u r)*z r)
+    φ p U hU t ht _ q k ha hf hv' hp (ne_of_gt (Real.sqrt_pos.2 (hu t ht)))]
+  field_simp [ne_of_gt (Real.sqrt_pos.2 (hu t ht))]
+  <;> ring
+
+/-- Mode equivalence in both directions; no division by a vanishing scale. -/
+theorem av_dynamic_conformal_mode_iff (u z φ p : ℝ → ℝ) (U : Set ℝ) (hU : IsOpen U)
+    (t : ℝ) (ht : t∈U) (q k : ℝ)
+    (hu : ∀ r∈U, 0<u r) (hd : ∀ r∈U, HasDerivAt u (2*u r*z r) r)
+    (hz : DifferentiableAt ℝ z t) (hf : ∀ r∈U, HasDerivAt φ (p r) r)
+    (hp : HasDerivAt p q t) :
+    (deriv (deriv (fun r => Real.sqrt (u r)*φ r)) t+k^2*(Real.sqrt (u t)*φ t)=0) ↔
+      q+2*z t*p t+(k^2+z t^2+deriv z t)*φ t=0 := by
+  rw [av_dynamic_conformal_mode u z φ p U hU t ht q k hu hd hz hf hp]
+  exact ⟨fun h => (mul_eq_zero.mp h).resolve_left (ne_of_gt (Real.sqrt_pos.2 (hu t ht))),
+    fun h => by rw [h,mul_zero]⟩
+
+/-- Sum of two future causal momenta is future causal. -/
+theorem aw_two_particle_future (p q : avSpaceTime)
+    (hp : ‖p.ofLp.2‖≤p.ofLp.1) (hq : ‖q.ofLp.2‖≤q.ofLp.1) :
+    ‖p.ofLp.2+q.ofLp.2‖≤p.ofLp.1+q.ofLp.1 :=
+  le_trans (norm_add_le _ _) (add_le_add hp hq)
+
+/-- Two future causal momenta cannot have a spacelike total momentum. -/
+theorem aw_two_particle_timelike_or_null (p q : avSpaceTime)
+    (hp : ‖p.ofLp.2‖≤p.ofLp.1) (hq : ‖q.ofLp.2‖≤q.ofLp.1) :
+    0≤(p.ofLp.1+q.ofLp.1)^2-‖p.ofLp.2+q.ofLp.2‖^2 := by
+  have h := aw_two_particle_future p q hp hq
+  have hn := norm_nonneg (p.ofLp.2+q.ofLp.2)
+  have hh := mul_nonneg (sub_nonneg.mpr h) (add_nonneg (le_trans hn h) hn)
+  nlinarith only [hh]
+
+/-- Rest-frame two-body massless invariant and the physical threshold. -/
+theorem aw_two_massless_rest_invariant (p : avSpatial) :
+    (avEnergy 0 p+avEnergy 0 (-p))^2-‖p+(-p)‖^2=4*‖p‖^2 := by
+  rw [av_massless_energy,av_massless_energy,norm_neg,add_neg_cancel,norm_zero]
+  ring
+
+theorem aw_two_massless_rest_radius (p : avSpatial) (w : ℝ)
+    (h : avEnergy 0 p+avEnergy 0 (-p)=w) : ‖p‖=w/2 := by
+  rw [av_massless_energy,av_massless_energy,norm_neg] at h
+  linarith
+
+/-- Cancellation of the energy denominators in the radial measure. -/
+theorem aw_two_massless_radial_weight (r : ℝ) (hr : 0<r) :
+    r^2/(2*r*r)=1/2 := by
+  field_simp [ne_of_gt hr]
+
+/-- Exact radial window normalization, including shrinking windows. -/
+theorem aw_two_massless_radial_window (w e : ℝ) (he : 0<e) :
+    (∫ _r in (w-e)/2..(w+e)/2, (1/2:ℝ))/ (2*e)=1/4 := by
+  rw [aw_massless_radial_interval]
+  field_simp [ne_of_gt he]
+  <;> ring
+
+/-- The absorptive symbol agrees with the actual spectral multiplier above threshold. -/
+theorem aw_stress_absorption_above_threshold (k w : ℝ) (h : |k|<|w|) :
+    wAbsorptive ySpin2Coefficient (w^2-k^2)= -Real.pi*(awStressMultiplier k w).re/2 := by
+  have hs : 0<w^2-k^2 := by
+    have hh := mul_pos (sub_pos.mpr h) (add_pos_of_pos_of_nonneg (lt_of_le_of_lt (abs_nonneg k) h) (abs_nonneg k))
+    rw [show (|w|-|k|)*(|w|+|k|)=w^2-k^2 by nlinarith only [sq_abs w,sq_abs k]] at hh
+    exact hh
+  rw [wAbsorptive,if_pos hs]
+  change -ySpin2Coefficient*Real.pi*(w^2-k^2)^2 = _
+  change _ = -Real.pi*(2*ySpin2Coefficient*(w^2-k^2)^2)/2
+  ring
+
+theorem aw_stress_absorption_below_threshold (k w : ℝ) (h : |w|≤|k|) :
+    wAbsorptive ySpin2Coefficient (w^2-k^2)=0 := by
+  have hh := mul_nonneg (sub_nonneg.mpr h) (add_nonneg (abs_nonneg k) (abs_nonneg w))
+  have hs : ¬ 0<w^2-k^2 := by nlinarith only [hh,sq_abs w,sq_abs k]
+  rw [wAbsorptive,if_neg hs]
+
+/-- The two thresholds both have zero spectral weight. -/
+theorem aw_stress_negative_threshold (k : ℝ) : awStressMultiplier k (-k)=0 := by
+  rw [aw_stress_multiplier_even,aw_stress_multiplier_threshold]
+
+/-- Any smooth extension that agrees on the interval is excluded from the
+stationary hierarchy; the actual tensor potential has the same exclusion. -/
+theorem ax_actual_scale_stationary_exclusion (κ η : ℝ) (hκ : 0<κ) (hη : 0<η) :
+    ∃ (u z : ℝ → ℝ) (δ : ℝ), 0<δ ∧
+      (∀ t∈Set.Ioo (-δ) δ, 0<u t ∧ 0<asG κ*z t^2/u t ∧ asG κ*z t^2/u t<η) ∧
+      ∀ W : ℝ → ℂ,
+        (∀ t∈Set.Ioo (-δ) δ, ((deriv (deriv (fun r => Real.sqrt (u r))) t / Real.sqrt (u t):ℝ):ℂ)=W t) →
+        ∀ n : ℕ, 0<n → ∀ c : ℕ → ℂ, ¬ ∀ t : ℝ, ajValue W (ajStationary n c) t=0 := by
+  obtain ⟨_ρ,u,z,δ,_hρ,hδ,hsm,hsol,hno⟩ := ax_smooth_uniform_selfconsistent κ η hκ hη
+  refine ⟨u,z,δ,hδ,fun t ht => ⟨(hsol t ht).1,(hsol t ht).2.2.1,(hsol t ht).2.2.2.1⟩,?_⟩
+  intro W hW
+  apply hno W
+  intro t ht
+  have hz : DifferentiableAt ℝ z t := ((hsm 1).2.differentiableOn (by norm_num) t ht).differentiableAt (isOpen_Ioo.mem_nhds ht)
+  have he := av_actual_tensor_potential u z _ isOpen_Ioo t ht
+    (fun r hr => (hsol r hr).1) (fun r hr => (hsol r hr).2.2.2.2.1) hz
+  rw [← hW t ht,he]
+  unfold apPotential
+  push_cast
+  ring
+
+end IntegratedPhysicalClosure
+
 end EBP
 
 #print axioms EBP.background_X
@@ -9960,3 +10298,35 @@ end EBP
 #print axioms EBP.aw_stress_multiplier_strict
 #print axioms EBP.aw_stress_spectrum_spacelike_zero
 #print axioms EBP.aw_stress_angular_match
+
+#print axioms EBP.av_shell_integrable_decay
+#print axioms EBP.av_past_cone_shell_norm
+#print axioms EBP.av_decay_split_bound
+#print axioms EBP.av_past_profile_bound
+#print axioms EBP.av_past_profile_ae
+#print axioms EBP.av_pair_conformal_local_agreement
+#print axioms EBP.av_actual_scale_second
+#print axioms EBP.av_actual_tensor_potential
+#print axioms EBP.at_actual_potential_smooth
+#print axioms EBP.aw_massless_radial_primitive
+#print axioms EBP.aw_massless_radial_interval
+
+#print axioms EBP.av_full_past_separation
+#print axioms EBP.av_scaled_decay
+#print axioms EBP.av_full_past_profile
+#print axioms EBP.av_past_convolution_integrable
+#print axioms EBP.av_past_convolution_bound
+#print axioms EBP.au_actual_X_derivative
+#print axioms EBP.au_actual_vacuum_conservation
+#print axioms EBP.av_dynamic_conformal_mode
+#print axioms EBP.av_dynamic_conformal_mode_iff
+#print axioms EBP.aw_two_particle_future
+#print axioms EBP.aw_two_particle_timelike_or_null
+#print axioms EBP.aw_two_massless_rest_invariant
+#print axioms EBP.aw_two_massless_rest_radius
+#print axioms EBP.aw_two_massless_radial_weight
+#print axioms EBP.aw_two_massless_radial_window
+#print axioms EBP.aw_stress_absorption_above_threshold
+#print axioms EBP.aw_stress_absorption_below_threshold
+#print axioms EBP.aw_stress_negative_threshold
+#print axioms EBP.ax_actual_scale_stationary_exclusion
