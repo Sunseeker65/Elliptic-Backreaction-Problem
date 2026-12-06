@@ -9282,7 +9282,7 @@ theorem av_past_cone_shell_norm (q p : avSpaceTime) (d : ℝ)
     (hd : 0≤d) (hq : q.ofLp.1≤ -d*‖q‖)
     (hp : 0≤p.ofLp.1) (hc : ‖p.ofLp.2‖≤p.ofLp.1) :
     d*‖q‖ + ‖p.ofLp.2‖ ≤ ‖q-p‖ := by
-  exact le_trans (add_le_add_left hc _) (av_past_cone_separation q p d hq hp)
+  exact le_trans (add_le_add_right hc (d*‖q‖)) (av_past_cone_separation q p d hq hp)
 
 /-- Split a high-order decay estimate into independent external and
 integration-variable decay factors. -/
@@ -9469,6 +9469,7 @@ theorem au_actual_X_derivative (u z : ℝ → ℝ) (t : ℝ) (hu : u t≠0)
       (2*z t*(deriv z t/u t-z t^2/u t)) t := by
   apply ((hz.hasDerivAt.pow 2).div hd hu).congr_deriv
   field_simp [hu]
+  simp only [Pi.pow_apply]
   ring
 
 /-- Conservation of the geometric vacuum contribution on actual solutions. -/
@@ -9481,7 +9482,10 @@ theorem au_actual_vacuum_conservation (u z : ℝ → ℝ) (t : ℝ) (hu : u t≠
   have he : HasDerivAt (fun r => avVacDensity (z r^2/u r))
       (asB*(z t^2/u t)*(2*z t*(deriv z t/u t-z t^2/u t))/2) t := by
     apply (h'.congr_deriv (by ring)).congr_of_eventuallyEq
-    exact Filter.Eventually.of_forall (fun r => by unfold avVacDensity; ring)
+    exact Filter.Eventually.of_forall (fun r => by
+      unfold avVacDensity
+      simp only [Pi.pow_apply]
+      ring)
   rw [he.deriv]
   exact av_vacuum_conservation _ _ _ _ rfl
 
@@ -9502,7 +9506,7 @@ theorem av_dynamic_conformal_mode (u z φ p : ℝ → ℝ) (U : Set ℝ) (hU : I
   rw [av_actual_mode_rescaling (fun r => Real.sqrt (u r)) (fun r => Real.sqrt (u r)*z r)
     φ p U hU t ht _ q k ha hf hv' hp (ne_of_gt (Real.sqrt_pos.2 (hu t ht)))]
   field_simp [ne_of_gt (Real.sqrt_pos.2 (hu t ht))]
-  <;> ring
+  ring
 
 /-- Mode equivalence in both directions; no division by a vanishing scale. -/
 theorem av_dynamic_conformal_mode_iff (u z φ p : ℝ → ℝ) (U : Set ℝ) (hU : IsOpen U)
@@ -9552,10 +9556,10 @@ theorem aw_two_massless_radial_window (w e : ℝ) (he : 0<e) :
     (∫ _r in (w-e)/2..(w+e)/2, (1/2:ℝ))/ (2*e)=1/4 := by
   rw [aw_massless_radial_interval]
   field_simp [ne_of_gt he]
-  <;> ring
+  ring
 
 /-- The absorptive symbol agrees with the actual spectral multiplier above threshold. -/
-theorem aw_stress_absorption_above_threshold (k w : ℝ) (h : |k|<|w|) :
+theorem aw_stress_absorption_above_threshold (k w : ℝ) (h : |k| < |w|) :
     wAbsorptive ySpin2Coefficient (w^2-k^2)= -Real.pi*(awStressMultiplier k w).re/2 := by
   have hs : 0<w^2-k^2 := by
     have hh := mul_pos (sub_pos.mpr h) (add_pos_of_pos_of_nonneg (lt_of_le_of_lt (abs_nonneg k) h) (abs_nonneg k))
