@@ -13386,6 +13386,419 @@ theorem ax47_curvature_coefficient_flat (b : ℝ) :
 
 end AX47LocalHadamard
 
+/-! AX49. Analytic bridges, not assertions of the missing spectral or
+microlocal theorems. The preceding AX48 declarations are unchanged. -/
+section AX49Microlocal
+open scoped SchwartzMap InnerProductSpace
+open MeasureTheory
+
+/-- A nonzero compactly supported test exists at every base point, at any
+prescribed positive localization radius. -/
+theorem ax49_cutoff_exists (x : avPairSpace) (r : ℝ) (hr : 0<r) :
+    ∃ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace → ℂ) ∧
+      f x=1 ∧ Function.support (f : avPairSpace → ℂ) ⊆ Metric.ball x r := by
+  let b : ContDiffBump x := ⟨r/2,r,by linarith,by linarith⟩
+  have hc : HasCompactSupport (fun y => (b y : ℂ)) := by
+    apply HasCompactSupport.of_support_subset_isCompact (K := Metric.closedBall x r) (isCompact_closedBall x r)
+    intro y hy
+    have hb : y ∈ Function.support (b : avPairSpace → ℝ) := by
+      intro hz
+      exact hy (by change (b y : ℂ)=0; rw [hz]; norm_num)
+    rw [b.support_eq] at hb
+    exact Metric.ball_subset_closedBall hb
+  let f := hc.toSchwartzMap (Complex.ofRealCLM.contDiff.comp b.contDiff)
+  refine ⟨f,hc,?_,?_⟩
+  · change (b x : ℂ)=1
+    rw [b.one_of_mem_closedBall (by change dist x x≤r/2; rw [dist_self]; linarith)]
+    norm_num
+  · intro y hy
+    have hb : y ∈ Function.support (b : avPairSpace → ℝ) := by
+      intro hz
+      exact hy (by change (b y : ℂ)=0; rw [hz]; norm_num)
+    rw [b.support_eq] at hb
+    exact hb
+
+/-- Reversible conformal multiplication preserves the actual point-dependent
+localized wavefront set. Compact support and nonvanishing are checked. -/
+theorem ax49_conformal_regular_forward (g : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (W : TemperedDistribution avPairSpace ℂ)
+    (x k : avPairSpace) (hx : avPairWeight g x≠0)
+    (h : ax47RegularDirection (avPairConformal g W) x k) :
+    ax47RegularDirection W x k := by
+  obtain ⟨f,hf,hfx,S,ho,hk,hz,hs,hr⟩ := h
+  let F := SchwartzMap.smulLeftCLM ℂ (avPairWeight g) f
+  have he : (F : avPairSpace → ℂ) = avPairWeight g * (f : avPairSpace → ℂ) := by
+    funext y
+    exact SchwartzMap.smulLeftCLM_apply_apply (av_pair_weight_temperate g hg) f y
+  have hF : HasCompactSupport (F : avPairSpace → ℂ) := by
+    rw [he]
+    exact hf.mul_left
+  refine ⟨F,hF,?_,S,ho,hk,hz,hs,?_⟩
+  · change (F : avPairSpace → ℂ) x≠0
+    rw [he]
+    exact mul_ne_zero hx hfx
+  · intro N
+    obtain ⟨C,hC,hb⟩ := hr N
+    refine ⟨C,hC,fun q hq => ?_⟩
+    have heq := hb q hq
+    rw [av_pair_conformal_eval,ax29_conformal_localized_commute g hg] at heq
+    exact heq
+
+theorem ax49_conformal_regular_iff (g h : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (hh : Function.HasTemperateGrowth h)
+    (hi : ∀ q, g q*h q=1) (W : TemperedDistribution avPairSpace ℂ)
+    (x k : avPairSpace) :
+    ax47RegularDirection (avPairConformal g W) x k ↔ ax47RegularDirection W x k := by
+  have hw := av_pair_weight_inverse g h hi x
+  have hgx : avPairWeight g x≠0 := by
+    intro hz
+    rw [hz,zero_mul] at hw
+    exact zero_ne_one hw
+  have hhx : avPairWeight h x≠0 := by
+    intro hz
+    rw [hz,mul_zero] at hw
+    exact zero_ne_one hw
+  constructor
+  · exact ax49_conformal_regular_forward g hg W x k hgx
+  · intro hr
+    apply ax49_conformal_regular_forward h hh (avPairConformal g W) x k hhx
+    rw [av_pair_conformal_reversible g h hg hh hi]
+    exact hr
+
+theorem ax49_conformal_wavefront (g h : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (hh : Function.HasTemperateGrowth h)
+    (hi : ∀ q, g q*h q=1) (W : TemperedDistribution avPairSpace ℂ) :
+    ax47Wavefront (avPairConformal g W) = ax47Wavefront W := by
+  ext p
+  change (p.2≠0 ∧ ¬ ax47RegularDirection (avPairConformal g W) p.1 p.2) ↔
+    (p.2≠0 ∧ ¬ ax47RegularDirection W p.1 p.2)
+  rw [ax49_conformal_regular_iff g h hg hh hi W]
+
+/-- Converts quantitative separation estimates into an actual open conic
+regularity statement. No spectral or geometric equality is assumed. -/
+theorem ax49_conic_exclusion (W : TemperedDistribution avPairSpace ℂ)
+    (G : avPairSpace → ℝ) (hG : Continuous G) (h0 : G 0=0)
+    (hhom : ∀ q (t : ℝ), 0<t → G (t • q)=t*G q)
+    (hdec : ∀ (f : SchwartzMap avPairSpace ℂ) (d : ℝ), 0<d → d≤1 → ∀ N : ℕ,
+      ∃ C : ℝ, 0≤C ∧ ∀ q : avPairSpace, d*‖q‖≤G q →
+      ‖W (avLocalizedTest q f)‖≤C*avDecay N q)
+    (x k : avPairSpace) (hk : k≠0) (hgap : 0<G k) : ax47RegularDirection W x k := by
+  obtain ⟨f,hf,hfx,_⟩ := ax49_cutoff_exists x 1 (by norm_num)
+  let d : ℝ := min 1 (G k/(2*‖k‖))
+  have hkn : 0<‖k‖ := norm_pos_iff.mpr hk
+  have hd : 0<d := lt_min (by norm_num) (div_pos hgap (by positivity))
+  have hd1 : d≤1 := min_le_left _ _
+  have hdk : d*‖k‖<G k := by
+    have hh := mul_le_mul_of_nonneg_right (min_le_right 1 (G k/(2*‖k‖))) hkn.le
+    have he : G k/(2*‖k‖)*‖k‖=G k/2 := by field_simp [ne_of_gt hkn]
+    change d*‖k‖≤G k/(2*‖k‖)*‖k‖ at hh
+    rw [he] at hh
+    linarith
+  let S : Set avPairSpace := {q | d*‖q‖<G q}
+  have ho : IsOpen S := isOpen_lt (continuous_const.mul continuous_norm) hG
+  have hz : (0 : avPairSpace)∉S := by
+    change ¬ d*‖(0 : avPairSpace)‖<G 0
+    simp [h0]
+  have hs : ∀ q∈S, ∀ t : ℝ, 0<t → t • q∈S := by
+    intro q hq t ht
+    change d*‖q‖<G q at hq
+    change d*‖t • q‖<G (t • q)
+    rw [hhom q t ht,norm_smul,Real.norm_eq_abs,abs_of_pos ht]
+    calc
+      d*(t*‖q‖)=t*(d*‖q‖) := by ring
+      _ < t*G q := mul_lt_mul_of_pos_left hq ht
+  refine ⟨f,hf,by rw [hfx]; exact one_ne_zero,S,ho,hdk,hz,hs,?_⟩
+  intro N
+  obtain ⟨C,hC,hb⟩ := hdec f d hd hd1 N
+  exact ⟨C,hC,fun q hq => hb q (show d*‖q‖≤G q from le_of_lt hq)⟩
+
+noncomputable def ax49AntiGap (q : avPairSpace) : ℝ := ‖avPairFirst q+avPairSecond q‖
+
+theorem ax49_antidiagonal_exclusion (m : ℝ) (g : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (x k : avPairSpace) (hk : k≠0)
+    (hgap : avPairFirst k+avPairSecond k≠0) :
+    ax47RegularDirection (avPairConformal g (avPairVacuum m)) x k := by
+  apply ax49_conic_exclusion _ ax49AntiGap
+  · exact (avPairFirst.continuous.add avPairSecond.continuous).norm
+  · simp [ax49AntiGap]
+  · intro q t ht
+    unfold ax49AntiGap
+    rw [map_smul,map_smul,← smul_add,norm_smul,Real.norm_eq_abs,abs_of_pos ht]
+  · exact ax29_conformal_antidiagonal_rapid m g hg
+  · exact hk
+  · exact norm_pos_iff.mpr hgap
+
+theorem ax49_wavefront_antidiagonal (m : ℝ) (g : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (p : avPairSpace × avPairSpace)
+    (hp : p∈ax47Wavefront (avPairConformal g (avPairVacuum m))) :
+    avPairFirst p.2+avPairSecond p.2=0 := by
+  change p.2≠0 ∧ ¬ ax47RegularDirection (avPairConformal g (avPairVacuum m)) p.1 p.2 at hp
+  by_contra hn
+  exact hp.2 (ax49_antidiagonal_exclusion m g hg p.1 p.2 hp.1 hn)
+
+end AX49Microlocal
+
+/-! Radial transport in the convention sigma = half squared geodesic
+interval and [Box sigma]=4. These identities prove uniqueness of the
+regular normalized transport solution; the geometric evaluation of P v0
+is deliberately not an axiom or a theorem of this block. -/
+section AX49Transport
+
+/-- Actual differentiation of the integrating factor for radial transport. -/
+theorem ax49_radial_integrating_factor (n : ℕ) (w : ℝ → ℝ) (r : ℝ)
+    (hw : DifferentiableAt ℝ w r) :
+    HasDerivAt (fun s => s^(n+1)*w s)
+      (r^n*(r*deriv w r+(n+1:ℕ)*w r)) r := by
+  have hp : HasDerivAt (fun s : ℝ => s^(n+1)) ((n+1:ℕ)*r^n) r := by
+    simpa using (hasDerivAt_id r).pow (n+1)
+  apply (hp.mul hw.hasDerivAt).congr_deriv
+  rw [pow_succ]
+  ring
+
+theorem ax49_radial_transport_unique (n : ℕ) (F u v : ℝ → ℝ)
+    (hu : Differentiable ℝ u) (hv : Differentiable ℝ v)
+    (he : ∀ r, r*deriv u r+(n+1:ℕ)*u r=F r)
+    (hf : ∀ r, r*deriv v r+(n+1:ℕ)*v r=F r) : u=v := by
+  have hd (r : ℝ) : HasDerivAt (fun s => s^(n+1)*u s-s^(n+1)*v s) 0 r := by
+    have h := (ax49_radial_integrating_factor n u r (hu r)).sub
+      (ax49_radial_integrating_factor n v r (hv r))
+    rw [he r,hf r,sub_self] at h
+    exact h
+  funext r
+  have h := is_const_of_deriv_eq_zero (fun s => (hd s).differentiableAt) (fun s => (hd s).deriv) r 0
+  have hzero : (0:ℝ)^(n+1)=0 := by simp
+  rw [hzero,zero_mul,zero_mul,sub_self] at h
+  by_cases hr : r=0
+  · subst r
+    have h1 := he 0
+    have h2 := hf 0
+    have hn : (0:ℝ)<(n+1:ℕ) := by positivity
+    simp only [zero_mul,zero_add] at h1 h2
+    exact mul_left_cancel₀ (ne_of_gt hn) (h1.trans h2.symm)
+  · have hh : r^(n+1)*(u r-v r)=0 := by
+      rw [mul_sub]
+      exact h
+    exact sub_eq_zero.mp ((mul_eq_zero.mp hh).resolve_left (pow_ne_zero _ hr))
+
+/-- Normalization by the pole coefficient U removes the geometric
+expansion term from the radial Hadamard transport equation. -/
+theorem ax49_hadamard_transport_normalize (n : ℕ) (r U Up w wp B S : ℝ)
+    (hU : 2*r*Up+(B-4)*U=0)
+    (hV : 2*r*(Up*w+U*wp)+(B+2*(n:ℝ)-2)*(U*w)=S) :
+    2*U*(r*wp+(n+1:ℕ)*w)=S := by
+  push_cast
+  calc
+    _ = (2*r*(Up*w+U*wp)+(B+2*(n:ℝ)-2)*(U*w)) - w*(2*r*Up+(B-4)*U) := by ring
+    _ = S := by rw [hU,hV,mul_zero,sub_zero]
+
+theorem ax49_hadamard_transport_coincidence (n : ℕ) (V Vp S : ℝ)
+    (h : 2*0*Vp+(4+2*(n:ℝ)-2)*V=S) :
+    V=S/(2*((n:ℝ)+1)) := by
+  have hn : (2*((n:ℝ)+1))≠0 := by positivity
+  apply (eq_div_iff hn).2
+  nlinarith
+
+/-- First logarithmic transport coefficient at coincidence; the differential
+input P U must itself be calculated from the geometric pole coefficient. -/
+theorem ax49_v0_from_transport (V Vp PU : ℝ)
+    (h : 2*0*Vp+(4+2*(0:ℝ)-2)*V= -PU) : V= -PU/2 := by
+  linarith
+
+/-- Second logarithmic coefficient; this exposes rather than assumes the
+missing covariant derivative P v0. -/
+theorem ax49_v1_from_transport (V Vp PV0 : ℝ)
+    (h : 2*0*Vp+(4+2*(1:ℝ)-2)*V= -PV0) : V= -PV0/4 := by
+  linarith
+
+end AX49Transport
+
+/-! The spectral bridge uses actual polynomial interpolation to obtain
+smooth coefficients of a uniformly polynomial entire family. It does not
+assume differentiable Dirichlet roots, which may collide. Analytic product
+factorization and whole-line Floquet spectral identification remain open. -/
+section AX49Spectral
+open scoped Asymptotics
+
+/-- Recover a polynomial coefficient as a fixed finite linear combination
+of its evaluations, with no regularity hypothesis on its roots. -/
+theorem ax49_interpolation_coefficient (P : ℝ → Polynomial ℂ) (N : ℕ)
+    (v : ℕ → ℂ) (hv : Set.InjOn v (↑(Finset.range (N+1)) : Set ℕ))
+    (hP : ∀ t, (P t).natDegree≤N) (j : ℕ) (t : ℝ) :
+    (P t).coeff j = ∑ i ∈ Finset.range (N+1),
+      (P t).eval (v i)*(Lagrange.basis (Finset.range (N+1)) v i).coeff j := by
+  classical
+  have hd : (P t).degree < (↑((Finset.range (N+1)).card) : WithBot ℕ) := by
+    rw [Finset.card_range]
+    exact lt_of_le_of_lt (le_trans Polynomial.degree_le_natDegree (by exact_mod_cast hP t)) (by exact_mod_cast Nat.lt_succ_self N)
+  have he : P t = Lagrange.interpolate (Finset.range (N+1)) v (fun i => (P t).eval (v i)) :=
+    Lagrange.eq_interpolate_of_eval_eq _ hv hd (fun _ _ => rfl)
+  have hh := congrArg (fun p : Polynomial ℂ => p.coeff j) he
+  rw [Lagrange.interpolate_apply,Polynomial.finsetSum_coeff] at hh
+  simpa only [Polynomial.coeff_C_mul] using hh
+
+theorem ax49_interpolation_smooth_coefficients (P : ℝ → Polynomial ℂ) (N : ℕ)
+    (v : ℕ → ℂ) (hv : Set.InjOn v (↑(Finset.range (N+1)) : Set ℕ))
+    (hP : ∀ t, (P t).natDegree≤N)
+    (hs : ∀ i∈Finset.range (N+1), atSmooth (fun t => (P t).eval (v i))) (j : ℕ) :
+    atSmooth (fun t => (P t).coeff j) := by
+  have he : (fun t => (P t).coeff j) = fun t => ∑ i ∈ Finset.range (N+1),
+      (P t).eval (v i)*(Lagrange.basis (Finset.range (N+1)) v i).coeff j :=
+    funext (ax49_interpolation_coefficient P N v hv hP j)
+  rw [he]
+  apply contDiff_finsetSum
+  intro i hi
+  exact (hs i hi).mul contDiff_const
+
+/-- The previously verified entire-polynomial theorem now yields a family
+whose coefficients are smooth in the position variable, not just pointwise
+polynomials in energy. -/
+theorem ax49_entire_smooth_polynomial_family (F : ℝ → ℂ → ℂ) (N : ℕ)
+    (hF : ∀ t, Differentiable ℂ (F t))
+    (hg : ∀ t, F t =O[Bornology.cobounded ℂ] (fun z : ℂ => z^N))
+    (v : ℕ → ℂ) (hv : Set.InjOn v (↑(Finset.range (N+1)) : Set ℕ))
+    (hs : ∀ i∈Finset.range (N+1), atSmooth (fun t => F t (v i))) :
+    ∃ P : ℝ → Polynomial ℂ, (∀ t, (P t).natDegree≤N) ∧
+      (∀ t q, (P t).eval q=F t q) ∧ ∀ j, atSmooth (fun t => (P t).coeff j) := by
+  obtain ⟨P,hP,he⟩ := ax40_entire_polynomial_family F N hF hg
+  refine ⟨P,hP,he,fun j => ax49_interpolation_smooth_coefficients P N v hv hP ?_ j⟩
+  intro i hi
+  have hh : (fun t => (P t).eval (v i)) = fun t => F t (v i) := funext (fun t => he t (v i))
+  rw [hh]
+  exact hs i hi
+
+theorem ax49_polynomial_jet_recovery (P : ℝ → Polynomial ℂ) (N : ℕ)
+    (hP : ∀ t, (P t).natDegree≤N) (t : ℝ) :
+    ax33PolyJet (fun j s => (P s).coeff j) N 0 t=P t := by
+  apply Polynomial.ext
+  intro j
+  rw [ax33_poly_coeff]
+  change (if j≤N then (P t).coeff j else 0)=(P t).coeff j
+  by_cases hj : j≤N
+  · rw [if_pos hj]
+  · rw [if_neg hj,Polynomial.coeff_eq_zero_of_natDegree_lt (lt_of_le_of_lt (hP t) (lt_of_not_ge hj))]
+
+/-- The polynomial product criterion no longer requires a separately given
+smooth divisor parameterization. Only the entire growth, smooth samples,
+monic normalization and actual product-of-solutions representation enter.
+The missing classical spectral implication is not included in these hypotheses
+as an axiom; it is a separate, explicitly outstanding mathematical task. -/
+theorem ax49_entire_product_stationary (V : ℝ → ℂ) (F : ℝ → ℂ → ℂ) (N : ℕ)
+    (hV : atSmooth V) (hF : ∀ t, Differentiable ℂ (F t))
+    (hg : ∀ t, F t =O[Bornology.cobounded ℂ] (fun z : ℂ => z^N))
+    (v : ℕ → ℂ) (hv : Set.InjOn v (↑(Finset.range (N+1)) : Set ℕ))
+    (hs : ∀ i∈Finset.range (N+1), atSmooth (fun t => F t (v i)))
+    (hm : ∀ P : Polynomial ℂ, ∀ t : ℝ, P.natDegree≤N →
+      (∀ q, P.eval q=F t q) → P.coeff N=1)
+    (S : Set ℂ) (hS : S.Infinite)
+    (hrep : ∀ q∈S, ∃ (b : ℂ) (f g : ℝ → ℂ), atSmooth f ∧ atSmooth g ∧
+      (∀ t, atL V f t=(-q/4)*f t) ∧ (∀ t, atL V g t=(-q/4)*g t) ∧
+      ∀ t, F t q=b*(f t*g t)) :
+    ∃ c : ℕ → ℂ, ∀ t, ajValue V (ajStationary (N+1) c) t=0 := by
+  obtain ⟨P,hP,he,hsm⟩ := ax49_entire_smooth_polynomial_family F N hF hg v hv hs
+  let A : ℕ → ℝ → ℂ := fun j t => (P t).coeff j
+  have hA : ∀ j≤N, atSmooth (A j) := fun j _ => hsm j
+  have hmon : ∀ t, A N t=1 := fun t => hm (P t) t (hP t) (he t)
+  apply ax33_polynomial_stationary V A N hV hA hmon S hS
+  intro t q hq
+  obtain ⟨b,f,g,hf,hg',hfe,hge,hfg⟩ := hrep q hq
+  apply ax33_product_polynomial_residual V A N hV hA q b f g hf hg' hfe hge
+  intro s
+  change (ax33PolyJet (fun j t => (P t).coeff j) N 0 s).eval q=b*(f s*g s)
+  rw [ax49_polynomial_jet_recovery P N hP s,he s q,hfg s]
+
+end AX49Spectral
+
+section AX49Null
+open scoped SchwartzMap InnerProductSpace
+noncomputable def ax49NullGap (q : avPairSpace) : ℝ :=
+  |(avPairFirst q).ofLp.1-‖(avPairFirst q).ofLp.2‖|
+
+theorem ax49_null_exclusion (g : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (x k : avPairSpace) (hk : k≠0)
+    (hgap : (avPairFirst k).ofLp.1≠‖(avPairFirst k).ofLp.2‖) :
+    ax47RegularDirection (avPairConformal g (avPairVacuum 0)) x k := by
+  apply ax49_conic_exclusion _ ax49NullGap
+  · unfold ax49NullGap
+    fun_prop
+  · simp [ax49NullGap]
+  · intro q t ht
+    unfold ax49NullGap
+    rw [map_smul]
+    change |t*(avPairFirst q).ofLp.1-‖t • (avPairFirst q).ofLp.2‖| =
+      t*|(avPairFirst q).ofLp.1-‖(avPairFirst q).ofLp.2‖|
+    rw [norm_smul,Real.norm_eq_abs,abs_of_pos ht,← mul_sub,abs_mul,abs_of_pos ht]
+  · exact ax29_conformal_null_rapid g hg
+  · exact hk
+  · exact abs_pos.mpr (sub_ne_zero.mpr hgap)
+
+theorem ax49_wavefront_future_null (g : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (p : avPairSpace × avPairSpace)
+    (hp : p∈ax47Wavefront (avPairConformal g (avPairVacuum 0))) :
+    avPairFirst p.2+avPairSecond p.2=0 ∧
+      (avPairFirst p.2).ofLp.1=‖(avPairFirst p.2).ofLp.2‖ := by
+  refine ⟨ax49_wavefront_antidiagonal 0 g hg p hp,?_⟩
+  change p.2≠0 ∧ ¬ ax47RegularDirection (avPairConformal g (avPairVacuum 0)) p.1 p.2 at hp
+  by_contra hn
+  exact hp.2 (ax49_null_exclusion g hg p.1 p.2 hp.1 hn)
+end AX49Null
+
+section AX49CanonicalProducts
+noncomputable def ax49CanonicalProduct (a : ℕ → ℂ) (z : ℂ) : ℂ :=
+  ∏' i, (1-z/a i)
+
+theorem ax49_canonical_norm_summable (a : ℕ → ℂ)
+    (h : Summable (fun i => ‖(a i)⁻¹‖)) (z : ℂ) :
+    Summable (fun i => ‖z/a i‖) := by
+  have he : (fun i => ‖z/a i‖) = fun i => ‖z‖*‖(a i)⁻¹‖ := by
+    funext i
+    rw [div_eq_mul_inv,norm_mul]
+  rw [he]
+  exact h.mul_left _
+
+theorem ax49_canonical_multipliable (a : ℕ → ℂ)
+    (h : Summable (fun i => ‖(a i)⁻¹‖)) (z : ℂ) :
+    Multipliable (fun i => 1-z/a i) :=
+  multipliable_one_sub_of_summable (ax49_canonical_norm_summable a h z)
+
+theorem ax49_canonical_hasProd (a : ℕ → ℂ)
+    (h : Summable (fun i => ‖(a i)⁻¹‖)) (z : ℂ) :
+    HasProd (fun i => 1-z/a i) (ax49CanonicalProduct a z) :=
+  (ax49_canonical_multipliable a h z).hasProd
+
+theorem ax49_canonical_zeros (a : ℕ → ℂ) (ha : ∀ i, a i≠0)
+    (h : Summable (fun i => ‖(a i)⁻¹‖)) (z : ℂ) :
+    ax49CanonicalProduct a z=0 ↔ ∃ i, z=a i := by
+  constructor
+  · intro hz
+    by_contra hn
+    have hn' : ∀ i, 1+(-(z/a i))≠0 := by
+      intro i hi
+      apply hn
+      refine ⟨i,?_⟩
+      have he : z/a i=1 := by linear_combination -hi
+      simpa using (div_eq_iff (ha i)).mp he
+    have hs : Summable (fun i => ‖-(z/a i)‖) := by
+      simpa only [norm_neg] using ax49_canonical_norm_summable a h z
+    have hprod := tprod_one_add_ne_zero_of_summable hn' hs
+    apply hprod
+    change (∏' i, (1-z/a i))=0 at hz
+    simpa only [← sub_eq_add_neg] using hz
+  · rintro ⟨i,rfl⟩
+    unfold ax49CanonicalProduct
+    exact tprod_of_exists_eq_zero ⟨i,by rw [div_self (ha i),sub_self]⟩
+end AX49CanonicalProducts
+
+theorem ax49_anomaly_transport_reduction (x y b V Vp PV0 : ℝ)
+    (h : 2*0*Vp+(4+2*(1:ℝ)-2)*V= -PV0) :
+    V=ax47CurvatureCoefficient x y b ↔ PV0= -(riemannSq x y-ricciSq x y+b)/180 := by
+  rw [ax49_v1_from_transport V Vp PV0 h]
+  unfold ax47CurvatureCoefficient
+  constructor
+  · intro he
+    linarith
+  · intro he
+    linarith
+
 end EBP
 
 #print axioms EBP.background_X
@@ -14442,3 +14855,29 @@ end EBP
 #print axioms EBP.ax47_normalized_curvature_trace
 #print axioms EBP.ax47_curvature_trace_scheme_difference
 #print axioms EBP.ax47_curvature_coefficient_flat
+
+#print axioms EBP.ax49_cutoff_exists
+#print axioms EBP.ax49_conformal_regular_forward
+#print axioms EBP.ax49_conformal_regular_iff
+#print axioms EBP.ax49_conformal_wavefront
+#print axioms EBP.ax49_conic_exclusion
+#print axioms EBP.ax49_antidiagonal_exclusion
+#print axioms EBP.ax49_wavefront_antidiagonal
+#print axioms EBP.ax49_radial_integrating_factor
+#print axioms EBP.ax49_radial_transport_unique
+#print axioms EBP.ax49_hadamard_transport_normalize
+#print axioms EBP.ax49_hadamard_transport_coincidence
+#print axioms EBP.ax49_v0_from_transport
+#print axioms EBP.ax49_v1_from_transport
+#print axioms EBP.ax49_interpolation_coefficient
+#print axioms EBP.ax49_interpolation_smooth_coefficients
+#print axioms EBP.ax49_entire_smooth_polynomial_family
+#print axioms EBP.ax49_polynomial_jet_recovery
+#print axioms EBP.ax49_entire_product_stationary
+#print axioms EBP.ax49_null_exclusion
+#print axioms EBP.ax49_wavefront_future_null
+#print axioms EBP.ax49_canonical_norm_summable
+#print axioms EBP.ax49_canonical_multipliable
+#print axioms EBP.ax49_canonical_hasProd
+#print axioms EBP.ax49_canonical_zeros
+#print axioms EBP.ax49_anomaly_transport_reduction
