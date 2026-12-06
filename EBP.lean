@@ -12782,12 +12782,18 @@ theorem ax40_schwartz_K_laplacian (f : SchwartzMap ℝ ℂ) :
     rw [Real.norm_eq_abs,sq_abs]
     unfold ax40K
     ring
-  rw [hg, SchwartzMap.fourierMultiplierCLM_ofReal ℂ
-    ((Function.HasTemperateGrowth.const ((2*Real.pi)^2)).fun_mul (Function.hasTemperateGrowth_norm_sq ℝ)) f]
+  rw [hg]
+  have htemp : Function.HasTemperateGrowth (fun p : ℝ => (2*Real.pi)^2 * ‖p‖^2) :=
+    (Function.HasTemperateGrowth.const ((2*Real.pi)^2)).fun_mul (Function.hasTemperateGrowth_norm_sq ℝ)
+  have hreal := SchwartzMap.fourierMultiplierCLM_ofReal ℂ (F := ℂ) htemp f
   have he : (fun p : ℝ => (2*Real.pi)^2*‖p‖^2) =
       (2*Real.pi)^2 • (fun p : ℝ => ‖p‖^2) := rfl
-  rw [he, SchwartzMap.fourierMultiplierCLM_smul (Function.hasTemperateGrowth_norm_sq ℝ)]
-  simp
+  calc
+    _ = SchwartzMap.fourierMultiplierCLM ℂ (fun p : ℝ => (2*Real.pi)^2*‖p‖^2) f := by
+      exact hreal
+    _ = _ := by
+      rw [he, SchwartzMap.fourierMultiplierCLM_smul (Function.hasTemperateGrowth_norm_sq ℝ)]
+      simp
 
 theorem ax40_schwartz_fourier_L2 (f : SchwartzMap ℝ ℂ) :
     ax40Fourier (f.toLp 2 (volume : Measure ℝ))= (FourierTransform.fourier f).toLp 2 (volume : Measure ℝ) :=
@@ -12934,41 +12940,57 @@ theorem ax40_entire_polynomial (F : ℂ → ℂ) (n : ℕ) (hF : Differentiable 
     (hg : F =O[Bornology.cobounded ℂ] (fun z : ℂ => z^n)) :
     ∃ P : Polynomial ℂ, P.natDegree≤n ∧ ∀ z, P.eval z=F z := by
   classical
-  induction n generalizing F with
-  | zero =>
-    have hb : F =O[Filter.cocompact ℂ] (fun _ => (1:ℂ)) := by
-      rw [Metric.cobounded_eq_cocompact] at hg
-      simpa using hg
-    obtain ⟨c, hc⟩ := (hF.isConst_of_isBigO_one hb).exists_eq_const
-    refine ⟨Polynomial.C c, by simp, ?_⟩
-    intro z
-    simpa using (congrFun hc z).symm
-  | succ n ih =>
-    have hconst : (fun _ : ℂ => F 0) =O[Bornology.cobounded ℂ] (fun z : ℂ => z^(n+1)) := by
-      refine (Asymptotics.isBigO_const_one ℂ (F 0) _).trans ?_
-      simpa using (Asymptotics.isBigO_pow_pow_cobounded_of_le (R := ℂ) (Nat.zero_le (n+1)))
-    have hsub : (fun z => F z - F 0) =O[Bornology.cobounded ℂ] (fun z : ℂ => z^(n+1)) := hg.sub hconst
-    have hs : dslope F 0 =O[Bornology.cobounded ℂ] (fun z : ℂ => z^n) := by
-      refine ((Asymptotics.isBigO_refl (fun z : ℂ => z⁻¹) _).mul hsub).congr' ?_ ?_
-      · filter_upwards [eventually_ne_cobounded (0:ℂ)] with z hz
-        simp [dslope_of_ne hz, slope_def_field, div_eq_mul_inv, mul_comm]
-      · filter_upwards [eventually_ne_cobounded (0:ℂ)] with z hz
-        simp [pow_succ, hz, mul_left_comm, mul_comm]
-    obtain ⟨P,hP,hval⟩ := ih (dslope F 0)
-      (fun z => (hF.analyticAt z |>.dslope 0).differentiableAt) hs
-    refine ⟨Polynomial.X * P + Polynomial.C (F 0), ?_, ?_⟩
-    · calc
-        (Polynomial.X * P + Polynomial.C (F 0)).natDegree ≤
-            (Polynomial.X * P).natDegree := by
-          apply le_trans Polynomial.natDegree_add_le
-          simp
-        _ ≤ Polynomial.X.natDegree + P.natDegree := Polynomial.natDegree_mul_le
-        _ ≤ n+1 := by simp; omega
-    · intro z
-      rw [Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_X,Polynomial.eval_C,hval]
-      have h := sub_smul_dslope F 0 z
-      simp [smul_eq_mul] at h
-      linear_combination h
+  first
+  | obtain ⟨P,hP,he⟩ := Differentiable.exists_eq_polynomial_eval_of_isBigO_pow hF hg
+    exact ⟨P,hP,fun z => (congrFun he z).symm⟩
+  | induction n generalizing F with
+    | zero =>
+      have hb : F =O[Filter.cocompact ℂ] (fun _ : ℂ => (1:ℝ)) := by
+        rw [← Metric.cobounded_eq_cocompact]
+        refine hg.trans (Asymptotics.isBigO_of_le _ fun z => ?_)
+        simp
+      have hr : Bornology.IsBounded (Set.range F) := by
+        first
+        | exact hF.continuous.isBounded_range_iff_isBigO.2 hb
+        | exact?
+      refine ⟨Polynomial.C (F 0), by simp, fun z => ?_⟩
+      simpa using hF.apply_eq_apply_of_bounded hr 0 z
+    | succ n ih =>
+      have hconst : (fun _ : ℂ => F 0) =O[Bornology.cobounded ℂ] (fun z : ℂ => z^(n+1)) := by
+        refine (Asymptotics.isBigO_const_one ℂ (F 0) _).trans ?_
+        simpa using (Asymptotics.isBigO_pow_pow_cobounded_of_le (R := ℂ) (Nat.zero_le (n+1)))
+      have hsub : (fun z => F z - F 0) =O[Bornology.cobounded ℂ] (fun z => z^(n+1)) := hg.sub hconst
+      have hne : ∀ᶠ z : ℂ in Bornology.cobounded ℂ, z ≠ 0 := by
+        rw [Metric.cobounded_eq_cocompact]
+        change {z : ℂ | z ≠ 0} ∈ Filter.cocompact ℂ
+        exact Filter.mem_cocompact.mpr ⟨{0}, isCompact_singleton, by simp⟩
+      have hs : dslope F 0 =O[Bornology.cobounded ℂ] (fun z : ℂ => z^n) := by
+        refine ((Asymptotics.isBigO_refl (fun z : ℂ => z⁻¹) _).mul hsub).congr' ?_ ?_
+        · filter_upwards [hne] with z hz
+          simp [dslope_of_ne F hz, slope_def_field, div_eq_mul_inv, mul_comm]
+        · filter_upwards [hne] with z hz
+          simp only [pow_succ]
+          field_simp
+          <;> ring
+      have hd : Differentiable ℂ (dslope F 0) := by
+        apply differentiableOn_univ.mp
+        exact (Complex.differentiableOn_dslope (f := F) (c := (0:ℂ)) (s := Set.univ) (by simp)).2 hF.differentiableOn
+      obtain ⟨P,hP,hval⟩ := ih (dslope F 0) hd hs
+      refine ⟨Polynomial.X * P + Polynomial.C (F 0), ?_, ?_⟩
+      · calc
+          (Polynomial.X * P + Polynomial.C (F 0)).natDegree ≤ max (Polynomial.X * P).natDegree (Polynomial.C (F 0)).natDegree :=
+            Polynomial.natDegree_add_le _ _
+          _ ≤ n+1 := by
+            apply max_le
+            · calc
+                (Polynomial.X * P).natDegree ≤ Polynomial.X.natDegree + P.natDegree := Polynomial.natDegree_mul_le
+                _ ≤ n+1 := by simp; omega
+            · simp
+      · intro z
+        rw [Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_X,Polynomial.eval_C,hval]
+        have h := sub_smul_dslope F 0 z
+        simp [smul_eq_mul] at h
+        linear_combination h
 
 theorem ax40_entire_polynomial_family (F : ℝ → ℂ → ℂ) (n : ℕ)
     (hF : ∀ t, Differentiable ℂ (F t))
