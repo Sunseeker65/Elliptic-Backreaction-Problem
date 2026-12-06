@@ -9603,6 +9603,901 @@ theorem ax_actual_scale_stationary_exclusion (κ η : ℝ) (hκ : 0<κ) (hη : 0
 
 end IntegratedPhysicalClosure
 
+
+/-! AT–AX24: publication closure. Actual localized Fourier tests, all-order
+spectral decay, causal distributional extension, and the local differential
+operator and renormalized-source bridges. The remaining microlocal equality
+and the identification with the Wick stress commutator are separate questions. -/
+section PublicationMicrolocal
+open scoped SchwartzMap
+
+/-- The rapid-decay premise in the preceding estimates is automatic for
+an arbitrary Schwartz test, with a bound independent of its argument. -/
+theorem av_schwartz_decay_uniform {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (f : SchwartzMap E ℂ) (n : ℕ) :
+    ∃ A : ℝ, 0 ≤ A ∧ ∀ x, ‖f x‖ ≤ A * avDecay n x := by
+  let A := (2:ℝ)^n * (Finset.Iic (n,0)).sup (fun m : ℕ × ℕ => SchwartzMap.seminorm ℂ m.1 m.2) f
+  refine ⟨A,by positivity,?_⟩
+  intro x
+  have h : (1+‖x‖)^n * ‖f x‖ ≤ A := by
+    simpa [A] using SchwartzMap.one_add_le_sup_seminorm_apply (𝕜 := ℂ)
+      (m := (n,0)) (k := n) (n := 0) le_rfl le_rfl f x
+  unfold avDecay
+  rw [← div_eq_mul_inv,le_div_iff₀ (by positivity : 0<(1+‖x‖)^n)]
+  simpa [mul_comm] using h
+
+/-- A translated profile is integrable for every translation, not merely
+for momenta in the past cone. The proof uses the full uncut measure. -/
+theorem av_translation_decay_bound {E : Type*} [NormedAddCommGroup E] (q p : E) (n : ℕ) :
+    avDecay n (p-q) ≤ (1+‖q‖)^n * avDecay n p := by
+  have h : ‖p‖ ≤ ‖p-q‖+‖q‖ := by
+    calc
+      ‖p‖ = ‖(p-q)+q‖ := by rw [sub_add_cancel]
+      _ ≤ ‖p-q‖+‖q‖ := norm_add_le _ _
+  have hh : 1+‖p‖ ≤ (1+‖q‖)*(1+‖p-q‖) := by
+    nlinarith only [h,mul_nonneg (norm_nonneg q) (norm_nonneg (p-q))]
+  have hp := pow_le_pow_left₀ (by positivity : 0≤1+‖p‖) hh n
+  rw [mul_pow] at hp
+  unfold avDecay
+  rw [← div_eq_mul_inv, inv_eq_one_div, div_le_div_iff₀ (by positivity) (by positivity)]
+  simpa [one_mul] using hp
+
+theorem av_shell_translation_integrable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [MeasurableSpace E] [BorelSpace E] (μ : Measure E) [μ.HasTemperateGrowth]
+    (f : SchwartzMap E ℂ) (q : E) : Integrable (fun p => f (p-q)) μ := by
+  let n := μ.integrablePower
+  have hM : Integrable (avDecay (E:=E) n) μ := by
+    have he : avDecay (E:=E) n = (fun p : E => (1+‖p‖)^(-(n:ℝ))) := funext (av_decay_eq_rpow n)
+    rw [he]
+    exact μ.integrable_pow_neg_integrablePower
+  obtain ⟨A,hA,hf⟩ := av_schwartz_decay_uniform f n
+  apply (hM.const_mul (A*(1+‖q‖)^n)).mono'
+  · exact (f.continuous.comp (continuous_id.sub continuous_const)).aestronglyMeasurable
+  · apply Filter.Eventually.of_forall
+    intro p
+    calc
+      ‖f (p-q)‖ ≤ A*avDecay n (p-q) := hf _
+      _ ≤ A*((1+‖q‖)^n*avDecay n p) := mul_le_mul_of_nonneg_left (av_translation_decay_bound q p n) hA
+      _ = _ := by ring
+
+/-- A uniform distance from the spectral support yields rapid decay in
+all orders. This estimate works in any normed real space. -/
+theorem av_separated_profile_bound {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (q p : E) (c A : ℝ) (N M : ℕ) (hc : 0<c) (hc1 : c≤1) (hA : 0≤A)
+    (hsep : c*(‖q‖+‖p‖)≤‖p-q‖)
+    (f : SchwartzMap E ℂ) (hf : ∀ x, ‖f x‖≤A*avDecay (N+M) x) :
+    ‖f (p-q)‖ ≤ (A*(c^N)⁻¹*(c^M)⁻¹)*avDecay N q*avDecay M p := by
+  have hs := av_decay_split_bound N M (c*‖q‖) (c*‖p‖) ‖p-q‖
+    (mul_nonneg hc.le (norm_nonneg _)) (mul_nonneg hc.le (norm_nonneg _)) (by linarith)
+  have hq := av_scaled_decay c ‖q‖ N hc hc1 (norm_nonneg q)
+  have hp := av_scaled_decay c ‖p‖ M hc hc1 (norm_nonneg p)
+  calc
+    ‖f (p-q)‖ ≤ A*avDecay (N+M) (p-q) := hf _
+    _ ≤ A*(((1+c*‖q‖)^N)⁻¹*((1+c*‖p‖)^M)⁻¹) := mul_le_mul_of_nonneg_left hs hA
+    _ ≤ A*(((c^N)⁻¹*avDecay N q)*((c^M)⁻¹*avDecay M p)) := by
+      exact mul_le_mul_of_nonneg_left (mul_le_mul hq hp (by positivity)
+        (mul_nonneg (by positivity) (av_decay_positive N q).le)) hA
+    _ = _ := by ring
+
+/-- Quantifier-complete rapid decrease: the constant is uniform on an
+arbitrary set of directions satisfying a fixed separation estimate. -/
+theorem av_separated_convolution_rapid {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [MeasurableSpace E] [BorelSpace E] (μ : Measure E) [μ.HasTemperateGrowth]
+    (f : SchwartzMap E ℂ) (S : Set E) (c : ℝ) (hc : 0<c) (hc1 : c≤1)
+    (hsep : ∀ q∈S, ∀ᵐ p ∂μ, c*(‖q‖+‖p‖)≤‖p-q‖) (N : ℕ) :
+    ∃ C : ℝ, 0≤C ∧ ∀ q∈S, ‖∫ p, f (p-q) ∂μ‖≤C*avDecay N q := by
+  let M := μ.integrablePower
+  have hM : Integrable (avDecay (E:=E) M) μ := by
+    have he : avDecay (E:=E) M = (fun p : E => (1+‖p‖)^(-(M:ℝ))) := funext (av_decay_eq_rpow M)
+    rw [he]
+    exact μ.integrable_pow_neg_integrablePower
+  obtain ⟨A,hA,hf⟩ := av_schwartz_decay_uniform f (N+M)
+  let B := A*(c^N)⁻¹*(c^M)⁻¹
+  have hB : 0≤B := by unfold B; positivity
+  let I := ∫ p, avDecay M p ∂μ
+  have hI : 0≤I := integral_nonneg (fun p => (av_decay_positive M p).le)
+  refine ⟨B*I,mul_nonneg hB hI,?_⟩
+  intro q hq
+  have hi := av_shell_translation_integrable μ f q
+  calc
+    _ ≤ ∫ p, ‖f (p-q)‖ ∂μ := norm_integral_le_integral_norm _
+    _ ≤ ∫ p, (B*avDecay N q)*avDecay M p ∂μ := by
+      apply integral_mono_ae hi.norm (hM.const_mul _)
+      filter_upwards [hsep q hq] with p hp
+      exact av_separated_profile_bound q p c A N M hc hc1 hA hp f hf
+    _ = _ := by rw [integral_const_mul]; change (B*avDecay N q)*I=B*I*avDecay N q; ring
+
+/-- Spatial projection is nonexpansive in the Euclidean product norm. -/
+theorem av_spatial_gap_separation (q p : avSpaceTime) (d : ℝ)
+    (hq : d*‖q‖≤‖q.ofLp.2‖-q.ofLp.1) (hp : ‖p.ofLp.2‖≤p.ofLp.1) :
+    (d/2)*‖q‖≤‖p-q‖ := by
+  have h₁ := WithLp.norm_fst_le ℝ (p-q)
+  have h₂ := WithLp.norm_snd_le ℝ (p-q)
+  change ‖p.ofLp.1-q.ofLp.1‖≤‖p-q‖ at h₁
+  change ‖p.ofLp.2-q.ofLp.2‖≤‖p-q‖ at h₂
+  rw [Real.norm_eq_abs] at h₁
+  have ht := le_abs_self (p.ofLp.1-q.ofLp.1)
+  have hs : ‖q.ofLp.2‖≤‖p.ofLp.2-q.ofLp.2‖+‖p.ofLp.2‖ := by
+    calc
+      ‖q.ofLp.2‖ = ‖(q.ofLp.2-p.ofLp.2)+p.ofLp.2‖ := by rw [sub_add_cancel]
+      _ ≤ _ := by rw [norm_sub_rev p.ofLp.2 q.ofLp.2]; exact norm_add_le _ _
+  linarith only [hq,hp,h₁,h₂,ht,hs]
+
+/-- Full separation for every closed cone outside the future causal cone. -/
+theorem av_outside_future_full_separation (q p : avSpaceTime) (d : ℝ)
+    (hd : 0<d) (hd1 : d≤1) (hq : d*‖q‖≤‖q.ofLp.2‖-q.ofLp.1)
+    (hp : ‖p.ofLp.2‖≤p.ofLp.1) :
+    (d/8)*(‖q‖+‖p‖)≤‖p-q‖ := by
+  have h := av_spatial_gap_separation q p d hq hp
+  have ht : ‖p‖≤‖p-q‖+‖q‖ := by
+    calc
+      ‖p‖ = ‖(p-q)+q‖ := by rw [sub_add_cancel]
+      _ ≤ _ := norm_add_le _ _
+  have hmul := mul_le_mul_of_nonneg_left ht hd.le
+  have hr := mul_le_mul_of_nonneg_right hd1 (norm_nonneg (p-q))
+  nlinarith only [h,hmul,hr,norm_nonneg (p-q)]
+
+/-- Rapid decay outside the entire future causal cone, not just the
+negative-energy time cone. -/
+theorem av_outside_future_rapid (m : ℝ) (f : SchwartzMap avSpaceTime ℂ)
+    (d : ℝ) (hd : 0<d) (hd1 : d≤1) (N : ℕ) :
+    ∃ C : ℝ, 0≤C ∧ ∀ q : avSpaceTime, d*‖q‖≤‖q.ofLp.2‖-q.ofLp.1 →
+      ‖∫ p, f (p-q) ∂(avPhysicalShell m)‖≤C*avDecay N q := by
+  letI := av_physical_shell_temperate m
+  apply av_separated_convolution_rapid (avPhysicalShell m) f
+    {q | d*‖q‖≤‖q.ofLp.2‖-q.ofLp.1} (d/8) (by linarith) (by linarith)
+  intro q hq
+  filter_upwards [av_physical_shell_cone m] with p hp
+  exact av_outside_future_full_separation q p d hd hd1 hq hp
+
+/-- Actual unitary phase used for Fourier localization. -/
+noncomputable def avLocalPhase {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    (q x : E) : ℂ := Complex.exp ((↑(2*Real.pi*inner ℝ x q):ℂ)*Complex.I)
+
+theorem av_local_phase_temperate {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    (q : E) : Function.HasTemperateGrowth (avLocalPhase q) := by
+  have h : Function.HasTemperateGrowth (fun x : E => 2*Real.pi*inner ℝ x q) := by
+    have he : (fun x : E => inner ℝ x q) = (fun x => (innerSL ℝ q) x) := by
+      funext x
+      rw [innerSL_apply_apply,real_inner_comm x q]
+    rw [he]
+    exact (Function.HasTemperateGrowth.const (2*Real.pi)).fun_mul (innerSL ℝ q).hasTemperateGrowth
+  have hc := Function.Complex.hasTemperateGrowth_ofReal.comp (Real.hasTemperateGrowth_cos.comp h)
+  have hs := Function.Complex.hasTemperateGrowth_ofReal.comp (Real.hasTemperateGrowth_sin.comp h)
+  have he : avLocalPhase q = (fun x => (Real.cos (2*Real.pi*inner ℝ x q):ℂ)+
+      (Real.sin (2*Real.pi*inner ℝ x q):ℂ)*Complex.I) := by
+    funext x
+    unfold avLocalPhase
+    rw [Complex.exp_mul_I,Complex.ofReal_cos,Complex.ofReal_sin]
+  rw [he]
+  exact hc.fun_add (hs.fun_mul (Function.HasTemperateGrowth.const Complex.I))
+
+noncomputable def avLocalizedTest {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    (q : E) (f : SchwartzMap E ℂ) : SchwartzMap E ℂ :=
+  SchwartzMap.smulLeftCLM ℂ (avLocalPhase q) f
+
+theorem av_localized_test_eval {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    (q x : E) (f : SchwartzMap E ℂ) : avLocalizedTest q f x=avLocalPhase q x*f x := by
+  unfold avLocalizedTest
+  simp [SchwartzMap.smulLeftCLM_apply_apply (av_local_phase_temperate q),smul_eq_mul]
+
+/-- The translated Fourier profile is not a postulated convolution:
+it is exactly the Fourier transform of a modulated Schwartz test. -/
+theorem av_localized_fourier_shift {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+    (q p : E) (f : SchwartzMap E ℂ) :
+    FourierTransform.fourier (avLocalizedTest q f) p = FourierTransform.fourier f (p-q) := by
+  change (FourierTransform.fourier (avLocalizedTest q f : E → ℂ)) p =
+    (FourierTransform.fourier (f : E → ℂ)) (p-q)
+  rw [Real.fourier_eq',Real.fourier_eq']
+  apply integral_congr_ae
+  apply Filter.Eventually.of_forall
+  intro x
+  rw [av_localized_test_eval,avLocalPhase,inner_sub_right]
+  simp only [smul_eq_mul,← mul_assoc,← Complex.exp_add]
+  have he : (↑(-2*Real.pi*inner ℝ x p):ℂ)*Complex.I +
+      (↑(2*Real.pi*inner ℝ x q):ℂ)*Complex.I =
+      (↑(-2*Real.pi*(inner ℝ x p-inner ℝ x q)):ℂ)*Complex.I := by
+    push_cast
+    ring
+  rw [he]
+
+/-- Actual localized Fourier evaluation of the Minkowski distribution. -/
+theorem av_localized_vacuum_eval (m : ℝ) (q : avSpaceTime) (f : SchwartzMap avSpaceTime ℂ) :
+    avPhysicalVacuum m (avLocalizedTest q f)=∫ p, FourierTransform.fourier f (p-q) ∂(avPhysicalShell m) := by
+  rw [av_physical_vacuum_eval]
+  apply integral_congr_ae
+  exact Filter.Eventually.of_forall (fun p => av_localized_fourier_shift q p f)
+
+/-- All-order localized Fourier decay for the actual distribution outside
+its future cone. The opposite sign convention changes the named cone. -/
+theorem av_localized_vacuum_rapid (m : ℝ) (f : SchwartzMap avSpaceTime ℂ)
+    (d : ℝ) (hd : 0<d) (hd1 : d≤1) (N : ℕ) :
+    ∃ C : ℝ, 0≤C ∧ ∀ q : avSpaceTime, d*‖q‖≤‖q.ofLp.2‖-q.ofLp.1 →
+      ‖avPhysicalVacuum m (avLocalizedTest q f)‖≤C*avDecay N q := by
+  obtain ⟨C,hC,h⟩ := av_outside_future_rapid m (FourierTransform.fourier f) d hd hd1 N
+  exact ⟨C,hC,fun q hq => by rw [av_localized_vacuum_eval]; exact h q hq⟩
+
+/-- Product-space localization and the corresponding exact integral. -/
+theorem av_pair_localized_eval (m : ℝ) (q : avPairSpace) (f : SchwartzMap avPairSpace ℂ) :
+    avPairVacuum m (avLocalizedTest q f)=∫ p, FourierTransform.fourier f (p-q) ∂(avPairShell m) := by
+  rw [av_pair_vacuum_eval]
+  apply integral_congr_ae
+  exact Filter.Eventually.of_forall (fun p => av_localized_fourier_shift q p f)
+
+/-- The total momentum separation is a quantitative exclusion of all
+non-antidiagonal directions for the localized two-event spectrum. -/
+theorem av_pair_sum_separation (q p : avPairSpace) (d : ℝ)
+    (hq : d*‖q‖≤‖avPairFirst q+avPairSecond q‖)
+    (hp : avPairFirst p+avPairSecond p=0) : (d/2)*‖q‖≤‖p-q‖ := by
+  have h₁ := WithLp.norm_fst_le avSpaceTime (p-q)
+  have h₂ := WithLp.norm_snd_le avSpaceTime (p-q)
+  change ‖avPairFirst (p-q)‖≤‖p-q‖ at h₁
+  change ‖avPairSecond (p-q)‖≤‖p-q‖ at h₂
+  have he : avPairFirst (p-q)+avPairSecond (p-q)=-(avPairFirst q+avPairSecond q) := by
+    rw [map_sub,map_sub]
+    calc
+      avPairFirst p-avPairFirst q+(avPairSecond p-avPairSecond q) =
+          (avPairFirst p+avPairSecond p)-(avPairFirst q+avPairSecond q) := by abel
+      _ = _ := by rw [hp,zero_sub]
+  have h := norm_add_le (avPairFirst (p-q)) (avPairSecond (p-q))
+  rw [he,norm_neg] at h
+  linarith
+
+theorem av_pair_sum_full_separation (q p : avPairSpace) (d : ℝ)
+    (hd : 0<d) (hd1 : d≤1) (hq : d*‖q‖≤‖avPairFirst q+avPairSecond q‖)
+    (hp : avPairFirst p+avPairSecond p=0) : (d/8)*(‖q‖+‖p‖)≤‖p-q‖ := by
+  have h := av_pair_sum_separation q p d hq hp
+  have ht : ‖p‖≤‖p-q‖+‖q‖ := by
+    calc
+      ‖p‖ = ‖(p-q)+q‖ := by rw [sub_add_cancel]
+      _ ≤ _ := norm_add_le _ _
+  have hmul := mul_le_mul_of_nonneg_left ht hd.le
+  have hr := mul_le_mul_of_nonneg_right hd1 (norm_nonneg (p-q))
+  nlinarith only [h,hmul,hr,norm_nonneg (p-q)]
+
+theorem av_pair_localized_rapid (m : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (d : ℝ) (hd : 0<d) (hd1 : d≤1) (N : ℕ) :
+    ∃ C : ℝ, 0≤C ∧ ∀ q : avPairSpace, d*‖q‖≤‖avPairFirst q+avPairSecond q‖ →
+      ‖avPairVacuum m (avLocalizedTest q f)‖≤C*avDecay N q := by
+  letI := av_pair_shell_temperate m
+  obtain ⟨C,hC,h⟩ := av_separated_convolution_rapid (avPairShell m) (FourierTransform.fourier f)
+    {q | d*‖q‖≤‖avPairFirst q+avPairSecond q‖} (d/8) (by linarith) (by linarith)
+    (fun q hq => by
+      filter_upwards [av_pair_total_momentum m] with p hp
+      exact av_pair_sum_full_separation q p d hd hd1 hq hp) N
+  exact ⟨C,hC,fun q hq => by rw [av_pair_localized_eval]; exact h q hq⟩
+
+end PublicationMicrolocal
+
+section CausalResponseDistribution
+open scoped SchwartzMap
+
+/-- Locally integrable logarithm split into two positive measures.
+The split at one is a convention for writing the signed primitive. -/
+noncomputable def awLogPlusMeasure : Measure ℝ :=
+  (volume.restrict (Set.Ioi (1:ℝ))).withDensity (fun r => ENNReal.ofReal (Real.log r))
+noncomputable def awLogMinusMeasure : Measure ℝ :=
+  (volume.restrict (Set.Ioc (0:ℝ) 1)).withDensity (fun r => ENNReal.ofReal (-Real.log r))
+
+theorem aw_log_negative_local_integrable : IntegrableOn (fun r : ℝ => -Real.log r) (Set.Ioc 0 1) volume :=
+  (intervalIntegral.intervalIntegrable_log' (a:=0) (b:=1)).1.neg
+
+/-- Ultraviolet decay of the logarithmic primitive. -/
+theorem aw_log_decay_bound (r : ℝ) (n : ℕ) (hr : 1<r) :
+    Real.log r*avDecay (n+1) r≤avDecay n r := by
+  have hlog : Real.log r≤1+‖r‖ := by
+    rw [Real.norm_eq_abs,abs_of_pos (by linarith : 0<r)]
+    linarith [Real.log_le_sub_one_of_pos (by linarith : 0<r)]
+  calc
+    _ ≤ (1+‖r‖)*avDecay (n+1) r := mul_le_mul_of_nonneg_right hlog (av_decay_positive _ _).le
+    _ = avDecay n r := by
+      unfold avDecay
+      rw [pow_succ]
+      field_simp [ne_of_gt (by positivity : 0<1+‖r‖)]
+
+theorem aw_log_plus_temperate : awLogPlusMeasure.HasTemperateGrowth := by
+  let μ : Measure ℝ := volume
+  let n := μ.integrablePower
+  have hi : Integrable (avDecay (E:=ℝ) n) μ := by
+    have he : avDecay (E:=ℝ) n=(fun r : ℝ => (1+‖r‖)^(-(n:ℝ))) := funext (av_decay_eq_rpow n)
+    rw [he]
+    exact μ.integrable_pow_neg_integrablePower
+  constructor
+  refine ⟨n+1,?_⟩
+  have he : avDecay (E:=ℝ) (n+1)=(fun r : ℝ => (1+‖r‖)^(-((n+1:ℕ):ℝ))) := funext (av_decay_eq_rpow (n+1))
+  rw [← he,awLogPlusMeasure,integrable_withDensity_iff Real.measurable_log.ennreal_ofReal
+    (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
+  apply (hi.integrableOn : IntegrableOn (avDecay n) (Set.Ioi (1:ℝ)) volume).mono'
+  · exact (by fun_prop : Measurable (fun r : ℝ => (ENNReal.ofReal (Real.log r)).toReal • avDecay (n+1) r)).aestronglyMeasurable
+  · filter_upwards [ae_restrict_mem measurableSet_Ioi] with r hr
+    have hl : 0≤Real.log r := Real.log_nonneg (le_of_lt hr)
+    simp only [ENNReal.toReal_ofReal hl,smul_eq_mul,Real.norm_eq_abs,abs_of_nonneg
+      (mul_nonneg hl (av_decay_positive _ _).le)]
+    exact aw_log_decay_bound r n hr
+
+theorem aw_log_minus_temperate : awLogMinusMeasure.HasTemperateGrowth := by
+  constructor
+  refine ⟨0,?_⟩
+  simp only [Nat.cast_zero,neg_zero,Real.rpow_zero]
+  rw [awLogMinusMeasure,integrable_withDensity_iff Real.measurable_log.neg.ennreal_ofReal
+    (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
+  apply aw_log_negative_local_integrable.congr
+  filter_upwards [ae_restrict_mem measurableSet_Ioc] with r hr
+  have hl : 0≤ -Real.log r := neg_nonneg.mpr (Real.log_nonpos hr.1.le hr.2)
+  simp [ENNReal.toReal_ofReal hl]
+
+/-- The actual tempered distribution defined by theta(t) log(t). -/
+noncomputable def awLogPrimitive : TemperedDistribution ℝ ℂ := by
+  letI := aw_log_plus_temperate
+  letI := aw_log_minus_temperate
+  exact awLogPlusMeasure.toTemperedDistribution-awLogMinusMeasure.toTemperedDistribution
+
+theorem aw_log_plus_eval (f : SchwartzMap ℝ ℂ) :
+    (∫ r, f r ∂awLogPlusMeasure)=∫ r in Set.Ioi (1:ℝ), (Real.log r:ℂ)*f r := by
+  rw [awLogPlusMeasure,integral_withDensity_eq_integral_toReal_smul Real.measurable_log.ennreal_ofReal
+    (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
+  apply integral_congr_ae
+  filter_upwards [ae_restrict_mem measurableSet_Ioi] with r hr
+  rw [ENNReal.toReal_ofReal (Real.log_nonneg (le_of_lt hr))]
+  rfl
+
+theorem aw_log_minus_eval (f : SchwartzMap ℝ ℂ) :
+    (∫ r, f r ∂awLogMinusMeasure)=∫ r in Set.Ioc (0:ℝ) 1, ((-Real.log r:ℝ):ℂ)*f r := by
+  rw [awLogMinusMeasure,integral_withDensity_eq_integral_toReal_smul Real.measurable_log.neg.ennreal_ofReal
+    (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
+  apply integral_congr_ae
+  filter_upwards [ae_restrict_mem measurableSet_Ioc] with r hr
+  rw [ENNReal.toReal_ofReal (neg_nonneg.mpr (Real.log_nonpos hr.1.le hr.2))]
+  rfl
+
+theorem aw_log_primitive_eval (f : SchwartzMap ℝ ℂ) :
+    awLogPrimitive f=(∫ r in Set.Ioi (1:ℝ), (Real.log r:ℂ)*f r) +
+      (∫ r in Set.Ioc (0:ℝ) 1, (Real.log r:ℂ)*f r) := by
+  change (∫ r, f r ∂awLogPlusMeasure)-(∫ r, f r ∂awLogMinusMeasure)=_
+  rw [aw_log_plus_eval,aw_log_minus_eval]
+  simp only [Complex.ofReal_neg,neg_mul,integral_neg,sub_neg_eq_add]
+
+/-- Causality stated on genuine test functions, not on a formal symbol. -/
+def awCausal (W : TemperedDistribution ℝ ℂ) : Prop :=
+  ∀ f : SchwartzMap ℝ ℂ, (∀ r : ℝ, 0<r → f r=0) → W f=0
+
+theorem aw_log_primitive_causal : awCausal awLogPrimitive := by
+  intro f hf
+  rw [aw_log_primitive_eval]
+  have h₁ : (∫ r in Set.Ioi (1:ℝ), (Real.log r:ℂ)*f r)=0 := by
+    rw [← integral_zero ℝ ℂ]
+    apply integral_congr_ae
+    filter_upwards [ae_restrict_mem measurableSet_Ioi] with r hr
+    rw [hf r (by linarith : 0<r),mul_zero]
+  have h₂ : (∫ r in Set.Ioc (0:ℝ) 1, (Real.log r:ℂ)*f r)=0 := by
+    rw [← integral_zero ℝ ℂ]
+    apply integral_congr_ae
+    filter_upwards [ae_restrict_mem measurableSet_Ioc] with r hr
+    rw [hf r hr.1,mul_zero]
+  rw [h₁,h₂,add_zero]
+
+/-- Distributional derivatives are defined by duality. -/
+noncomputable def awD (W : TemperedDistribution ℝ ℂ) : TemperedDistribution ℝ ℂ :=
+  LineDeriv.lineDerivOp (1:ℝ) W
+
+theorem aw_D_eval (W : TemperedDistribution ℝ ℂ) (f : SchwartzMap ℝ ℂ) :
+    awD W f= -W (SchwartzMap.derivCLM ℂ ℂ f) := by
+  unfold awD
+  rw [TemperedDistribution.lineDerivOp_apply_apply,map_neg]
+  congr 1
+  ext r
+  rw [SchwartzMap.lineDerivOp_apply_eq_fderiv,SchwartzMap.derivCLM_apply,fderiv_apply_one_eq_deriv]
+
+theorem aw_derivative_positive_zero (f : SchwartzMap ℝ ℂ) (hf : ∀ r : ℝ, 0<r → f r=0)
+    (t : ℝ) (ht : 0<t) : deriv (f : ℝ → ℂ) t=0 := by
+  have he : (f : ℝ → ℂ)=ᶠ[𝓝 t] (fun _ : ℝ => (0:ℂ)) := by
+    filter_upwards [isOpen_Ioi.mem_nhds ht] with r hr
+    exact hf r hr
+  rw [he.deriv_eq]
+  simp
+
+theorem aw_causal_derivative (W : TemperedDistribution ℝ ℂ) (hW : awCausal W) : awCausal (awD W) := by
+  intro f hf
+  rw [aw_D_eval,hW _ (fun r hr => by rw [SchwartzMap.derivCLM_apply]; exact aw_derivative_positive_zero f hf r hr),neg_zero]
+
+theorem aw_causal_add (W V : TemperedDistribution ℝ ℂ) (hW : awCausal W) (hV : awCausal V) : awCausal (W+V) := by
+  intro f hf
+  change W f+V f=0
+  rw [hW f hf,hV f hf,add_zero]
+
+theorem aw_causal_smul (c : ℂ) (W : TemperedDistribution ℝ ℂ) (hW : awCausal W) : awCausal (c • W) := by
+  intro f hf
+  change c • W f=0
+  rw [hW f hf,smul_zero]
+
+theorem aw_causal_multiplier (g : ℝ → ℂ) (hg : Function.HasTemperateGrowth g)
+    (W : TemperedDistribution ℝ ℂ) (hW : awCausal W) :
+    awCausal (TemperedDistribution.smulLeftCLM ℂ g W) := by
+  intro f hf
+  rw [TemperedDistribution.smulLeftCLM_apply_apply]
+  apply hW
+  intro r hr
+  rw [SchwartzMap.smulLeftCLM_apply_apply hg,hf r hr,smul_zero]
+
+noncomputable def awCosMultiplier (k r : ℝ) : ℂ := (Real.cos (k*r):ℂ)
+
+theorem aw_cos_multiplier_temperate (k : ℝ) : Function.HasTemperateGrowth (awCosMultiplier k) :=
+  Function.Complex.hasTemperateGrowth_ofReal.comp (Real.hasTemperateGrowth_cos.comp
+    ((Function.HasTemperateGrowth.const k).fun_mul Function.HasTemperateGrowth.id))
+
+/-- A genuine causal extension of the singular bare kernel, defined by
+multiplying the distributional derivative of theta(t)log(t) by cos(kt).
+Its comparison with the retarded logarithmic frequency symbol requires a
+Fourier-transform normalization theorem, not merely this definition. -/
+noncomputable def awRetardedBare (k : ℝ) : TemperedDistribution ℝ ℂ :=
+  (-2:ℂ) • TemperedDistribution.smulLeftCLM ℂ (awCosMultiplier k) (awD awLogPrimitive)
+
+theorem aw_retarded_bare_causal (k : ℝ) : awCausal (awRetardedBare k) :=
+  aw_causal_smul _ _ (aw_causal_multiplier _ (aw_cos_multiplier_temperate k) _
+    (aw_causal_derivative _ aw_log_primitive_causal))
+
+/-- Actual fourth-order causal tensor-response distribution. -/
+noncomputable def awRetardedTensor (k : ℝ) : TemperedDistribution ℝ ℂ :=
+  awD (awD (awD (awD (awRetardedBare k))))+
+    (2*(k:ℂ)^2) • awD (awD (awRetardedBare k))+(k:ℂ)^4 • awRetardedBare k
+
+theorem aw_retarded_tensor_causal (k : ℝ) : awCausal (awRetardedTensor k) := by
+  unfold awRetardedTensor
+  have h := aw_retarded_bare_causal k
+  have h₂ := aw_causal_derivative _ (aw_causal_derivative _ h)
+  exact aw_causal_add _ _ (aw_causal_add _ _ (aw_causal_derivative _ (aw_causal_derivative _ h₂))
+    (aw_causal_smul _ _ h₂)) (aw_causal_smul _ _ h)
+
+/-- Exact duality formula for the bare distribution. -/
+theorem aw_retarded_bare_eval (k : ℝ) (f : SchwartzMap ℝ ℂ) :
+    awRetardedBare k f=2*awLogPrimitive (SchwartzMap.derivCLM ℂ ℂ
+      (SchwartzMap.smulLeftCLM ℂ (awCosMultiplier k) f)) := by
+  unfold awRetardedBare
+  change (-2:ℂ) * (TemperedDistribution.smulLeftCLM ℂ (awCosMultiplier k) (awD awLogPrimitive)) f=_
+  rw [TemperedDistribution.smulLeftCLM_apply_apply,aw_D_eval]
+  ring
+
+/-- Contact terms are distributions supported at coincidence; every
+finite derivative annihilates tests that vanish in a neighbourhood of zero. -/
+noncomputable def awContactJet : ℕ → TemperedDistribution ℝ ℂ
+  | 0 => TemperedDistribution.delta (0:ℝ)
+  | n+1 => awD (awContactJet n)
+
+theorem aw_contact_jet_local (n : ℕ) (f : SchwartzMap ℝ ℂ)
+    (hf : (f : ℝ → ℂ)=ᶠ[𝓝 0] (fun _ : ℝ => 0)) : awContactJet n f=0 := by
+  induction n generalizing f with
+  | zero =>
+    change f 0=0
+    exact hf.eq_of_nhds
+  | succ n ih =>
+    change awD (awContactJet n) f=0
+    rw [aw_D_eval,ih]
+    · exact neg_zero
+    · obtain ⟨U,hUeq,hU,h0⟩ := mem_nhds_iff.mp hf
+      filter_upwards [hU.mem_nhds h0] with r hr
+      have he : (f : ℝ → ℂ)=ᶠ[𝓝 r] (fun _ : ℝ => 0) :=
+        Filter.Eventually.mono (hU.mem_nhds hr) hUeq
+      rw [SchwartzMap.derivCLM_apply,he.deriv_eq]
+      simp
+
+/-- All coincident-time terms constructed from delta and derivatives are causal. -/
+theorem aw_contact_jet_causal (n : ℕ) : awCausal (awContactJet n) := by
+  induction n with
+  | zero =>
+    intro f hf
+    change f 0=0
+    have h₁ : Continuous (f : ℝ → ℂ) := f.continuous
+    have h₂ : (0:ℝ)∈closure (Set.Ioi (0:ℝ)) := by rw [closure_Ioi]; exact le_rfl
+    exact (closure_minimal (fun r hr => hf r hr) (isClosed_eq h₁ continuous_const)) h₂
+  | succ n ih => exact aw_causal_derivative _ ih
+
+end CausalResponseDistribution
+
+section SeparatedResponseIdentification
+open scoped SchwartzMap
+
+/-- The two logarithmic measures give integrable products against every
+Schwartz test; the Bochner integral is not being used vacuously. -/
+theorem aw_log_plus_product_integrable (f : SchwartzMap ℝ ℂ) :
+    IntegrableOn (fun r => (Real.log r:ℂ)*f r) (Set.Ioi (1:ℝ)) volume := by
+  letI := aw_log_plus_temperate
+  have hi : Integrable f awLogPlusMeasure := f.integrable
+  rw [awLogPlusMeasure,integrable_withDensity_iff Real.measurable_log.ennreal_ofReal
+    (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))] at hi
+  apply hi.congr
+  filter_upwards [ae_restrict_mem measurableSet_Ioi] with r hr
+  rw [ENNReal.toReal_ofReal (Real.log_nonneg (le_of_lt hr))]
+  rfl
+
+theorem aw_log_minus_product_integrable (f : SchwartzMap ℝ ℂ) :
+    IntegrableOn (fun r => (Real.log r:ℂ)*f r) (Set.Ioc (0:ℝ) 1) volume := by
+  letI := aw_log_minus_temperate
+  have hi : Integrable f awLogMinusMeasure := f.integrable
+  rw [awLogMinusMeasure,integrable_withDensity_iff Real.measurable_log.neg.ennreal_ofReal
+    (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))] at hi
+  apply hi.neg.congr
+  filter_upwards [ae_restrict_mem measurableSet_Ioc] with r hr
+  rw [ENNReal.toReal_ofReal (neg_nonneg.mpr (Real.log_nonpos hr.1.le hr.2))]
+  simp [neg_smul]
+
+theorem aw_log_primitive_full_eval (f : SchwartzMap ℝ ℂ) :
+    awLogPrimitive f=∫ r in Set.Ioi (0:ℝ), (Real.log r:ℂ)*f r := by
+  have he : Set.Ioi (1:ℝ) ∪ Set.Ioc 0 1=Set.Ioi 0 := by
+    ext r
+    simp only [Set.mem_union,Set.mem_Ioi,Set.mem_Ioc]
+    constructor
+    · rintro (h|h)
+      · linarith
+      · exact h.1
+    · intro h
+      by_cases hr : 1<r
+      · exact Or.inl hr
+      · exact Or.inr ⟨h,le_of_not_gt hr⟩
+  have hd : Disjoint (Set.Ioi (1:ℝ)) (Set.Ioc 0 1) := by
+    refine Set.disjoint_left.mpr ?_
+    intro r hr hs
+    exact (not_lt_of_ge hs.2) hr
+  rw [aw_log_primitive_eval,← he,setIntegral_union hd measurableSet_Ioc
+    (aw_log_plus_product_integrable f) (aw_log_minus_product_integrable f)]
+
+/-- Support-sensitive equality on an arbitrary positive compact interval.
+This is the correct notion of a smooth representative of a distribution
+on the separated-time region. -/
+def awRepresentsOn (W : TemperedDistribution ℝ ℂ) (g : ℝ → ℂ) (a b : ℝ) : Prop :=
+  ∀ f : SchwartzMap ℝ ℂ, tsupport (f : ℝ → ℂ) ⊆ Set.Ioo a b →
+    W f=∫ r in a..b, g r*f r
+
+theorem aw_test_zero_off_interval (f : SchwartzMap ℝ ℂ) (a b t : ℝ)
+    (hf : tsupport (f : ℝ → ℂ) ⊆ Set.Ioo a b) (ht : t∉Set.Ioo a b) : f t=0 := by
+  by_contra hn
+  exact ht (hf (subset_closure (show t∈Function.support (f : ℝ → ℂ) from hn)))
+
+theorem aw_log_primitive_represents (a b : ℝ) (ha : 0<a) (hab : a<b) :
+    awRepresentsOn awLogPrimitive (fun r => (Real.log r:ℂ)) a b := by
+  intro f hf
+  rw [aw_log_primitive_full_eval,intervalIntegral.integral_of_le hab.le]
+  rw [← integral_indicator measurableSet_Ioi,← integral_indicator measurableSet_Ioc]
+  apply integral_congr_ae
+  apply Filter.Eventually.of_forall
+  intro r
+  by_cases hr : r∈Set.Ioc a b
+  · have hpos : r∈Set.Ioi (0:ℝ) := lt_trans ha hr.1
+    rw [Set.indicator_of_mem hpos,Set.indicator_of_mem hr]
+  · have hn : r∉Set.Ioo a b := fun hh => hr ⟨hh.1,hh.2.le⟩
+    have hz := aw_test_zero_off_interval f a b r hf hn
+    simp [hz]
+
+/-- Differentiation of a distribution agrees with differentiation of its
+smooth representative on separated intervals, by exact integration by parts. -/
+theorem aw_represents_derivative (W : TemperedDistribution ℝ ℂ) (g g' : ℝ → ℂ) (a b : ℝ)
+    (hab : a<b) (hW : awRepresentsOn W g a b)
+    (hg : ∀ r∈Set.Icc a b, HasDerivAt g (g' r) r)
+    (hc : ContinuousOn g' (Set.Icc a b)) : awRepresentsOn (awD W) g' a b := by
+  intro f hf
+  let df := SchwartzMap.derivCLM ℂ ℂ f
+  have hdf : tsupport (df : ℝ → ℂ) ⊆ Set.Ioo a b :=
+    (SchwartzMap.tsupport_derivCLM_subset ℂ f).trans hf
+  have hga : ContinuousOn g (Set.Icc a b) := fun r hr => (hg r hr).continuousAt.continuousWithinAt
+  have hda : Continuous (fun r => deriv (f : ℝ → ℂ) r) := df.continuous
+  have h₁ : IntervalIntegrable (fun r => g' r*f r) volume a b := by
+    apply ContinuousOn.intervalIntegrable
+    rw [Set.uIcc_of_le hab.le]
+    exact hc.mul f.continuous.continuousOn
+  have h₂ : IntervalIntegrable (fun r => g r*deriv (f : ℝ → ℂ) r) volume a b := by
+    apply ContinuousOn.intervalIntegrable
+    rw [Set.uIcc_of_le hab.le]
+    exact hga.mul hda.continuousOn
+  have hh (r : ℝ) (hr : r∈Set.uIcc a b) :
+      HasDerivAt (fun t => g t*f t) (g' r*f r+g r*deriv (f : ℝ → ℂ) r) r := by
+    rw [Set.uIcc_of_le hab.le] at hr
+    exact (hg r hr).mul f.differentiableAt.hasDerivAt
+  have hfa := aw_test_zero_off_interval f a b a hf (by simp)
+  have hfb := aw_test_zero_off_interval f a b b hf (by simp)
+  have hi := intervalIntegral.integral_eq_sub_of_hasDerivAt hh (h₁.add h₂)
+  rw [intervalIntegral.integral_add h₁ h₂,hfa,hfb] at hi
+  simp only [mul_zero,sub_zero] at hi
+  rw [aw_D_eval,hW df hdf]
+  change -(∫ r in a..b, g r*deriv (f : ℝ → ℂ) r)=_
+  linear_combination -hi
+
+/-- Multiplication of a distribution by a smooth temperate function
+agrees with multiplication of its local representative. -/
+theorem aw_represents_multiplier (W : TemperedDistribution ℝ ℂ) (g h : ℝ → ℂ) (a b : ℝ)
+    (hh : Function.HasTemperateGrowth h) (hW : awRepresentsOn W g a b) :
+    awRepresentsOn (TemperedDistribution.smulLeftCLM ℂ h W) (fun r => h r*g r) a b := by
+  intro f hf
+  let H := SchwartzMap.smulLeftCLM ℂ h f
+  have hH : tsupport (H : ℝ → ℂ) ⊆ Set.Ioo a b := by
+    apply (closure_mono (s:=Function.support (H : ℝ → ℂ)) (t:=Function.support (f : ℝ → ℂ)) ?_).trans hf
+    intro r hr
+    change H r≠0 at hr
+    change f r≠0
+    intro he
+    apply hr
+    unfold H
+    rw [SchwartzMap.smulLeftCLM_apply_apply hh,he,smul_zero]
+  rw [TemperedDistribution.smulLeftCLM_apply_apply,hW H hH]
+  apply intervalIntegral.integral_congr
+  intro r _
+  unfold H
+  rw [SchwartzMap.smulLeftCLM_apply_apply hh]
+  simp only [smul_eq_mul]
+  ring
+
+theorem aw_represents_smul (W : TemperedDistribution ℝ ℂ) (g : ℝ → ℂ) (c : ℂ) (a b : ℝ)
+    (hW : awRepresentsOn W g a b) : awRepresentsOn (c • W) (fun r => c*g r) a b := by
+  intro f hf
+  change c • W f=_
+  rw [hW f hf,← intervalIntegral.integral_smul]
+  apply intervalIntegral.integral_congr
+  intro r _
+  simp only [smul_eq_mul]
+  ring
+
+theorem aw_represents_add (W V : TemperedDistribution ℝ ℂ) (g h : ℝ → ℂ) (a b : ℝ)
+    (hW : awRepresentsOn W g a b) (hV : awRepresentsOn V h a b)
+    (hg : ContinuousOn g (Set.uIcc a b)) (hh : ContinuousOn h (Set.uIcc a b)) :
+    awRepresentsOn (W+V) (fun r => g r+h r) a b := by
+  intro f hf
+  change W f+V f=_
+  rw [hW f hf,hV f hf,← intervalIntegral.integral_add
+    (hg.mul f.continuous.continuousOn).intervalIntegrable (hh.mul f.continuous.continuousOn).intervalIntegrable]
+  apply intervalIntegral.integral_congr
+  intro r _
+  ring
+
+/-- The causal extension agrees with the bare kernel away from zero. -/
+theorem aw_retarded_bare_represents (k a b : ℝ) (ha : 0<a) (hab : a<b) :
+    awRepresentsOn (awRetardedBare k) (fun r => (xBareKernel k r:ℂ)) a b := by
+  have hlog : awRepresentsOn (awD awLogPrimitive) (fun r => ((r⁻¹:ℝ):ℂ)) a b := by
+    apply aw_represents_derivative _ (fun r => (Real.log r:ℂ)) _ a b hab
+      (aw_log_primitive_represents a b ha hab)
+    · intro r hr
+      exact (Real.hasDerivAt_log (ne_of_gt (lt_of_lt_of_le ha hr.1))).ofReal_comp
+    · intro r hr
+      apply ContinuousAt.continuousWithinAt
+      exact Complex.continuous_ofReal.continuousAt.comp (continuousAt_id.inv₀ (ne_of_gt (lt_of_lt_of_le ha hr.1)))
+  have h := aw_represents_smul _ _ (-2:ℂ) a b
+    (aw_represents_multiplier _ _ _ a b (aw_cos_multiplier_temperate k) hlog)
+  intro f hf
+  unfold awRetardedBare
+  rw [h f hf]
+  apply intervalIntegral.integral_congr
+  intro r _
+  unfold awCosMultiplier xBareKernel
+  push_cast
+  ring
+
+/-- Four genuine smooth representative derivatives on separated times. -/
+theorem aw_retarded_tensor_represents (k a b : ℝ) (ha : 0<a) (hab : a<b) :
+    awRepresentsOn (awRetardedTensor k) (fun r => (xTensorTail k r:ℂ)) a b := by
+  have hn (r : ℝ) (hr : r∈Set.Icc a b) : r≠0 := ne_of_gt (lt_of_lt_of_le ha hr.1)
+  have h₁ (r : ℝ) (hr : r∈Set.Icc a b) := (x_kernel_first_jet k r (hn r hr)).ofReal_comp
+  have h₂ (r : ℝ) (hr : r∈Set.Icc a b) := (x_kernel_jet1_derivative k r (hn r hr)).ofReal_comp
+  have h₃ (r : ℝ) (hr : r∈Set.Icc a b) := (x_kernel_jet2_derivative k r (hn r hr)).ofReal_comp
+  have h₄ (r : ℝ) (hr : r∈Set.Icc a b) := (x_kernel_jet3_derivative k r (hn r hr)).ofReal_comp
+  have hc₀ : ContinuousOn (fun r => (xBareKernel k r:ℂ)) (Set.Icc a b) := fun r hr => (h₁ r hr).continuousAt.continuousWithinAt
+  have hc₁ : ContinuousOn (fun r => (xKernelJet1 k r:ℂ)) (Set.Icc a b) := fun r hr => (h₂ r hr).continuousAt.continuousWithinAt
+  have hc₂ : ContinuousOn (fun r => (xKernelJet2 k r:ℂ)) (Set.Icc a b) := fun r hr => (h₃ r hr).continuousAt.continuousWithinAt
+  have hc₃ : ContinuousOn (fun r => (xKernelJet3 k r:ℂ)) (Set.Icc a b) := fun r hr => (h₄ r hr).continuousAt.continuousWithinAt
+  have hc₄ : ContinuousOn (fun r => (xKernelJet4 k r:ℂ)) (Set.Icc a b) := by
+    intro r hr
+    apply ContinuousAt.continuousWithinAt
+    unfold xKernelJet4
+    fun_prop (disch := exact pow_ne_zero _ (hn r hr) <|> exact hn r hr)
+  have H₀ := aw_retarded_bare_represents k a b ha hab
+  have H₁ := aw_represents_derivative _ _ _ a b hab H₀ h₁ hc₁
+  have H₂ := aw_represents_derivative _ _ _ a b hab H₁ h₂ hc₂
+  have H₃ := aw_represents_derivative _ _ _ a b hab H₂ h₃ hc₃
+  have H₄ := aw_represents_derivative _ _ _ a b hab H₃ h₄ hc₄
+  have H₂' := aw_represents_smul _ _ (2*(k:ℂ)^2) a b H₂
+  have H₀' := aw_represents_smul _ _ ((k:ℂ)^4) a b H₀
+  rw [← Set.uIcc_of_le hab.le] at hc₀ hc₂ hc₄
+  have hc₂' : ContinuousOn (fun r => (2*(k:ℂ)^2)*(xKernelJet2 k r:ℂ)) (Set.uIcc a b) := continuousOn_const.mul hc₂
+  have hc₀' : ContinuousOn (fun r => (k:ℂ)^4*(xBareKernel k r:ℂ)) (Set.uIcc a b) := continuousOn_const.mul hc₀
+  have H := aw_represents_add _ _ _ _ a b
+    (aw_represents_add _ _ _ _ a b H₄ H₂' hc₄ hc₂') H₀' (hc₄.add hc₂') hc₀'
+  intro f hf
+  unfold awRetardedTensor
+  rw [H f hf]
+  apply intervalIntegral.integral_congr
+  intro r hr
+  rw [Set.uIcc_of_le hab.le] at hr
+  have he := congrArg (fun x : ℝ => (x:ℂ)) (x_tensor_tail_actual_jets k r (hn r hr)).2.2.2.2
+  push_cast at he
+  rw [he]
+
+/-- A finite sum of contact terms leaves every separated test unchanged. -/
+theorem aw_contact_jet_separated (n : ℕ) (f : SchwartzMap ℝ ℂ) (a b : ℝ)
+    (ha : 0<a) (hf : tsupport (f : ℝ → ℂ) ⊆ Set.Ioo a b) : awContactJet n f=0 := by
+  apply aw_contact_jet_local
+  filter_upwards [isOpen_Iio.mem_nhds ha] with r hr
+  exact aw_test_zero_off_interval f a b r hf (fun h => (not_lt_of_ge hr.le) h.1)
+
+theorem aw_retarded_contact_independent (k a b : ℝ) (ha : 0<a) (hab : a<b)
+    (N : ℕ) (c : ℕ → ℂ) : awRepresentsOn
+      (awRetardedTensor k+∑ n ∈ Finset.range N, c n • awContactJet n)
+      (fun r => (xTensorTail k r:ℂ)) a b := by
+  intro f hf
+  have hzero (n : ℕ) : awContactJet n f=0 := aw_contact_jet_separated n f a b ha hf
+  change awRetardedTensor k f+(∑ n ∈ Finset.range N, c n • awContactJet n) f=_
+  have he : (∑ n ∈ Finset.range N, c n • awContactJet n) f=0 := by
+    induction N with
+    | zero => simp
+    | succ N ih => rw [Finset.sum_range_succ]; change _+c N • awContactJet N f=0; rw [ih,hzero,smul_zero,add_zero]
+  rw [he,add_zero]
+  exact aw_retarded_tensor_represents k a b ha hab f hf
+
+end SeparatedResponseIdentification
+
+section LocalSpectralFactorization
+open scoped SchwartzMap
+
+/-- The geometric potential admits an actual first-order factorization.
+The first-order logarithmic velocity is real on the physical branch. -/
+noncomputable def atFactorQ (z : ℝ → ℝ) (f : ℝ → ℂ) : ℝ → ℂ :=
+  fun t => deriv f t-(z t:ℂ)*f t
+noncomputable def atFactorAdj (z : ℝ → ℝ) (f : ℝ → ℂ) : ℝ → ℂ :=
+  fun t => -deriv f t-(z t:ℂ)*f t
+
+theorem at_factor_Q_derivative (z : ℝ → ℝ) (f : ℝ → ℂ) (t : ℝ)
+    (hz : DifferentiableAt ℝ z t) (hf : DifferentiableAt ℝ f t)
+    (hf' : DifferentiableAt ℝ (deriv f) t) :
+    HasDerivAt (atFactorQ z f)
+      (deriv (deriv f) t-(deriv z t:ℂ)*f t-(z t:ℂ)*deriv f t) t := by
+  apply (hf'.hasDerivAt.sub (hz.hasDerivAt.ofReal_comp.mul hf.hasDerivAt)).congr_deriv
+  ring
+
+theorem at_factor_geometric_operator (z : ℝ → ℝ) (f : ℝ → ℂ) (t : ℝ)
+    (hz : DifferentiableAt ℝ z t) (hf : DifferentiableAt ℝ f t)
+    (hf' : DifferentiableAt ℝ (deriv f) t) :
+    atFactorAdj z (atFactorQ z f) t=atL (apPotential z 0) f t := by
+  have h := (at_factor_Q_derivative z f t hz hf hf').deriv
+  unfold atFactorAdj
+  rw [h]
+  unfold atFactorQ atL apPotential
+  change -(deriv (deriv f) t-(deriv z t:ℂ)*f t-(z t:ℂ)*deriv f t)-
+    (z t:ℂ)*(deriv f t-(z t:ℂ)*f t) = -deriv (deriv f) t+((deriv z t:ℂ)+(z t:ℂ)^2+0)*f t
+  ring
+
+/-- The factorization is the actual scale-factor operator, rather than
+an independent potential substituted by hand. -/
+theorem at_factor_actual_scale (u z : ℝ → ℝ) (f : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (t : ℝ) (ht : t∈U) (hu : ∀ r∈U, 0<u r)
+    (hd : ∀ r∈U, HasDerivAt u (2*u r*z r) r) (hz : DifferentiableAt ℝ z t)
+    (hf : DifferentiableAt ℝ f t) (hf' : DifferentiableAt ℝ (deriv f) t) :
+    atFactorAdj z (atFactorQ z f) t = -deriv (deriv f) t+
+      ((deriv (deriv (fun r => Real.sqrt (u r))) t / Real.sqrt (u t):ℝ):ℂ)*f t := by
+  rw [at_factor_geometric_operator z f t hz hf hf',av_actual_tensor_potential u z U hU t ht hu hd hz]
+  unfold atL apPotential
+  change -deriv (deriv f) t+((deriv z t:ℂ)+(z t:ℂ)^2+0)*f t = _
+  push_cast
+  ring
+
+/-- The scale factor itself belongs to the local null space of the
+factorized differential expression. This is not a claim of a global L2 eigenvector. -/
+theorem at_factor_scale_zero (u z : ℝ → ℝ) (t : ℝ) (hu : 0<u t)
+    (hd : HasDerivAt u (2*u t*z t) t) :
+    atFactorQ z (fun r => (Real.sqrt (u r):ℂ)) t=0 := by
+  have h := ((av_actual_scale u z t hu hd).2.ofReal_comp).deriv
+  unfold atFactorQ
+  rw [h]
+  push_cast
+  ring
+
+theorem at_factor_smooth_Q (z : ℝ → ℝ) (f : ℝ → ℂ)
+    (hz : atSmooth (fun r => (z r:ℂ))) (hf : atSmooth f) : atSmooth (atFactorQ z f) :=
+  (at_smooth_deriv f hf).sub (hz.mul hf)
+
+theorem at_factor_compact_Q (z : ℝ → ℝ) (f : ℝ → ℂ) (hf : HasCompactSupport f) :
+    HasCompactSupport (atFactorQ z f) := by
+  have h : HasCompactSupport ((fun r => (z r:ℂ))*f) := hf.mul_left
+  exact hf.deriv.sub h
+
+/-- Real first-order factorization on the actual Schwartz domain. -/
+noncomputable def atRealQ (z f : SchwartzMap ℝ ℝ) : SchwartzMap ℝ ℝ :=
+  SchwartzMap.derivCLM ℝ ℝ f-SchwartzMap.smulLeftCLM ℝ (z : ℝ → ℝ) f
+noncomputable def atRealAdj (z f : SchwartzMap ℝ ℝ) : SchwartzMap ℝ ℝ :=
+  -SchwartzMap.derivCLM ℝ ℝ f-SchwartzMap.smulLeftCLM ℝ (z : ℝ → ℝ) f
+
+theorem at_real_Q_eval (z f : SchwartzMap ℝ ℝ) (t : ℝ) :
+    atRealQ z f t=deriv (f : ℝ → ℝ) t-z t*f t := by
+  simp [atRealQ,SchwartzMap.smulLeftCLM_apply_apply z.hasTemperateGrowth,smul_eq_mul]
+
+theorem at_real_adj_eval (z f : SchwartzMap ℝ ℝ) (t : ℝ) :
+    atRealAdj z f t= -deriv (f : ℝ → ℝ) t-z t*f t := by
+  simp [atRealAdj,SchwartzMap.smulLeftCLM_apply_apply z.hasTemperateGrowth,smul_eq_mul]
+
+/-- Actual quadratic-form positivity follows from Schwartz integration by
+parts, with a globally Schwartz logarithmic-velocity extension. -/
+theorem at_real_factor_quadratic (z f : SchwartzMap ℝ ℝ) :
+    (∫ t, f t*atRealAdj z (atRealQ z f) t) = ∫ t, (atRealQ z f t)^2 := by
+  let q := atRealQ z f
+  let Zq := SchwartzMap.smulLeftCLM ℝ (z : ℝ → ℝ) q
+  let df := SchwartzMap.derivCLM ℝ ℝ f
+  let dq := SchwartzMap.derivCLM ℝ ℝ q
+  have hi (a b : SchwartzMap ℝ ℝ) : Integrable (fun t => a t*b t) volume := by
+    have he := (SchwartzMap.smulLeftCLM ℝ (a : ℝ → ℝ) b).integrable (μ:=volume)
+    apply he.congr
+    exact Filter.Eventually.of_forall (fun t => by rw [SchwartzMap.smulLeftCLM_apply_apply a.hasTemperateGrowth]; rfl)
+  have hibp := SchwartzMap.integral_bilinear_deriv_right_eq_neg_left f q (ContinuousLinearMap.mul ℝ ℝ)
+  change (∫ t, f t*dq t)=-(∫ t, df t*q t) at hibp
+  have hZ (t : ℝ) : Zq t=z t*q t := by
+    simp [Zq,SchwartzMap.smulLeftCLM_apply_apply z.hasTemperateGrowth,smul_eq_mul]
+  have he₁ : (fun t => f t*atRealAdj z q t)=(fun t => -(f t*dq t)-f t*Zq t) := by
+    funext t
+    rw [at_real_adj_eval,hZ]
+    change f t*(-dq t-z t*q t)=_
+    ring
+  rw [he₁,integral_sub (hi f dq).neg (hi f Zq),integral_neg,hibp,neg_neg]
+  rw [← integral_sub (hi df q) (hi f Zq)]
+  apply integral_congr_ae
+  apply Filter.Eventually.of_forall
+  intro t
+  rw [hZ]
+  have hq : q t=df t-z t*f t := at_real_Q_eval z f t
+  rw [pow_two]
+  linear_combination q t*hq
+
+theorem at_real_factor_nonnegative (z f : SchwartzMap ℝ ℝ) :
+    0≤∫ t, f t*atRealAdj z (atRealQ z f) t := by
+  rw [at_real_factor_quadratic]
+  exact integral_nonneg (fun t => sq_nonneg _)
+
+end LocalSpectralFactorization
+
+section SourceClosure
+
+/-- The actual renormalized homogeneous source is unique up to a single
+radiation constant once its trace and conservation law are fixed. -/
+theorem au_actual_trace_reconstruction (u z r p : ℝ → ℝ) (U : Set ℝ) (hU : IsOpen U)
+    (hc : IsPreconnected U) (t₀ : ℝ) (h₀ : t₀∈U)
+    (hu : ∀ t∈U, 0<u t) (hd : ∀ t∈U, HasDerivAt u (2*u t*z t) t)
+    (hz : ∀ t∈U, DifferentiableAt ℝ z t) (hr : ∀ t∈U, DifferentiableAt ℝ r t)
+    (htrace : ∀ t∈U, -r t+3*p t= -asB*(z t^2/u t)*(deriv z t/u t))
+    (hcons : ∀ t∈U, deriv r t+3*z t*(r t+p t)=0) :
+    ∃ D : ℝ, ∀ t∈U,
+      r t=asDensity D (u t) (z t^2/u t) ∧
+      p t=asPressure D (u t) (z t^2/u t) (deriv z t/u t) := by
+  let a := fun t => Real.sqrt (u t)
+  let s := fun t => avVacDensity (z t^2/u t)
+  let P := fun t => avVacPressure (z t^2/u t) (deriv z t/u t)
+  have ha (t : ℝ) (ht : t∈U) := (av_actual_scale u z t (hu t ht) (hd t ht)).2
+  have hs (t : ℝ) (ht : t∈U) : DifferentiableAt ℝ s t := by
+    unfold s avVacDensity
+    have h := ((au_actual_X_derivative u z t (ne_of_gt (hu t ht)) (hd t ht) (hz t ht)).pow 2).const_mul (asB/4)
+    exact h.differentiableAt
+  have htrace' (t : ℝ) : -s t+3*P t= -asB*(z t^2/u t)*(deriv z t/u t) := av_vacuum_trace _ _
+  have hc' (t : ℝ) (ht : t∈U) : deriv s t+3*z t*(s t+P t)=0 :=
+    au_actual_vacuum_conservation u z t (ne_of_gt (hu t ht)) (hd t ht) (hz t ht)
+  have hw (t : ℝ) (ht : t∈U) : a t*(deriv r t-deriv s t)+4*(a t*z t)*(r t-s t)=0 := by
+    have hh : deriv r t-deriv s t+4*z t*(r t-s t)=0 := by
+      have hP : 3*(p t-P t)=r t-s t := by linarith only [htrace t ht,htrace' t]
+      linear_combination hcons t ht-hc' t ht-z t*hP
+    linear_combination a t*hh
+  let D := (a t₀)^4*(r t₀-s t₀)
+  refine ⟨D,?_⟩
+  intro t ht
+  have hh := av_weighted_state_difference a r s U hU hc (fun t => a t*z t) (deriv r) (deriv s)
+    ha (fun t ht => (hr t ht).hasDerivAt) (fun t ht => (hs t ht).hasDerivAt) hw t₀ t h₀ ht
+  change (a t)^4*(r t-s t)=D at hh
+  have haa : (a t)^4=(u t)^2 := by
+    unfold a
+    rw [show (4:ℕ)=2*2 by decide,pow_mul,Real.sq_sqrt (hu t ht).le]
+  rw [haa] at hh
+  have he : r t=asDensity D (u t) (z t^2/u t) := by
+    unfold asDensity
+    change r t=D/(u t)^2+s t
+    field_simp [ne_of_gt (hu t ht)]
+    linear_combination hh
+  refine ⟨he,?_⟩
+  unfold asPressure
+  rw [← he]
+  linarith only [htrace t ht]
+
+end SourceClosure
+
 end EBP
 
 #print axioms EBP.background_X
@@ -10334,3 +11229,65 @@ end EBP
 #print axioms EBP.aw_stress_absorption_below_threshold
 #print axioms EBP.aw_stress_negative_threshold
 #print axioms EBP.ax_actual_scale_stationary_exclusion
+
+#print axioms EBP.av_schwartz_decay_uniform
+#print axioms EBP.av_translation_decay_bound
+#print axioms EBP.av_shell_translation_integrable
+#print axioms EBP.av_separated_profile_bound
+#print axioms EBP.av_separated_convolution_rapid
+#print axioms EBP.av_spatial_gap_separation
+#print axioms EBP.av_outside_future_full_separation
+#print axioms EBP.av_outside_future_rapid
+#print axioms EBP.av_local_phase_temperate
+#print axioms EBP.av_localized_test_eval
+#print axioms EBP.av_localized_fourier_shift
+#print axioms EBP.av_localized_vacuum_eval
+#print axioms EBP.av_localized_vacuum_rapid
+#print axioms EBP.av_pair_localized_eval
+#print axioms EBP.av_pair_sum_separation
+#print axioms EBP.av_pair_sum_full_separation
+#print axioms EBP.av_pair_localized_rapid
+#print axioms EBP.aw_log_negative_local_integrable
+#print axioms EBP.aw_log_decay_bound
+#print axioms EBP.aw_log_plus_temperate
+#print axioms EBP.aw_log_minus_temperate
+#print axioms EBP.aw_log_plus_eval
+#print axioms EBP.aw_log_minus_eval
+#print axioms EBP.aw_log_primitive_eval
+#print axioms EBP.aw_log_primitive_causal
+#print axioms EBP.aw_D_eval
+#print axioms EBP.aw_derivative_positive_zero
+#print axioms EBP.aw_causal_derivative
+#print axioms EBP.aw_causal_add
+#print axioms EBP.aw_causal_smul
+#print axioms EBP.aw_causal_multiplier
+#print axioms EBP.aw_cos_multiplier_temperate
+#print axioms EBP.aw_retarded_bare_causal
+#print axioms EBP.aw_retarded_tensor_causal
+#print axioms EBP.aw_retarded_bare_eval
+#print axioms EBP.aw_contact_jet_local
+#print axioms EBP.aw_contact_jet_causal
+#print axioms EBP.aw_log_plus_product_integrable
+#print axioms EBP.aw_log_minus_product_integrable
+#print axioms EBP.aw_log_primitive_full_eval
+#print axioms EBP.aw_test_zero_off_interval
+#print axioms EBP.aw_log_primitive_represents
+#print axioms EBP.aw_represents_derivative
+#print axioms EBP.aw_represents_multiplier
+#print axioms EBP.aw_represents_smul
+#print axioms EBP.aw_represents_add
+#print axioms EBP.aw_retarded_bare_represents
+#print axioms EBP.aw_retarded_tensor_represents
+#print axioms EBP.aw_contact_jet_separated
+#print axioms EBP.aw_retarded_contact_independent
+#print axioms EBP.at_factor_Q_derivative
+#print axioms EBP.at_factor_geometric_operator
+#print axioms EBP.at_factor_actual_scale
+#print axioms EBP.at_factor_scale_zero
+#print axioms EBP.at_factor_smooth_Q
+#print axioms EBP.at_factor_compact_Q
+#print axioms EBP.at_real_Q_eval
+#print axioms EBP.at_real_adj_eval
+#print axioms EBP.at_real_factor_quadratic
+#print axioms EBP.at_real_factor_nonnegative
+#print axioms EBP.au_actual_trace_reconstruction
