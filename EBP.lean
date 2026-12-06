@@ -8672,16 +8672,18 @@ theorem av_mass_symbol_even (m : ℝ) (q : avSpaceTime) : avMassSymbol m (-q)=av
 theorem av_pair_first_mass (m : ℝ) :
     ∀ᵐ q ∂(avPairShell m), avMassSymbol m (avPairFirst q)=0 := by
   unfold avPairShell
-  rw [ae_map_iff av_pair_embed_continuous.measurable.aemeasurable
-    (isClosed_eq ((av_mass_symbol_continuous m).comp avPairFirst.continuous) continuous_const).measurableSet]
+  have hs : MeasurableSet {q : avPairSpace | avMassSymbol m (avPairFirst q)=0} :=
+    (isClosed_eq ((av_mass_symbol_continuous m).comp avPairFirst.continuous) continuous_const).measurableSet
+  apply (ae_map_iff av_pair_embed_continuous.measurable.aemeasurable hs).2
   filter_upwards [av_physical_shell_mass m] with q hq
   exact hq
 
 theorem av_pair_second_mass (m : ℝ) :
     ∀ᵐ q ∂(avPairShell m), avMassSymbol m (avPairSecond q)=0 := by
   unfold avPairShell
-  rw [ae_map_iff av_pair_embed_continuous.measurable.aemeasurable
-    (isClosed_eq ((av_mass_symbol_continuous m).comp avPairSecond.continuous) continuous_const).measurableSet]
+  have hs : MeasurableSet {q : avPairSpace | avMassSymbol m (avPairSecond q)=0} :=
+    (isClosed_eq ((av_mass_symbol_continuous m).comp avPairSecond.continuous) continuous_const).measurableSet
+  apply (ae_map_iff av_pair_embed_continuous.measurable.aemeasurable hs).2
   filter_upwards [av_physical_shell_mass m] with q hq
   rw [av_pair_second,av_mass_symbol_even]
   exact hq
@@ -8689,8 +8691,9 @@ theorem av_pair_second_mass (m : ℝ) :
 theorem av_pair_total_momentum (m : ℝ) :
     ∀ᵐ q ∂(avPairShell m), avPairFirst q+avPairSecond q=0 := by
   unfold avPairShell
-  rw [ae_map_iff av_pair_embed_continuous.measurable.aemeasurable
-    (isClosed_eq (avPairFirst.continuous.add avPairSecond.continuous) continuous_const).measurableSet]
+  have hs : MeasurableSet {q : avPairSpace | avPairFirst q+avPairSecond q=0} :=
+    (isClosed_eq (avPairFirst.continuous.add avPairSecond.continuous) continuous_const).measurableSet
+  apply (ae_map_iff av_pair_embed_continuous.measurable.aemeasurable hs).2
   exact Filter.Eventually.of_forall (fun q => by rw [av_pair_first,av_pair_second,add_neg_cancel])
 
 theorem av_pair_first_multiplier (m : ℝ) :
@@ -8870,7 +8873,6 @@ theorem aw_spin2_azimuth_integral : (∫ u in (0:ℝ)..(2*Real.pi), Real.cos (2*
     simpa using Real.sin_nat_mul_pi 8
   rw [hs]
   simp
-  all_goals ring
 
 /-- The angular average of (n_x^2-n_y^2)^2 for the real plus mode.
 The overall phase-space convention is separate from this angular proof. -/
