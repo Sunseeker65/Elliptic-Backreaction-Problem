@@ -13039,7 +13039,8 @@ theorem ax46_temperate_localized_fourier (R : avPairSpace → ℂ)
     (q : avPairSpace) :
     hR.toTemperedDistribution volume (avLocalizedTest q f) =
       FourierTransform.fourier (SchwartzMap.smulLeftCLM ℂ R f) (-q) := by
-  rw [Function.HasTemperateGrowth.toTemperedDistribution_apply]
+  have he := Function.HasTemperateGrowth.toTemperedDistribution_apply (volume : Measure avPairSpace) hR (avLocalizedTest q f)
+  rw [he]
   change (∫ x, avLocalizedTest q f x • R x) =
     (FourierTransform.fourier (SchwartzMap.smulLeftCLM ℂ R f : avPairSpace → ℂ)) (-q)
   rw [Real.fourier_eq']
@@ -13169,8 +13170,10 @@ theorem ax46_jet_distribution (vs : List avPairSpace) (R : SchwartzMap avPairSpa
   induction vs with
   | nil => rfl
   | cons v vs ih =>
-    simp only [ax46DistJet,ax46Jet,ih,ax46Regular]
-    exact TemperedDistribution.lineDerivOp_toTemperedDistributionCLM_eq _ _
+    rw [ax46DistJet, ax46Jet, ih]
+    unfold ax46Regular
+    exact TemperedDistribution.lineDerivOp_toTemperedDistributionCLM_eq
+      (μ := (volume : Measure avPairSpace)) (ax46Jet vs R) v
 
 noncomputable def ax46Diagonal (x : avSpaceTime) : avPairSpace := WithLp.toLp 2 (x,x)
 
@@ -13201,11 +13204,11 @@ theorem ax46_coincidence_continuous (vs : List avPairSpace) (R : SchwartzMap avP
 /-- Mixed derivative point splitting of a regular two-event remainder. -/
 noncomputable def ax46Mixed (v w : avSpaceTime) (R : SchwartzMap avPairSpace ℂ)
     (x : avSpaceTime) : ℂ :=
-  ax46Coincidence [WithLp.toLp 2 (v,0),WithLp.toLp 2 (0,w)] R x
+  ax46Coincidence [WithLp.toLp 2 (v,(0 : avSpaceTime)),WithLp.toLp 2 ((0 : avSpaceTime),w)] R x
 
 theorem ax46_mixed_limit (v w : avSpaceTime) (R : SchwartzMap avPairSpace ℂ) (x : avSpaceTime) :
-    Tendsto (fun q : avPairSpace => LineDeriv.lineDerivOp (WithLp.toLp 2 (v,0))
-      (LineDeriv.lineDerivOp (WithLp.toLp 2 (0,w)) R) q)
+    Tendsto (fun q : avPairSpace => LineDeriv.lineDerivOp (WithLp.toLp 2 (v,(0 : avSpaceTime)))
+      (LineDeriv.lineDerivOp (WithLp.toLp 2 ((0 : avSpaceTime),w)) R) q)
       (𝓝 (ax46Diagonal x)) (𝓝 (ax46Mixed v w R x)) :=
   ax46_coincidence_limit _ R x
 
@@ -13219,13 +13222,13 @@ theorem ax46_split_limit (N : ℕ) (c : ℕ → avSpaceTime → ℂ)
     Tendsto (fun q : avPairSpace => ∑ i ∈ Finset.range N, c i x * ax46Jet (vs i) R q)
       (𝓝 (ax46Diagonal x)) (𝓝 (ax46Split N c vs R x)) := by
   have hc : Continuous (fun q : avPairSpace => ∑ i ∈ Finset.range N, c i x * ax46Jet (vs i) R q) := by
-    exact continuous_finset_sum _ (fun i _ => continuous_const.mul (ax46Jet (vs i) R).continuous)
+    exact continuous_finsetSum _ (fun i _ => continuous_const.mul (ax46Jet (vs i) R).continuous)
   exact hc.continuousAt
 
 theorem ax46_split_continuous (N : ℕ) (c : ℕ → avSpaceTime → ℂ)
     (vs : ℕ → List avPairSpace) (R : SchwartzMap avPairSpace ℂ)
     (hc : ∀ i, Continuous (c i)) : Continuous (ax46Split N c vs R) := by
-  exact continuous_finset_sum _ (fun i _ => (hc i).mul (ax46_coincidence_continuous (vs i) R))
+  exact continuous_finsetSum _ (fun i _ => (hc i).mul (ax46_coincidence_continuous (vs i) R))
 
 /-- Independent uniqueness of the homogeneous finite renormalization
 constant, using the actual density/pressure reconstruction. -/
@@ -13246,6 +13249,7 @@ theorem ax46_pressure_difference (D E u x y : ℝ) :
 theorem ax46_density_parameter_injective (u x : ℝ) (hu : u≠0) :
     Function.Injective (fun D => asDensity D u x) := by
   intro D E h
+  change asDensity D u x = asDensity E u x at h
   have he := ax46_density_difference D E u x
   rw [h,sub_self] at he
   have hh : (D-E)/u^2=0 := he.symm
@@ -13278,6 +13282,104 @@ theorem ax46_actual_source_unique (u z r p : ℝ → ℝ) (U : Set ℝ) (hU : Is
   exact ⟨D,hD,fun E hE => ax46_reconstruction_unique u z r p U t₀ h₀ (ne_of_gt (hu t₀ h₀)) E D hE hD⟩
 
 end AX46Hadamard
+
+
+/-! AX47: point-dependent localized wavefront predicate on the actual
+Schwartz dual, in the positive modulation convention of avLocalizedTest.
+The cutoff is compactly supported and nonzero at the base point; the
+frequency neighborhood is open, dilation invariant and excludes zero.
+Regular perturbation invariance is exact. The reverse geometric inclusion
+and the transport derivation of the Hadamard coefficient are not assumed. -/
+section AX47LocalHadamard
+open scoped SchwartzMap InnerProductSpace
+open MeasureTheory
+
+noncomputable def ax47RegularDirection (W : TemperedDistribution avPairSpace ℂ)
+    (x k : avPairSpace) : Prop :=
+  ∃ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace → ℂ) ∧
+    f x ≠ 0 ∧ ∃ S : Set avPairSpace, IsOpen S ∧ k ∈ S ∧
+      (0 : avPairSpace) ∉ S ∧
+      (∀ q ∈ S, ∀ t : ℝ, 0 < t → t • q ∈ S) ∧ ax46Rapid W f S
+
+def ax47Wavefront (W : TemperedDistribution avPairSpace ℂ) : Set (avPairSpace × avPairSpace) :=
+  {p | p.2 ≠ 0 ∧ ¬ ax47RegularDirection W p.1 p.2}
+
+theorem ax47_regular_direction_iff (W : TemperedDistribution avPairSpace ℂ)
+    (R : avPairSpace → ℂ) (hR : Function.HasTemperateGrowth R) (x k : avPairSpace) :
+    ax47RegularDirection (W+hR.toTemperedDistribution volume) x k ↔
+      ax47RegularDirection W x k := by
+  constructor
+  · rintro ⟨f,hf,hx,S,ho,hk,hz,hs,hr⟩
+    exact ⟨f,hf,hx,S,ho,hk,hz,hs,(ax46_rapid_regular_iff W R hR f S).1 hr⟩
+  · rintro ⟨f,hf,hx,S,ho,hk,hz,hs,hr⟩
+    exact ⟨f,hf,hx,S,ho,hk,hz,hs,(ax46_rapid_regular_iff W R hR f S).2 hr⟩
+
+theorem ax47_wavefront_regular_invariance (W : TemperedDistribution avPairSpace ℂ)
+    (R : avPairSpace → ℂ) (hR : Function.HasTemperateGrowth R) :
+    ax47Wavefront (W+hR.toTemperedDistribution volume) = ax47Wavefront W := by
+  ext p
+  change (p.2 ≠ 0 ∧ ¬ ax47RegularDirection (W+hR.toTemperedDistribution volume) p.1 p.2) ↔
+    (p.2 ≠ 0 ∧ ¬ ax47RegularDirection W p.1 p.2)
+  rw [ax47_regular_direction_iff W R hR]
+
+theorem ax47_regular_direction_scale (W : TemperedDistribution avPairSpace ℂ)
+    (x k : avPairSpace) (t : ℝ) (ht : 0<t) :
+    ax47RegularDirection W x (t • k) ↔ ax47RegularDirection W x k := by
+  constructor
+  · rintro ⟨f,hf,hx,S,ho,hk,hz,hs,hr⟩
+    have h := hs (t • k) hk t⁻¹ (inv_pos.mpr ht)
+    rw [smul_smul, inv_mul_cancel₀ (ne_of_gt ht), one_smul] at h
+    exact ⟨f,hf,hx,S,ho,h,hz,hs,hr⟩
+  · rintro ⟨f,hf,hx,S,ho,hk,hz,hs,hr⟩
+    exact ⟨f,hf,hx,S,ho,hs k hk t ht,hz,hs,hr⟩
+
+theorem ax47_regular_direction_open (W : TemperedDistribution avPairSpace ℂ) :
+    IsOpen {p : avPairSpace × avPairSpace | ax47RegularDirection W p.1 p.2} := by
+  rw [isOpen_iff_mem_nhds]
+  intro p hp
+  change ax47RegularDirection W p.1 p.2 at hp
+  obtain ⟨f,hf,hx,S,ho,hk,hz,hs,hr⟩ := hp
+  have hU : IsOpen {x : avPairSpace | f x ≠ 0} :=
+    isOpen_ne_fun f.continuous continuous_const
+  apply Filter.mem_of_superset ((hU.prod ho).mem_nhds ⟨hx,hk⟩)
+  intro q hq
+  exact ⟨f,hf,hq.1,S,ho,hq.2,hz,hs,hr⟩
+
+/-- Curvature polynomial of the conformally coupled scalar coefficient.
+This is the algebraic part of the coincidence calculation, not a proof
+of the transport recursion or of the coefficient's identification with v1. -/
+noncomputable def ax47CurvatureCoefficient (x y b : ℝ) : ℝ :=
+  (riemannSq x y - ricciSq x y + b)/720
+
+theorem ax47_curvature_coefficient_flrw (x y b : ℝ) :
+    ax47CurvatureCoefficient x y b = (-12*x*y+b)/720 := by
+  unfold ax47CurvatureCoefficient riemannSq ricciSq
+  ring
+
+theorem ax47_curvature_coefficient_euler (x y b : ℝ) :
+    ax47CurvatureCoefficient x y b = -euler x y/1440+b/720 := by
+  unfold ax47CurvatureCoefficient riemannSq ricciSq euler
+  ring
+
+theorem ax47_normalized_curvature_trace (x y b : ℝ) :
+    ax47CurvatureCoefficient x y b/(4*Real.pi^2) =
+      yEulerCoefficient*euler x y+b/(2880*Real.pi^2) := by
+  have hp : Real.pi ≠ 0 := ne_of_gt Real.pi_pos
+  rw [ax47_curvature_coefficient_euler]
+  unfold yEulerCoefficient
+  field_simp [hp]
+  <;> ring
+
+theorem ax47_curvature_trace_scheme_difference (x y b c : ℝ) :
+    ax47CurvatureCoefficient x y b-ax47CurvatureCoefficient x y c=(b-c)/720 := by
+  unfold ax47CurvatureCoefficient
+  ring
+
+theorem ax47_curvature_coefficient_flat (b : ℝ) :
+    ax47CurvatureCoefficient 0 0 b=b/720 := by
+  simp [ax47CurvatureCoefficient,riemannSq,ricciSq]
+
+end AX47LocalHadamard
 
 end EBP
 
@@ -14325,3 +14427,13 @@ end EBP
 #print axioms EBP.ax46_trace_independent
 #print axioms EBP.ax46_reconstruction_unique
 #print axioms EBP.ax46_actual_source_unique
+
+#print axioms EBP.ax47_regular_direction_iff
+#print axioms EBP.ax47_wavefront_regular_invariance
+#print axioms EBP.ax47_regular_direction_scale
+#print axioms EBP.ax47_regular_direction_open
+#print axioms EBP.ax47_curvature_coefficient_flrw
+#print axioms EBP.ax47_curvature_coefficient_euler
+#print axioms EBP.ax47_normalized_curvature_trace
+#print axioms EBP.ax47_curvature_trace_scheme_difference
+#print axioms EBP.ax47_curvature_coefficient_flat
