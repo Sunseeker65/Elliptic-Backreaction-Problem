@@ -11815,12 +11815,12 @@ theorem ax33_kinetic_gap (T θ : ℝ) (hT : 0<T) (M : ℝ) (hM : 0≤M) :
   intro i hi
   have hn : (N:ℝ)≤ |(i:ℝ)| := by
     rw [Finset.mem_Icc] at hi
-    push_neg at hi
-    rcases hi with hi|hi
-    · have h : (i:ℝ)<-(N:ℝ) := by exact_mod_cast hi
+    have hh : i < -(N:ℤ) ∨ (N:ℤ) < i := by omega
+    rcases hh with hh|hh
+    · have h : (i:ℝ) < -(N:ℝ) := by exact_mod_cast hh
       rw [abs_of_nonpos (by linarith [show (0:ℝ)≤(N:ℝ) by positivity])]
       linarith
-    · have h : (N:ℝ)<(i:ℝ) := by exact_mod_cast hi
+    · have h : (N:ℝ) < (i:ℝ) := by exact_mod_cast hh
       exact le_trans (le_of_lt h) (le_abs_self (i:ℝ))
   have hp : 0<2*Real.pi := by positivity
   have hnum := (div_lt_iff₀ hp).mp hN
@@ -11889,7 +11889,13 @@ theorem ax33_perturbed_resolvent (T θ c : ℝ) (hT : 0<T) (hc : 0<c)
       ‖B*Q‖≤‖B‖*‖Q‖ := norm_mul_le _ _
       _≤‖B‖*c⁻¹ := mul_le_mul_of_nonneg_left hQ (norm_nonneg _)
       _<1 := by rw [← div_eq_mul_inv]; exact (div_lt_iff₀ hc).mpr (by simpa using hB)
-  let U : (atSeq ℤ →L[ℂ] atSeq ℤ)ˣ := (1 : (atSeq ℤ →L[ℂ] atSeq ℤ)ˣ).add (B*Q) (by change ‖B*Q‖ < ‖(1 : atSeq ℤ →L[ℂ] atSeq ℤ)‖⁻¹; rw [ContinuousLinearMap.norm_id, inv_one]; exact hsmall)
+  have hnorm : ‖(1 : atSeq ℤ →L[ℂ] atSeq ℤ)‖ = 1 := by
+    change ‖ContinuousLinearMap.id ℂ (atSeq ℤ)‖ = 1
+    exact ContinuousLinearMap.norm_id
+  let U : (atSeq ℤ →L[ℂ] atSeq ℤ)ˣ := (1 : (atSeq ℤ →L[ℂ] atSeq ℤ)ˣ).add (B*Q) (by
+    change ‖B*Q‖ < ‖(1 : atSeq ℤ →L[ℂ] atSeq ℤ)‖⁻¹
+    rw [hnorm, inv_one]
+    exact hsmall)
   have hU : (U : atSeq ℤ →L[ℂ] atSeq ℤ)=1+B*Q := by simp [U]
   let R := Q*(↑U⁻¹ : atSeq ℤ →L[ℂ] atSeq ℤ)
   have hD (y : atSeq ℤ) : R y∈(atAddBounded (atDiag (ax30Kinetic T θ)) B).domain :=
