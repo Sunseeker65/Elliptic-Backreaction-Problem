@@ -8170,9 +8170,7 @@ noncomputable abbrev atCircleL2 (T : ℝ) [Fact (0<T)] := Lp ℂ 2 (@AddCircle.h
 
 noncomputable def atCircleFourier (T : ℝ) [Fact (0<T)] : atCircleL2 T ≃ₗᵢ[ℂ] atSeq ℤ :=
   by
-    first
-    | exact (fourierBasis (T:=T)).repr
-    | exact (AddCircle.fourierBasis (T:=T)).repr
+    exact (fourierBasis (T:=T)).repr
 
 noncomputable def atCirclePotential (T : ℝ) [Fact (0<T)]
     (v : Lp ℂ ⊤ (@AddCircle.haarAddCircle T _)) : atSeq ℤ →L[ℂ] atSeq ℤ :=
@@ -8401,17 +8399,7 @@ theorem av_physical_shell_temperate (m : ℝ) : (avPhysicalShell m).HasTemperate
       (av_shell_point_continuous m).measurable.aemeasurable]
     rw [integrable_withDensity_iff ((av_shell_weight_measurable m).ennreal_ofReal)
       (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
-    have he : (fun p : avSpatial =>
-        (ENNReal.ofReal (avShellWeight m p)).toReal • avDecay n (avShellPoint m p)) =
-        avWeightedShell n m := by
-      funext p
-      rw [ENNReal.toReal_ofReal (av_shell_weight_nonnegative m p)]
-      change avShellWeight m p * avDecay n (avShellPoint m p) =
-        avDecay n (avShellPoint m p) * avShellWeight m p
-      exact mul_comm _ _
-    first
-    | rw [he]; exact hw
-    | convert hw using 1 <;> first | rfl | (funext p; simp [avWeightedShell, ENNReal.toReal_ofReal (av_shell_weight_nonnegative m p), mul_comm])
+    convert hw using 1 <;> first | rfl | (funext p; simp [avWeightedShell, ENNReal.toReal_ofReal (av_shell_weight_nonnegative m p), mul_comm])
   have he : avDecay (E:=avSpaceTime) n =
       (fun q : avSpaceTime => (1+‖q‖)^(-(n:ℝ))) := funext (av_decay_eq_rpow n)
   rw [he] at hdecay
@@ -8517,7 +8505,7 @@ theorem aw_abel_primitive_derivative (e r w : ℝ) (hr : r≠0) :
   apply hd.congr_deriv
   simp only [Pi.add_apply, Pi.neg_apply]
   field_simp [hn]
-  <;> ring
+  ring
 
 /-- The regulated finite spectral integral is evaluated without an
 assumption about a Fourier distribution or its boundary values. -/
@@ -8574,6 +8562,335 @@ theorem aw_abel_boundary_limit (r k : ℝ) (hr : r≠0) :
   exact hc.continuousAt
 
 end AbelResponse
+
+/-! AT–AX15. Genuine two-event distribution on the product space, its
+spectral equations, invertible conformal multiplication, unconditional
+Abel cutoff removal, and the rest-frame spin-two angular integral.
+The wavefront-set, canonical commutator normalization, curved-space
+point splitting, and full stress commutator are not asserted here. -/
+
+section TwoEventDistribution
+open scoped SchwartzMap
+
+abbrev avPairSpace := WithLp 2 (avSpaceTime × avSpaceTime)
+
+noncomputable def avPairFirst : avPairSpace →L[ℝ] avSpaceTime :=
+  (ContinuousLinearMap.fst ℝ avSpaceTime avSpaceTime).comp
+    (WithLp.prodContinuousLinearEquiv 2 ℝ avSpaceTime avSpaceTime).toContinuousLinearMap
+
+noncomputable def avPairSecond : avPairSpace →L[ℝ] avSpaceTime :=
+  (ContinuousLinearMap.snd ℝ avSpaceTime avSpaceTime).comp
+    (WithLp.prodContinuousLinearEquiv 2 ℝ avSpaceTime avSpaceTime).toContinuousLinearMap
+
+noncomputable def avPairEmbed (q : avSpaceTime) : avPairSpace := WithLp.toLp 2 (q,-q)
+
+theorem av_pair_first (q : avSpaceTime) : avPairFirst (avPairEmbed q)=q := rfl
+
+theorem av_pair_second (q : avSpaceTime) : avPairSecond (avPairEmbed q)=-q := rfl
+
+theorem av_pair_embed_continuous : Continuous avPairEmbed := by
+  change Continuous (fun q : avSpaceTime =>
+    (WithLp.prodContinuousLinearEquiv 2 ℝ avSpaceTime avSpaceTime).symm (q,-q))
+  exact (WithLp.prodContinuousLinearEquiv 2 ℝ avSpaceTime avSpaceTime).symm.continuous.comp
+    (continuous_id.prodMk continuous_id.neg)
+
+theorem av_pair_embed_injective : Function.Injective avPairEmbed := by
+  intro q p h
+  exact congrArg avPairFirst h
+
+theorem av_pair_norm_ge (q : avSpaceTime) : ‖q‖≤‖avPairEmbed q‖ := by
+  exact WithLp.norm_fst_le avSpaceTime (avPairEmbed q)
+
+/-- The spectral measure of the two-event distribution is the pushforward
+of the full positive-frequency mass shell, not the product of two
+independent one-event measures. -/
+noncomputable def avPairShell (m : ℝ) : Measure avPairSpace :=
+  Measure.map avPairEmbed (avPhysicalShell m)
+
+theorem av_pair_shell_temperate (m : ℝ) : (avPairShell m).HasTemperateGrowth := by
+  let μ := avPhysicalShell m
+  letI : μ.HasTemperateGrowth := av_physical_shell_temperate m
+  let n := μ.integrablePower
+  have hd : Integrable (avDecay (E:=avSpaceTime) n) μ := by
+    have he : avDecay (E:=avSpaceTime) n =
+        (fun q : avSpaceTime => (1+‖q‖)^(-(n:ℝ))) := funext (av_decay_eq_rpow n)
+    rw [he]
+    exact μ.integrable_pow_neg_integrablePower
+  have hi : Integrable (fun q => avDecay n (avPairEmbed q)) μ := by
+    apply hd.mono'
+    · exact ((av_decay_continuous n).comp av_pair_embed_continuous).aestronglyMeasurable
+    · apply Filter.Eventually.of_forall
+      intro q
+      rw [Real.norm_eq_abs, abs_of_pos (av_decay_positive n _)]
+      exact av_decay_norm_comparison n q (avPairEmbed q) (av_pair_norm_ge q)
+  have hj : Integrable (avDecay (E:=avPairSpace) n) (avPairShell m) := by
+    unfold avPairShell
+    rw [integrable_map_measure (av_decay_continuous n).aestronglyMeasurable
+      av_pair_embed_continuous.measurable.aemeasurable]
+    exact hi
+  constructor
+  refine ⟨n, ?_⟩
+  have he : avDecay (E:=avPairSpace) n =
+      (fun q : avPairSpace => (1+‖q‖)^(-(n:ℝ))) := funext (av_decay_eq_rpow n)
+  rw [he] at hj
+  exact hj
+
+noncomputable def avPairSpectrum (m : ℝ) : TemperedDistribution avPairSpace ℂ := by
+  letI := av_pair_shell_temperate m
+  exact (avPairShell m).toTemperedDistribution
+
+/-- Actual eight-dimensional tempered distribution, the Fourier transform
+of the diagonal/antidiagonal mass-shell pushforward. -/
+noncomputable def avPairVacuum (m : ℝ) : TemperedDistribution avPairSpace ℂ :=
+  FourierTransform.fourier (avPairSpectrum m)
+
+theorem av_pair_spectrum_eval (m : ℝ) (f : SchwartzMap avPairSpace ℂ) :
+    avPairSpectrum m f=∫ q, f q ∂(avPairShell m) := by
+  letI := av_pair_shell_temperate m
+  exact Measure.toTemperedDistribution_apply _ f
+
+theorem av_pair_vacuum_eval (m : ℝ) (f : SchwartzMap avPairSpace ℂ) :
+    avPairVacuum m f=∫ q, FourierTransform.fourier f q ∂(avPairShell m) := by
+  unfold avPairVacuum
+  rw [TemperedDistribution.fourier_apply,av_pair_spectrum_eval]
+
+theorem av_pair_spectrum_pushforward_eval (m : ℝ) (f : SchwartzMap avPairSpace ℂ) :
+    avPairSpectrum m f=∫ q, f (avPairEmbed q) ∂(avPhysicalShell m) := by
+  rw [av_pair_spectrum_eval]
+  unfold avPairShell
+  exact integral_map av_pair_embed_continuous.measurable.aemeasurable f.continuous.aestronglyMeasurable
+
+theorem av_pair_vacuum_pushforward_eval (m : ℝ) (f : SchwartzMap avPairSpace ℂ) :
+    avPairVacuum m f=∫ q, FourierTransform.fourier f (avPairEmbed q) ∂(avPhysicalShell m) := by
+  unfold avPairVacuum
+  rw [TemperedDistribution.fourier_apply,av_pair_spectrum_pushforward_eval]
+
+theorem av_mass_symbol_even (m : ℝ) (q : avSpaceTime) : avMassSymbol m (-q)=avMassSymbol m q := by
+  change (-q.ofLp.1)^2-‖-q.ofLp.2‖^2-m^2=q.ofLp.1^2-‖q.ofLp.2‖^2-m^2
+  rw [norm_neg,neg_sq]
+
+theorem av_pair_first_mass (m : ℝ) :
+    ∀ᵐ q ∂(avPairShell m), avMassSymbol m (avPairFirst q)=0 := by
+  unfold avPairShell
+  rw [ae_map_iff av_pair_embed_continuous.measurable.aemeasurable
+    (isClosed_eq ((av_mass_symbol_continuous m).comp avPairFirst.continuous) continuous_const).measurableSet]
+  filter_upwards [av_physical_shell_mass m] with q hq
+  exact hq
+
+theorem av_pair_second_mass (m : ℝ) :
+    ∀ᵐ q ∂(avPairShell m), avMassSymbol m (avPairSecond q)=0 := by
+  unfold avPairShell
+  rw [ae_map_iff av_pair_embed_continuous.measurable.aemeasurable
+    (isClosed_eq ((av_mass_symbol_continuous m).comp avPairSecond.continuous) continuous_const).measurableSet]
+  filter_upwards [av_physical_shell_mass m] with q hq
+  rw [av_pair_second,av_mass_symbol_even]
+  exact hq
+
+theorem av_pair_total_momentum (m : ℝ) :
+    ∀ᵐ q ∂(avPairShell m), avPairFirst q+avPairSecond q=0 := by
+  unfold avPairShell
+  rw [ae_map_iff av_pair_embed_continuous.measurable.aemeasurable
+    (isClosed_eq (avPairFirst.continuous.add avPairSecond.continuous) continuous_const).measurableSet]
+  exact Filter.Eventually.of_forall (fun q => by rw [av_pair_first,av_pair_second,add_neg_cancel])
+
+theorem av_pair_first_multiplier (m : ℝ) :
+    TemperedDistribution.smulLeftCLM ℂ (fun q : avPairSpace => (avMassSymbol m (avPairFirst q):ℂ))
+      (avPairSpectrum m)=0 := by
+  letI := av_pair_shell_temperate m
+  apply av_measure_multiplier_zero (avPairShell m) _
+    ((av_mass_symbol_temperate m).comp avPairFirst.hasTemperateGrowth)
+  filter_upwards [av_pair_first_mass m] with q hq
+  simp [hq]
+
+theorem av_pair_second_multiplier (m : ℝ) :
+    TemperedDistribution.smulLeftCLM ℂ (fun q : avPairSpace => (avMassSymbol m (avPairSecond q):ℂ))
+      (avPairSpectrum m)=0 := by
+  letI := av_pair_shell_temperate m
+  apply av_measure_multiplier_zero (avPairShell m) _
+    ((av_mass_symbol_temperate m).comp avPairSecond.hasTemperateGrowth)
+  filter_upwards [av_pair_second_mass m] with q hq
+  simp [hq]
+
+/-- Both Fourier-conjugate field equations hold on the same actual
+bidistribution. No claim about wavefront sets is made by these equations. -/
+noncomputable def avPairFieldOp (m : ℝ) (P : avPairSpace →L[ℝ] avSpaceTime)
+    (W : TemperedDistribution avPairSpace ℂ) : TemperedDistribution avPairSpace ℂ :=
+  FourierTransform.fourier (TemperedDistribution.smulLeftCLM ℂ
+    (fun q : avPairSpace => (avMassSymbol m (P q):ℂ)) (FourierTransformInv.fourierInv W))
+
+theorem av_pair_first_field_equation (m : ℝ) :
+    avPairFieldOp m avPairFirst (avPairVacuum m)=0 := by
+  unfold avPairFieldOp avPairVacuum
+  rw [show FourierTransformInv.fourierInv (FourierTransform.fourier (avPairSpectrum m))=avPairSpectrum m by simp,
+    av_pair_first_multiplier]
+  simp
+
+theorem av_pair_second_field_equation (m : ℝ) :
+    avPairFieldOp m avPairSecond (avPairVacuum m)=0 := by
+  unfold avPairFieldOp avPairVacuum
+  rw [show FourierTransformInv.fourierInv (FourierTransform.fourier (avPairSpectrum m))=avPairSpectrum m by simp,
+    av_pair_second_multiplier]
+  simp
+
+/-- Translation symmetry in momentum space, tested against any real
+continuous linear functional of the sum of the two momenta. -/
+theorem av_pair_translation_multiplier (m : ℝ) (L : avSpaceTime →L[ℝ] ℝ) :
+    TemperedDistribution.smulLeftCLM ℂ (fun q : avPairSpace => (L (avPairFirst q+avPairSecond q):ℂ))
+      (avPairSpectrum m)=0 := by
+  letI := av_pair_shell_temperate m
+  have h : Function.HasTemperateGrowth (fun q : avPairSpace => (L (avPairFirst q+avPairSecond q):ℂ)) :=
+    Function.Complex.hasTemperateGrowth_ofReal.comp
+      (L.hasTemperateGrowth.comp (avPairFirst.hasTemperateGrowth.fun_add avPairSecond.hasTemperateGrowth))
+  apply av_measure_multiplier_zero (avPairShell m) _ h
+  filter_upwards [av_pair_total_momentum m] with q hq
+  simp [hq]
+
+/-- Genuine conformal multiplication on both variables. The input weight
+is assumed a smooth temperate multiplier on the globally chosen chart.
+For a local slab one must first justify the choice of extension. -/
+noncomputable def avPairWeight (g : avSpaceTime → ℂ) (q : avPairSpace) : ℂ :=
+  g (avPairFirst q)*g (avPairSecond q)
+
+theorem av_pair_weight_temperate (g : avSpaceTime → ℂ) (hg : Function.HasTemperateGrowth g) :
+    Function.HasTemperateGrowth (avPairWeight g) :=
+  (hg.comp avPairFirst.hasTemperateGrowth).fun_mul (hg.comp avPairSecond.hasTemperateGrowth)
+
+theorem av_pair_weight_inverse (g h : avSpaceTime → ℂ) (hi : ∀ q, g q*h q=1)
+    (q : avPairSpace) : avPairWeight g q*avPairWeight h q=1 := by
+  unfold avPairWeight
+  calc
+    g (avPairFirst q)*g (avPairSecond q)*(h (avPairFirst q)*h (avPairSecond q)) =
+      (g (avPairFirst q)*h (avPairFirst q))*(g (avPairSecond q)*h (avPairSecond q)) := by ring
+    _ = 1 := by simp only [hi,one_mul]
+
+noncomputable def avPairConformal (g : avSpaceTime → ℂ) (W : TemperedDistribution avPairSpace ℂ) :
+    TemperedDistribution avPairSpace ℂ := TemperedDistribution.smulLeftCLM ℂ (avPairWeight g) W
+
+theorem av_pair_conformal_eval (g : avSpaceTime → ℂ) (W : TemperedDistribution avPairSpace ℂ)
+    (f : SchwartzMap avPairSpace ℂ) :
+    avPairConformal g W f = W (SchwartzMap.smulLeftCLM ℂ (avPairWeight g) f) := by
+  exact TemperedDistribution.smulLeftCLM_apply_apply _ _ _
+
+theorem av_pair_conformal_reversible (g h : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (hh : Function.HasTemperateGrowth h)
+    (hi : ∀ q, g q*h q=1) (W : TemperedDistribution avPairSpace ℂ) :
+    avPairConformal h (avPairConformal g W)=W :=
+  av_distribution_multiplier_inverse _ _ (av_pair_weight_temperate g hg)
+    (av_pair_weight_temperate h hh) (av_pair_weight_inverse g h hi) W
+
+theorem av_pair_conformal_injective (g h : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (hh : Function.HasTemperateGrowth h)
+    (hi : ∀ q, g q*h q=1) : Function.Injective (avPairConformal g) := by
+  intro W V he
+  have h' := congrArg (avPairConformal h) he
+  rw [av_pair_conformal_reversible g h hg hh hi, av_pair_conformal_reversible g h hg hh hi] at h'
+  exact h'
+
+theorem av_pair_conformal_vacuum_eval (m : ℝ) (g : avSpaceTime → ℂ)
+    (f : SchwartzMap avPairSpace ℂ) :
+    avPairConformal g (avPairVacuum m) f =
+      ∫ q, FourierTransform.fourier (SchwartzMap.smulLeftCLM ℂ (avPairWeight g) f)
+        (avPairEmbed q) ∂(avPhysicalShell m) := by
+  rw [av_pair_conformal_eval,av_pair_vacuum_pushforward_eval]
+
+end TwoEventDistribution
+
+section AbelClosure
+
+/-- Actual removal of the upper cutoff for every positive regulator. -/
+theorem aw_abel_primitive_tends_zero (e r : ℝ) (he : 0<e) (hr : r≠0) :
+    Tendsto (awAbelPrimitive e r) atTop (𝓝 0) := by
+  have ht : Tendsto (fun w : ℝ => e*w) atTop atTop :=
+    (tendsto_const_mul_atTop_of_pos he).2 tendsto_id
+  have hx : Tendsto (fun w : ℝ => Real.exp (-e*w)) atTop (𝓝 0) := by
+    have hh := Real.tendsto_exp_neg_atTop_nhds_zero.comp ht
+    simpa only [Function.comp_def,neg_mul] using hh
+  have hb : Tendsto (fun w : ℝ => Real.exp (-e*w)*(|e|+|r|)/(e^2+r^2)) atTop (𝓝 0) := by
+    simpa only [zero_mul,zero_div] using (hx.mul_const (|e|+|r|)).div_const (e^2+r^2)
+  apply squeeze_zero_norm (fun w => ?_) hb
+  rw [Real.norm_eq_abs]
+  exact aw_abel_primitive_bound e r w hr
+
+theorem aw_abel_full_cutoff_limit (e r k : ℝ) (he : 0<e) (hr : r≠0) :
+    Tendsto (fun R : ℝ => ∫ w in k..R, Real.exp (-e*w)*Real.sin (r*w))
+      atTop (𝓝 (-awAbelPrimitive e r k)) :=
+  aw_abel_cutoff_limit e r k hr (aw_abel_primitive_tends_zero e r he hr)
+
+/-- The separated retarded bare kernel is the regulator limit with the
+normalization -2. This theorem does not yet identify a stress commutator. -/
+theorem aw_abel_bare_limit (r k : ℝ) (hr : r≠0) :
+    Tendsto (fun e : ℝ => 2*awAbelPrimitive e r k) (𝓝 0) (𝓝 (xBareKernel k r)) := by
+  have h := (aw_abel_boundary_limit r k hr).const_mul (-2:ℝ)
+  have he : (-2:ℝ)*(Real.cos (r*k)/r)=xBareKernel k r := by
+    unfold xBareKernel
+    rw [mul_comm r k]
+    ring
+  rw [he] at h
+  apply h.congr'
+  exact Filter.Eventually.of_forall (fun e => by ring)
+
+end AbelClosure
+
+section SpinTwoAngular
+
+/-- Polar-angle integral for a massless two-particle spin-two projection.
+The polynomial is the square of the transverse momentum fraction. -/
+theorem aw_spin2_polar_primitive (u : ℝ) :
+    HasDerivAt (fun x : ℝ => x-2*x^3/3+x^5/5) ((1-u^2)^2) u := by
+  have h := ((hasDerivAt_id u).sub (((hasDerivAt_pow 3 u).const_mul 2).div_const 3)).add
+    ((hasDerivAt_pow 5 u).div_const 5)
+  apply h.congr_deriv
+  norm_num
+  all_goals ring
+
+theorem aw_spin2_polar_integral : (∫ u in (-1:ℝ)..1, (1-u^2)^2)=(16:ℝ)/15 := by
+  have hc : Continuous (fun u : ℝ => (1-u^2)^2) := by fun_prop
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt
+    (fun u _ => aw_spin2_polar_primitive u) hc.continuousOn.intervalIntegrable]
+  norm_num
+
+/-- Azimuthal integral for the real plus polarization. -/
+theorem aw_spin2_azimuth_primitive (u : ℝ) :
+    HasDerivAt (fun x : ℝ => x/2+Real.sin (4*x)/8) (Real.cos (2*u)^2) u := by
+  have h := ((hasDerivAt_id u).div_const 2).add
+    (((hasDerivAt_id u).const_mul 4).sin.div_const 8)
+  apply h.congr_deriv
+  have he := Real.cos_two_mul (2*u)
+  rw [show 2*(2*u)=4*u by ring] at he
+  norm_num
+  all_goals linarith only [he]
+
+theorem aw_spin2_azimuth_integral : (∫ u in (0:ℝ)..(2*Real.pi), Real.cos (2*u)^2)=Real.pi := by
+  have hc : Continuous (fun u : ℝ => Real.cos (2*u)^2) := by fun_prop
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt
+    (fun u _ => aw_spin2_azimuth_primitive u) hc.continuousOn.intervalIntegrable]
+  have h : 4*(2*Real.pi)=8*Real.pi := by ring
+  rw [h]
+  have hs : Real.sin (8*Real.pi)=0 := by
+    simpa using Real.sin_nat_mul_pi 8
+  rw [hs]
+  simp
+  all_goals ring
+
+/-- The angular average of (n_x^2-n_y^2)^2 for the real plus mode.
+The overall phase-space convention is separate from this angular proof. -/
+theorem aw_spin2_angular_average :
+    ((∫ u in (-1:ℝ)..1, (1-u^2)^2)*(∫ v in (0:ℝ)..(2*Real.pi), Real.cos (2*v)^2))/(4*Real.pi)=4/15 := by
+  rw [aw_spin2_polar_integral,aw_spin2_azimuth_integral]
+  field_simp [Real.pi_ne_zero]
+  all_goals norm_num
+
+/-- Connect the independently evaluated angular integral to the previous
+scalar spectral normalization. The overall factor 1/(16*pi^2) remains
+an explicit convention, not a derivation of the QFT phase-space measure. -/
+theorem aw_spin2_angular_spectral_match (s : ℝ) :
+    ((∫ u in (-1:ℝ)..1, (1-u^2)^2)*(∫ v in (0:ℝ)..(2*Real.pi), Real.cos (2*v)^2))/(4*Real.pi)
+      *(s/4)^2/(16*Real.pi^2)=2*ySpin2Coefficient*s^2 := by
+  rw [aw_spin2_angular_average,← aw_scalar_spectral_normalization]
+  field_simp [Real.pi_ne_zero]
+  all_goals ring
+
+end SpinTwoAngular
 
 end EBP
 
@@ -9210,3 +9527,38 @@ end EBP
 #print axioms EBP.aw_abel_primitive_bound
 #print axioms EBP.aw_abel_boundary_zero
 #print axioms EBP.aw_abel_boundary_limit
+
+#print axioms EBP.av_pair_first
+#print axioms EBP.av_pair_second
+#print axioms EBP.av_pair_embed_continuous
+#print axioms EBP.av_pair_embed_injective
+#print axioms EBP.av_pair_norm_ge
+#print axioms EBP.av_pair_shell_temperate
+#print axioms EBP.av_pair_spectrum_eval
+#print axioms EBP.av_pair_vacuum_eval
+#print axioms EBP.av_pair_spectrum_pushforward_eval
+#print axioms EBP.av_pair_vacuum_pushforward_eval
+#print axioms EBP.av_mass_symbol_even
+#print axioms EBP.av_pair_first_mass
+#print axioms EBP.av_pair_second_mass
+#print axioms EBP.av_pair_total_momentum
+#print axioms EBP.av_pair_first_multiplier
+#print axioms EBP.av_pair_second_multiplier
+#print axioms EBP.av_pair_first_field_equation
+#print axioms EBP.av_pair_second_field_equation
+#print axioms EBP.av_pair_translation_multiplier
+#print axioms EBP.av_pair_weight_temperate
+#print axioms EBP.av_pair_weight_inverse
+#print axioms EBP.av_pair_conformal_eval
+#print axioms EBP.av_pair_conformal_reversible
+#print axioms EBP.av_pair_conformal_injective
+#print axioms EBP.av_pair_conformal_vacuum_eval
+#print axioms EBP.aw_abel_primitive_tends_zero
+#print axioms EBP.aw_abel_full_cutoff_limit
+#print axioms EBP.aw_abel_bare_limit
+#print axioms EBP.aw_spin2_polar_primitive
+#print axioms EBP.aw_spin2_polar_integral
+#print axioms EBP.aw_spin2_azimuth_primitive
+#print axioms EBP.aw_spin2_azimuth_integral
+#print axioms EBP.aw_spin2_angular_average
+#print axioms EBP.aw_spin2_angular_spectral_match
