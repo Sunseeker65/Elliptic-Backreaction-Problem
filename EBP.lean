@@ -13434,8 +13434,7 @@ theorem ax49_conformal_regular_forward (g : avSpaceTime → ℂ)
     rw [he]
     exact hf.mul_left
   refine ⟨F,hF,?_,S,ho,hk,hz,hs,?_⟩
-  · change (F : avPairSpace → ℂ) x≠0
-    rw [he]
+  · rw [he]
     exact mul_ne_zero hx hfx
   · intro N
     obtain ⟨C,hC,hb⟩ := hr N
@@ -13550,7 +13549,7 @@ theorem ax49_radial_integrating_factor (n : ℕ) (w : ℝ → ℝ) (r : ℝ)
     HasDerivAt (fun s => s^(n+1)*w s)
       (r^n*(r*deriv w r+(n+1:ℕ)*w r)) r := by
   have hp : HasDerivAt (fun s : ℝ => s^(n+1)) ((n+1:ℕ)*r^n) r := by
-    simpa using (hasDerivAt_id r).pow (n+1)
+    simpa using (hasDerivAt_pow (n+1) r)
   apply (hp.mul hw.hasDerivAt).congr_deriv
   rw [pow_succ]
   ring
@@ -13629,7 +13628,9 @@ theorem ax49_interpolation_coefficient (P : ℝ → Polynomial ℂ) (N : ℕ)
   classical
   have hd : (P t).degree < (↑((Finset.range (N+1)).card) : WithBot ℕ) := by
     rw [Finset.card_range]
-    exact lt_of_le_of_lt (le_trans Polynomial.degree_le_natDegree (by exact_mod_cast hP t)) (by exact_mod_cast Nat.lt_succ_self N)
+    have hcast : (↑(P t).natDegree : WithBot ℕ) < ↑(N+1) := by
+      exact_mod_cast (Nat.lt_succ_of_le (hP t))
+    exact lt_of_le_of_lt Polynomial.degree_le_natDegree hcast
   have he : P t = Lagrange.interpolate (Finset.range (N+1)) v (fun i => (P t).eval (v i)) :=
     Lagrange.eq_interpolate_of_eval_eq _ hv hd (fun _ _ => rfl)
   have hh := congrArg (fun p : Polynomial ℂ => p.coeff j) he
@@ -13645,9 +13646,7 @@ theorem ax49_interpolation_smooth_coefficients (P : ℝ → Polynomial ℂ) (N :
       (P t).eval (v i)*(Lagrange.basis (Finset.range (N+1)) v i).coeff j :=
     funext (ax49_interpolation_coefficient P N v hv hP j)
   rw [he]
-  apply contDiff_finsetSum
-  intro i hi
-  exact (hs i hi).mul contDiff_const
+  exact ContDiff.sum (fun i hi => (hs i hi).mul contDiff_const)
 
 /-- The previously verified entire-polynomial theorem now yields a family
 whose coefficients are smooth in the position variable, not just pointwise
@@ -13757,8 +13756,10 @@ theorem ax49_canonical_norm_summable (a : ℕ → ℂ)
 
 theorem ax49_canonical_multipliable (a : ℕ → ℂ)
     (h : Summable (fun i => ‖(a i)⁻¹‖)) (z : ℂ) :
-    Multipliable (fun i => 1-z/a i) :=
-  multipliable_one_sub_of_summable (ax49_canonical_norm_summable a h z)
+    Multipliable (fun i => 1-z/a i) := by
+  have hs : Summable (fun i => ‖-(z/a i)‖) := by
+    simpa only [norm_neg] using ax49_canonical_norm_summable a h z
+  simpa only [← sub_eq_add_neg] using (multipliable_one_add_of_summable hs)
 
 theorem ax49_canonical_hasProd (a : ℕ → ℂ)
     (h : Summable (fun i => ‖(a i)⁻¹‖)) (z : ℂ) :
