@@ -10117,10 +10117,9 @@ theorem aw_log_plus_product_integrable (f : SchwartzMap ℝ ℂ) :
   letI := aw_log_plus_temperate
   have hi : Integrable f awLogPlusMeasure := f.integrable
   change Integrable (f : ℝ → ℂ) ((volume.restrict (Set.Ioi (1:ℝ))).withDensity (fun r : ℝ => ENNReal.ofReal (Real.log r))) at hi
-  rw [integrable_withDensity_iff Real.measurable_log.ennreal_ofReal
+  rw [integrable_withDensity_iff_integrable_smul' Real.measurable_log.ennreal_ofReal
     (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))] at hi
-  have hi' := hi
-  apply hi'.congr
+  apply hi.congr
   filter_upwards [ae_restrict_mem measurableSet_Ioi] with r hr
   rw [ENNReal.toReal_ofReal (Real.log_nonneg (le_of_lt hr))]
   rfl
@@ -10130,10 +10129,9 @@ theorem aw_log_minus_product_integrable (f : SchwartzMap ℝ ℂ) :
   letI := aw_log_minus_temperate
   have hi : Integrable f awLogMinusMeasure := f.integrable
   change Integrable (f : ℝ → ℂ) ((volume.restrict (Set.Ioc (0:ℝ) 1)).withDensity (fun r : ℝ => ENNReal.ofReal (-Real.log r))) at hi
-  rw [integrable_withDensity_iff (show Measurable (fun r : ℝ => -Real.log r) from Real.measurable_log.neg).ennreal_ofReal
+  rw [integrable_withDensity_iff_integrable_smul' (show Measurable (fun r : ℝ => -Real.log r) from Real.measurable_log.neg).ennreal_ofReal
     (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))] at hi
-  have hi' := hi
-  apply hi'.neg.congr
+  apply hi.neg.congr
   filter_upwards [ae_restrict_mem measurableSet_Ioc] with r hr
   rw [ENNReal.toReal_ofReal (neg_nonneg.mpr (Real.log_nonpos hr.1.le hr.2))]
   simp [neg_smul]
