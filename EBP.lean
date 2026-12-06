@@ -7437,6 +7437,639 @@ theorem ax_split_source_obstruction (κ η : ℝ) (hκ : 0<κ) (hη : 0<η) :
   · intro W hW n hn c
     exact at_no_stationary_extension (apPotential z 0) W _ isOpen_Ioo hW n c (hobs n hn c)
 
+
+/-! AT–AX9. Functional-analytic and distributional foundations.
+
+The diagonal operators below are genuine partially defined operators on
+Mathlib's Hilbert space of square summable sequences. The maximal domain is
+used, not a finite-dimensional truncation. The bounded perturbation theorem
+is independent of the cosmological model. The spectral measure constructions
+use actual measures and tempered distributions. No identification of a
+wavefront set or renormalized stress-tensor two-point distribution is assumed
+as a theorem. The growth proof for the uncut physical mass-shell measure and
+the microlocal Hadamard and Wick-square constructions are separate obligations.
+-/
+
+section FunctionalFoundation
+
+open scoped LinearPMap
+
+abbrev atSeq (ι : Type*) := ↥(lp (fun _ : ι => ℂ) 2)
+
+/-- Maximal square-summable multiplication domain for an arbitrary real
+sequence, with no boundedness assumption on the multiplier. -/
+noncomputable def atDiagDomain {ι : Type*} (λ₀ : ι → ℝ) : Submodule ℂ (atSeq ι) where
+  carrier := {x | Memℓp (fun i => (λ₀ i : ℂ)*x i) 2}
+  zero_mem' := by
+    change Memℓp (fun i => (λ₀ i : ℂ)*(0:atSeq ι) i) 2
+    simpa only [lp.coeFn_zero, Pi.zero_apply, mul_zero] using
+      (lp.memℓp (0 : atSeq ι))
+  add_mem' := by
+    intro x y hx hy
+    change Memℓp (fun i => (λ₀ i : ℂ)*x i) 2 at hx
+    change Memℓp (fun i => (λ₀ i : ℂ)*y i) 2 at hy
+    change Memℓp (fun i => (λ₀ i : ℂ)*(x+y) i) 2
+    simpa only [lp.coeFn_add, Pi.add_apply, mul_add] using hx.add hy
+  smul_mem' := by
+    intro c x hx
+    change Memℓp (fun i => (λ₀ i : ℂ)*x i) 2 at hx
+    change Memℓp (fun i => (λ₀ i : ℂ)*(c • x) i) 2
+    have h := hx.const_mul c
+    convert h using 1
+    funext i
+    change (λ₀ i : ℂ)*(c*x i)=c*((λ₀ i : ℂ)*x i)
+    ring
+
+noncomputable def atDiag {ι : Type*} (λ₀ : ι → ℝ) : atSeq ι →ₗ.[ℂ] atSeq ι where
+  domain := atDiagDomain λ₀
+  toFun := {
+    toFun := fun x => ⟨fun i => (λ₀ i : ℂ)*x.val i, x.property⟩
+    map_add' := by
+      intro x y
+      apply lp.ext
+      funext i
+      change (λ₀ i : ℂ)*(x.val i+y.val i)=(λ₀ i : ℂ)*x.val i+(λ₀ i : ℂ)*y.val i
+      ring
+    map_smul' := by
+      intro c x
+      apply lp.ext
+      funext i
+      change (λ₀ i : ℂ)*(c*x.val i)=c*((λ₀ i : ℂ)*x.val i)
+      ring }
+
+theorem at_diag_domain_iff {ι : Type*} (λ₀ : ι → ℝ) (x : atSeq ι) :
+    x∈(atDiag λ₀).domain ↔ Memℓp (fun i => (λ₀ i : ℂ)*x i) 2 := Iff.rfl
+
+theorem at_diag_apply {ι : Type*} (λ₀ : ι → ℝ) (x : (atDiag λ₀).domain) (i : ι) :
+    (atDiag λ₀ x) i=(λ₀ i : ℂ)*x.val i := rfl
+
+theorem at_diag_single_product {ι : Type*} [DecidableEq ι] (λ₀ : ι → ℝ) (i : ι) (c : ℂ) :
+    (fun j => (λ₀ j : ℂ)*(lp.single (E:=fun _ : ι => ℂ) 2 i c) j) =
+      (fun j => (lp.single (E:=fun _ : ι => ℂ) 2 i ((λ₀ i : ℂ)*c)) j) := by
+  funext j
+  by_cases h : j=i
+  · subst j
+    simp only [lp.single_apply_self]
+  · rw [lp.single_apply_ne 2 i c h,lp.single_apply_ne 2 i ((λ₀ i : ℂ)*c) h,mul_zero]
+
+theorem at_diag_single_mem {ι : Type*} [DecidableEq ι] (λ₀ : ι → ℝ) (i : ι) (c : ℂ) :
+    lp.single (E:=fun _ : ι => ℂ) 2 i c∈(atDiag λ₀).domain := by
+  rw [at_diag_domain_iff,at_diag_single_product]
+  exact lp.memℓp (lp.single (E:=fun _ : ι => ℂ) 2 i ((λ₀ i : ℂ)*c))
+
+theorem at_diag_single_action {ι : Type*} [DecidableEq ι] (λ₀ : ι → ℝ) (i : ι) (c : ℂ) :
+    atDiag λ₀ ⟨lp.single (E:=fun _ : ι => ℂ) 2 i c,at_diag_single_mem λ₀ i c⟩ =
+      lp.single (E:=fun _ : ι => ℂ) 2 i ((λ₀ i : ℂ)*c) := by
+  apply lp.ext
+  exact at_diag_single_product λ₀ i c
+
+/-- Finite support approximations prove density of the maximal domain. -/
+theorem at_diag_dense {ι : Type*} (λ₀ : ι → ℝ) : Dense ((atDiag λ₀).domain : Set (atSeq ι)) := by
+  classical
+  intro x
+  have h := lp.hasSum_single (p:=(2:ENNReal)) (by norm_num) x
+  apply isClosed_closure.mem_of_tendsto h
+  apply Filter.Eventually.of_forall
+  intro s
+  apply subset_closure
+  exact Submodule.sum_mem _ (fun i _ => at_diag_single_mem λ₀ i (x i))
+
+/-- Real diagonal multiplication is symmetric on its maximal domain. -/
+theorem at_diag_symmetric {ι : Type*} (λ₀ : ι → ℝ) :
+    (atDiag λ₀).IsFormalAdjoint (atDiag λ₀) := by
+  intro x y
+  rw [lp.inner_eq_tsum,lp.inner_eq_tsum]
+  apply tsum_congr
+  intro i
+  change inner ℂ ((λ₀ i : ℂ)*x.val i) (y.val i)=inner ℂ (x.val i) ((λ₀ i : ℂ)*y.val i)
+  simp only [RCLike.inner_apply,map_mul,Complex.conj_ofReal]
+  ring
+
+/-- Testing against single coordinates identifies the actual Hilbert-space
+adjoint, including its maximal domain. -/
+theorem at_diag_adjoint_coordinate {ι : Type*} (λ₀ : ι → ℝ)
+    (y : (atDiag λ₀).adjoint.domain) (i : ι) :
+    ((atDiag λ₀).adjoint y) i=(λ₀ i : ℂ)*y.val i := by
+  classical
+  let x : (atDiag λ₀).domain := ⟨lp.single (E:=fun _ : ι => ℂ) 2 i 1,at_diag_single_mem λ₀ i 1⟩
+  have h := LinearPMap.adjoint_isFormalAdjoint (at_diag_dense λ₀) y x
+  change inner ℂ ((atDiag λ₀).adjoint y) (lp.single (E:=fun _ : ι => ℂ) 2 i 1)=
+    inner ℂ y.val (atDiag λ₀ ⟨lp.single (E:=fun _ : ι => ℂ) 2 i 1,at_diag_single_mem λ₀ i 1⟩) at h
+  rw [at_diag_single_action,lp.inner_single_right,lp.inner_single_right] at h
+  simp only [RCLike.inner_apply,mul_one,one_mul] at h
+  have hc := congrArg (starRingEnd ℂ) h
+  simpa [map_mul] using hc
+
+/-- Self-adjointness is in Mathlib's sense of equality with the actual
+unbounded adjoint, not merely formal symmetry. -/
+theorem at_diag_selfadjoint {ι : Type*} (λ₀ : ι → ℝ) : IsSelfAdjoint (atDiag λ₀) := by
+  have hle := (at_diag_symmetric λ₀).le_adjoint (at_diag_dense λ₀)
+  apply LinearPMap.isSelfAdjoint_def.mpr
+  symm
+  apply LinearPMap.eq_of_le_of_domain_eq hle
+  apply le_antisymm hle.1
+  intro y hy
+  apply (at_diag_domain_iff λ₀ y).mpr
+  have h := lp.memℓp ((atDiag λ₀).adjoint ⟨y,hy⟩)
+  convert h using 1
+  funext i
+  exact (at_diag_adjoint_coordinate λ₀ ⟨y,hy⟩ i).symm
+
+theorem at_diag_closed {ι : Type*} (λ₀ : ι → ℝ) : (atDiag λ₀).IsClosed :=
+  (at_diag_selfadjoint λ₀).isClosed
+
+/-- Uniformly separated complex spectral parameters have a genuine
+square-summable resolvent solution in the maximal domain. -/
+theorem at_diag_resolvent_surjective {ι : Type*} (λ₀ : ι → ℝ) (ζ : ℂ) (δ : ℝ)
+    (hδ : 0<δ) (hsep : ∀ i, δ≤‖(λ₀ i:ℂ)-ζ‖) (y : atSeq ι) :
+    ∃ x : (atDiag λ₀).domain, atDiag λ₀ x-ζ • x.val=y := by
+  let f : ι → ℂ := fun i => y i/((λ₀ i:ℂ)-ζ)
+  have hden (i : ι) : (λ₀ i:ℂ)-ζ≠0 := by
+    intro h
+    have h' := hsep i
+    rw [h,norm_zero] at h'
+    exact (not_le_of_gt hδ) h'
+  have hf : Memℓp f 2 := by
+    apply ((lp.memℓp y).const_mul ((δ:ℂ)⁻¹)).mono'
+    intro i
+    change ‖y i/((λ₀ i:ℂ)-ζ)‖≤‖(δ:ℂ)⁻¹*y i‖
+    rw [norm_div,norm_mul,norm_inv,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hδ]
+    calc
+      ‖y i‖/‖(λ₀ i:ℂ)-ζ‖ ≤ ‖y i‖/δ :=
+        div_le_div_of_nonneg_left (norm_nonneg _) hδ (hsep i)
+      _=δ⁻¹*‖y i‖ := by ring
+  let x₀ : atSeq ι := ⟨f,hf⟩
+  have hmul (i : ι) : (λ₀ i:ℂ)*x₀ i=y i+ζ*x₀ i := by
+    change (λ₀ i:ℂ)*(y i/((λ₀ i:ℂ)-ζ))=y i+ζ*(y i/((λ₀ i:ℂ)-ζ))
+    field_simp [hden i]
+    all_goals ring
+  have hx : x₀∈(atDiag λ₀).domain := by
+    apply (at_diag_domain_iff λ₀ x₀).mpr
+    have h := (lp.memℓp y).add (hf.const_mul ζ)
+    convert h using 1
+    funext i
+    exact hmul i
+  refine ⟨⟨x₀,hx⟩,?_⟩
+  apply lp.ext
+  funext i
+  change (λ₀ i:ℂ)*x₀ i-ζ*x₀ i=y i
+  rw [hmul]
+  ring
+
+theorem at_diag_resolvent_injective {ι : Type*} (λ₀ : ι → ℝ) (ζ : ℂ)
+    (hsep : ∀ i, (λ₀ i:ℂ)-ζ≠0) :
+    Function.Injective (fun x : (atDiag λ₀).domain => atDiag λ₀ x-ζ • x.val) := by
+  intro x y h
+  apply Subtype.ext
+  apply lp.ext
+  funext i
+  have hi := congrArg (fun q : atSeq ι => q i) h
+  change (λ₀ i:ℂ)*x.val i-ζ*x.val i=(λ₀ i:ℂ)*y.val i-ζ*y.val i at hi
+  have hz : ((λ₀ i:ℂ)-ζ)*(x.val i-y.val i)=0 := by linear_combination hi
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left (hsep i))
+
+/-- In particular every nonreal spectral parameter is in the resolvent
+set in the algebraic sense of a bijective shifted operator. -/
+theorem at_diag_nonreal_resolvent {ι : Type*} (λ₀ : ι → ℝ) (ζ : ℂ) (hζ : ζ.im≠0) :
+    Function.Bijective (fun x : (atDiag λ₀).domain => atDiag λ₀ x-ζ • x.val) := by
+  have hsep (i : ι) : |ζ.im|≤‖(λ₀ i:ℂ)-ζ‖ := by
+    have h := Complex.abs_im_le_norm ((λ₀ i:ℂ)-ζ)
+    simpa only [Complex.sub_im,Complex.ofReal_im,zero_sub,abs_neg] using h
+  have hδ := abs_pos.mpr hζ
+  refine ⟨at_diag_resolvent_injective λ₀ ζ (fun i h => ?_),?_⟩
+  · have h' := hsep i
+    rw [h,norm_zero] at h'
+    exact (not_le_of_gt hδ) h'
+  · exact at_diag_resolvent_surjective λ₀ ζ |ζ.im| hδ hsep
+
+/-- A bounded perturbation on the exact domain of an unbounded operator. -/
+noncomputable def atAddBounded {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (A : H →ₗ.[ℂ] H) (B : H →L[ℂ] H) : H →ₗ.[ℂ] H where
+  domain := A.domain
+  toFun := A.toFun+B.toLinearMap.comp A.domain.subtype
+
+theorem at_add_bounded_apply {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (A : H →ₗ.[ℂ] H) (B : H →L[ℂ] H) (x : (atAddBounded A B).domain) :
+    atAddBounded A B x=A x+B x.val := rfl
+
+theorem at_add_bounded_symmetric {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (A : H →ₗ.[ℂ] H) (B : H →L[ℂ] H) (hA : A.IsFormalAdjoint A)
+    (hB : ∀ x y : H, inner ℂ (B x) y=inner ℂ x (B y)) :
+    (atAddBounded A B).IsFormalAdjoint (atAddBounded A B) := by
+  intro x y
+  rw [at_add_bounded_apply,at_add_bounded_apply,inner_add_left,inner_add_right,hA x y,hB]
+
+/-- The adjoint domain of a bounded symmetric perturbation is contained
+in the original adjoint domain. The proof uses the representing vector,
+not an assumption of equality of domains. -/
+theorem at_add_bounded_adjoint_subset {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    [CompleteSpace H] (A : H →ₗ.[ℂ] H) (B : H →L[ℂ] H)
+    (hd : Dense (A.domain : Set H))
+    (hB : ∀ x y : H, inner ℂ (B x) y=inner ℂ x (B y)) :
+    (atAddBounded A B).adjoint.domain≤A.adjoint.domain := by
+  intro y hy
+  apply LinearPMap.mem_adjoint_domain_of_exists A y
+  refine ⟨(atAddBounded A B).adjoint ⟨y,hy⟩-B y,?_⟩
+  intro x
+  have h := LinearPMap.adjoint_isFormalAdjoint (T:=atAddBounded A B) hd
+    (⟨y,hy⟩ : (atAddBounded A B).adjoint.domain) (x : (atAddBounded A B).domain)
+  rw [at_add_bounded_apply,inner_add_right] at h
+  rw [inner_sub_left,hB,h]
+  abel
+
+/-- Bounded symmetric perturbations preserve actual self-adjointness.
+This applies in any complex Hilbert space and does not require compactness. -/
+theorem at_add_bounded_selfadjoint {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    [CompleteSpace H] (A : H →ₗ.[ℂ] H) (B : H →L[ℂ] H)
+    (hA : IsSelfAdjoint A) (hB : ∀ x y : H, inner ℂ (B x) y=inner ℂ x (B y)) :
+    IsSelfAdjoint (atAddBounded A B) := by
+  have hd := hA.dense_domain
+  have he := LinearPMap.isSelfAdjoint_def.mp hA
+  have hs := LinearPMap.adjoint_isFormalAdjoint hd
+  rw [he] at hs
+  have hle := (at_add_bounded_symmetric A B hs hB).le_adjoint
+    (show Dense ((atAddBounded A B).domain : Set H) from hd)
+  apply LinearPMap.isSelfAdjoint_def.mpr
+  symm
+  apply LinearPMap.eq_of_le_of_domain_eq hle
+  apply le_antisymm hle.1
+  have hsub := at_add_bounded_adjoint_subset A B hd hB
+  rw [he] at hsub
+  exact hsub
+
+/-- Actual periodic free kinetic energy in Fourier coordinates, plus any
+bounded symmetric perturbation. Identification of B with multiplication by
+a specified configuration-space potential is a separate Fourier bridge. -/
+noncomputable def atFourierHamiltonian (B : atSeq ℤ →L[ℂ] atSeq ℤ) : atSeq ℤ →ₗ.[ℂ] atSeq ℤ :=
+  atAddBounded (atDiag (fun n : ℤ => (2*Real.pi*(n:ℝ))^2)) B
+
+theorem at_fourier_hamiltonian_selfadjoint (B : atSeq ℤ →L[ℂ] atSeq ℤ)
+    (hB : ∀ x y : atSeq ℤ, inner ℂ (B x) y=inner ℂ x (B y)) :
+    IsSelfAdjoint (atFourierHamiltonian B) :=
+  at_add_bounded_selfadjoint _ B (at_diag_selfadjoint _) hB
+
+theorem at_fourier_hamiltonian_closed (B : atSeq ℤ →L[ℂ] atSeq ℤ)
+    (hB : ∀ x y : atSeq ℤ, inner ℂ (B x) y=inner ℂ x (B y)) :
+    (atFourierHamiltonian B).IsClosed := (at_fourier_hamiltonian_selfadjoint B hB).isClosed
+
+end FunctionalFoundation
+
+/-! AU: conservation of a general redshifting component, independent of
+EBOT and of the trace anomaly. -/
+
+theorem au_power_redshift_derivative (C : ℝ) (n : ℕ) (a : ℝ → ℝ) (t v : ℝ)
+    (ha : a t≠0) (hd : HasDerivAt a v t) :
+    HasDerivAt (fun s => C/(a s)^n)
+      (-(n:ℝ)*C*(a t)^(n-1)*v/((a t)^n)^2) t := by
+  have h := (hasDerivAt_const t C).div (hd.pow n) (pow_ne_zero n ha)
+  apply h.congr_deriv
+  simp only [Pi.pow_apply,zero_mul,zero_sub]
+  ring
+
+theorem au_general_fluid_conservation (C : ℝ) (a : ℝ → ℝ) (t v : ℝ) (n : ℕ)
+    (ha : a t≠0) (hd : HasDerivAt a v t) :
+    HasDerivAt (fun s => C/(a s)^n) (-(n:ℝ)*(v/a t)*(C/(a t)^n)) t := by
+  cases n with
+  | zero => simpa using au_power_redshift_derivative C 0 a t v ha hd
+  | succ n =>
+    apply (au_power_redshift_derivative C (n+1) a t v ha hd).congr_deriv
+    simp only [Nat.add_sub_cancel, Nat.cast_add, Nat.cast_one, pow_succ]
+    field_simp [ha]
+    ring
+
+/-! AV: actual mass-shell measures and tempered distributions. The measure
+normalization uses cycles-per-length momentum (the Fourier convention with
+2*pi in its exponent). The mass parameter here is also in those units.
+The uncut massless measure's temperateness is not assumed silently. -/
+
+section DistributionFoundation
+
+open scoped SchwartzMap
+
+abbrev avSpatial := EuclideanSpace ℝ (Fin 3)
+abbrev avSpaceTime := WithLp 2 (ℝ × avSpatial)
+
+noncomputable def avEnergy (m : ℝ) (p : avSpatial) : ℝ := Real.sqrt (‖p‖^2+m^2)
+noncomputable def avShellPoint (m : ℝ) (p : avSpatial) : avSpaceTime :=
+  WithLp.toLp 2 (avEnergy m p,p)
+noncomputable def avMassSymbol (m : ℝ) (q : avSpaceTime) : ℝ :=
+  q.ofLp.1^2-‖q.ofLp.2‖^2-m^2
+
+noncomputable def avShellWeight (m : ℝ) (p : avSpatial) : ℝ :=
+  1/(4*Real.pi*avEnergy m p)
+noncomputable def avPhysicalShell (m : ℝ) : Measure avSpaceTime :=
+  Measure.map (avShellPoint m) (volume.withDensity (fun p => ENNReal.ofReal (avShellWeight m p)))
+
+/-- The same construction is valid for arbitrary positive spatial measures.
+In particular finite cutoffs are already genuine tempered distributions. -/
+noncomputable def avShellMeasure (m : ℝ) (ν : Measure avSpatial) : Measure avSpaceTime :=
+  Measure.map (avShellPoint m) ν
+
+theorem av_energy_square (m : ℝ) (p : avSpatial) : avEnergy m p^2=‖p‖^2+m^2 :=
+  Real.sq_sqrt (by positivity)
+
+theorem av_energy_nonnegative (m : ℝ) (p : avSpatial) : 0≤avEnergy m p := Real.sqrt_nonneg _
+
+theorem av_energy_positive (m : ℝ) (p : avSpatial) (h : m≠0 ∨ p≠0) : 0<avEnergy m p := by
+  unfold avEnergy
+  apply Real.sqrt_pos.2
+  rcases h with hm|hp
+  · exact add_pos_of_nonneg_of_pos (sq_nonneg _) (sq_pos_of_ne_zero hm)
+  · exact add_pos_of_pos_of_nonneg (sq_pos_of_pos (norm_pos_iff.mpr hp)) (sq_nonneg _)
+
+theorem av_massless_energy (p : avSpatial) : avEnergy 0 p=‖p‖ := by
+  simp [avEnergy]
+
+theorem av_shell_weight_nonnegative (m : ℝ) (p : avSpatial) : 0≤avShellWeight m p := by
+  unfold avShellWeight
+  positivity
+
+theorem av_shell_weight_positive (m : ℝ) (p : avSpatial) (h : m≠0 ∨ p≠0) : 0<avShellWeight m p :=
+  div_pos one_pos (mul_pos (mul_pos (by norm_num) Real.pi_pos) (av_energy_positive m p h))
+
+theorem av_shell_point_mass (m : ℝ) (p : avSpatial) : avMassSymbol m (avShellPoint m p)=0 := by
+  change avEnergy m p^2-‖p‖^2-m^2=0
+  rw [av_energy_square]
+  ring
+
+theorem av_shell_point_future (m : ℝ) (p : avSpatial) : 0≤(avShellPoint m p).ofLp.1 :=
+  av_energy_nonnegative m p
+
+theorem av_energy_continuous (m : ℝ) : Continuous (avEnergy m) :=
+  Real.continuous_sqrt.comp ((continuous_norm.pow 2).add continuous_const)
+
+theorem av_shell_point_continuous (m : ℝ) : Continuous (avShellPoint m) := by
+  change Continuous (fun p : avSpatial => (WithLp.prodContinuousLinearEquiv 2 ℝ ℝ avSpatial).symm (avEnergy m p,p))
+  exact (WithLp.prodContinuousLinearEquiv 2 ℝ ℝ avSpatial).symm.continuous.comp
+    ((av_energy_continuous m).prodMk continuous_id)
+
+theorem av_mass_symbol_continuous (m : ℝ) : Continuous (avMassSymbol m) := by
+  let e := WithLp.prodContinuousLinearEquiv 2 ℝ ℝ avSpatial
+  change Continuous (fun q : avSpaceTime => (e q).1^2-‖(e q).2‖^2-m^2)
+  exact (((continuous_fst.comp e.continuous).pow 2).sub
+    (((continuous_snd.comp e.continuous).norm).pow 2)).sub continuous_const
+
+theorem av_shell_ae_mass (m : ℝ) (ν : Measure avSpatial) :
+    ∀ᵐ q ∂(avShellMeasure m ν), avMassSymbol m q=0 := by
+  unfold avShellMeasure
+  rw [ae_map_iff (av_shell_point_continuous m).measurable.aemeasurable
+    (isClosed_eq (av_mass_symbol_continuous m) continuous_const).measurableSet]
+  exact Filter.Eventually.of_forall (av_shell_point_mass m)
+
+theorem av_shell_ae_future (m : ℝ) (ν : Measure avSpatial) :
+    ∀ᵐ q ∂(avShellMeasure m ν), 0≤q.ofLp.1 := by
+  unfold avShellMeasure
+  have hc : Continuous (fun q : avSpaceTime => q.ofLp.1) :=
+    continuous_fst.comp (WithLp.prodContinuousLinearEquiv 2 ℝ ℝ avSpatial).continuous
+  rw [ae_map_iff (av_shell_point_continuous m).measurable.aemeasurable
+    (isClosed_le continuous_const hc).measurableSet]
+  exact Filter.Eventually.of_forall (av_shell_point_future m)
+
+/-- The uncut measure obeys the exact spectral mass constraint, independently
+of the remaining integrability proof for its ultraviolet/infrared weights. -/
+theorem av_physical_shell_mass (m : ℝ) : ∀ᵐ q ∂(avPhysicalShell m), avMassSymbol m q=0 :=
+  av_shell_ae_mass m _
+
+theorem av_physical_shell_future (m : ℝ) : ∀ᵐ q ∂(avPhysicalShell m), 0≤q.ofLp.1 :=
+  av_shell_ae_future m _
+
+/-- General measure-to-distribution spectral annihilation. This theorem
+works for singular measures, not only ordinary function densities. -/
+theorem av_measure_multiplier_zero {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [MeasurableSpace E] [BorelSpace E] [SecondCountableTopology E]
+    (μ : Measure E) [μ.HasTemperateGrowth] (g : E → ℂ)
+    (hg : Function.HasTemperateGrowth g) (hz : ∀ᵐ x ∂μ, g x=0) :
+    TemperedDistribution.smulLeftCLM ℂ g (μ.toTemperedDistribution)=0 := by
+  ext f
+  rw [TemperedDistribution.smulLeftCLM_apply_apply,Measure.toTemperedDistribution_apply]
+  change (∫ x, (SchwartzMap.smulLeftCLM ℂ g f) x ∂μ)=0
+  have h : (fun x => (SchwartzMap.smulLeftCLM ℂ g f) x) =ᵐ[μ] (fun _ => (0:ℂ)) := by
+    filter_upwards [hz] with x hx
+    rw [SchwartzMap.smulLeftCLM_apply_apply hg,hx,zero_smul]
+  rw [integral_congr_ae h,integral_zero]
+
+/-- An exact distributional positive-frequency construction from any
+positive mass-shell measure of temperate growth. -/
+noncomputable def avSpectralDistribution (m : ℝ) (ν : Measure avSpatial)
+    [(avShellMeasure m ν).HasTemperateGrowth] : TemperedDistribution avSpaceTime ℂ :=
+  (avShellMeasure m ν).toTemperedDistribution
+
+noncomputable def avTwoPointDifference (m : ℝ) (ν : Measure avSpatial)
+    [(avShellMeasure m ν).HasTemperateGrowth] : TemperedDistribution avSpaceTime ℂ :=
+  FourierTransform.fourier (avSpectralDistribution m ν)
+
+theorem av_spectral_distribution_eval (m : ℝ) (ν : Measure avSpatial)
+    [(avShellMeasure m ν).HasTemperateGrowth] (f : SchwartzMap avSpaceTime ℂ) :
+    avSpectralDistribution m ν f=∫ q, f q ∂(avShellMeasure m ν) := by
+  exact Measure.toTemperedDistribution_apply _ f
+
+theorem av_two_point_distribution_eval (m : ℝ) (ν : Measure avSpatial)
+    [(avShellMeasure m ν).HasTemperateGrowth] (f : SchwartzMap avSpaceTime ℂ) :
+    avTwoPointDifference m ν f=∫ q, FourierTransform.fourier f q ∂(avShellMeasure m ν) := by
+  unfold avTwoPointDifference
+  rw [TemperedDistribution.fourier_apply,av_spectral_distribution_eval]
+
+/-- Positive spectral quadratic form, defined using the actual Schwartz
+space and positive measure. Its relation to the Wightman bilinear form
+requires the convolution/correlation Fourier identity. -/
+noncomputable def avSpectralQuadratic {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [MeasurableSpace E] (μ : Measure E) (f : SchwartzMap E ℂ) : ℝ :=
+  ∫ x, ‖f x‖^2 ∂μ
+
+theorem av_spectral_quadratic_nonnegative {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [MeasurableSpace E] (μ : Measure E) (f : SchwartzMap E ℂ) :
+    0≤avSpectralQuadratic μ f := integral_nonneg (fun _ => sq_nonneg _)
+
+/-- A smooth invertible multiplier acts injectively on actual tempered
+distributions. Both multiplier growth conditions are explicit. -/
+theorem av_distribution_multiplier_inverse {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (g h : E → ℂ) (hg : Function.HasTemperateGrowth g) (hh : Function.HasTemperateGrowth h)
+    (hinv : ∀ x, g x*h x=1) (W : TemperedDistribution E ℂ) :
+    TemperedDistribution.smulLeftCLM ℂ h (TemperedDistribution.smulLeftCLM ℂ g W)=W := by
+  rw [TemperedDistribution.smulLeftCLM_smulLeftCLM_apply hg hh]
+  have he : g*h=(fun _ : E => (1:ℂ)) := funext hinv
+  rw [he,TemperedDistribution.smulLeftCLM_const,one_smul]
+
+theorem av_distribution_multiplier_injective {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (g h : E → ℂ) (hg : Function.HasTemperateGrowth g) (hh : Function.HasTemperateGrowth h)
+    (hinv : ∀ x, g x*h x=1) :
+    Function.Injective (TemperedDistribution.smulLeftCLM ℂ g :
+      TemperedDistribution E ℂ →L[ℂ] TemperedDistribution E ℂ) := by
+  intro W V he
+  have hc := congrArg (TemperedDistribution.smulLeftCLM ℂ h) he
+  rw [av_distribution_multiplier_inverse g h hg hh hinv,
+    av_distribution_multiplier_inverse g h hg hh hinv] at hc
+  exact hc
+
+/-- Finite spatial spectral measures produce finite mass-shell measures. -/
+theorem av_finite_shell (m : ℝ) (ν : Measure avSpatial) [IsFiniteMeasure ν] :
+    IsFiniteMeasure (avShellMeasure m ν) := by
+  constructor
+  unfold avShellMeasure
+  rw [Measure.map_apply (av_shell_point_continuous m).measurable MeasurableSet.univ]
+  simpa using (measure_lt_top ν Set.univ)
+
+/-- In particular, each finite positive spectral regularization defines an
+actual tempered distribution without any additional growth hypothesis. -/
+noncomputable def avFiniteSpectralDistribution (m : ℝ) (ν : Measure avSpatial)
+    [IsFiniteMeasure ν] : TemperedDistribution avSpaceTime ℂ := by
+  letI := av_finite_shell m ν
+  exact (avShellMeasure m ν).toTemperedDistribution
+
+theorem av_finite_spectral_eval (m : ℝ) (ν : Measure avSpatial) [IsFiniteMeasure ν]
+    (f : SchwartzMap avSpaceTime ℂ) :
+    avFiniteSpectralDistribution m ν f=∫ q, f q ∂(avShellMeasure m ν) := by
+  letI := av_finite_shell m ν
+  exact Measure.toTemperedDistribution_apply _ f
+
+end DistributionFoundation
+
+/-! AW: a general separated-history nonlocality criterion and the
+infinite-cutoff limit of the previously verified subtracted dispersion
+integral. No distributional stress-tensor identification is asserted here. -/
+
+theorem aw_general_negative_history (K : ℝ → ℝ) (a b : ℝ) (_ha : 0<a) (hab : a<b)
+    (hc : ContinuousOn K (Set.Icc a b)) (hn : ∀ r∈Set.Ioo a b, K r<0) :
+    (∫ r in a..b, K r*arBump a b r)<0 := by
+  have hcont : ContinuousOn (fun r => -(K r*arBump a b r)) (Set.Icc a b) :=
+    (hc.mul (ar_bump_smooth a b).continuous.continuousOn).neg
+  have hpos := intervalIntegral.intervalIntegral_pos_of_pos_on
+    (hcont.intervalIntegrable_of_Icc hab.le)
+    (fun r hr => neg_pos.mpr (mul_neg_of_neg_of_pos (hn r hr) (ar_bump_positive a b r hr))) hab
+  rw [intervalIntegral.integral_neg] at hpos
+  linarith only [hpos]
+
+theorem aw_general_positive_history (K : ℝ → ℝ) (a b : ℝ) (_ha : 0<a) (hab : a<b)
+    (hc : ContinuousOn K (Set.Icc a b)) (hp : ∀ r∈Set.Ioo a b, 0<K r) :
+    0<(∫ r in a..b, K r*arBump a b r) := by
+  have hcont : ContinuousOn (fun r => K r*arBump a b r) (Set.Icc a b) :=
+    hc.mul (ar_bump_smooth a b).continuous.continuousOn
+  exact intervalIntegral.intervalIntegral_pos_of_pos_on
+    (hcont.intervalIntegrable_of_Icc hab.le)
+    (fun r hr => mul_pos (hp r hr) (ar_bump_positive a b r hr)) hab
+
+/-- One nonzero point of a continuous separated kernel rules out locality
+of any response agreeing with its integral plus a germ-local term. -/
+theorem aw_general_nonlocality (K : ℝ → ℝ) (T r₀ : ℝ) (hr : 0<r₀) (hrT : r₀<T)
+    (hK : Continuous K) (hn : K r₀≠0) (c : ℝ) (hc : c≠0)
+    (J : (ℝ → ℝ) → ℝ) (hJ : ∀ f g : ℝ → ℝ, f =ᶠ[𝓝 (0:ℝ)] g → J f=J g) :
+    ∃ a b : ℝ, 0<a ∧ a<b ∧ b<T ∧
+      ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (arBump a b) ∧ HasCompactSupport (arBump a b) ∧
+      arBump a b =ᶠ[𝓝 (0:ℝ)] (fun _ => 0) ∧
+      c*(∫ r in a..b, K r*arBump a b r)+J (arBump a b)≠J (fun _ => 0) := by
+  have hsign : K r₀<0 ∨ 0<K r₀ := lt_or_gt_of_ne hn
+  have hU : IsOpen {r : ℝ | 0<r ∧ r<T ∧ K r*K r₀>0} := by
+    have h₁ : IsOpen {r : ℝ | 0<r} := isOpen_lt continuous_const continuous_id
+    have h₂ : IsOpen {r : ℝ | r<T} := isOpen_lt continuous_id continuous_const
+    have h₃ : IsOpen {r : ℝ | 0<K r*K r₀} := isOpen_lt continuous_const (hK.mul continuous_const)
+    exact h₁.inter (h₂.inter h₃)
+  have hmem : r₀∈{r : ℝ | 0<r ∧ r<T ∧ K r*K r₀>0} := by
+    exact ⟨hr,hrT,mul_self_pos.mpr hn⟩
+  obtain ⟨ε,hε,he⟩ := Metric.isOpen_iff.mp hU r₀ hmem
+  let a := r₀-ε/2
+  let b := r₀+ε/2
+  have haMem : a∈Metric.ball r₀ ε := by
+    change dist (r₀-ε/2) r₀<ε
+    rw [Real.dist_eq]
+    have h : r₀-ε/2-r₀= -(ε/2) := by ring
+    rw [h,abs_neg,abs_of_pos (by positivity : 0<ε/2)]
+    linarith
+  have hbMem : b∈Metric.ball r₀ ε := by
+    change dist (r₀+ε/2) r₀<ε
+    rw [Real.dist_eq]
+    have h : r₀+ε/2-r₀=ε/2 := by ring
+    rw [h,abs_of_pos (by positivity : 0<ε/2)]
+    linarith
+  have ha : 0<a := (he haMem).1
+  have hbT : b<T := (he hbMem).2.1
+  have hab : a<b := by dsimp [a,b]; linarith
+  have hprod (r : ℝ) (h : r∈Set.Ioo a b) : 0<K r*K r₀ := by
+    apply (he (show r∈Metric.ball r₀ ε from ?_)).2.2
+    change dist r r₀<ε
+    rw [Real.dist_eq,abs_lt]
+    have h₁ := h.1
+    have h₂ := h.2
+    dsimp [a,b] at h₁ h₂
+    constructor <;> linarith
+  have hi : (∫ r in a..b, K r*arBump a b r)≠0 := by
+    rcases hsign with hn'|hp'
+    · apply ne_of_lt (aw_general_negative_history K a b ha hab hK.continuousOn _)
+      intro r h
+      by_contra hh
+      exact (not_lt_of_ge (mul_nonpos_of_nonneg_of_nonpos (le_of_not_gt hh) hn'.le)) (hprod r h)
+    · apply ne_of_gt (aw_general_positive_history K a b ha hab hK.continuousOn _)
+      intro r h
+      by_contra hh
+      exact (not_lt_of_ge (mul_nonpos_of_nonpos_of_nonneg (le_of_not_gt hh) hp'.le)) (hprod r h)
+  refine ⟨a,b,ha,hab,hbT,ar_bump_smooth a b,ar_bump_compact_support a b hab.le,
+    ar_bump_germ_zero a b ha hab.le,?_⟩
+  rw [hJ _ _ (ar_bump_germ_zero a b ha hab.le)]
+  intro hh
+  exact (mul_ne_zero hc hi) (by linarith only [hh])
+
+/-- Subtracted finite cutoff dispersion has the expected logarithmic limit.
+The cancellation is performed before the ultraviolet limit. -/
+theorem aw_dispersion_log_limit (m x : ℝ) (hm : 0<m) (hx : 0<x) :
+    Tendsto (fun R : ℝ => Real.log (R+m)-Real.log (R+x)-Real.log m+Real.log x)
+      atTop (𝓝 (Real.log x-Real.log m)) := by
+  have hR : Tendsto (fun R : ℝ => R+x) atTop atTop := tendsto_atTop_add_const_right _ _ tendsto_id
+  have hInv : Tendsto (fun R : ℝ => (R+x)⁻¹) atTop (𝓝 0) := tendsto_inv_atTop_zero.comp hR
+  have hr : Tendsto (fun R : ℝ => 1+(m-x)*(R+x)⁻¹) atTop (𝓝 1) := by
+    simpa only [mul_zero,add_zero] using tendsto_const_nhds.add (tendsto_const_nhds.mul hInv)
+  have hl := Real.continuousAt_log (by norm_num : (1:ℝ)≠0) |>.tendsto.comp hr
+  have hl' : Tendsto (fun R : ℝ => Real.log (R+m)-Real.log (R+x)) atTop (𝓝 0) := by
+    rw [Real.log_one] at hl
+    apply hl.congr'
+    filter_upwards [eventually_ge_atTop (0:ℝ)] with R hR0
+    have hp : 0<R+x := add_pos_of_nonneg_of_pos hR0 hx
+    have hq : 0<R+m := add_pos_of_nonneg_of_pos hR0 hm
+    have he : 1+(m-x)*(R+x)⁻¹=(R+m)/(R+x) := by
+      field_simp [ne_of_gt hp]
+      all_goals ring
+    rw [he,Real.log_div (ne_of_gt hq) (ne_of_gt hp)]
+  convert (hl'.sub_const (Real.log m)).add_const (Real.log x) using 1 <;> ring
+
+theorem aw_dispersion_integral_limit (m x : ℝ) (hm : 0<m) (hx : 0<x) :
+    Tendsto (fun R : ℝ => ∫ s in (0:ℝ)..R, (1/(s+m)-1/(s+x)))
+      atTop (𝓝 (Real.log x-Real.log m)) := by
+  apply (aw_dispersion_log_limit m x hm hx).congr'
+  filter_upwards [eventually_ge_atTop (0:ℝ)] with R hR
+  exact (aw_subtracted_dispersion m x R hm hx hR).symm
+
+/-- Real polynomial local counterterms have zero absorptive part. The
+nonzero spectral discontinuity is therefore independent of every such term. -/
+theorem aw_polynomial_contact_imaginary (b μ x : ℝ) (p : Polynomial ℝ) :
+    (wRetardedSymbol b μ x+(p.eval x:ℂ)).im=wAbsorptive b x := by
+  simp only [Complex.add_im,Complex.ofReal_im,add_zero]
+  exact w_symbol_imaginary_part b μ x
+
+/-- Finite separated histories and the weak self-consistent trajectory
+can be chosen simultaneously at every positive background time. This
+uses the previously verified model response, not a claim of its Wick
+stress-tensor derivation. -/
+theorem ax_weak_background_with_short_response (κ η : ℝ) (hκ : 0<κ) (hη : 0<η) :
+    ∃ (ρ : ℝ) (u z : ℝ → ℝ) (ε : ℝ), 0<ρ ∧ 0<ε ∧
+      0<asG κ*(z 0)^2/u 0 ∧ asG κ*(z 0)^2/u 0<η ∧
+      (∀ t∈Set.Ioo (-ε) ε, 0<u t ∧ 0<z t ∧
+        HasDerivAt (fun r => avRadDensity ρ (u r)) (-4*z t*avRadDensity ρ (u t)) t ∧
+        ∀ i j : Fin 4,
+          aqRicci (z t) (deriv z t) i j-
+            ricci ((z t)^2/u t) (deriv z t/u t)/2*auMetric (u t) i j =
+          κ*(u t*(auFluid (avRadDensity ρ (u t)) (avRadDensity ρ (u t)/3) i j-
+            2*yEulerCoefficient*avH3 ((z t)^2/u t) (deriv z t/u t) i j))) ∧
+      (∀ W : ℝ → ℂ, (∀ t∈Set.Ioo (-ε) ε, apPotential z 0 t=W t) →
+        ∀ n : ℕ, 0<n → ∀ c : ℕ → ℂ, ¬ ∀ t : ℝ, ajValue W (ajStationary n c) t=0) ∧
+      ∀ t∈Set.Ioo (-ε) ε, ∀ k T : ℝ, 0<T →
+        ∀ (J : (ℝ → ℝ) → ℝ), (∀ f g : ℝ → ℝ, f =ᶠ[𝓝 (0:ℝ)] g → J f=J g) →
+        ∃ (a b : ℝ) (f : ℝ → ℝ), 0<a ∧ a<b ∧ b<T ∧
+          ContDiff ℝ ((⊤ : ENat) : WithTop ENat) f ∧ HasCompactSupport f ∧
+          f =ᶠ[𝓝 (0:ℝ)] (fun _ => 0) ∧
+          (ySpin2Coefficient/(u t)^2)*(∫ r in a..b, xTensorTail k r*f r)+J f≠J (fun _ => 0) := by
+  obtain ⟨ρ,u,z,ε,hρ,hε,hw,hη',hd,hobs⟩ := ax_split_source_obstruction κ η hκ hη
+  refine ⟨ρ,u,z,ε,hρ,hε,hw,hη',hd,hobs,?_⟩
+  intro t ht k T hT J hJ
+  exact aw_conformal_short_response k T (u t) hT (hd t ht).1 J hJ
+
 end EBP
 
 #print axioms EBP.background_X
@@ -7978,3 +8611,55 @@ end EBP
 #print axioms EBP.aw_scalar_absorptive_normalization
 #print axioms EBP.aw_conformal_short_response
 #print axioms EBP.ax_split_source_obstruction
+
+#print axioms EBP.at_diag_domain_iff
+#print axioms EBP.at_diag_apply
+#print axioms EBP.at_diag_single_product
+#print axioms EBP.at_diag_single_mem
+#print axioms EBP.at_diag_single_action
+#print axioms EBP.at_diag_dense
+#print axioms EBP.at_diag_symmetric
+#print axioms EBP.at_diag_adjoint_coordinate
+#print axioms EBP.at_diag_selfadjoint
+#print axioms EBP.at_diag_closed
+#print axioms EBP.at_diag_resolvent_surjective
+#print axioms EBP.at_diag_resolvent_injective
+#print axioms EBP.at_diag_nonreal_resolvent
+#print axioms EBP.at_add_bounded_apply
+#print axioms EBP.at_add_bounded_symmetric
+#print axioms EBP.at_add_bounded_adjoint_subset
+#print axioms EBP.at_add_bounded_selfadjoint
+#print axioms EBP.at_fourier_hamiltonian_selfadjoint
+#print axioms EBP.at_fourier_hamiltonian_closed
+#print axioms EBP.au_power_redshift_derivative
+#print axioms EBP.au_general_fluid_conservation
+#print axioms EBP.av_energy_square
+#print axioms EBP.av_energy_nonnegative
+#print axioms EBP.av_energy_positive
+#print axioms EBP.av_massless_energy
+#print axioms EBP.av_shell_weight_nonnegative
+#print axioms EBP.av_shell_weight_positive
+#print axioms EBP.av_shell_point_mass
+#print axioms EBP.av_shell_point_future
+#print axioms EBP.av_energy_continuous
+#print axioms EBP.av_shell_point_continuous
+#print axioms EBP.av_mass_symbol_continuous
+#print axioms EBP.av_shell_ae_mass
+#print axioms EBP.av_shell_ae_future
+#print axioms EBP.av_physical_shell_mass
+#print axioms EBP.av_physical_shell_future
+#print axioms EBP.av_measure_multiplier_zero
+#print axioms EBP.av_spectral_distribution_eval
+#print axioms EBP.av_two_point_distribution_eval
+#print axioms EBP.av_spectral_quadratic_nonnegative
+#print axioms EBP.av_distribution_multiplier_inverse
+#print axioms EBP.av_distribution_multiplier_injective
+#print axioms EBP.av_finite_shell
+#print axioms EBP.av_finite_spectral_eval
+#print axioms EBP.aw_general_negative_history
+#print axioms EBP.aw_general_positive_history
+#print axioms EBP.aw_general_nonlocality
+#print axioms EBP.aw_dispersion_log_limit
+#print axioms EBP.aw_dispersion_integral_limit
+#print axioms EBP.aw_polynomial_contact_imaginary
+#print axioms EBP.ax_weak_background_with_short_response
