@@ -8894,6 +8894,364 @@ theorem aw_spin2_angular_spectral_match (s : ℝ) :
 
 end SpinTwoAngular
 
+/-! AT–AX17. Regularity on the actual semiclassical branch, coordinate
+realization of the vacuum equations, and an actual signed stress spectral
+ distribution. The Hadamard wavefront equality, Wick renormalization and
+identification of the stress spectrum with the canonical QFT commutator
+are distinct obligations; this block does not assume or assert them. -/
+
+section RegularBranchSmoothness
+
+/-- The differentiated constraint gives the second component of an
+ autonomous rational vector field at every nonstationary regular point. -/
+theorem ax_regular_velocity_derivative (g L C K : ℝ) (u z : ℝ → ℝ)
+    (U : Set ℝ) (hU : IsOpen U) (t : ℝ) (ht : t∈U)
+    (hz : z t≠0) (hgap : 2*g*(z t^2+K)-u t≠0)
+    (hu : HasDerivAt u (2*u t*z t) t) (hd : DifferentiableAt ℝ z t)
+    (hc : ∀ r∈U, conic g L C (u r) (z r^2+K)=0) :
+    deriv z t=((z t^2+K-2*L*u t)*u t)/(2*g*(z t^2+K)-u t) := by
+  have h := q_conic_derivative_on_open g L C K u z U hU t _ _ ht hu hd.hasDerivAt hc
+  apply (eq_div_iff hgap).2
+  have he : (2*z t)*(deriv z t*(2*g*(z t^2+K)-u t)-((z t^2+K-2*L*u t)*u t))=0 := by
+    linear_combination h
+  exact sub_eq_zero.mp ((mul_eq_zero.mp he).resolve_left (mul_ne_zero (by norm_num) hz))
+
+/-- Simultaneous smoothness bootstrap, using the actual differentiated
+constraint instead of assuming all derivatives of the potential exist. -/
+theorem ax_regular_branch_all_orders (g L C K : ℝ) (u z : ℝ → ℝ)
+    (U : Set ℝ) (hU : IsOpen U)
+    (hreg : ∀ t∈U, z t≠0 ∧ 2*g*(z t^2+K)-u t≠0)
+    (hu : ∀ t∈U, HasDerivAt u (2*u t*z t) t)
+    (hz : ∀ t∈U, DifferentiableAt ℝ z t)
+    (hc : ∀ t∈U, conic g L C (u t) (z t^2+K)=0) (n : ℕ) :
+    ContDiffOn ℝ (n : WithTop ENat) u U ∧ ContDiffOn ℝ (n : WithTop ENat) z U := by
+  have hdu : DifferentiableOn ℝ u U := fun t ht => (hu t ht).differentiableAt.differentiableWithinAt
+  have hdz : DifferentiableOn ℝ z U := fun t ht => (hz t ht).differentiableWithinAt
+  induction n with
+  | zero => exact ⟨contDiffOn_zero.mpr hdu.continuousOn,contDiffOn_zero.mpr hdz.continuousOn⟩
+  | succ n ih =>
+    obtain ⟨h₁,h₂⟩ := ih
+    have hF : ContDiffOn ℝ (n : WithTop ENat) (fun t => 2*u t*z t) U :=
+      (contDiffOn_const.mul h₁).mul h₂
+    have hV : ContDiffOn ℝ (n : WithTop ENat) (fun t => z t^2+K) U :=
+      (h₂.pow 2).add contDiffOn_const
+    have hG : ContDiffOn ℝ (n : WithTop ENat)
+        (fun t => ((z t^2+K-2*L*u t)*u t)/(2*g*(z t^2+K)-u t)) U :=
+      ((hV.sub (contDiffOn_const.mul h₁)).mul h₁).div
+        ((contDiffOn_const.mul hV).sub h₁) (fun t ht => (hreg t ht).2)
+    have hF' : ContDiffOn ℝ (n : WithTop ENat) (deriv u) U :=
+      hF.congr (fun t ht => (hu t ht).deriv)
+    have hG' : ContDiffOn ℝ (n : WithTop ENat) (deriv z) U :=
+      hG.congr (fun t ht => ax_regular_velocity_derivative g L C K u z U hU t ht
+        (hreg t ht).1 (hreg t ht).2 (hu t ht) (hz t ht) hc)
+    constructor
+    · rw [Nat.cast_succ,contDiffOn_succ_iff_deriv_of_isOpen hU]
+      exact ⟨hdu,by simp,hF'⟩
+    · rw [Nat.cast_succ,contDiffOn_succ_iff_deriv_of_isOpen hU]
+      exact ⟨hdz,by simp,hG'⟩
+
+/-- A regular solution remains uniformly weak on a smaller interval.
+The strict bound is on the entire interval, not only the initial point. -/
+theorem ax_uniform_weak_interval (g η ε : ℝ) (u z : ℝ → ℝ) (hε : 0<ε)
+    (hu : ContinuousAt u 0) (hz : ContinuousAt z 0) (hu0 : u 0≠0)
+    (h₀ : 0<g*z 0^2/u 0) (hη : g*z 0^2/u 0<η) :
+    ∃ δ : ℝ, 0<δ ∧ δ≤ε ∧ ∀ t∈Set.Ioo (-δ) δ,
+      0<g*z t^2/u t ∧ g*z t^2/u t<η := by
+  have h : ContinuousAt (fun t => g*z t^2/u t) 0 :=
+    (continuousAt_const.mul (hz.pow 2)).div hu hu0
+  have he : ∀ᶠ t in 𝓝 (0:ℝ), 0<g*z t^2/u t ∧ g*z t^2/u t<η := by
+    filter_upwards [continuousAt_const.eventually_lt h h₀,
+      h.eventually_lt continuousAt_const hη] with t h₁ h₂
+    exact ⟨h₁,h₂⟩
+  obtain ⟨r,hr,hball⟩ := Metric.mem_nhds_iff.mp he
+  refine ⟨min ε r,lt_min hε hr,min_le_left _ _,?_⟩
+  intro t ht
+  apply hball
+  rw [Metric.mem_ball,Real.dist_eq,sub_zero,abs_lt]
+  exact ⟨by linarith [ht.1,min_le_right ε r],by linarith [ht.2,min_le_right ε r]⟩
+
+/-- Actual smooth regular witnesses with positive radiation, a uniform
+ weak-coupling interval, both Einstein equations and no stationary KdV
+ extension of any positive order. -/
+theorem ax_smooth_uniform_selfconsistent (κ η : ℝ) (hκ : 0<κ) (hη : 0<η) :
+    ∃ (ρ : ℝ) (u z : ℝ → ℝ) (δ : ℝ), 0<ρ ∧ 0<δ ∧
+      (∀ n : ℕ, ContDiffOn ℝ (n : WithTop ENat) u (Set.Ioo (-δ) δ) ∧
+        ContDiffOn ℝ (n : WithTop ENat) z (Set.Ioo (-δ) δ)) ∧
+      (∀ t∈Set.Ioo (-δ) δ, 0<u t ∧ 0<z t ∧
+        0<asG κ*z t^2/u t ∧ asG κ*z t^2/u t<η ∧
+        HasDerivAt u (2*u t*z t) t ∧
+        3*(z t^2/u t)=κ*asDensity ρ (u t) (z t^2/u t) ∧
+        -(2*(deriv z t/u t)+z t^2/u t)=κ*asPressure ρ (u t) (z t^2/u t) (deriv z t/u t)) ∧
+      ∀ W : ℝ → ℂ, (∀ t∈Set.Ioo (-δ) δ, apPotential z 0 t=W t) →
+        ∀ n : ℕ, 0<n → ∀ c : ℕ → ℂ, ¬ ∀ t : ℝ, ajValue W (ajStationary n c) t=0 := by
+  let g := asG κ
+  have hg : 0<g := (as_scalar_coupling κ hκ).1
+  obtain ⟨C,u₀,hC,hu₀,hr,hj,hw,hη'⟩ := ap_weak_initial_data g η hg hη
+  obtain ⟨u,z,ε,hε,hu,hz,hm,_,hd⟩ := ap_general_regular_witness g 0 C 0 u₀ hg hu₀ hr hj
+  have hzero : (0:ℝ)∈Set.Ioo (-ε) ε := ⟨by linarith,hε⟩
+  obtain ⟨δ,hδ,hδε,hweak⟩ := ax_uniform_weak_interval g η ε u z hε
+    (hd 0 hzero).2.2.2.2.1.continuousAt (hd 0 hzero).2.2.2.2.2.continuousAt
+    (ne_of_gt (hd 0 hzero).1) (by rwa [hu,hz]) (by rwa [hu,hz])
+  have hsub : Set.Ioo (-δ) δ ⊆ Set.Ioo (-ε) ε := fun _ ht => ⟨by linarith [ht.1],by linarith [ht.2]⟩
+  have hreg (t : ℝ) (ht : t∈Set.Ioo (-δ) δ) := hd t (hsub ht)
+  obtain ⟨ρ,hρ,hC'⟩ := as_radiation_realization κ C hκ hC
+  refine ⟨ρ,u,z,δ,hρ,hδ,?_,?_,?_⟩
+  · intro n
+    apply ax_regular_branch_all_orders g 0 C 0 u z _ isOpen_Ioo
+    · intro t ht
+      exact ⟨ne_of_gt (hreg t ht).2.1,ne_of_lt (sub_neg.mpr (hreg t ht).2.2.1)⟩
+    · exact fun t ht => (hreg t ht).2.2.2.2.1
+    · exact fun t ht => (hreg t ht).2.2.2.2.2
+    · exact fun t ht => (hreg t ht).2.2.2.1
+  · intro t ht
+    obtain ⟨hp,hzp,_,hc,hud,hzd⟩ := hreg t ht
+    have hF : g*(z t^2/u t)^2-z t^2/u t+C/u t^2=0 := by
+      unfold conic at hc
+      simp only [add_zero,zero_mul] at hc
+      field_simp [ne_of_gt hp]
+      all_goals nlinarith only [hc]
+    have hT : ricci (z t^2/u t) (deriv z t/u t)-12*g*(z t^2/u t)*(deriv z t/u t)=0 := by
+      simpa using ap_trace_from_actual_conic g 0 C 0 u z _ isOpen_Ioo t (deriv z t) ht
+        (ne_of_gt hp) (ne_of_gt hzp) hud hzd.hasDerivAt (fun s hs => (hreg s hs).2.2.2.1)
+    obtain ⟨hE,hP⟩ := as_both_einstein_components κ C ρ (u t) (z t^2/u t) (deriv z t/u t)
+      (ne_of_gt hp) hC' hF hT
+    exact ⟨hp,hzp,(hweak t ht).1,(hweak t ht).2,hud,hE,hP⟩
+  · intro W hW n hn c
+    apply at_no_stationary_extension (apPotential z 0) W _ isOpen_Ioo hW n c
+    exact ap_real_stationary_exclusion g 0 C 0 hg hC (by norm_num) u z _ isOpen_Ioo
+      (ak_strict_mono_infinite_range u hm _ _ (by linarith))
+      (fun t ht => ⟨(hreg t ht).1,(hreg t ht).2.1⟩)
+      (fun t ht => (hreg t ht).2.2.2.1) (fun t ht => (hreg t ht).2.2.2.2.1)
+      (fun t ht => (hreg t ht).2.2.2.2.2) n hn c
+
+end RegularBranchSmoothness
+
+section CoordinateVacuum
+open scoped SchwartzMap
+
+/-- A derivative in actual coordinates acts on a Fourier distribution by
+its linear momentum multiplier, including the complete 2*pi factor. -/
+noncomputable def avDirectionSymbol {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    (v : E) (q : E) : ℂ := (inner ℝ q v : ℂ)
+
+theorem av_direction_symbol_temperate {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    (v : E) : Function.HasTemperateGrowth (avDirectionSymbol v) := by
+  exact Function.Complex.hasTemperateGrowth_ofReal.comp
+    ((innerSL ℝ v).hasTemperateGrowth.congr (fun x => by simp [avDirectionSymbol,real_inner_comm]))
+
+noncomputable def avFourierDerivativeFactor : ℂ := -(2*(Real.pi:ℂ)*Complex.I)
+
+theorem av_fourier_derivative_factor_sq : avFourierDerivativeFactor^2=-(4*(Real.pi:ℂ)^2) := by
+  unfold avFourierDerivativeFactor
+  linear_combination (4*(Real.pi:ℂ)^2)*Complex.I_sq
+
+theorem av_fourier_derivative_factor_ne : avFourierDerivativeFactor≠0 := by
+  unfold avFourierDerivativeFactor
+  have h : (Real.pi:ℂ)≠0 := by exact_mod_cast Real.pi_ne_zero
+  exact neg_ne_zero.mpr (mul_ne_zero (mul_ne_zero (by norm_num) h) Complex.I_ne_zero)
+
+theorem av_fourier_directional_twice {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+    (S : TemperedDistribution E ℂ) (v w : E) :
+    LineDeriv.lineDerivOp w (LineDeriv.lineDerivOp v (FourierTransform.fourier S))=
+      FourierTransform.fourier (avFourierDerivativeFactor^2 •
+        TemperedDistribution.smulLeftCLM ℂ (avDirectionSymbol v*avDirectionSymbol w) S) := by
+  rw [TemperedDistribution.lineDerivOp_fourier_eq,TemperedDistribution.lineDerivOp_fourier_eq]
+  change FourierTransform.fourier (avFourierDerivativeFactor •
+    TemperedDistribution.smulLeftCLM ℂ (avDirectionSymbol w)
+      (avFourierDerivativeFactor • TemperedDistribution.smulLeftCLM ℂ (avDirectionSymbol v) S)) = _
+  rw [map_smul,smul_smul,← pow_two,TemperedDistribution.smulLeftCLM_smulLeftCLM_apply
+    (av_direction_symbol_temperate v) (av_direction_symbol_temperate w)]
+
+/-- Actual derivative of the bidistribution along simultaneous translation
+vanishes. This is stronger than an algebraic equality on the mass shell. -/
+theorem av_pair_translation_directional (m : ℝ) (v : avSpaceTime) :
+    LineDeriv.lineDerivOp (WithLp.toLp 2 (v,v)) (avPairVacuum m)=0 := by
+  unfold avPairVacuum
+  rw [TemperedDistribution.lineDerivOp_fourier_eq]
+  have he : (fun q : avPairSpace => (inner ℝ q (WithLp.toLp 2 (v,v)):ℂ)) =
+      (fun q : avPairSpace => ((innerSL ℝ v) (avPairFirst q+avPairSecond q):ℂ)) := by
+    funext q
+    simp only [WithLp.prod_inner_apply,innerSL_apply_apply,inner_add_left,Complex.ofReal_add]
+    change (inner ℝ (avPairFirst q) v:ℂ)+(inner ℝ (avPairSecond q) v:ℂ)=_
+    rw [real_inner_comm (avPairFirst q) v,real_inner_comm (avPairSecond q) v]
+  rw [he,av_pair_translation_multiplier]
+  simp
+
+/-- Spectral cone estimate for any future mass-shell vector. -/
+theorem av_future_mass_cone (m : ℝ) (q : avSpaceTime) (hm : avMassSymbol m q=0)
+    (hf : 0≤q.ofLp.1) : ‖q.ofLp.2‖≤q.ofLp.1 := by
+  unfold avMassSymbol at hm
+  by_contra! hn
+  have hp := mul_pos (sub_pos.mpr hn) (add_pos_of_pos_of_nonneg (lt_of_le_of_lt hf hn) hf)
+  nlinarith only [hm,hp,sq_nonneg m]
+
+theorem av_physical_shell_cone (m : ℝ) : ∀ᵐ q ∂(avPhysicalShell m), ‖q.ofLp.2‖≤q.ofLp.1 := by
+  filter_upwards [av_physical_shell_mass m,av_physical_shell_future m] with q h₁ h₂
+  exact av_future_mass_cone m q h₁ h₂
+
+/-- Quantitative separation from the negative-energy cone; this is a
+ geometric input for localized Fourier estimates, not a wavefront theorem. -/
+theorem av_past_cone_separation (q p : avSpaceTime) (d : ℝ)
+    (hq : q.ofLp.1≤ -d*‖q‖) (hp : 0≤p.ofLp.1) :
+    d*‖q‖+p.ofLp.1≤‖q-p‖ := by
+  have h := WithLp.norm_fst_le avSpatial (q-p)
+  change ‖q.ofLp.1-p.ofLp.1‖≤‖q-p‖ at h
+  rw [Real.norm_eq_abs] at h
+  have h' := neg_le_abs (q.ofLp.1-p.ofLp.1)
+  linarith
+
+/-- The actual Fourier distribution has the spectral annihilator in both
+ variables, and every diagonal translation derivative vanishes. -/
+theorem av_pair_joint_coordinate_constraints (m : ℝ) :
+    avPairFieldOp m avPairFirst (avPairVacuum m)=0 ∧
+    avPairFieldOp m avPairSecond (avPairVacuum m)=0 ∧
+    ∀ v : avSpaceTime, LineDeriv.lineDerivOp (WithLp.toLp 2 (v,v)) (avPairVacuum m)=0 :=
+  ⟨av_pair_first_field_equation m,av_pair_second_field_equation m,av_pair_translation_directional m⟩
+
+end CoordinateVacuum
+
+section ActualStressSpectrum
+open scoped SchwartzMap
+
+/-- Restricting a positive tempered measure preserves temperateness. -/
+theorem aw_restrict_temperate {E : Type*} [NormedAddCommGroup E] [MeasurableSpace E]
+    (μ : Measure E) [μ.HasTemperateGrowth] (s : Set E) : (μ.restrict s).HasTemperateGrowth := by
+  constructor
+  exact ⟨μ.integrablePower,μ.integrable_pow_neg_integrablePower.mono_measure Measure.restrict_le_self⟩
+
+noncomputable def awPositiveFrequency (k : ℝ) : Measure ℝ := volume.restrict (Set.Ioi |k|)
+noncomputable def awNegativeFrequency (k : ℝ) : Measure ℝ := volume.restrict (Set.Iio (-|k|))
+
+theorem aw_positive_frequency_temperate (k : ℝ) : (awPositiveFrequency k).HasTemperateGrowth :=
+  aw_restrict_temperate volume _
+
+theorem aw_negative_frequency_temperate (k : ℝ) : (awNegativeFrequency k).HasTemperateGrowth :=
+  aw_restrict_temperate volume _
+
+noncomputable def awPositiveDistribution (k : ℝ) : TemperedDistribution ℝ ℂ := by
+  letI := aw_positive_frequency_temperate k
+  exact (awPositiveFrequency k).toTemperedDistribution
+
+noncomputable def awNegativeDistribution (k : ℝ) : TemperedDistribution ℝ ℂ := by
+  letI := aw_negative_frequency_temperate k
+  exact (awNegativeFrequency k).toTemperedDistribution
+
+/-- Signed frequency distribution of the bare continuum, before causal
+ splitting. No multiplication by a discontinuous time step is used. -/
+noncomputable def awOddSpectrum (k : ℝ) : TemperedDistribution ℝ ℂ :=
+  awPositiveDistribution k-awNegativeDistribution k
+
+noncomputable def awStressMultiplier (k w : ℝ) : ℂ := (2*ySpin2Coefficient*(w^2-k^2)^2:ℝ)
+
+theorem aw_stress_multiplier_temperate (k : ℝ) : Function.HasTemperateGrowth (awStressMultiplier k) := by
+  have h : Function.HasTemperateGrowth (fun w : ℝ => 2*ySpin2Coefficient*(w^2-k^2)^2) :=
+    (Function.HasTemperateGrowth.const (2*ySpin2Coefficient)).fun_mul
+      (((Function.HasTemperateGrowth.id.fun_pow 2).fun_sub (Function.HasTemperateGrowth.const (k^2))).fun_pow 2)
+  exact Function.Complex.hasTemperateGrowth_ofReal.comp h
+
+/-- The polynomial spin-two spectral density acts on the actual signed
+ continuum measure. It is a candidate for the flat-space commutator,
+ not an asserted derivation from the Wick stress tensor. -/
+noncomputable def awStressSpectrum (k : ℝ) : TemperedDistribution ℝ ℂ :=
+  TemperedDistribution.smulLeftCLM ℂ (awStressMultiplier k) (awOddSpectrum k)
+
+noncomputable def awStressTimeDistribution (k : ℝ) : TemperedDistribution ℝ ℂ :=
+  FourierTransform.fourier (awStressSpectrum k)
+
+theorem aw_positive_distribution_eval (k : ℝ) (f : SchwartzMap ℝ ℂ) :
+    awPositiveDistribution k f=∫ w, f w ∂(awPositiveFrequency k) := by
+  letI := aw_positive_frequency_temperate k
+  exact Measure.toTemperedDistribution_apply _ f
+
+theorem aw_negative_distribution_eval (k : ℝ) (f : SchwartzMap ℝ ℂ) :
+    awNegativeDistribution k f=∫ w, f w ∂(awNegativeFrequency k) := by
+  letI := aw_negative_frequency_temperate k
+  exact Measure.toTemperedDistribution_apply _ f
+
+theorem aw_odd_spectrum_eval (k : ℝ) (f : SchwartzMap ℝ ℂ) :
+    awOddSpectrum k f=(∫ w, f w ∂(awPositiveFrequency k))-(∫ w, f w ∂(awNegativeFrequency k)) := by
+  change awPositiveDistribution k f-awNegativeDistribution k f=_
+  rw [aw_positive_distribution_eval,aw_negative_distribution_eval]
+
+theorem aw_stress_spectrum_eval (k : ℝ) (f : SchwartzMap ℝ ℂ) :
+    awStressSpectrum k f=
+      (∫ w, awStressMultiplier k w*f w ∂(awPositiveFrequency k))-
+      (∫ w, awStressMultiplier k w*f w ∂(awNegativeFrequency k)) := by
+  unfold awStressSpectrum
+  rw [TemperedDistribution.smulLeftCLM_apply_apply,aw_odd_spectrum_eval]
+  simp [SchwartzMap.smulLeftCLM_apply,aw_stress_multiplier_temperate k,smul_eq_mul]
+
+theorem aw_stress_time_distribution_eval (k : ℝ) (f : SchwartzMap ℝ ℂ) :
+    awStressTimeDistribution k f=
+      (∫ w, awStressMultiplier k w*FourierTransform.fourier f w ∂(awPositiveFrequency k))-
+      (∫ w, awStressMultiplier k w*FourierTransform.fourier f w ∂(awNegativeFrequency k)) := by
+  unfold awStressTimeDistribution
+  rw [TemperedDistribution.fourier_apply,aw_stress_spectrum_eval]
+
+theorem aw_stress_multiplier_nonnegative (k w : ℝ) : 0≤(awStressMultiplier k w).re := by
+  change 0≤2*ySpin2Coefficient*(w^2-k^2)^2
+  exact mul_nonneg (mul_nonneg (by norm_num) y_spin2_positive.le) (sq_nonneg _)
+
+theorem aw_stress_multiplier_even (k w : ℝ) : awStressMultiplier k (-w)=awStressMultiplier k w := by
+  unfold awStressMultiplier
+  rw [neg_sq]
+
+theorem aw_stress_multiplier_threshold (k : ℝ) : awStressMultiplier k k=0 := by
+  simp [awStressMultiplier]
+
+theorem aw_stress_multiplier_strict (k w : ℝ) (h : |k|<|w|) : 0<(awStressMultiplier k w).re := by
+  change 0<2*ySpin2Coefficient*(w^2-k^2)^2
+  have hh : w^2-k^2≠0 := by
+    intro he
+    have ha : |w|^2=|k|^2 := by rw [sq_abs,sq_abs]; linarith
+    nlinarith only [ha,mul_pos (sub_pos.mpr h) (add_pos_of_pos_of_nonneg (lt_of_le_of_lt (abs_nonneg k) h) (abs_nonneg k))]
+  exact mul_pos (mul_pos (by norm_num) y_spin2_positive) (sq_pos_of_ne_zero hh)
+
+/-- Test functions supported in the open spacelike frequency region are
+ annihilated by the signed spectral distribution, including after the
+ spin-two polynomial multiplication. -/
+theorem aw_stress_spectrum_spacelike_zero (k : ℝ) (f : SchwartzMap ℝ ℂ)
+    (hf : ∀ w, |k|≤|w| → f w=0) : awStressSpectrum k f=0 := by
+  rw [aw_stress_spectrum_eval]
+  have hp : ∀ᵐ w ∂(awPositiveFrequency k), w∈Set.Ioi |k| := by
+    unfold awPositiveFrequency
+    exact ae_restrict_mem measurableSet_Ioi
+  have hn : ∀ᵐ w ∂(awNegativeFrequency k), w∈Set.Iio (-|k|) := by
+    unfold awNegativeFrequency
+    exact ae_restrict_mem measurableSet_Iio
+  have h₁ : (∫ w, awStressMultiplier k w*f w ∂(awPositiveFrequency k))=0 := by
+    rw [← integral_zero ℝ]
+    apply integral_congr_ae
+    filter_upwards [hp] with w hw
+    have he : |k|≤|w| := le_trans hw.le (le_abs_self w)
+    simp [hf w he]
+  have h₂ : (∫ w, awStressMultiplier k w*f w ∂(awNegativeFrequency k))=0 := by
+    rw [← integral_zero ℝ]
+    apply integral_congr_ae
+    filter_upwards [hn] with w hw
+    have he : |k|≤|w| := le_trans (by linarith [hw]) (neg_le_abs w)
+    simp [hf w he]
+  rw [h₁,h₂,sub_zero]
+
+/-- Match the actual spectral polynomial on the timelike region to the
+ independently integrated spin-two angular coefficient. -/
+theorem aw_stress_angular_match (k w : ℝ) :
+    (awStressMultiplier k w).re=
+      ((∫ u in (-1:ℝ)..1, (1-u^2)^2)*(∫ v in (0:ℝ)..(2*Real.pi), Real.cos (2*v)^2))/(4*Real.pi)
+      *((w^2-k^2)/4)^2/(16*Real.pi^2) := by
+  change 2*ySpin2Coefficient*(w^2-k^2)^2=_
+  exact (aw_spin2_angular_spectral_match (w^2-k^2)).symm
+
+/-- Contact polynomials have an actual Fourier distribution, concentrated
+ at coincident time in the standard Fourier-delta characterization. The
+ support theorem is separate; here the algebraic normalization is exact. -/
+noncomputable def awContactDistribution (p : Polynomial ℝ) : TemperedDistribution ℝ ℂ :=
+  TemperedDistribution.smulLeftCLM ℂ (fun w : ℝ => (p.eval w:ℝ))
+    (FourierTransform.fourier (TemperedDistribution.delta (0:ℝ)))
+
+end ActualStressSpectrum
+
 end EBP
 
 #print axioms EBP.background_X
@@ -9564,3 +9922,32 @@ end EBP
 #print axioms EBP.aw_spin2_azimuth_integral
 #print axioms EBP.aw_spin2_angular_average
 #print axioms EBP.aw_spin2_angular_spectral_match
+
+#print axioms EBP.ax_regular_velocity_derivative
+#print axioms EBP.ax_regular_branch_all_orders
+#print axioms EBP.ax_uniform_weak_interval
+#print axioms EBP.ax_smooth_uniform_selfconsistent
+#print axioms EBP.av_direction_symbol_temperate
+#print axioms EBP.av_fourier_derivative_factor_sq
+#print axioms EBP.av_fourier_derivative_factor_ne
+#print axioms EBP.av_fourier_directional_twice
+#print axioms EBP.av_pair_translation_directional
+#print axioms EBP.av_future_mass_cone
+#print axioms EBP.av_physical_shell_cone
+#print axioms EBP.av_past_cone_separation
+#print axioms EBP.av_pair_joint_coordinate_constraints
+#print axioms EBP.aw_restrict_temperate
+#print axioms EBP.aw_positive_frequency_temperate
+#print axioms EBP.aw_negative_frequency_temperate
+#print axioms EBP.aw_stress_multiplier_temperate
+#print axioms EBP.aw_positive_distribution_eval
+#print axioms EBP.aw_negative_distribution_eval
+#print axioms EBP.aw_odd_spectrum_eval
+#print axioms EBP.aw_stress_spectrum_eval
+#print axioms EBP.aw_stress_time_distribution_eval
+#print axioms EBP.aw_stress_multiplier_nonnegative
+#print axioms EBP.aw_stress_multiplier_even
+#print axioms EBP.aw_stress_multiplier_threshold
+#print axioms EBP.aw_stress_multiplier_strict
+#print axioms EBP.aw_stress_spectrum_spacelike_zero
+#print axioms EBP.aw_stress_angular_match
