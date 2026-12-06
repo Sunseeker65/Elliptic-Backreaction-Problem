@@ -9101,7 +9101,7 @@ theorem av_physical_shell_cone (m : ℝ) : ∀ᵐ q ∂(avPhysicalShell m), ‖q
 /-- Quantitative separation from the negative-energy cone; this is a
  geometric input for localized Fourier estimates, not a wavefront theorem. -/
 theorem av_past_cone_separation (q p : avSpaceTime) (d : ℝ)
-    (hq : q.ofLp.1≤ -d*‖q‖) (hp : 0≤p.ofLp.1) :
+    (hq : q.ofLp.1≤ -d*‖q‖) (_hp : 0≤p.ofLp.1) :
     d*‖q‖+p.ofLp.1≤‖q-p‖ := by
   have h := WithLp.norm_fst_le ℝ (q-p)
   change ‖q.ofLp.1-p.ofLp.1‖≤‖q-p‖ at h
