@@ -11908,7 +11908,8 @@ theorem ax33_perturbed_resolvent (T θ c : ℝ) (hT : 0<T) (hc : 0<c)
   have hU : (U : atSeq ℤ →L[ℂ] atSeq ℤ)=1+B*Q := by simp [U]
   let R := Q*(↑U⁻¹ : atSeq ℤ →L[ℂ] atSeq ℤ)
   have hD (y : atSeq ℤ) : R y∈(atAddBounded (atDiag (ax30Kinetic T θ)) B).domain :=
-    ax33_free_resolvent_domain _ _ _ _ _ ((↑U⁻¹ : atSeq ℤ →L[ℂ] atSeq ℤ) y)
+    ax33_free_resolvent_domain (ax30Kinetic T θ) (-(c:ℂ)) c hc
+      (ax33_negative_separation T θ c hc) ((↑U⁻¹ : atSeq ℤ →L[ℂ] atSeq ℤ) y)
   have hright (y : atSeq ℤ) : atAddBounded (atDiag (ax30Kinetic T θ)) B ⟨R y,hD y⟩+(c:ℂ) • R y=y := by
     let w := (↑U⁻¹ : atSeq ℤ →L[ℂ] atSeq ℤ) y
     have h := ax33_free_resolvent_right (ax30Kinetic T θ) (-(c:ℂ)) c hc (ax33_negative_separation T θ c hc) w
@@ -12143,6 +12144,167 @@ theorem ax33_background_no_polynomial_green (κ η : ℝ) (hκ : 0<κ) (hη : 0<
     (ax33_reverse_terminal F N)
 
 end AX33PolynomialGreen
+
+/-! AX38-FG. Finite Dirichlet divisor and the classical spectral interface.
+
+Mathematical external inputs (NOT kernel theorems): for a smooth real
+T-periodic V, H = -d²/dt² + V on H²(ℝ) is self-adjoint by bounded
+perturbation of the free Laplacian. Its periodic spectral band decomposition,
+Dirichlet interlacing and diagonal Green product are classical results; see
+G. Teschl and K. Unterkofler, Spectral Theory as Influenced by Fritz Gesztesy,
+section 4, equations (4.1), (4.3)-(4.5), pp. 349-350,
+https://www.mat.univie.ac.at/~esiprpr/esi2376.pdf .
+See also F. Gesztesy and R. Weikard, Elliptic Algebro-Geometric Solutions
+of Soliton Hierarchies, Bull. Amer. Math. Soc. 35 (1998), 271-317,
+sections 2.6-2.7, especially p. 284, converse to Theorem 2.6.
+
+For E in the upper half plane, the closed gaps contribute factors equal
+ to an x-independent sign (equal to 1 with the compatible product branch).
+If only N gaps are open, the diagonal resolvent is a nonzero scalar
+ depending only on E times the monic product of E minus the N moving
+ Dirichlet eigenvalues. Those eigenvalues are smooth in the base point:
+ translate to the fixed interval [0,T], where the smooth bounded potential
+ family is differentiable to every order in operator norm and Dirichlet
+ eigenvalues are simple and isolated. Smooth local spectral projections
+ give smooth eigenvalues, which glue by their ordered index.
+The Weyl solutions give the same diagonal resolvent as a product of
+ two solutions divided by their constant nonzero Wronskian.
+Set q = -4 E and r_j(t) = -4 mu_j(t). The resulting monic numerator is
+ the product of q-r_j(t); the scalar prefactor is independent of t.
+The following lemmas construct that polynomial, extract its smooth
+ coefficients and prove its stationary consequence and EBOT exclusion.
+The classical Green product and full-line operator identification are
+ external dependencies, not asserted to have been proved in Lean here.
+-/
+section AX38FiniteDivisor
+
+noncomputable def ax38DivisorPoly (r : ℕ → ℝ → ℂ) : ℕ → ℝ → Polynomial ℂ
+  | 0, _ => 1
+  | n+1, t => Polynomial.X * ax38DivisorPoly r n t -
+      Polynomial.C (r n t) * ax38DivisorPoly r n t
+
+noncomputable def ax38DivisorCoeff (r : ℕ → ℝ → ℂ) (n k : ℕ) (t : ℝ) : ℂ :=
+  (ax38DivisorPoly r n t).coeff k
+
+theorem ax38_divisor_eval (r : ℕ → ℝ → ℂ) (n : ℕ) (t : ℝ) (q : ℂ) :
+    (ax38DivisorPoly r n t).eval q = ∏ i ∈ Finset.range n, (q-r i t) := by
+  induction n with
+  | zero => simp [ax38DivisorPoly]
+  | succ n ih =>
+    simp only [ax38DivisorPoly, Polynomial.eval_sub, Polynomial.eval_mul,
+      Polynomial.eval_X, Polynomial.eval_C, ih, Finset.prod_range_succ]
+    ring
+
+theorem ax38_divisor_coeff_zero (r : ℕ → ℝ → ℂ) (n : ℕ) (t : ℝ) :
+    ax38DivisorCoeff r (n+1) 0 t = 0-r n t*ax38DivisorCoeff r n 0 t := by
+  simp only [ax38DivisorCoeff, ax38DivisorPoly, Polynomial.coeff_sub,
+    Polynomial.coeff_X_mul_zero, Polynomial.coeff_C_mul]
+
+theorem ax38_divisor_coeff_succ (r : ℕ → ℝ → ℂ) (n k : ℕ) (t : ℝ) :
+    ax38DivisorCoeff r (n+1) (k+1) t =
+      ax38DivisorCoeff r n k t-r n t*ax38DivisorCoeff r n (k+1) t := by
+  simp only [ax38DivisorCoeff, ax38DivisorPoly, Polynomial.coeff_sub,
+    Polynomial.coeff_X_mul, Polynomial.coeff_C_mul]
+
+theorem ax38_divisor_coeff_above (r : ℕ → ℝ → ℂ) (n k : ℕ) (t : ℝ) (hk : n<k) :
+    ax38DivisorCoeff r n k t=0 := by
+  induction n generalizing k with
+  | zero =>
+    cases k with
+    | zero => omega
+    | succ k => simp [ax38DivisorCoeff, ax38DivisorPoly]
+  | succ n ih =>
+    cases k with
+    | zero => omega
+    | succ k =>
+      rw [ax38_divisor_coeff_succ, ih k (by omega), ih (k+1) (by omega)]
+      ring
+
+theorem ax38_divisor_monic (r : ℕ → ℝ → ℂ) (n : ℕ) (t : ℝ) :
+    ax38DivisorCoeff r n n t=1 := by
+  induction n with
+  | zero => simp [ax38DivisorCoeff, ax38DivisorPoly]
+  | succ n ih =>
+    rw [ax38_divisor_coeff_succ, ih, ax38_divisor_coeff_above r n (n+1) t (by omega)]
+    ring
+
+theorem ax38_divisor_coeff_smooth (r : ℕ → ℝ → ℂ) (hr : ∀ i, atSmooth (r i))
+    (n k : ℕ) : atSmooth (ax38DivisorCoeff r n k) := by
+  induction n generalizing k with
+  | zero =>
+    change atSmooth (fun _ : ℝ => (1 : Polynomial ℂ).coeff k)
+    exact contDiff_const
+  | succ n ih =>
+    cases k with
+    | zero =>
+      have he : ax38DivisorCoeff r (n+1) 0 =
+          (fun t => (0:ℂ)-r n t*ax38DivisorCoeff r n 0 t) :=
+        funext (ax38_divisor_coeff_zero r n)
+      rw [he]
+      exact contDiff_const.sub ((hr n).mul (ih 0))
+    | succ k =>
+      have he : ax38DivisorCoeff r (n+1) (k+1) =
+          (fun t => ax38DivisorCoeff r n k t-r n t*ax38DivisorCoeff r n (k+1) t) :=
+        funext (ax38_divisor_coeff_succ r n k)
+      rw [he]
+      exact (ih k).sub ((hr n).mul (ih (k+1)))
+
+theorem ax38_divisor_polyjet (r : ℕ → ℝ → ℂ) (n : ℕ) (t : ℝ) :
+    ax33PolyJet (ax38DivisorCoeff r n) n 0 t = ax38DivisorPoly r n t := by
+  apply Polynomial.ext
+  intro k
+  rw [ax33_poly_coeff]
+  change (if k≤n then ax38DivisorCoeff r n k t else 0)=ax38DivisorCoeff r n k t
+  by_cases hk : k≤n
+  · rw [if_pos hk]
+  · rw [if_neg hk, ax38_divisor_coeff_above r n k t (by omega)]
+
+/-- The finite divisor representation obtained from classical spectral
+ theory. This premise does not assert an identification with a Lean
+ full-line Hilbert operator. The external spectral theorem supplies it. -/
+def ax38DivisorRepresentation (V : ℝ → ℂ) (r : ℕ → ℝ → ℂ) (n : ℕ) (S : Set ℂ) : Prop :=
+  ∀ q∈S, ∃ (b : ℂ) (f g : ℝ → ℂ), atSmooth f ∧ atSmooth g ∧
+    (∀ t, atL V f t=(-q/4)*f t) ∧ (∀ t, atL V g t=(-q/4)*g t) ∧
+    ∀ t, (∏ i ∈ Finset.range n, (q-r i t))=b*(f t*g t)
+
+theorem ax38_divisor_residual (V : ℝ → ℂ) (r : ℕ → ℝ → ℂ) (n : ℕ)
+    (hV : atSmooth V) (hr : ∀ i, atSmooth (r i)) (S : Set ℂ)
+    (hrep : ax38DivisorRepresentation V r n S) (t : ℝ) (q : ℂ) (hq : q∈S) :
+    (ax33PolyResidual V (ax38DivisorCoeff r n) n t).eval q=0 := by
+  obtain ⟨b,f,g,hf,hg,hfe,hge,hp⟩ := hrep q hq
+  have hpoly : ∀ x, (ax33PolyJet (ax38DivisorCoeff r n) n 0 x).eval q=b*(f x*g x) := by
+    intro x
+    rw [ax38_divisor_polyjet, ax38_divisor_eval]
+    exact hp x
+  exact ax33_product_polynomial_residual V (ax38DivisorCoeff r n) n hV
+    (fun k _ => ax38_divisor_coeff_smooth r hr n k) q b f g hf hg hfe hge hpoly t
+
+theorem ax38_divisor_stationary (V : ℝ → ℂ) (r : ℕ → ℝ → ℂ) (n : ℕ)
+    (hV : atSmooth V) (hr : ∀ i, atSmooth (r i)) (S : Set ℂ) (hS : S.Infinite)
+    (hrep : ax38DivisorRepresentation V r n S) :
+    ∃ c : ℕ → ℂ, ∀ t, ajValue V (ajStationary (n+1) c) t=0 := by
+  exact ax33_polynomial_stationary V (ax38DivisorCoeff r n) n hV
+    (fun k _ => ax38_divisor_coeff_smooth r hr n k) (ax38_divisor_monic r n) S hS
+    (fun t q hq => ax38_divisor_residual V r n hV hr S hrep t q hq)
+
+/-- EBOT excludes the finite divisor representation, including the zero-gap
+ case. The classical periodic inverse spectral result supplies the
+ representation for any real smooth periodic potential with finitely many
+ open spectral gaps. This last implication is external to the kernel. -/
+theorem ax38_background_no_finite_divisor (κ η : ℝ) (hκ : 0<κ) (hη : 0<η) :
+    ∃ (u z : ℝ → ℝ) (δ : ℝ), 0<δ ∧
+      (∀ t∈Set.Ioo (-δ) δ, 0<u t ∧ 0<asG κ*z t^2/u t ∧ asG κ*z t^2/u t<η) ∧
+      ∀ W : ℝ → ℂ, atSmooth W →
+        (∀ t∈Set.Ioo (-δ) δ, ((deriv (deriv (fun r => Real.sqrt (u r))) t / Real.sqrt (u t):ℝ):ℂ)=W t) →
+        ∀ (n : ℕ) (r : ℕ → ℝ → ℂ), (∀ i, atSmooth (r i)) →
+          ∀ S : Set ℂ, S.Infinite → ¬ ax38DivisorRepresentation W r n S := by
+  obtain ⟨u,z,δ,hδ,hreg,hno⟩ := ax_actual_scale_stationary_exclusion κ η hκ hη
+  refine ⟨u,z,δ,hδ,hreg,?_⟩
+  intro W hW he n r hr S hS hrep
+  obtain ⟨c,hc⟩ := ax38_divisor_stationary W r n hW hr S hS hrep
+  exact hno W he (n+1) (by omega) c hc
+
+end AX38FiniteDivisor
 
 end EBP
 
@@ -13074,3 +13236,14 @@ end EBP
 #print axioms EBP.ax33_polynomial_stationary
 #print axioms EBP.ax33_product_polynomial_residual
 #print axioms EBP.ax33_background_no_polynomial_green
+
+#print axioms EBP.ax38_divisor_eval
+#print axioms EBP.ax38_divisor_coeff_zero
+#print axioms EBP.ax38_divisor_coeff_succ
+#print axioms EBP.ax38_divisor_coeff_above
+#print axioms EBP.ax38_divisor_monic
+#print axioms EBP.ax38_divisor_coeff_smooth
+#print axioms EBP.ax38_divisor_polyjet
+#print axioms EBP.ax38_divisor_residual
+#print axioms EBP.ax38_divisor_stationary
+#print axioms EBP.ax38_background_no_finite_divisor
