@@ -11070,7 +11070,7 @@ theorem ax30_floquet_reciprocal (a b c d lam : ℂ) (h : a*d-b*c=1)
   have hn := ax30_floquet_multiplier_nonzero a b c d lam h hlam
   rw [ax30_floquet_characteristic _ _ _ _ _ h] at hlam ⊢
   field_simp [hn]
-  first | linear_combination hlam | linear_combination -hlam
+  linear_combination hlam
 
 theorem ax30_floquet_trace (a b c d lam : ℂ) (h : a*d-b*c=1)
     (hlam : (a-lam)*(d-lam)-b*c=0) : a+d=lam+lam⁻¹ := by
@@ -11186,7 +11186,7 @@ theorem ax30_product_third_derivative (V f g : ℝ → ℂ) (E : ℂ) (t : ℝ)
   have hdf' := (at_smooth_all_jets f hf 1 t).hasDerivAt
   have hdg' := (at_smooth_all_jets g hg 1 t).hasDerivAt
   apply ((((hdV.const_mul 2).mul hdf).mul hdg).add ((hdf'.const_mul 2).mul hdg')).congr_deriv
-  simp only [agActual, Pi.mul_apply, Pi.add_apply]
+  simp only [agActual, Pi.mul_apply]
   linear_combination -2*deriv g t*hfe-2*deriv f t*hge
 
 theorem ax30_actual_product_resolvent (V f g : ℝ → ℂ) (E : ℂ) (t : ℝ)
@@ -11383,7 +11383,7 @@ theorem ax30_periodic_derivative_coeff (a b : ℝ) (hab : a<b) (f : ℝ → ℂ)
   have habC : (b:ℂ)-(a:ℂ)≠0 := sub_ne_zero.mpr (by exact_mod_cast (ne_of_gt hab))
   field_simp [hπ,hnC,Complex.I_ne_zero] at h
   field_simp [habC]
-  first | linear_combination h | linear_combination -h | linear_combination Complex.I*h | linear_combination -Complex.I*h
+  first | linear_combination h | linear_combination -h
 
 theorem ax30_periodic_second_coeff (a b : ℝ) (hab : a<b) (f : ℝ → ℂ) (n : ℤ)
     (hf : atSmooth f) (hper : f b=f a) (hper' : deriv f b=deriv f a) (hn : n≠0) :
@@ -11431,6 +11431,689 @@ theorem ax30_configuration_action (T : ℝ) [Fact (0<T)]
   simp
 
 end AX30PeriodicDifferential
+
+
+/-! AX32. Arbitrary normalized Lenard chains and their terminal obstruction.
+The implication from finitely many actual spectral gaps to such chains is a
+separate inverse spectral problem, not a premise concealed in a definition. -/
+section AX32Lenard
+
+noncomputable def ax32Mix (V : ℝ → ℂ) (c : ℕ → ℂ) (j n : ℕ) (t : ℝ) : ℂ :=
+  ∑ i ∈ Finset.range (n+1), c (n-i)*aoF V j i t
+
+theorem ax32_mix_derivative (V : ℝ → ℂ) (c : ℕ → ℂ) (j n : ℕ) (t : ℝ)
+    (hV : atSmooth V) : HasDerivAt (ax32Mix V c j n) (ax32Mix V c (j+1) n t) t := by
+  unfold ax32Mix
+  apply HasDerivAt.fun_sum
+  intro i _
+  exact (ao_f_derivative V j i t (fun k => at_smooth_all_jets V hV k t)).const_mul _
+
+theorem ax32_mix_initial (V : ℝ → ℂ) (c : ℕ → ℂ) (t : ℝ) :
+    ax32Mix V c 0 0 t=c 0 := by
+  simp [ax32Mix,(ao_f_initial V t).1]
+
+theorem ax32_mix_lenard (V : ℝ → ℂ) (c : ℕ → ℂ) (n : ℕ) (t : ℝ)
+    (hV : atSmooth V) :
+    ax32Mix V c 1 (n+1) t=ax32Mix V c 3 n t-4*V t*ax32Mix V c 1 n t-
+      2*agActual V 1 t*ax32Mix V c 0 n t := by
+  unfold ax32Mix
+  rw [Finset.sum_range_succ']
+  rw [(ao_f_initial V t).2.1,mul_zero,zero_add]
+  simp only [Finset.mul_sum,← Finset.sum_sub_distrib]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [show n+1-(i+1)=n-i by omega,
+    ao_lenard_all_orders V t (fun k => at_smooth_all_jets V hV k t) i]
+  ring
+
+theorem ax32_mix_congr (V : ℝ → ℂ) (c d : ℕ → ℂ) (j n : ℕ) (t : ℝ)
+    (h : ∀ k≤n, c k=d k) : ax32Mix V c j n t=ax32Mix V d j n t := by
+  unfold ax32Mix
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [h (n-i) (Nat.sub_le _ _)]
+
+theorem ax32_mix_update (V : ℝ → ℂ) (c : ℕ → ℂ) (n : ℕ) (a : ℂ) (t : ℝ) :
+    ax32Mix V (Function.update c n (c n+a)) 0 n t=ax32Mix V c 0 n t+a := by
+  unfold ax32Mix
+  rw [Finset.sum_range_succ',Finset.sum_range_succ']
+  simp only [Nat.sub_zero,Function.update_self,(ao_f_initial V t).1,mul_one]
+  have he : (∑ i ∈ Finset.range n, Function.update c n (c n+a) (n-(i+1))*aoF V 0 (i+1) t)=
+      ∑ i ∈ Finset.range n, c (n-(i+1))*aoF V 0 (i+1) t := by
+    apply Finset.sum_congr rfl
+    intro i hi
+    have hn := Finset.mem_range.mp hi
+    rw [Function.update_of_ne (show n-(i+1)≠n by omega)]
+  rw [he]
+  ring
+
+/-- Finite chains of actual smooth coefficients with the Lenard recurrence. -/
+def ax32Chain (V : ℝ → ℂ) (F : ℕ → ℝ → ℂ) (N : ℕ) : Prop :=
+  (∀ t, F 0 t=1) ∧ (∀ k≤N, atSmooth (F k)) ∧
+    ∀ k<N, ∀ t, agActual (F (k+1)) 1 t=agActual (F k) 3 t-
+      4*V t*agActual (F k) 1 t-2*agActual V 1 t*F k t
+
+theorem ax32_mix_jets (V : ℝ → ℂ) (c : ℕ → ℂ) (n j : ℕ) (hV : atSmooth V) :
+    agActual (ax32Mix V c 0 n) j=ax32Mix V c j n := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    change deriv (agActual (ax32Mix V c 0 n) j)=_
+    rw [ih]
+    funext t
+    exact (ax32_mix_derivative V c j n t hV).deriv
+
+/-- The integration constants are genuine constants, not functions of time. -/
+theorem ax32_chain_normalization (V : ℝ → ℂ) (F : ℕ → ℝ → ℂ) (N : ℕ)
+    (hV : atSmooth V) (hF : ax32Chain V F N) :
+    ∃ c : ℕ → ℂ, c 0=1 ∧ ∀ k≤N, F k=ax32Mix V c 0 k := by
+  induction N with
+  | zero =>
+    refine ⟨fun _ => 1,rfl,?_⟩
+    intro k hk
+    have he : k=0 := by omega
+    subst k
+    funext t
+    rw [ax32_mix_initial,hF.1]
+  | succ N ih =>
+    have hp : ax32Chain V F N := ⟨hF.1,fun k hk => hF.2.1 k (by omega),
+      fun k hk => hF.2.2 k (by omega)⟩
+    obtain ⟨c,hc,hrep⟩ := ih hp
+    have hprev := hrep N le_rfl
+    have hd (t : ℝ) : HasDerivAt (fun r => F (N+1) r-ax32Mix V c 0 (N+1) r) 0 t := by
+      have hrec := hF.2.2 N (by omega) t
+      rw [hprev,ax32_mix_jets V c N 3 hV,ax32_mix_jets V c N 1 hV] at hrec
+      have he := ax32_mix_lenard V c N t hV
+      have hder := at_jet_derivative (F (N+1)) 0 t (at_smooth_all_jets _ (hF.2.1 _ le_rfl) 0 t)
+      apply (hder.sub (ax32_mix_derivative V c 0 (N+1) t hV)).congr_deriv
+      change agActual (F (N+1)) 1 t-ax32Mix V c 1 (N+1) t=0
+      rw [hrec,he]
+      ring
+    let a := F (N+1) 0-ax32Mix V c 0 (N+1) 0
+    have ha (t : ℝ) : F (N+1) t-ax32Mix V c 0 (N+1) t=a :=
+      is_const_of_deriv_eq_zero (fun r => (hd r).differentiableAt) (fun r => (hd r).deriv) t 0
+    let d := Function.update c (N+1) (c (N+1)+a)
+    refine ⟨d,?_,?_⟩
+    · dsimp [d]
+      rw [Function.update_of_ne (by omega : 0≠N+1),hc]
+    · intro k hk
+      by_cases he : k=N+1
+      · subst k
+        funext t
+        dsimp only [d]
+        rw [ax32_mix_update]
+        linear_combination ha t
+      · have hk' : k≤N := by omega
+        rw [hrep k hk']
+        funext t
+        apply ax32_mix_congr
+        intro i hi
+        dsimp [d]
+        rw [Function.update_of_ne (by omega : i≠N+1)]
+
+theorem ax32_mix_stationary (V : ℝ → ℂ) (c : ℕ → ℂ) (n : ℕ) (hn : 0<n)
+    (hc : c 0=1) (t : ℝ) : ax32Mix V c 1 n t=ajValue V (ajStationary n (fun i => c (n-i))) t := by
+  rw [ax30_stationary_sum]
+  unfold ax32Mix
+  rw [Finset.sum_range_succ, Nat.sub_self,hc,one_mul]
+  rw [Finset.sum_range_succ',(ao_f_initial V t).2.1,mul_zero,zero_add]
+  rw [show n-1+1=n by omega]
+  ring
+
+/-- A terminating smooth normalized chain necessarily gives a stationary KdV equation. -/
+theorem ax32_chain_terminal_stationary (V : ℝ → ℂ) (F : ℕ → ℝ → ℂ) (n : ℕ)
+    (hn : 0<n) (hV : atSmooth V) (hF : ax32Chain V F n)
+    (hz : ∀ t, agActual (F n) 1 t=0) :
+    ∃ c : ℕ → ℂ, ∀ t, ajValue V (ajStationary n c) t=0 := by
+  obtain ⟨c,hc,hr⟩ := ax32_chain_normalization V F n hV hF
+  refine ⟨fun i => c (n-i),fun t => ?_⟩
+  rw [← ax32_mix_stationary V c n hn hc t,← ax32_mix_jets V c n 1 hV,← hr n le_rfl]
+  exact hz t
+
+/-- No global smooth normalized terminating chain extends the actual weak-backreaction potential. -/
+theorem ax32_background_no_chain (κ η : ℝ) (hκ : 0<κ) (hη : 0<η) :
+    ∃ (u z : ℝ → ℝ) (δ : ℝ), 0<δ ∧
+      (∀ t∈Set.Ioo (-δ) δ, 0<u t ∧ 0<asG κ*z t^2/u t ∧ asG κ*z t^2/u t<η) ∧
+      ∀ W : ℝ → ℂ, atSmooth W →
+        (∀ t∈Set.Ioo (-δ) δ, ((deriv (deriv (fun r => Real.sqrt (u r))) t / Real.sqrt (u t):ℝ):ℂ)=W t) →
+        ∀ (n : ℕ) (F : ℕ → ℝ → ℂ), 0<n → ax32Chain W F n →
+          ¬ ∀ t, agActual (F n) 1 t=0 := by
+  obtain ⟨u,z,δ,hδ,hreg,hno⟩ := ax29_background_factor_obstruction κ η hκ hη
+  refine ⟨u,z,δ,hδ,fun t ht => ⟨(hreg t ht).1,(hreg t ht).2.1,(hreg t ht).2.2.1⟩,?_⟩
+  intro W hW he n F hn hF hz
+  obtain ⟨c,hc⟩ := ax32_chain_terminal_stationary W F n hn hW hF hz
+  exact hno W he n hn c hc
+
+end AX32Lenard
+
+/-! AX33. Compact Fourier resolvents, bounded perturbations and polynomial
+Green numerators. These results distinguish the actual Hilbert-space inverse
+from a formal differential resolvent, and the polynomial Green hypothesis
+from the spectral statement about finitely many open gaps. -/
+section AX33CompactResolvent
+open scoped LinearPMap
+
+noncomputable def ax33Multiplier {ι : Type*} (m : ι → ℂ) (C : ℝ)
+    (hC : 0≤C) (hm : ∀ i, ‖m i‖≤C) : atSeq ι →L[ℂ] atSeq ι :=
+  ({ toFun := fun x => ⟨fun i => m i*x i, by
+       apply ((lp.memℓp x).const_mul (C:ℂ)).mono'
+       intro i
+       rw [norm_mul,norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hC]
+       exact mul_le_mul_of_nonneg_right (hm i) (norm_nonneg _)⟩
+     map_add' := by
+       intro x y
+       apply lp.ext
+       funext i
+       change m i*(x i+y i)=m i*x i+m i*y i
+       ring
+     map_smul' := by
+       intro c x
+       apply lp.ext
+       funext i
+       change m i*(c*x i)=c*(m i*x i)
+       ring } : atSeq ι →ₗ[ℂ] atSeq ι).mkContinuous C (by
+    intro x
+    have h : ‖(⟨fun i => m i*x i, by
+       apply ((lp.memℓp x).const_mul (C:ℂ)).mono'
+       intro i
+       rw [norm_mul,norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hC]
+       exact mul_le_mul_of_nonneg_right (hm i) (norm_nonneg _)⟩ : atSeq ι)‖ ≤ ‖(C:ℂ) • x‖ := by
+      apply lp.norm_mono (by norm_num)
+      intro i
+      change ‖m i*x i‖≤‖(C:ℂ)*x i‖
+      rw [norm_mul,norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hC]
+      exact mul_le_mul_of_nonneg_right (hm i) (norm_nonneg _)
+    simpa only [norm_smul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hC] using h)
+
+theorem ax33_multiplier_apply {ι : Type*} (m : ι → ℂ) (C : ℝ)
+    (hC : 0≤C) (hm : ∀ i, ‖m i‖≤C) (x : atSeq ι) (i : ι) :
+    ax33Multiplier m C hC hm x i=m i*x i := rfl
+
+theorem ax33_multiplier_norm {ι : Type*} (m : ι → ℂ) (C : ℝ)
+    (hC : 0≤C) (hm : ∀ i, ‖m i‖≤C) : ‖ax33Multiplier m C hC hm‖≤C := by
+  apply ContinuousLinearMap.opNorm_le_bound _ hC
+  intro x
+  have h : ‖ax33Multiplier m C hC hm x‖≤‖(C:ℂ) • x‖ := by
+    apply lp.norm_mono (by norm_num)
+    intro i
+    change ‖m i*x i‖≤‖(C:ℂ)*x i‖
+    rw [norm_mul,norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hC]
+    exact mul_le_mul_of_nonneg_right (hm i) (norm_nonneg _)
+  simpa only [norm_smul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hC] using h
+
+theorem ax33_multiplier_distance {ι : Type*} (m n : ι → ℂ) (C D ε : ℝ)
+    (hC : 0≤C) (hD : 0≤D) (he : 0≤ε)
+    (hm : ∀ i, ‖m i‖≤C) (hn : ∀ i, ‖n i‖≤D) (hd : ∀ i, ‖m i-n i‖≤ε) :
+    ‖ax33Multiplier m C hC hm-ax33Multiplier n D hD hn‖≤ε := by
+  have h : ax33Multiplier m C hC hm-ax33Multiplier n D hD hn =
+      ax33Multiplier (fun i => m i-n i) ε he hd := by
+    apply ContinuousLinearMap.ext
+    intro x
+    apply lp.ext
+    funext i
+    change m i*x i-n i*x i=(m i-n i)*x i
+    ring
+  rw [h]
+  exact ax33_multiplier_norm _ _ _ _
+
+noncomputable def ax33Eval {ι : Type*} (i : ι) : atSeq ι →L[ℂ] ℂ :=
+  ({ toFun := fun x => x i
+     map_add' := by intros; rfl
+     map_smul' := by intros; rfl } : atSeq ι →ₗ[ℂ] ℂ).mkContinuous 1 (by
+       intro x
+       simpa only [one_mul] using lp.norm_apply_le_norm (by norm_num : (2:ENNReal)≠0) x i)
+
+noncomputable def ax33Mode (m : ℤ → ℂ) (i : ℤ) : atSeq ℤ →L[ℂ] atSeq ℤ :=
+  (lp.singleContinuousLinearMap ℂ (fun _ : ℤ => ℂ) 2 i).comp (m i • ax33Eval i)
+
+theorem ax33_mode_apply (m : ℤ → ℂ) (i : ℤ) (x : atSeq ℤ) (j : ℤ) :
+    ax33Mode m i x j=if i=j then m i*x i else 0 := by
+  unfold ax33Mode ax33Eval
+  simp only [ContinuousLinearMap.comp_apply,ContinuousLinearMap.smul_apply,
+    lp.singleContinuousLinearMap_apply]
+  by_cases h : i=j
+  · subst j
+    simp
+  · simp [lp.single_apply,h,Ne.symm h]
+
+theorem ax33_mode_compact (m : ℤ → ℂ) (i : ℤ) : IsCompactOperator (ax33Mode m i) := by
+  exact (isCompactOperator_of_locallyCompactSpace_dom
+    (lp.singleContinuousLinearMap ℂ (fun _ : ℤ => ℂ) 2 i)).comp_clm _
+
+noncomputable def ax33Cut (m : ℤ → ℂ) (s : Finset ℤ) : atSeq ℤ →L[ℂ] atSeq ℤ :=
+  ∑ i ∈ s, ax33Mode m i
+
+theorem ax33_cut_apply (m : ℤ → ℂ) (s : Finset ℤ) (x : atSeq ℤ) (j : ℤ) :
+    ax33Cut m s x j=if j∈s then m j*x j else 0 := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp [ax33Cut]
+  | @insert i s hi ih =>
+    unfold ax33Cut at *
+    rw [Finset.sum_insert hi]
+    change ax33Mode m i x j+(∑ k ∈ s, ax33Mode m k) x j=_
+    rw [ax33_mode_apply,ih]
+    by_cases h : i=j
+    · subst j
+      simp [hi]
+    · simp [h,Ne.symm h]
+
+theorem ax33_cut_compact (m : ℤ → ℂ) (s : Finset ℤ) : IsCompactOperator (ax33Cut m s) := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simpa [ax33Cut] using (isCompactOperator_zero : IsCompactOperator (0 : atSeq ℤ → atSeq ℤ))
+  | @insert i s hi ih =>
+    unfold ax33Cut at *
+    rw [Finset.sum_insert hi]
+    exact (ax33_mode_compact m i).add ih
+
+theorem ax33_cut_error (m : ℤ → ℂ) (C ε : ℝ) (hC : 0≤C) (he : 0≤ε)
+    (hm : ∀ i, ‖m i‖≤C) (s : Finset ℤ) (hs : ∀ i∉s, ‖m i‖≤ε) :
+    ‖ax33Multiplier m C hC hm-ax33Cut m s‖≤ε := by
+  apply ContinuousLinearMap.opNorm_le_bound _ he
+  intro x
+  have h : ‖(ax33Multiplier m C hC hm-ax33Cut m s) x‖≤‖(ε:ℂ) • x‖ := by
+    apply lp.norm_mono (by norm_num)
+    intro i
+    change ‖m i*x i-ax33Cut m s x i‖≤‖(ε:ℂ)*x i‖
+    rw [ax33_cut_apply]
+    by_cases hi : i∈s
+    · simp [hi]
+    · rw [if_neg hi,sub_zero,norm_mul,norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg he]
+      exact mul_le_mul_of_nonneg_right (hs i hi) (norm_nonneg _)
+  simpa only [norm_smul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg he] using h
+
+/-- Compactness from norm approximations by finitely many genuine Fourier modes. -/
+theorem ax33_multiplier_compact (m : ℤ → ℂ) (C : ℝ) (hC : 0≤C)
+    (hm : ∀ i, ‖m i‖≤C) (ht : ∀ ε>0, ∃ s : Finset ℤ, ∀ i∉s, ‖m i‖≤ε) :
+    IsCompactOperator (ax33Multiplier m C hC hm) := by
+  let S : Set (atSeq ℤ →L[ℂ] atSeq ℤ) := {R | IsCompactOperator R}
+  have hc : IsClosed S := isClosed_setOfPred_isCompactOperator
+  change ax33Multiplier m C hC hm∈S
+  rw [← hc.closure_eq]
+  apply Metric.mem_closure_iff.mpr
+  intro ε he
+  obtain ⟨s,hs⟩ := ht (ε/2) (by linarith)
+  refine ⟨ax33Cut m s,ax33_cut_compact m s,?_⟩
+  rw [dist_eq_norm]
+  exact lt_of_le_of_lt (ax33_cut_error m C (ε/2) hC (by linarith) hm s hs) (by linarith)
+
+noncomputable def ax33InverseWeight {ι : Type*} (lam : ι → ℝ) (ζ : ℂ) (i : ι) : ℂ :=
+  ((lam i:ℂ)-ζ)⁻¹
+
+theorem ax33_inverse_weight_bound {ι : Type*} (lam : ι → ℝ) (ζ : ℂ) (δ : ℝ)
+    (hδ : 0<δ) (hs : ∀ i, δ≤‖(lam i:ℂ)-ζ‖) (i : ι) :
+    ‖ax33InverseWeight lam ζ i‖≤δ⁻¹ := by
+  rw [ax33InverseWeight,norm_inv]
+  exact inv_le_inv₀ hδ (hs i)
+
+noncomputable def ax33FreeResolvent {ι : Type*} (lam : ι → ℝ) (ζ : ℂ) (δ : ℝ)
+    (hδ : 0<δ) (hs : ∀ i, δ≤‖(lam i:ℂ)-ζ‖) : atSeq ι →L[ℂ] atSeq ι :=
+  ax33Multiplier (ax33InverseWeight lam ζ) δ⁻¹ (by positivity) (ax33_inverse_weight_bound lam ζ δ hδ hs)
+
+theorem ax33_free_resolvent_norm {ι : Type*} (lam : ι → ℝ) (ζ : ℂ) (δ : ℝ)
+    (hδ : 0<δ) (hs : ∀ i, δ≤‖(lam i:ℂ)-ζ‖) : ‖ax33FreeResolvent lam ζ δ hδ hs‖≤δ⁻¹ :=
+  ax33_multiplier_norm _ _ _ _
+
+theorem ax33_separated_ne {ι : Type*} (lam : ι → ℝ) (ζ : ℂ) (δ : ℝ)
+    (hδ : 0<δ) (hs : ∀ i, δ≤‖(lam i:ℂ)-ζ‖) (i : ι) : (lam i:ℂ)-ζ≠0 := by
+  intro h
+  have hi := hs i
+  rw [h,norm_zero] at hi
+  linarith
+
+theorem ax33_free_resolvent_coordinate {ι : Type*} (lam : ι → ℝ) (ζ : ℂ) (δ : ℝ)
+    (hδ : 0<δ) (hs : ∀ i, δ≤‖(lam i:ℂ)-ζ‖) (y : atSeq ι) (i : ι) :
+    ((lam i:ℂ)-ζ)*ax33FreeResolvent lam ζ δ hδ hs y i=y i := by
+  change ((lam i:ℂ)-ζ)*(((lam i:ℂ)-ζ)⁻¹*y i)=y i
+  rw [← mul_assoc,mul_inv_cancel₀ (ax33_separated_ne lam ζ δ hδ hs i),one_mul]
+
+theorem ax33_free_resolvent_domain {ι : Type*} (lam : ι → ℝ) (ζ : ℂ) (δ : ℝ)
+    (hδ : 0<δ) (hs : ∀ i, δ≤‖(lam i:ℂ)-ζ‖) (y : atSeq ι) :
+    ax33FreeResolvent lam ζ δ hδ hs y∈(atDiag lam).domain := by
+  let R := ax33FreeResolvent lam ζ δ hδ hs
+  apply (at_diag_domain_iff _ _).mpr
+  have he : (fun i => (lam i:ℂ)*R y i)=((y+ζ • R y : atSeq ι) : ι → ℂ) := by
+    funext i
+    change (lam i:ℂ)*R y i=y i+ζ*R y i
+    linear_combination ax33_free_resolvent_coordinate lam ζ δ hδ hs y i
+  change Memℓp (fun i => (lam i:ℂ)*R y i) 2
+  rw [he]
+  exact lp.memℓp _
+
+theorem ax33_free_resolvent_right {ι : Type*} (lam : ι → ℝ) (ζ : ℂ) (δ : ℝ)
+    (hδ : 0<δ) (hs : ∀ i, δ≤‖(lam i:ℂ)-ζ‖) (y : atSeq ι) :
+    atDiag lam ⟨ax33FreeResolvent lam ζ δ hδ hs y,ax33_free_resolvent_domain lam ζ δ hδ hs y⟩-
+      ζ • ax33FreeResolvent lam ζ δ hδ hs y=y := by
+  apply lp.ext
+  funext i
+  change (lam i:ℂ)*ax33FreeResolvent lam ζ δ hδ hs y i-ζ*ax33FreeResolvent lam ζ δ hδ hs y i=y i
+  linear_combination ax33_free_resolvent_coordinate lam ζ δ hδ hs y i
+
+theorem ax33_free_resolvent_left {ι : Type*} (lam : ι → ℝ) (ζ : ℂ) (δ : ℝ)
+    (hδ : 0<δ) (hs : ∀ i, δ≤‖(lam i:ℂ)-ζ‖) (x : (atDiag lam).domain) :
+    ax33FreeResolvent lam ζ δ hδ hs (atDiag lam x-ζ • x.val)=x.val := by
+  apply lp.ext
+  funext i
+  change ((lam i:ℂ)-ζ)⁻¹*((lam i:ℂ)*x.val i-ζ*x.val i)=x.val i
+  rw [← sub_mul,← mul_assoc,inv_mul_cancel₀ (ax33_separated_ne lam ζ δ hδ hs i),one_mul]
+
+theorem ax33_kinetic_gap (T θ : ℝ) (hT : 0<T) (M : ℝ) (hM : 0≤M) :
+    ∃ s : Finset ℤ, ∀ i∉s, M≤ax30Kinetic T θ i := by
+  obtain ⟨N,hN⟩ := exists_nat_gt ((T*(M+1)+|θ|)/(2*Real.pi))
+  refine ⟨Finset.Icc (-(N:ℤ)) (N:ℤ),?_⟩
+  intro i hi
+  have hn : (N:ℝ)≤| (i:ℝ) | := by
+    rw [Finset.mem_Icc] at hi
+    push_neg at hi
+    rcases hi with hi|hi
+    · have h : (i:ℝ)<-(N:ℝ) := by exact_mod_cast hi
+      rw [abs_of_nonpos (by linarith [show (0:ℝ)≤(N:ℝ) by positivity])]
+      linarith
+    · have h : (N:ℝ)<(i:ℝ) := by exact_mod_cast hi
+      exact le_trans (le_of_lt h) (le_abs_self (i:ℝ))
+  have hp : 0<2*Real.pi := by positivity
+  have hnum := (div_lt_iff₀ hp).mp hN
+  have hnum2 : T*(M+1)+|θ|≤2*Real.pi*|(i:ℝ)| := by
+    calc
+      _≤(N:ℝ)*(2*Real.pi) := le_of_lt hnum
+      _≤|(i:ℝ)|*(2*Real.pi) := mul_le_mul_of_nonneg_right hn hp.le
+      _=_ := mul_comm _ _
+  have htri : 2*Real.pi*|(i:ℝ)|≤|2*Real.pi*(i:ℝ)+θ|+|θ| := by
+    have h := abs_sub (2*Real.pi*(i:ℝ)+θ) θ
+    rw [add_sub_cancel_right,abs_mul,abs_of_pos hp] at h
+    exact h
+  have hab : M+1≤|ax30Frequency T θ i| := by
+    unfold ax30Frequency
+    rw [abs_div,abs_of_pos hT]
+    apply (le_div_iff₀ hT).mpr
+    linarith
+  unfold ax30Kinetic
+  have hsquare : (M+1)^2≤|ax30Frequency T θ i|^2 := by
+    exact pow_le_pow_left₀ (by linarith) hab 2
+  rw [sq_abs] at hsquare
+  nlinarith [sq_nonneg M]
+
+theorem ax33_negative_separation (T θ c : ℝ) (hc : 0<c) (i : ℤ) :
+    c≤‖(ax30Kinetic T θ i:ℂ)-(-(c:ℂ))‖ := by
+  rw [← Complex.ofReal_neg,← Complex.ofReal_sub,Complex.norm_real,Real.norm_eq_abs]
+  rw [abs_of_nonneg (by linarith [ax30_kinetic_nonnegative T θ i])]
+  linarith [ax30_kinetic_nonnegative T θ i]
+
+theorem ax33_inverse_weight_tail (T θ c : ℝ) (hT : 0<T) (hc : 0<c) (ε : ℝ) (he : 0<ε) :
+    ∃ s : Finset ℤ, ∀ i∉s, ‖ax33InverseWeight (ax30Kinetic T θ) (-(c:ℂ)) i‖≤ε := by
+  obtain ⟨s,hs⟩ := ax33_kinetic_gap T θ hT ε⁻¹ (by positivity)
+  refine ⟨s,fun i hi => ?_⟩
+  rw [ax33InverseWeight,norm_inv,← Complex.ofReal_neg,← Complex.ofReal_sub,Complex.norm_real,Real.norm_eq_abs]
+  rw [abs_of_nonneg (by linarith [ax30_kinetic_nonnegative T θ i])]
+  have h : ε⁻¹≤ax30Kinetic T θ i-(-c) := by linarith [hs i hi]
+  simpa using inv_le_inv₀ (inv_pos.mpr he) h
+
+noncomputable def ax33NegativeResolvent (T θ c : ℝ) (hc : 0<c) : atSeq ℤ →L[ℂ] atSeq ℤ :=
+  ax33FreeResolvent (ax30Kinetic T θ) (-(c:ℂ)) c hc (ax33_negative_separation T θ c hc)
+
+theorem ax33_negative_resolvent_compact (T θ c : ℝ) (hT : 0<T) (hc : 0<c) :
+    IsCompactOperator (ax33NegativeResolvent T θ c hc) := by
+  apply ax33_multiplier_compact
+  intro ε he
+  exact ax33_inverse_weight_tail T θ c hT hc ε he
+
+theorem ax33_negative_resolvent_norm (T θ c : ℝ) (hc : 0<c) :
+    ‖ax33NegativeResolvent T θ c hc‖≤c⁻¹ := ax33_free_resolvent_norm _ _ _ _ _
+
+/-- The bounded inverse of a sufficiently shifted perturbed operator is
+constructed from the actual compact free inverse and a Banach algebra unit. -/
+theorem ax33_perturbed_resolvent (T θ c : ℝ) (hT : 0<T) (hc : 0<c)
+    (B : atSeq ℤ →L[ℂ] atSeq ℤ) (hB : ‖B‖<c) :
+    ∃ R : atSeq ℤ →L[ℂ] atSeq ℤ, IsCompactOperator R ∧
+      ∃ hD : ∀ y, R y∈(atAddBounded (atDiag (ax30Kinetic T θ)) B).domain,
+      (∀ y, atAddBounded (atDiag (ax30Kinetic T θ)) B ⟨R y,hD y⟩+(c:ℂ) • R y=y) ∧
+      ∀ x : (atAddBounded (atDiag (ax30Kinetic T θ)) B).domain,
+        R (atAddBounded (atDiag (ax30Kinetic T θ)) B x+(c:ℂ) • x.val)=x.val := by
+  let Q := ax33NegativeResolvent T θ c hc
+  have hQ : ‖Q‖≤c⁻¹ := ax33_negative_resolvent_norm T θ c hc
+  have hsmall : ‖B*Q‖<1 := by
+    calc
+      ‖B*Q‖≤‖B‖*‖Q‖ := norm_mul_le _ _
+      _≤‖B‖*c⁻¹ := mul_le_mul_of_nonneg_left hQ (norm_nonneg _)
+      _<1 := by rw [← div_eq_mul_inv]; exact (div_lt_iff₀ hc).mpr (by simpa using hB)
+  let U : (atSeq ℤ →L[ℂ] atSeq ℤ)ˣ := (1 : (atSeq ℤ →L[ℂ] atSeq ℤ)ˣ).add (B*Q) (by simpa using hsmall)
+  have hU : (U : atSeq ℤ →L[ℂ] atSeq ℤ)=1+B*Q := by simp [U]
+  let R := Q*(↑U⁻¹ : atSeq ℤ →L[ℂ] atSeq ℤ)
+  have hD (y : atSeq ℤ) : R y∈(atAddBounded (atDiag (ax30Kinetic T θ)) B).domain :=
+    ax33_free_resolvent_domain _ _ _ _ _ ((↑U⁻¹ : atSeq ℤ →L[ℂ] atSeq ℤ) y)
+  have hright (y : atSeq ℤ) : atAddBounded (atDiag (ax30Kinetic T θ)) B ⟨R y,hD y⟩+(c:ℂ) • R y=y := by
+    let w := (↑U⁻¹ : atSeq ℤ →L[ℂ] atSeq ℤ) y
+    have h := ax33_free_resolvent_right (ax30Kinetic T θ) (-(c:ℂ)) c hc (ax33_negative_separation T θ c hc) w
+    change atDiag (ax30Kinetic T θ) ⟨Q w,_⟩- (-(c:ℂ)) • Q w=w at h
+    have hu := congrArg (fun A : atSeq ℤ →L[ℂ] atSeq ℤ => A y) (Units.mul_inv U)
+    change (U : atSeq ℤ →L[ℂ] atSeq ℤ) w=y at hu
+    rw [hU] at hu
+    change w+B (Q w)=y at hu
+    rw [at_add_bounded_apply]
+    change atDiag (ax30Kinetic T θ) ⟨Q w,_⟩+B (Q w)+(c:ℂ) • Q w=y
+    rw [neg_smul,sub_neg_eq_add] at h
+    rw [add_right_comm,h,hu]
+  refine ⟨R,(ax33_negative_resolvent_compact T θ c hT hc).comp_clm _,hD,hright,?_⟩
+  intro x
+  let y := atAddBounded (atDiag (ax30Kinetic T θ)) B x+(c:ℂ) • x.val
+  have hx := ax33_free_resolvent_left (ax30Kinetic T θ) (-(c:ℂ)) c hc (ax33_negative_separation T θ c hc)
+    (⟨x.val,x.property⟩ : (atDiag (ax30Kinetic T θ)).domain)
+  rw [neg_smul,sub_neg_eq_add] at hx
+  let w := atDiag (ax30Kinetic T θ) ⟨x.val,x.property⟩+(c:ℂ) • x.val
+  have hw : Q w=x.val := hx
+  have hy : (U : atSeq ℤ →L[ℂ] atSeq ℤ) w=y := by
+    rw [hU]
+    change w+B (Q w)=y
+    rw [hw]
+    dsimp [w,y]
+    rw [at_add_bounded_apply,add_right_comm]
+  change Q ((↑U⁻¹ : atSeq ℤ →L[ℂ] atSeq ℤ) y)=x.val
+  rw [← hy]
+  have hu := congrArg (fun A : atSeq ℤ →L[ℂ] atSeq ℤ => A w) (Units.inv_mul U)
+  change (↑U⁻¹ : atSeq ℤ →L[ℂ] atSeq ℤ) ((U : atSeq ℤ →L[ℂ] atSeq ℤ) w)=w at hu
+  rw [hu,hw]
+
+/-- Every Floquet fiber with a real bounded potential has a compact inverse
+at a sufficiently negative real spectral parameter. -/
+theorem ax33_fiber_compact_resolvent (T θ : ℝ) [Fact (0<T)]
+    (v : Lp ℂ ⊤ (@AddCircle.haarAddCircle T _)) :
+    ∃ (c : ℝ) (R : atSeq ℤ →L[ℂ] atSeq ℤ), 0<c ∧ IsCompactOperator R ∧
+      ∃ hD : ∀ y, R y∈(ax30Fiber T θ v).domain,
+      (∀ y, ax30Fiber T θ v ⟨R y,hD y⟩+(c:ℂ) • R y=y) ∧
+      ∀ x : (ax30Fiber T θ v).domain, R (ax30Fiber T θ v x+(c:ℂ) • x.val)=x.val := by
+  let B := atCirclePotential T v
+  let c := ‖B‖+1
+  have hc : 0<c := by dsimp [c]; positivity
+  have hb : ‖B‖<c := by dsimp [c]; linarith
+  obtain ⟨R,hR,hD,hr,hl⟩ := ax33_perturbed_resolvent T θ c (Fact.out : 0<T) hc B hb
+  exact ⟨c,R,hc,hR,hD,hr,hl⟩
+
+end AX33CompactResolvent
+
+section AX33PolynomialGreen
+
+noncomputable def ax33PolyJet (F : ℕ → ℝ → ℂ) (N j : ℕ) (t : ℝ) : Polynomial ℂ :=
+  ∑ i ∈ Finset.range (N+1), Polynomial.monomial i (agActual (F i) j t)
+
+theorem ax33_poly_coeff (F : ℕ → ℝ → ℂ) (N j k : ℕ) (t : ℝ) :
+    (ax33PolyJet F N j t).coeff k=if k≤N then agActual (F k) j t else 0 := by
+  classical
+  unfold ax33PolyJet
+  rw [Polynomial.finsetSum_coeff]
+  simp only [Polynomial.coeff_monomial]
+  by_cases hk : k≤N
+  · rw [if_pos hk,Finset.sum_eq_single k]
+    · simp
+    · intro i _ hi
+      simp [hi,Ne.symm hi]
+    · intro h
+      exact (h (Finset.mem_range.mpr (by omega))).elim
+  · rw [if_neg hk]
+    apply Finset.sum_eq_zero
+    intro i hi
+    have h := Finset.mem_range.mp hi
+    have hne : i≠k := by omega
+    simp [hne,Ne.symm hne]
+
+theorem ax33_poly_eval (F : ℕ → ℝ → ℂ) (N j : ℕ) (t : ℝ) (q : ℂ) :
+    (ax33PolyJet F N j t).eval q=∑ i ∈ Finset.range (N+1), agActual (F i) j t*q^i := by
+  unfold ax33PolyJet
+  simp [Polynomial.eval_monomial]
+
+theorem ax33_poly_eval_derivative (F : ℕ → ℝ → ℂ) (N j : ℕ) (t : ℝ) (q : ℂ)
+    (hF : ∀ i≤N, atSmooth (F i)) :
+    HasDerivAt (fun r => (ax33PolyJet F N j r).eval q) ((ax33PolyJet F N (j+1) t).eval q) t := by
+  simp only [ax33_poly_eval]
+  apply HasDerivAt.fun_sum
+  intro i hi
+  exact (at_jet_derivative (F i) j t (at_smooth_all_jets _ (hF i (by have := Finset.mem_range.mp hi; omega)) j t)).mul_const _
+
+theorem ax33_poly_eval_jets (F : ℕ → ℝ → ℂ) (N j : ℕ) (t : ℝ) (q : ℂ)
+    (hF : ∀ i≤N, atSmooth (F i)) :
+    agActual (fun r => (ax33PolyJet F N 0 r).eval q) j t=(ax33PolyJet F N j t).eval q := by
+  induction j generalizing t with
+  | zero => rfl
+  | succ j ih =>
+    have he : agActual (fun r => (ax33PolyJet F N 0 r).eval q) j=
+        fun r => (ax33PolyJet F N j r).eval q := funext ih
+    change deriv (agActual (fun r => (ax33PolyJet F N 0 r).eval q) j) t=_
+    rw [he]
+    exact (ax33_poly_eval_derivative F N j t q hF).deriv
+
+/-- The spectral variable q is minus four times the physical energy.
+The polynomial encodes R'''-4(V-E)R'-2V'R=0 without normalization ambiguity. -/
+noncomputable def ax33PolyResidual (V : ℝ → ℂ) (F : ℕ → ℝ → ℂ) (N : ℕ) (t : ℝ) : Polynomial ℂ :=
+  ax33PolyJet F N 3 t-Polynomial.C (4*V t)*ax33PolyJet F N 1 t-
+    Polynomial.C (2*agActual V 1 t)*ax33PolyJet F N 0 t-Polynomial.X*ax33PolyJet F N 1 t
+
+theorem ax33_poly_residual_eval (V : ℝ → ℂ) (F : ℕ → ℝ → ℂ) (N : ℕ) (t : ℝ) (q : ℂ) :
+    (ax33PolyResidual V F N t).eval q=
+      (ax33PolyJet F N 3 t).eval q-4*V t*(ax33PolyJet F N 1 t).eval q-
+      2*agActual V 1 t*(ax33PolyJet F N 0 t).eval q-q*(ax33PolyJet F N 1 t).eval q := by
+  simp [ax33PolyResidual]
+
+theorem ax33_poly_residual_zero (V : ℝ → ℂ) (F : ℕ → ℝ → ℂ) (N : ℕ) (t : ℝ)
+    (S : Set ℂ) (hS : S.Infinite) (h : ∀ q∈S, (ax33PolyResidual V F N t).eval q=0) :
+    ax33PolyResidual V F N t=0 := by
+  apply Polynomial.eq_zero_of_infinite_isRoot
+  exact hS.mono (fun q hq => h q hq)
+
+theorem ax33_poly_bottom (V : ℝ → ℂ) (F : ℕ → ℝ → ℂ) (N : ℕ) (t : ℝ)
+    (h : ax33PolyResidual V F N t=0) :
+    agActual (F 0) 3 t-4*V t*agActual (F 0) 1 t-2*agActual V 1 t*F 0 t=0 := by
+  have he := congrArg (fun p : Polynomial ℂ => p.coeff 0) h
+  simp only [ax33PolyResidual,Polynomial.coeff_sub,Polynomial.coeff_C_mul,Polynomial.coeff_X_mul_zero,
+    ax33_poly_coeff, Nat.zero_le,if_true,Polynomial.coeff_zero,sub_zero] at he
+  exact he
+
+theorem ax33_poly_step (V : ℝ → ℂ) (F : ℕ → ℝ → ℂ) (N k : ℕ) (t : ℝ)
+    (hk : k+1≤N) (h : ax33PolyResidual V F N t=0) :
+    agActual (F k) 1 t=agActual (F (k+1)) 3 t-4*V t*agActual (F (k+1)) 1 t-
+      2*agActual V 1 t*F (k+1) t := by
+  have he := congrArg (fun p : Polynomial ℂ => p.coeff (k+1)) h
+  simp only [ax33PolyResidual,Polynomial.coeff_sub,Polynomial.coeff_C_mul,Polynomial.coeff_X_mul,
+    ax33_poly_coeff,if_pos hk,if_pos (show k≤N by omega),Polynomial.coeff_zero] at he
+  linear_combination -he
+
+noncomputable def ax33Reverse (F : ℕ → ℝ → ℂ) (N : ℕ) (k : ℕ) : ℝ → ℂ :=
+  if k≤N then F (N-k) else 0
+
+theorem ax33_reverse_chain (V : ℝ → ℂ) (F : ℕ → ℝ → ℂ) (N : ℕ)
+    (hF : ∀ k≤N, atSmooth (F k)) (hm : ∀ t, F N t=1)
+    (hr : ∀ t, ax33PolyResidual V F N t=0) : ax32Chain V (ax33Reverse F N) (N+1) := by
+  refine ⟨?_,?_,?_⟩
+  · intro t
+    simpa [ax33Reverse] using hm t
+  · intro k hk
+    by_cases he : k≤N
+    · rw [ax33Reverse,if_pos he]
+      exact hF _ (Nat.sub_le _ _)
+    · rw [ax33Reverse,if_neg he]
+      exact contDiff_const
+  · intro k hk t
+    by_cases he : k=N
+    · subst k
+      simp only [ax33Reverse,le_rfl,if_true,Nat.sub_self,if_neg (show ¬ N+1≤N by omega)]
+      change deriv (fun _ : ℝ => (0:ℂ)) t=_
+      rw [deriv_const]
+      exact (ax33_poly_bottom V F N t (hr t)).symm
+    · have hkn : k+1≤N := by omega
+      simp only [ax33Reverse,if_pos hkn,if_pos (show k≤N by omega)]
+      have hi : N-(k+1)+1=N-k := by omega
+      have hp := ax33_poly_step V F N (N-(k+1)) t (by omega) (hr t)
+      rw [hi] at hp
+      exact hp
+
+theorem ax33_reverse_terminal (F : ℕ → ℝ → ℂ) (N : ℕ) (t : ℝ) :
+    agActual (ax33Reverse F N (N+1)) 1 t=0 := by
+  rw [ax33Reverse,if_neg (show ¬N+1≤N by omega)]
+  change deriv (fun _ : ℝ => (0:ℂ)) t=0
+  exact deriv_const _ _
+
+/-- A monic polynomial Green numerator on even an infinite subset of
+energies implies a stationary KdV equation, with no assumption of a
+pre-existing Lenard recurrence. -/
+theorem ax33_polynomial_stationary (V : ℝ → ℂ) (F : ℕ → ℝ → ℂ) (N : ℕ)
+    (hV : atSmooth V) (hF : ∀ k≤N, atSmooth (F k)) (hm : ∀ t, F N t=1)
+    (S : Set ℂ) (hS : S.Infinite)
+    (hr : ∀ t, ∀ q∈S, (ax33PolyResidual V F N t).eval q=0) :
+    ∃ c : ℕ → ℂ, ∀ t, ajValue V (ajStationary (N+1) c) t=0 := by
+  have hzero (t : ℝ) := ax33_poly_residual_zero V F N t S hS (hr t)
+  exact ax32_chain_terminal_stationary V (ax33Reverse F N) (N+1) (by omega) hV
+    (ax33_reverse_chain V F N hF hm hzero) (ax33_reverse_terminal F N)
+
+/-- Connection to actual products of solutions. A time-independent
+normalizing factor may depend on q; no differentiability in q is needed. -/
+theorem ax33_product_polynomial_residual (V : ℝ → ℂ) (F : ℕ → ℝ → ℂ) (N : ℕ)
+    (hV : atSmooth V) (hF : ∀ k≤N, atSmooth (F k)) (q b : ℂ)
+    (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (he : ∀ t, atL V f t=(-q/4)*f t) (hgE : ∀ t, atL V g t=(-q/4)*g t)
+    (hp : ∀ t, (ax33PolyJet F N 0 t).eval q=b*(f t*g t)) (t : ℝ) :
+    (ax33PolyResidual V F N t).eval q=0 := by
+  have h0 : (fun r => (ax33PolyJet F N 0 r).eval q)=(fun r => b*(f r*g r)) := funext hp
+  have h1 : deriv (fun r => f r*g r)=fun r => deriv f r*g r+f r*deriv g r := by
+    funext r
+    exact (ax30_product_first_derivative f g r (at_smooth_all_jets f hf 0 r) (at_smooth_all_jets g hg 0 r)).deriv
+  have h2 : ∀ r, HasDerivAt (deriv (fun s => f s*g s))
+      (2*(V r-(-q/4))*f r*g r+2*deriv f r*deriv g r) r := fun r =>
+    ax30_product_second_derivative V f g (-q/4) r hf hg (he r) (hgE r)
+  have h3 := ax30_product_third_derivative V f g (-q/4) t hV hf hg he hgE
+  have hb1 : deriv (fun r => b*(f r*g r))=fun r => b*deriv (fun s => f s*g s) r := by
+    funext r
+    have h := ax30_product_first_derivative f g r (at_smooth_all_jets f hf 0 r) (at_smooth_all_jets g hg 0 r)
+    rw [h.deriv]
+    exact (h.const_mul b).deriv
+  have hb2 : deriv (deriv (fun r => b*(f r*g r)))=fun r => b*deriv (deriv (fun s => f s*g s)) r := by
+    rw [hb1]
+    funext r
+    rw [(h2 r).deriv]
+    exact ((h2 r).const_mul b).deriv
+  have hb3 : deriv (deriv (deriv (fun r => b*(f r*g r)))) t =
+      b*(4*(V t-(-q/4))*(deriv f t*g t+f t*deriv g t)+2*deriv V t*f t*g t) := by
+    rw [hb2]
+    exact (h3.const_mul b).deriv
+  rw [ax33_poly_residual_eval,← ax33_poly_eval_jets F N 3 t q hF,
+    ← ax33_poly_eval_jets F N 1 t q hF,← ax33_poly_eval_jets F N 0 t q hF,h0]
+  simp only [agActual]
+  rw [hb3,hb1,h1]
+  ring
+
+theorem ax33_background_no_polynomial_green (κ η : ℝ) (hκ : 0<κ) (hη : 0<η) :
+    ∃ (u z : ℝ → ℝ) (δ : ℝ), 0<δ ∧
+      (∀ t∈Set.Ioo (-δ) δ, 0<u t ∧ 0<asG κ*z t^2/u t ∧ asG κ*z t^2/u t<η) ∧
+      ∀ W : ℝ → ℂ, atSmooth W →
+        (∀ t∈Set.Ioo (-δ) δ, ((deriv (deriv (fun r => Real.sqrt (u r))) t / Real.sqrt (u t):ℝ):ℂ)=W t) →
+        ∀ (N : ℕ) (F : ℕ → ℝ → ℂ), (∀ k≤N, atSmooth (F k)) → (∀ t, F N t=1) →
+          ∀ S : Set ℂ, S.Infinite → ¬ ∀ t, ∀ q∈S, (ax33PolyResidual W F N t).eval q=0 := by
+  obtain ⟨u,z,δ,hδ,hreg,hno⟩ := ax32_background_no_chain κ η hκ hη
+  refine ⟨u,z,δ,hδ,hreg,?_⟩
+  intro W hW he N F hF hm S hS hr
+  exact hno W hW he (N+1) (ax33Reverse F N) (by omega)
+    (ax33_reverse_chain W F N hF hm (fun t => ax33_poly_residual_zero W F N t S hS (hr t)))
+    (ax33_reverse_terminal F N)
+
+end AX33PolynomialGreen
 
 end EBP
 
@@ -12314,3 +12997,51 @@ end EBP
 #print axioms EBP.ax30_fourier_domain_from_second
 #print axioms EBP.ax30_fourier_kinetic_from_second
 #print axioms EBP.ax30_configuration_action
+
+#print axioms EBP.ax32_mix_derivative
+#print axioms EBP.ax32_mix_initial
+#print axioms EBP.ax32_mix_lenard
+#print axioms EBP.ax32_mix_congr
+#print axioms EBP.ax32_mix_update
+#print axioms EBP.ax32_mix_jets
+#print axioms EBP.ax32_chain_normalization
+#print axioms EBP.ax32_mix_stationary
+#print axioms EBP.ax32_chain_terminal_stationary
+#print axioms EBP.ax32_background_no_chain
+
+#print axioms EBP.ax33_multiplier_apply
+#print axioms EBP.ax33_multiplier_norm
+#print axioms EBP.ax33_multiplier_distance
+#print axioms EBP.ax33_mode_apply
+#print axioms EBP.ax33_mode_compact
+#print axioms EBP.ax33_cut_apply
+#print axioms EBP.ax33_cut_compact
+#print axioms EBP.ax33_cut_error
+#print axioms EBP.ax33_multiplier_compact
+#print axioms EBP.ax33_inverse_weight_bound
+#print axioms EBP.ax33_free_resolvent_norm
+#print axioms EBP.ax33_separated_ne
+#print axioms EBP.ax33_free_resolvent_coordinate
+#print axioms EBP.ax33_free_resolvent_domain
+#print axioms EBP.ax33_free_resolvent_right
+#print axioms EBP.ax33_free_resolvent_left
+#print axioms EBP.ax33_kinetic_gap
+#print axioms EBP.ax33_negative_separation
+#print axioms EBP.ax33_inverse_weight_tail
+#print axioms EBP.ax33_negative_resolvent_compact
+#print axioms EBP.ax33_negative_resolvent_norm
+#print axioms EBP.ax33_perturbed_resolvent
+#print axioms EBP.ax33_fiber_compact_resolvent
+#print axioms EBP.ax33_poly_coeff
+#print axioms EBP.ax33_poly_eval
+#print axioms EBP.ax33_poly_eval_derivative
+#print axioms EBP.ax33_poly_eval_jets
+#print axioms EBP.ax33_poly_residual_eval
+#print axioms EBP.ax33_poly_residual_zero
+#print axioms EBP.ax33_poly_bottom
+#print axioms EBP.ax33_poly_step
+#print axioms EBP.ax33_reverse_chain
+#print axioms EBP.ax33_reverse_terminal
+#print axioms EBP.ax33_polynomial_stationary
+#print axioms EBP.ax33_product_polynomial_residual
+#print axioms EBP.ax33_background_no_polynomial_green
