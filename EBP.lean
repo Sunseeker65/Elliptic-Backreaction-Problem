@@ -8100,6 +8100,468 @@ theorem ax_weak_background_with_short_response (κ η : ℝ) (hκ : 0<κ) (hη :
   intro t ht k T hT J hJ
   exact aw_conformal_short_response k T (u t) hT (hd t ht).1 J hJ
 
+
+/-! AT–AX12. Concrete L² potentials, uncut mass shells, and distributional
+response symbols. These are proofs to be checked by CI. No assertion of a
+wavefront-set equality, Wick-stress renormalization, or retarded support is
+encoded as a hypothesis disguised as a proved result.
+
+The circle realization is auxiliary: a local potential may be extended to
+an auxiliary circle, but its boundary conditions do not prove that the
+cosmological solution is globally periodic or finite gap.
+-/
+
+section ActualMultiplication
+open scoped LinearPMap
+
+/-- Actual bounded multiplication on L², via Mathlib's Hölder map. -/
+noncomputable def atL2Multiply {α : Type*} [MeasurableSpace α] (μ : Measure α)
+    (v : Lp ℂ ⊤ μ) : Lp ℂ 2 μ →L[ℂ] Lp ℂ 2 μ :=
+  ContinuousLinearMap.holderL μ ⊤ 2 2 (ContinuousLinearMap.mul ℂ ℂ) v
+
+theorem at_l2_multiply_ae {α : Type*} [MeasurableSpace α] (μ : Measure α)
+    (v : Lp ℂ ⊤ μ) (f : Lp ℂ 2 μ) :
+    (fun x => atL2Multiply μ v f x) =ᵐ[μ] (fun x => v x*f x) := by
+  unfold atL2Multiply
+  rw [ContinuousLinearMap.holderL_apply_apply]
+  exact ContinuousLinearMap.coeFn_holder (ContinuousLinearMap.mul ℂ ℂ) v f
+
+/-- Every essentially bounded real multiplication operator is symmetric,
+on the genuine complex L² Hilbert space. -/
+theorem at_l2_multiply_symmetric {α : Type*} [MeasurableSpace α] (μ : Measure α)
+    (v : Lp ℂ ⊤ μ) (hv : ∀ᵐ x ∂μ, (starRingEnd ℂ) (v x)=v x) :
+    ∀ f g : Lp ℂ 2 μ, inner ℂ (atL2Multiply μ v f) g=inner ℂ f (atL2Multiply μ v g) := by
+  intro f g
+  rw [MeasureTheory.L2.inner_def,MeasureTheory.L2.inner_def]
+  apply integral_congr_ae
+  filter_upwards [at_l2_multiply_ae μ v f,at_l2_multiply_ae μ v g,hv] with x hf hg hx
+  rw [hf,hg]
+  simp only [RCLike.inner_apply,map_mul,hx]
+  ring
+
+/-- Unitary conjugation of a bounded operator. -/
+noncomputable def atConjugateBounded {H K : Type*} [NormedAddCommGroup H]
+    [InnerProductSpace ℂ H] [NormedAddCommGroup K] [InnerProductSpace ℂ K]
+    (U : H ≃ₗᵢ[ℂ] K) (B : H →L[ℂ] H) : K →L[ℂ] K :=
+  U.toLinearIsometry.toContinuousLinearMap.comp
+    (B.comp U.symm.toLinearIsometry.toContinuousLinearMap)
+
+theorem at_conjugate_bounded_apply {H K : Type*} [NormedAddCommGroup H]
+    [InnerProductSpace ℂ H] [NormedAddCommGroup K] [InnerProductSpace ℂ K]
+    (U : H ≃ₗᵢ[ℂ] K) (B : H →L[ℂ] H) (x : K) :
+    atConjugateBounded U B x=U (B (U.symm x)) := rfl
+
+theorem at_conjugate_bounded_symmetric {H K : Type*} [NormedAddCommGroup H]
+    [InnerProductSpace ℂ H] [NormedAddCommGroup K] [InnerProductSpace ℂ K]
+    (U : H ≃ₗᵢ[ℂ] K) (B : H →L[ℂ] H)
+    (hB : ∀ x y : H, inner ℂ (B x) y=inner ℂ x (B y)) :
+    ∀ x y : K, inner ℂ (atConjugateBounded U B x) y=inner ℂ x (atConjugateBounded U B y) := by
+  intro x y
+  rw [at_conjugate_bounded_apply,at_conjugate_bounded_apply]
+  calc
+    inner ℂ (U (B (U.symm x))) y = inner ℂ (B (U.symm x)) (U.symm y) := by
+      simpa only [U.apply_symm_apply] using U.inner_map_map (B (U.symm x)) (U.symm y)
+    _=inner ℂ (U.symm x) (B (U.symm y)) := hB _ _
+    _=inner ℂ x (U (B (U.symm y))) := by
+      simpa only [U.apply_symm_apply] using (U.inner_map_map (U.symm x) (B (U.symm y))).symm
+
+/-- Fourier representation on the genuine normalized Haar L² circle. -/
+abbrev atCircleL2 (T : ℝ) [Fact (0<T)] := Lp ℂ 2 (@AddCircle.haarAddCircle T _)
+
+noncomputable def atCircleFourier (T : ℝ) [Fact (0<T)] : atCircleL2 T ≃ₗᵢ[ℂ] atSeq ℤ :=
+  (AddCircle.fourierBasis (T:=T)).repr
+
+noncomputable def atCirclePotential (T : ℝ) [Fact (0<T)]
+    (v : Lp ℂ ⊤ (@AddCircle.haarAddCircle T _)) : atSeq ℤ →L[ℂ] atSeq ℤ :=
+  atConjugateBounded (atCircleFourier T) (atL2Multiply _ v)
+
+theorem at_circle_potential_symmetric (T : ℝ) [Fact (0<T)]
+    (v : Lp ℂ ⊤ (@AddCircle.haarAddCircle T _))
+    (hv : ∀ᵐ x ∂(@AddCircle.haarAddCircle T _), (starRingEnd ℂ) (v x)=v x) :
+    ∀ f g : atSeq ℤ, inner ℂ (atCirclePotential T v f) g=inner ℂ f (atCirclePotential T v g) :=
+  at_conjugate_bounded_symmetric _ _ (at_l2_multiply_symmetric _ v hv)
+
+/-- Fourier-coordinate realization of a periodic Schrödinger operator
+with an actual L∞ multiplication potential, arbitrary positive period. -/
+noncomputable def atCircleSchrodinger (T : ℝ) [Fact (0<T)]
+    (v : Lp ℂ ⊤ (@AddCircle.haarAddCircle T _)) : atSeq ℤ →ₗ.[ℂ] atSeq ℤ :=
+  atAddBounded (atDiag (fun n : ℤ => (2*Real.pi*(n:ℝ)/T)^2)) (atCirclePotential T v)
+
+theorem at_circle_schrodinger_selfadjoint (T : ℝ) [Fact (0<T)]
+    (v : Lp ℂ ⊤ (@AddCircle.haarAddCircle T _))
+    (hv : ∀ᵐ x ∂(@AddCircle.haarAddCircle T _), (starRingEnd ℂ) (v x)=v x) :
+    IsSelfAdjoint (atCircleSchrodinger T v) :=
+  at_add_bounded_selfadjoint _ _ (at_diag_selfadjoint _) (at_circle_potential_symmetric T v hv)
+
+theorem at_circle_schrodinger_closed (T : ℝ) [Fact (0<T)]
+    (v : Lp ℂ ⊤ (@AddCircle.haarAddCircle T _))
+    (hv : ∀ᵐ x ∂(@AddCircle.haarAddCircle T _), (starRingEnd ℂ) (v x)=v x) :
+    (atCircleSchrodinger T v).IsClosed := (at_circle_schrodinger_selfadjoint T v hv).isClosed
+
+theorem at_circle_schrodinger_domain (T : ℝ) [Fact (0<T)]
+    (v : Lp ℂ ⊤ (@AddCircle.haarAddCircle T _)) (f : atSeq ℤ) :
+    f∈(atCircleSchrodinger T v).domain ↔
+      Memℓp (fun n : ℤ => (((2*Real.pi*(n:ℝ)/T)^2 : ℝ):ℂ)*f n) 2 :=
+  Iff.rfl
+
+/-- The perturbation is not an unspecified abstract B: after Fourier
+inversion it is precisely pointwise multiplication almost everywhere. -/
+theorem at_circle_potential_configuration (T : ℝ) [Fact (0<T)]
+    (v : Lp ℂ ⊤ (@AddCircle.haarAddCircle T _)) (f : atCircleL2 T) :
+    (fun x => (atCircleFourier T).symm (atCirclePotential T v (atCircleFourier T f)) x) =ᵐ[
+      @AddCircle.haarAddCircle T _] (fun x => v x*f x) := by
+  have he : (atCircleFourier T).symm (atCirclePotential T v (atCircleFourier T f)) =
+      atL2Multiply (@AddCircle.haarAddCircle T _) v f := by
+    unfold atCirclePotential
+    rw [at_conjugate_bounded_apply]
+    simp
+  rw [he]
+  exact at_l2_multiply_ae _ v f
+
+end ActualMultiplication
+
+section UncutShell
+open scoped SchwartzMap
+
+/-- Polynomial decay represented with a positive denominator. -/
+noncomputable def avDecay {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) : ℝ :=
+  ((1+‖x‖)^n)⁻¹
+
+theorem av_decay_eq_rpow {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) :
+    avDecay n x=(1+‖x‖)^(-(n:ℝ)) := by
+  rw [Real.rpow_neg (by positivity : 0≤1+‖x‖),Real.rpow_natCast]
+  all_goals rfl
+
+theorem av_decay_positive {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) :
+    0<avDecay n x := by unfold avDecay; positivity
+
+theorem av_decay_le_one {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) :
+    avDecay n x≤1 := by
+  unfold avDecay
+  have h : 1≤(1+‖x‖)^n := one_le_pow₀ (by positivity : 1≤1+‖x‖)
+  exact inv_le_one_of_one_le₀ h
+
+theorem av_decay_continuous {E : Type*} [NormedAddCommGroup E] (n : ℕ) :
+    Continuous (avDecay (E:=E) n) := by
+  unfold avDecay
+  exact ((continuous_const.add continuous_norm).pow n).inv₀ (fun x => by positivity)
+
+theorem av_decay_norm_comparison {E F : Type*} [NormedAddCommGroup E] [NormedAddCommGroup F]
+    (n : ℕ) (x : E) (y : F) (h : ‖x‖≤‖y‖) : avDecay n y≤avDecay n x := by
+  unfold avDecay
+  have h' : (1+‖x‖)^n≤(1+‖y‖)^n := pow_le_pow_left₀ (by positivity) (by linarith) _
+  exact inv_le_inv₀ (by positivity) (by positivity) |>.2 h'
+
+theorem av_energy_ge_norm (m : ℝ) (p : avSpatial) : ‖p‖≤avEnergy m p := by
+  have h := av_energy_square m p
+  have h₁ := av_energy_nonnegative m p
+  by_contra! hlt
+  have hp := mul_pos (sub_pos.mpr hlt) (add_pos_of_pos_of_nonneg (lt_of_le_of_lt h₁ hlt) h₁)
+  nlinarith only [h,hp,sq_nonneg m]
+
+theorem av_energy_ge_abs_mass (m : ℝ) (p : avSpatial) : |m|≤avEnergy m p := by
+  have h := av_energy_square m p
+  have h₁ := av_energy_nonnegative m p
+  have h₂ : |m|^2=m^2 := sq_abs m
+  by_contra! hlt
+  have hp := mul_pos (sub_pos.mpr hlt) (add_pos_of_pos_of_nonneg (lt_of_le_of_lt h₁ hlt) h₁)
+  nlinarith only [h,h₂,hp,sq_nonneg ‖p‖]
+
+theorem av_shell_norm_ge_spatial (m : ℝ) (p : avSpatial) : ‖p‖≤‖avShellPoint m p‖ :=
+  WithLp.norm_snd_le ℝ (avShellPoint m p)
+
+theorem av_shell_weight_measurable (m : ℝ) : Measurable (avShellWeight m) := by
+  unfold avShellWeight
+  exact measurable_const.div (measurable_const.mul (av_energy_continuous m).measurable)
+
+theorem av_massless_weight_eq (p : avSpatial) :
+    avShellWeight 0 p=(4*Real.pi)⁻¹*‖p‖⁻¹ := by
+  rw [avShellWeight,av_massless_energy,one_div,mul_inv_rev]
+  all_goals ring
+
+theorem av_massive_weight_bound (m : ℝ) (hm : m≠0) (p : avSpatial) :
+    avShellWeight m p≤(4*Real.pi*|m|)⁻¹ := by
+  have hp : 0<4*Real.pi*|m| := by positivity
+  have hq : 4*Real.pi*|m|≤4*Real.pi*avEnergy m p :=
+    mul_le_mul_of_nonneg_left (av_energy_ge_abs_mass m p) (by positivity)
+  unfold avShellWeight
+  rw [one_div]
+  exact (inv_le_inv₀ (by linarith : 0<4*Real.pi*avEnergy m p) hp).2 hq
+
+/-- The infrared singularity is locally integrable in three spatial
+ dimensions, including the massless case with no infrared cutoff. -/
+theorem av_massless_weight_ball (R : ℝ) :
+    IntegrableOn (avShellWeight 0) (Metric.ball (0:avSpatial) R) volume := by
+  have hd : 1≤Module.finrank ℝ avSpatial := by simp [avSpatial]
+  have hdim : (1:ℝ)<(Module.finrank ℝ avSpatial:ℝ) := by norm_num [avSpatial]
+  apply integrableOn_ball_of_norm_le_rpow (μ:=volume) (C:=(4*Real.pi)⁻¹) hd hdim
+  · apply Filter.Eventually.of_forall
+    intro p
+    rw [Real.norm_eq_abs,abs_of_nonneg (av_shell_weight_nonnegative 0 p),av_massless_weight_eq,Real.rpow_neg_one]
+  · exact (av_shell_weight_measurable 0).aestronglyMeasurable
+
+/-- Haar measure supplies the ultraviolet decay exponent. -/
+theorem av_volume_decay_integrable :
+    ∃ n : ℕ, Integrable (avDecay (E:=avSpatial) n) volume := by
+  let μ : Measure avSpatial := volume
+  refine ⟨μ.integrablePower,?_⟩
+  have h := μ.integrable_pow_neg_integrablePower
+  convert h using 1
+  funext p
+  exact av_decay_eq_rpow _ p
+
+noncomputable def avWeightedShell (n : ℕ) (m : ℝ) (p : avSpatial) : ℝ :=
+  avDecay n (avShellPoint m p)*avShellWeight m p
+
+theorem av_weighted_shell_measurable (n : ℕ) (m : ℝ) : Measurable (avWeightedShell n m) :=
+  ((av_decay_continuous n).measurable.comp (av_shell_point_continuous m).measurable).mul
+    (av_shell_weight_measurable m)
+
+theorem av_weighted_shell_nonnegative (n : ℕ) (m : ℝ) (p : avSpatial) :
+    0≤avWeightedShell n m p := mul_nonneg (av_decay_positive n _).le (av_shell_weight_nonnegative m p)
+
+/-- For the massless case use local r^(-1) integrability at the origin and
+ordinary Haar decay at infinity. The argument uses the full measure. -/
+theorem av_massless_weighted_integrable (n : ℕ)
+    (hn : Integrable (avDecay (E:=avSpatial) n) volume) :
+    Integrable (avWeightedShell n 0) volume := by
+  let s : Set avSpatial := Metric.ball 0 1
+  have hs : MeasurableSet s := Metric.isOpen_ball.measurableSet
+  have hi : IntegrableOn (avWeightedShell n 0) s volume := by
+    apply (av_massless_weight_ball 1).mono'
+    · exact (av_weighted_shell_measurable n 0).aestronglyMeasurable
+    · apply Filter.Eventually.of_forall
+      intro p
+      rw [Real.norm_eq_abs,abs_of_nonneg (av_weighted_shell_nonnegative n 0 p)]
+      unfold avWeightedShell
+      calc
+        avDecay n (avShellPoint 0 p)*avShellWeight 0 p≤1*avShellWeight 0 p :=
+          mul_le_mul_of_nonneg_right (av_decay_le_one n _) (av_shell_weight_nonnegative 0 p)
+        _=avShellWeight 0 p := one_mul _
+  have ho : IntegrableOn (avWeightedShell n 0) sᶜ volume := by
+    have hbound : IntegrableOn (fun p : avSpatial => (4*Real.pi)⁻¹*avDecay n p) sᶜ volume :=
+      (hn.const_mul _).integrableOn
+    apply hbound.mono'
+    · exact (av_weighted_shell_measurable n 0).aestronglyMeasurable
+    · filter_upwards [ae_restrict_mem hs.compl] with p hp
+      have hp' : 1≤‖p‖ := by
+        change p∉Metric.ball (0:avSpatial) 1 at hp
+        simpa only [Metric.mem_ball,dist_zero_right,not_lt] using hp
+      have hInv : ‖p‖⁻¹≤1 := inv_le_one_of_one_le₀ hp'
+      have hw : avShellWeight 0 p≤(4*Real.pi)⁻¹ := by
+        rw [av_massless_weight_eq]
+        calc
+          _ ≤ (4*Real.pi)⁻¹*1 := mul_le_mul_of_nonneg_left hInv (by positivity)
+          _ = _ := mul_one _
+      rw [Real.norm_eq_abs,abs_of_nonneg (av_weighted_shell_nonnegative n 0 p)]
+      unfold avWeightedShell
+      calc
+        avDecay n (avShellPoint 0 p)*avShellWeight 0 p≤avDecay n p*((4*Real.pi)⁻¹) :=
+          mul_le_mul (av_decay_norm_comparison n p _ (av_shell_norm_ge_spatial 0 p)) hw
+            (av_shell_weight_nonnegative 0 p) (av_decay_positive n p).le
+        _=(4*Real.pi)⁻¹*avDecay n p := mul_comm _ _
+  have h := hi.union ho
+  rw [Set.union_compl_self,integrableOn_univ] at h
+  exact h
+
+theorem av_massive_weighted_integrable (n : ℕ) (m : ℝ) (hm : m≠0)
+    (hn : Integrable (avDecay (E:=avSpatial) n) volume) : Integrable (avWeightedShell n m) volume := by
+  apply (hn.const_mul ((4*Real.pi*|m|)⁻¹)).mono'
+  · exact (av_weighted_shell_measurable n m).aestronglyMeasurable
+  · apply Filter.Eventually.of_forall
+    intro p
+    rw [Real.norm_eq_abs,abs_of_nonneg (av_weighted_shell_nonnegative n m p)]
+    unfold avWeightedShell
+    calc
+      avDecay n (avShellPoint m p)*avShellWeight m p≤avDecay n p*((4*Real.pi*|m|)⁻¹) :=
+        mul_le_mul (av_decay_norm_comparison n p _ (av_shell_norm_ge_spatial m p))
+          (av_massive_weight_bound m hm p) (av_shell_weight_nonnegative m p) (av_decay_positive n p).le
+      _=(4*Real.pi*|m|)⁻¹*avDecay n p := mul_comm _ _
+
+/-- The uncut physical mass-shell measure has temperate growth for every
+real mass parameter. No finite-measure or growth premise remains. -/
+theorem av_physical_shell_temperate (m : ℝ) : (avPhysicalShell m).HasTemperateGrowth := by
+  obtain ⟨n,hn⟩ := av_volume_decay_integrable
+  have hw : Integrable (avWeightedShell n m) volume := by
+    by_cases hm : m=0
+    · subst m
+      exact av_massless_weighted_integrable n hn
+    · exact av_massive_weighted_integrable n m hm hn
+  constructor
+  refine ⟨n,?_⟩
+  have hdecay : Integrable (avDecay (E:=avSpaceTime) n) (avPhysicalShell m) := by
+    unfold avPhysicalShell
+    rw [integrable_map_measure (av_decay_continuous n).aestronglyMeasurable
+      (av_shell_point_continuous m).measurable.aemeasurable]
+    rw [integrable_withDensity_iff ((av_shell_weight_measurable m).ennreal_ofReal)
+      (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
+    convert hw using 1
+    funext p
+    change avDecay n (avShellPoint m p)*(ENNReal.ofReal (avShellWeight m p)).toReal=avWeightedShell n m p
+    rw [ENNReal.toReal_ofReal (av_shell_weight_nonnegative m p)]
+    all_goals rfl
+  convert hdecay using 1
+  funext q
+  exact (av_decay_eq_rpow n q).symm
+
+/-- The actual uncut spectral distribution and its Fourier transform.
+Positive energy refers to the temporal component of the spectral measure,
+with the cycles-per-length convention of AV9. -/
+noncomputable def avPhysicalSpectrum (m : ℝ) : TemperedDistribution avSpaceTime ℂ := by
+  letI := av_physical_shell_temperate m
+  exact (avPhysicalShell m).toTemperedDistribution
+
+noncomputable def avPhysicalVacuum (m : ℝ) : TemperedDistribution avSpaceTime ℂ :=
+  FourierTransform.fourier (avPhysicalSpectrum m)
+
+theorem av_physical_spectrum_eval (m : ℝ) (f : SchwartzMap avSpaceTime ℂ) :
+    avPhysicalSpectrum m f=∫ q, f q ∂(avPhysicalShell m) := by
+  letI := av_physical_shell_temperate m
+  exact Measure.toTemperedDistribution_apply _ f
+
+theorem av_physical_vacuum_eval (m : ℝ) (f : SchwartzMap avSpaceTime ℂ) :
+    avPhysicalVacuum m f=∫ q, FourierTransform.fourier f q ∂(avPhysicalShell m) := by
+  unfold avPhysicalVacuum
+  rw [TemperedDistribution.fourier_apply,av_physical_spectrum_eval]
+
+/-- The mass polynomial is a legitimate smooth temperate multiplier. -/
+theorem av_mass_symbol_temperate (m : ℝ) : Function.HasTemperateGrowth (fun q : avSpaceTime => (avMassSymbol m q:ℂ)) := by
+  let e := WithLp.prodContinuousLinearEquiv 2 ℝ ℝ avSpatial
+  let f : avSpaceTime →L[ℝ] ℝ := (ContinuousLinearMap.fst ℝ ℝ avSpatial).comp e.toContinuousLinearMap
+  let g : avSpaceTime →L[ℝ] avSpatial := (ContinuousLinearMap.snd ℝ ℝ avSpatial).comp e.toContinuousLinearMap
+  have hf : Function.HasTemperateGrowth (fun q : avSpaceTime => (f q)^2) := f.hasTemperateGrowth.fun_pow 2
+  have hg : Function.HasTemperateGrowth (fun q : avSpaceTime => ‖g q‖^2) :=
+    (Function.hasTemperateGrowth_norm_sq avSpatial).comp g.hasTemperateGrowth
+  have h := (hf.fun_sub hg).fun_sub (Function.HasTemperateGrowth.const (m^2))
+  exact Complex.hasTemperateGrowth_ofReal.comp h
+
+/-- Distributional mass-shell equation, not merely almost-everywhere
+support of the defining measure. -/
+theorem av_physical_spectrum_mass_equation (m : ℝ) :
+    TemperedDistribution.smulLeftCLM ℂ (fun q : avSpaceTime => (avMassSymbol m q:ℂ))
+      (avPhysicalSpectrum m)=0 := by
+  letI := av_physical_shell_temperate m
+  apply av_measure_multiplier_zero (avPhysicalShell m) _ (av_mass_symbol_temperate m)
+  filter_upwards [av_physical_shell_mass m] with q hq
+  simp [hq]
+
+/-- Fourier-conjugated Klein-Gordon operator. The equality to the usual
+coordinate differential expression is kept separate from this definition. -/
+noncomputable def avKleinGordonFourier (m : ℝ) (W : TemperedDistribution avSpaceTime ℂ) :
+    TemperedDistribution avSpaceTime ℂ :=
+  FourierTransform.fourier (TemperedDistribution.smulLeftCLM ℂ
+    (fun q : avSpaceTime => (avMassSymbol m q:ℂ)) (FourierTransformInv.fourierInv W))
+
+theorem av_physical_vacuum_KG_fourier (m : ℝ) : avKleinGordonFourier m (avPhysicalVacuum m)=0 := by
+  unfold avKleinGordonFourier avPhysicalVacuum
+  have hi : FourierTransformInv.fourierInv (FourierTransform.fourier (avPhysicalSpectrum m))=avPhysicalSpectrum m := by simp
+  rw [hi, av_physical_spectrum_mass_equation]
+  simp
+
+/-- Positive uncut vacuum form on Fourier-transformed Schwartz tests.
+This is not a wavefront-set theorem or an assertion of the CCR. -/
+noncomputable def avPhysicalVacuumQuadratic (m : ℝ) (f : SchwartzMap avSpaceTime ℂ) : ℝ :=
+  avSpectralQuadratic (avPhysicalShell m) (FourierTransform.fourier f)
+
+theorem av_physical_vacuum_quadratic_nonnegative (m : ℝ) (f : SchwartzMap avSpaceTime ℂ) :
+    0≤avPhysicalVacuumQuadratic m f := av_spectral_quadratic_nonnegative _ _
+
+/-- Conformal pullback on test functions (including two independent
+multipliers in the eventual bidistribution). The scale and its inverse
+must act on the chosen test space, as expressed by the growth hypotheses. -/
+noncomputable def avConformalVacuumQuadratic (m : ℝ) (g : avSpaceTime → ℂ)
+    (f : SchwartzMap avSpaceTime ℂ) : ℝ :=
+  avPhysicalVacuumQuadratic m (SchwartzMap.smulLeftCLM ℂ g f)
+
+theorem av_conformal_vacuum_quadratic_nonnegative (m : ℝ) (g : avSpaceTime → ℂ)
+    (f : SchwartzMap avSpaceTime ℂ) : 0≤avConformalVacuumQuadratic m g f :=
+  av_physical_vacuum_quadratic_nonnegative _ _
+
+/-- Coordinate differential realization of each directional derivative of
+the uncut vacuum, by the genuine distributional Fourier identity. -/
+theorem av_physical_vacuum_directional (m : ℝ) (v : avSpaceTime) :
+    LineDeriv.lineDerivOp v (avPhysicalVacuum m)=
+      FourierTransform.fourier (-(2*(Real.pi:ℂ)*Complex.I) •
+        TemperedDistribution.smulLeftCLM ℂ (fun q : avSpaceTime => (inner ℝ q v:ℂ)) (avPhysicalSpectrum m)) :=
+  TemperedDistribution.lineDerivOp_fourier_eq _ _
+
+end UncutShell
+
+section AbelResponse
+
+/-- Exponential regularization of the separated spectral sine kernel. -/
+noncomputable def awAbelPrimitive (e r w : ℝ) : ℝ :=
+  -Real.exp (-e*w)*(e*Real.sin (r*w)+r*Real.cos (r*w))/(e^2+r^2)
+
+theorem aw_abel_primitive_derivative (e r w : ℝ) (hr : r≠0) :
+    HasDerivAt (awAbelPrimitive e r) (Real.exp (-e*w)*Real.sin (r*w)) w := by
+  have he : HasDerivAt (fun t : ℝ => -e*t) (-e) w := by
+    simpa using (hasDerivAt_id w).const_mul (-e)
+  have hr' : HasDerivAt (fun t : ℝ => r*t) r w := by
+    simpa using (hasDerivAt_id w).const_mul r
+  have hd := ((he.exp.neg.mul ((hr'.sin.const_mul e).add (hr'.cos.const_mul r))).div_const (e^2+r^2))
+  have hn : e^2+r^2≠0 := by positivity
+  apply hd.congr_deriv
+  field_simp [hn]
+  <;> ring
+
+/-- The regulated finite spectral integral is evaluated without an
+assumption about a Fourier distribution or its boundary values. -/
+theorem aw_abel_finite_integral (e r k R : ℝ) (hr : r≠0) :
+    (∫ w in k..R, Real.exp (-e*w)*Real.sin (r*w)) =
+      awAbelPrimitive e r R-awAbelPrimitive e r k := by
+  have hc : Continuous (fun w : ℝ => Real.exp (-e*w)*Real.sin (r*w)) := by fun_prop
+  exact intervalIntegral.integral_eq_sub_of_hasDerivAt
+    (fun w _ => aw_abel_primitive_derivative e r w hr) hc.continuousOn.intervalIntegrable
+
+/-- Boundary expression after removal of the upper cutoff, provided its
+primitive tends to zero; the latter estimate is stated separately below. -/
+theorem aw_abel_cutoff_limit (e r k : ℝ) (hr : r≠0)
+    (h : Tendsto (awAbelPrimitive e r) atTop (𝓝 0)) :
+    Tendsto (fun R : ℝ => ∫ w in k..R, Real.exp (-e*w)*Real.sin (r*w))
+      atTop (𝓝 (-awAbelPrimitive e r k)) := by
+  have ht := h.sub (tendsto_const_nhds (x:=awAbelPrimitive e r k))
+  simp only [zero_sub] at ht
+  apply ht.congr'
+  exact Filter.Eventually.of_forall (fun R => (aw_abel_finite_integral e r k R hr).symm)
+
+/-- A uniform envelope for the cutoff boundary term. -/
+theorem aw_abel_primitive_bound (e r w : ℝ) (hr : r≠0) :
+    |awAbelPrimitive e r w|≤Real.exp (-e*w)*(|e|+|r|)/(e^2+r^2) := by
+  have hp : 0<e^2+r^2 := by positivity
+  unfold awAbelPrimitive
+  rw [abs_div,abs_mul,abs_neg,abs_of_nonneg (Real.exp_nonneg _),abs_of_pos hp]
+  apply div_le_div_of_nonneg_right _ hp.le
+  apply mul_le_mul_of_nonneg_left _ (Real.exp_nonneg _)
+  calc
+    |e*Real.sin (r*w)+r*Real.cos (r*w)|≤|e*Real.sin (r*w)|+|r*Real.cos (r*w)| := abs_add_le _ _
+    _=|e|*|Real.sin (r*w)|+|r|*|Real.cos (r*w)| := by rw [abs_mul,abs_mul]
+    _≤|e|*1+|r|*1 := add_le_add (mul_le_mul_of_nonneg_left (abs_le.mpr ⟨Real.neg_one_le_sin _,Real.sin_le_one _⟩) (abs_nonneg _))
+      (mul_le_mul_of_nonneg_left (abs_le.mpr ⟨Real.neg_one_le_cos _,Real.cos_le_one _⟩) (abs_nonneg _))
+    _=|e|+|r| := by simp
+
+theorem aw_abel_boundary_zero (r k : ℝ) (hr : r≠0) :
+    -awAbelPrimitive 0 r k=Real.cos (r*k)/r := by
+  unfold awAbelPrimitive
+  simp only [neg_zero,zero_mul,Real.exp_zero,one_mul,zero_add,zero_pow (by decide : (2:ℕ)≠0),neg_neg]
+  field_simp [hr]
+  <;> ring
+
+/-- Removal of the exponential regulator in the separated boundary
+expression. This is a pointwise Abel limit, not a distributional limit. -/
+theorem aw_abel_boundary_limit (r k : ℝ) (hr : r≠0) :
+    Tendsto (fun e : ℝ => -awAbelPrimitive e r k) (𝓝 0) (𝓝 (Real.cos (r*k)/r)) := by
+  have hc : Continuous (fun e : ℝ => -awAbelPrimitive e r k) := by
+    unfold awAbelPrimitive
+    apply Continuous.neg
+    apply Continuous.div (by fun_prop) (by fun_prop)
+    intro e
+    positivity
+  rw [← aw_abel_boundary_zero r k hr]
+  exact hc.continuousAt
+
+end AbelResponse
+
 end EBP
 
 #print axioms EBP.background_X
@@ -8693,3 +9155,45 @@ end EBP
 #print axioms EBP.aw_dispersion_integral_limit
 #print axioms EBP.aw_polynomial_contact_imaginary
 #print axioms EBP.ax_weak_background_with_short_response
+
+#print axioms EBP.at_l2_multiply_ae
+#print axioms EBP.at_l2_multiply_symmetric
+#print axioms EBP.at_conjugate_bounded_apply
+#print axioms EBP.at_conjugate_bounded_symmetric
+#print axioms EBP.at_circle_potential_symmetric
+#print axioms EBP.at_circle_schrodinger_selfadjoint
+#print axioms EBP.at_circle_schrodinger_closed
+#print axioms EBP.at_circle_schrodinger_domain
+#print axioms EBP.at_circle_potential_configuration
+#print axioms EBP.av_decay_eq_rpow
+#print axioms EBP.av_decay_positive
+#print axioms EBP.av_decay_le_one
+#print axioms EBP.av_decay_continuous
+#print axioms EBP.av_decay_norm_comparison
+#print axioms EBP.av_energy_ge_norm
+#print axioms EBP.av_energy_ge_abs_mass
+#print axioms EBP.av_shell_norm_ge_spatial
+#print axioms EBP.av_shell_weight_measurable
+#print axioms EBP.av_massless_weight_eq
+#print axioms EBP.av_massive_weight_bound
+#print axioms EBP.av_massless_weight_ball
+#print axioms EBP.av_volume_decay_integrable
+#print axioms EBP.av_weighted_shell_measurable
+#print axioms EBP.av_weighted_shell_nonnegative
+#print axioms EBP.av_massless_weighted_integrable
+#print axioms EBP.av_massive_weighted_integrable
+#print axioms EBP.av_physical_shell_temperate
+#print axioms EBP.av_physical_spectrum_eval
+#print axioms EBP.av_physical_vacuum_eval
+#print axioms EBP.av_mass_symbol_temperate
+#print axioms EBP.av_physical_spectrum_mass_equation
+#print axioms EBP.av_physical_vacuum_KG_fourier
+#print axioms EBP.av_physical_vacuum_quadratic_nonnegative
+#print axioms EBP.av_conformal_vacuum_quadratic_nonnegative
+#print axioms EBP.av_physical_vacuum_directional
+#print axioms EBP.aw_abel_primitive_derivative
+#print axioms EBP.aw_abel_finite_integral
+#print axioms EBP.aw_abel_cutoff_limit
+#print axioms EBP.aw_abel_primitive_bound
+#print axioms EBP.aw_abel_boundary_zero
+#print axioms EBP.aw_abel_boundary_limit
