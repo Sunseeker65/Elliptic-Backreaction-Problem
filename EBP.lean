@@ -12512,7 +12512,6 @@ theorem ax40_Q_add (f g : ax40L2) : ax40Q (f+g)=ax40Q f+ax40Q g := by
   apply Lp.ext
   filter_upwards [ax40_Q_ae (f+g),ax40_Q_ae f,ax40_Q_ae g,Lp.coeFn_add f g,
     Lp.coeFn_add (ax40Q f) (ax40Q g)] with p hfg hf hg ha hb
-  change ax40Q (f+g) p=(ax40Q f+ax40Q g) p
   rw [hfg,hb,ha]
   change ax40Weight p*(f p+g p)=ax40Q f p+ax40Q g p
   rw [hf,hg]
@@ -12522,7 +12521,6 @@ theorem ax40_Q_smul (a : ℂ) (f : ax40L2) : ax40Q (a • f)=a • ax40Q f := by
   apply Lp.ext
   filter_upwards [ax40_Q_ae (a • f),ax40_Q_ae f,Lp.coeFn_smul a f,
     Lp.coeFn_smul a (ax40Q f)] with p h1 h2 h3 h4
-  change ax40Q (a • f) p=(a • ax40Q f) p
   rw [h1,h4,h3]
   change ax40Weight p*(a*f p)=a*ax40Q f p
   rw [h2]
@@ -12589,7 +12587,6 @@ theorem ax40_range_dense {H : Type*} [NormedAddCommGroup H] [InnerProductSpace �
     exact Submodule.zero_mem _
   have hc := Submodule.topologicalClosure_eq_top_iff.mpr ho
   intro x
-  change x∈closure (Q.range : Set H)
   change x∈Q.range.topologicalClosure
   rw [hc]
   trivial
@@ -12785,8 +12782,8 @@ theorem ax40_schwartz_K_laplacian (f : SchwartzMap ℝ ℂ) :
     rw [Real.norm_eq_abs,sq_abs]
     unfold ax40K
     ring
-  rw [hg, SchwartzMap.fourierMultiplierCLM_ofReal ℝ
-    ((Function.HasTemperateGrowth.const _).fun_mul (Function.hasTemperateGrowth_norm_sq ℝ))]
+  rw [hg, SchwartzMap.fourierMultiplierCLM_ofReal ℂ
+    ((Function.HasTemperateGrowth.const ((2*Real.pi)^2)).fun_mul (Function.hasTemperateGrowth_norm_sq ℝ)) f]
   have he : (fun p : ℝ => (2*Real.pi)^2*‖p‖^2) =
       (2*Real.pi)^2 • (fun p : ℝ => ‖p‖^2) := rfl
   rw [he, SchwartzMap.fourierMultiplierCLM_smul (Function.hasTemperateGrowth_norm_sq ℝ)]
@@ -12798,10 +12795,7 @@ theorem ax40_schwartz_fourier_L2 (f : SchwartzMap ℝ ℂ) :
 
 theorem ax41_schwartz_coe (f : SchwartzMap ℝ ℂ) :
     (fun p => f.toLp 2 (volume : Measure ℝ) p) =ᵐ[volume] (fun p => f p) := by
-  first
-  | exact f.coeFn_toLp (p := 2) (by norm_num) volume
-  | exact f.coeFn_toLp 2 volume
-  | exact f.coeFn_toLp 2 (by norm_num) volume
+  exact f.coeFn_toLp 2 volume
 
 set_option maxHeartbeats 2000000 in
 theorem ax40_schwartz_domain (f : SchwartzMap ℝ ℂ) : f.toLp 2 (volume : Measure ℝ)∈ax40Free.domain := by
@@ -12830,7 +12824,6 @@ theorem ax40_schwartz_action (f : SchwartzMap ℝ ℂ) :
   rw [ax40_schwartz_fourier_L2] at ha
   filter_upwards [ha,ax41_schwartz_coe (FourierTransform.fourier f),
     ax41_schwartz_coe (FourierTransform.fourier (ax40SchwartzK f))] with p h h1 h2
-  change ax40Fourier (ax40Free ⟨f.toLp 2 (volume : Measure ℝ),ax40_schwartz_domain f⟩) p = _
   rw [h,h1,h2,ax40_schwartz_K_fourier]
 
 theorem ax40_schwartz_differential_action (f : SchwartzMap ℝ ℂ) :
@@ -12940,12 +12933,42 @@ open scoped Asymptotics
 theorem ax40_entire_polynomial (F : ℂ → ℂ) (n : ℕ) (hF : Differentiable ℂ F)
     (hg : F =O[Bornology.cobounded ℂ] (fun z : ℂ => z^n)) :
     ∃ P : Polynomial ℂ, P.natDegree≤n ∧ ∀ z, P.eval z=F z := by
-  have hex : ∃ P : Polynomial ℂ, P.natDegree≤n ∧ F = fun z => P.eval z := by
-    first
-    | exact Differentiable.exists_eq_polynomial_eval_of_isBigO_pow hF hg
-    | exact?
-  obtain ⟨P,hP,he⟩ := hex
-  exact ⟨P,hP,fun z => (congrFun he z).symm⟩
+  classical
+  induction n generalizing F with
+  | zero =>
+    have hb : F =O[Filter.cocompact ℂ] (fun _ => (1:ℂ)) := by
+      rw [Metric.cobounded_eq_cocompact] at hg
+      simpa using hg
+    obtain ⟨c, hc⟩ := (hF.isConst_of_isBigO_one hb).exists_eq_const
+    refine ⟨Polynomial.C c, by simp, ?_⟩
+    intro z
+    simpa using (congrFun hc z).symm
+  | succ n ih =>
+    have hconst : (fun _ : ℂ => F 0) =O[Bornology.cobounded ℂ] (fun z : ℂ => z^(n+1)) := by
+      refine (Asymptotics.isBigO_const_one ℂ (F 0) _).trans ?_
+      simpa using (Asymptotics.isBigO_pow_pow_cobounded_of_le (R := ℂ) (Nat.zero_le (n+1)))
+    have hsub : (fun z => F z - F 0) =O[Bornology.cobounded ℂ] (fun z : ℂ => z^(n+1)) := hg.sub hconst
+    have hs : dslope F 0 =O[Bornology.cobounded ℂ] (fun z : ℂ => z^n) := by
+      refine ((Asymptotics.isBigO_refl (fun z : ℂ => z⁻¹) _).mul hsub).congr' ?_ ?_
+      · filter_upwards [eventually_ne_cobounded (0:ℂ)] with z hz
+        simp [dslope_of_ne hz, slope_def_field, div_eq_mul_inv, mul_comm]
+      · filter_upwards [eventually_ne_cobounded (0:ℂ)] with z hz
+        simp [pow_succ, hz, mul_left_comm, mul_comm]
+    obtain ⟨P,hP,hval⟩ := ih (dslope F 0)
+      (fun z => (hF.analyticAt z |>.dslope 0).differentiableAt) hs
+    refine ⟨Polynomial.X * P + Polynomial.C (F 0), ?_, ?_⟩
+    · calc
+        (Polynomial.X * P + Polynomial.C (F 0)).natDegree ≤
+            (Polynomial.X * P).natDegree := by
+          apply le_trans Polynomial.natDegree_add_le
+          simp
+        _ ≤ Polynomial.X.natDegree + P.natDegree := Polynomial.natDegree_mul_le
+        _ ≤ n+1 := by simp; omega
+    · intro z
+      rw [Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_X,Polynomial.eval_C,hval]
+      have h := sub_smul_dslope F 0 z
+      simp [smul_eq_mul] at h
+      linear_combination h
 
 theorem ax40_entire_polynomial_family (F : ℝ → ℂ → ℂ) (n : ℕ)
     (hF : ∀ t, Differentiable ℂ (F t))
