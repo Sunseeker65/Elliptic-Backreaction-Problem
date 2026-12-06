@@ -10533,6 +10533,355 @@ theorem au_actual_trace_reconstruction (u z r p : ℝ → ℝ) (U : Set ℝ) (hU
 
 end SourceClosure
 
+
+/-! AX29: actual separated distribution witnesses and null-cone localization.
+The physical identification with a Wick commutator and the full Hadamard
+wavefront equality are not assumed by these results. -/
+section AX29Closure
+open scoped SchwartzMap
+
+/-- A genuine complex Schwartz test with support strictly inside a larger interval. -/
+noncomputable def ax29Bump (a b : ℝ) (hab : a ≤ b) : SchwartzMap ℝ ℂ :=
+  (show HasCompactSupport (fun r => (arBump a b r : ℂ)) from by
+    apply HasCompactSupport.of_support_subset_isCompact (K := Set.Icc a b) isCompact_Icc
+    intro r hr
+    by_contra hn
+    exact hr (by rw [ar_bump_zero_outside a b r hab (fun h => hn ⟨h.1.le,h.2.le⟩)]; norm_num)).toSchwartzMap
+    (Complex.ofRealCLM.contDiff.comp (ar_bump_smooth a b))
+
+theorem ax29_bump_eval (a b : ℝ) (hab : a ≤ b) (r : ℝ) :
+    ax29Bump a b hab r = (arBump a b r : ℂ) := rfl
+
+theorem ax29_bump_support (a b : ℝ) (hab : a ≤ b) :
+    tsupport (ax29Bump a b hab : ℝ → ℂ) ⊆ Set.Icc a b := by
+  apply closure_minimal _ isClosed_Icc
+  intro r hr
+  by_contra hn
+  exact hr (by rw [ax29_bump_eval,ar_bump_zero_outside a b r hab (fun h => hn ⟨h.1.le,h.2.le⟩)]; norm_num)
+
+theorem ax29_bump_germ (a b : ℝ) (ha : 0<a) (hab : a≤b) :
+    (ax29Bump a b hab : ℝ → ℂ) =ᶠ[𝓝 (0:ℝ)] (fun _ => 0) := by
+  filter_upwards [ar_bump_germ_zero a b ha hab] with r hr
+  rw [ax29_bump_eval,hr,Complex.ofReal_zero]
+
+theorem ax29_bump_nonnegative (a b : ℝ) (hab : a≤b) (r : ℝ) :
+    0 ≤ (ax29Bump a b hab r).re := by
+  rw [ax29_bump_eval,Complex.ofReal_re]
+  by_cases h : r∈Set.Ioo a b
+  · exact (ar_bump_positive a b r h).le
+  · rw [ar_bump_zero_outside a b r hab h]
+
+theorem ax29_bump_positive (a b : ℝ) (hab : a≤b) (r : ℝ) (hr : r∈Set.Ioo a b) :
+    0 < (ax29Bump a b hab r).re := by
+  rw [ax29_bump_eval,Complex.ofReal_re]
+  exact ar_bump_positive a b r hr
+
+/-- The actual distribution, not merely its kernel, has a separated test
+with strictly negative response on every prescribed positive time scale. -/
+theorem ax29_retarded_nonzero_short (k T : ℝ) (hT : 0<T) :
+    ∃ (a b : ℝ) (f : SchwartzMap ℝ ℂ), 0<a ∧ a<b ∧ b<T ∧
+      tsupport (f : ℝ → ℂ) ⊆ Set.Ioo a b ∧
+      (f : ℝ → ℂ)=ᶠ[𝓝 (0:ℝ)] (fun _ => 0) ∧
+      (awRetardedTensor k f).re<0 := by
+  obtain ⟨ε,hε,hs⟩ := ah_tail_negative_near_zero k
+  let s := min ε T
+  have hs0 : 0<s := lt_min hε hT
+  have hse : s≤ε := min_le_left _ _
+  have hsT : s≤T := min_le_right _ _
+  let a := s/5
+  let b := 4*s/5
+  let c := 2*s/5
+  let d := 3*s/5
+  have ha : 0<a := by dsimp [a]; positivity
+  have hab : a<b := by dsimp [a,b]; linarith
+  have hcd : c<d := by dsimp [c,d]; linarith
+  have hac : a<c := by dsimp [a,c]; linarith
+  have hdb : d<b := by dsimp [d,b]; linarith
+  let f := ax29Bump c d hcd.le
+  have hsup : tsupport (f : ℝ → ℂ) ⊆ Set.Ioo a b := by
+    intro r hr
+    have hh := ax29_bump_support c d hcd.le hr
+    exact ⟨lt_of_lt_of_le hac hh.1,lt_of_le_of_lt hh.2 hdb⟩
+  refine ⟨a,b,f,ha,hab,by dsimp [b]; linarith,hsup,ax29_bump_germ c d (lt_trans ha hac) hcd.le,?_⟩
+  rw [aw_retarded_tensor_represents k a b ha hab f hsup]
+  have hcont : ContinuousOn (fun r => -(xTensorTail k r*arBump c d r)) (Set.Icc a b) :=
+    ((ab_tail_continuous_separated k a b ha).mul (ar_bump_smooth c d).continuous.continuousOn).neg
+  have hnon : ∀ r∈Set.Icc a b, 0≤ -(xTensorTail k r*arBump c d r) := by
+    intro r hr
+    have ht := hs r ⟨lt_of_lt_of_le ha hr.1,by dsimp [b] at hr; linarith [hr.2]⟩
+    have hb : 0≤arBump c d r := by
+      by_cases hh : r∈Set.Ioo c d
+      · exact (ar_bump_positive c d r hh).le
+      · rw [ar_bump_zero_outside c d r hcd.le hh]
+    exact neg_nonneg.mpr (mul_nonpos_of_nonpos_of_nonneg ht.le hb)
+  have hpos : 0< -(xTensorTail k ((c+d)/2)*arBump c d ((c+d)/2)) := by
+    apply neg_pos.mpr
+    apply mul_neg_of_neg_of_pos
+    · apply hs
+      constructor <;> dsimp [c,d] <;> linarith
+    · apply ar_bump_positive
+      constructor <;> linarith
+  have hm : (c+d)/2 ∈ Set.Ioo a b := ⟨by linarith,by linarith⟩
+  have hp : 0 < ∫ r in a..b, -(xTensorTail k r*arBump c d r) := by
+    exact intervalIntegral.integral_pos hab hcont (fun r hr => hnon r ⟨hr.1.le,hr.2⟩) ⟨(c+d)/2,⟨hm.1.le,hm.2.le⟩,hpos⟩
+  have he : (fun r => (xTensorTail k r:ℂ)*f r) = (fun r => ((xTensorTail k r*arBump c d r:ℝ):ℂ)) := by
+    funext r
+    change (xTensorTail k r:ℂ)*ax29Bump c d hcd.le r = _
+    rw [ax29_bump_eval,Complex.ofReal_mul]
+  rw [he,intervalIntegral.integral_ofReal,Complex.ofReal_re]
+  rw [intervalIntegral.integral_neg] at hp
+  linarith
+
+theorem ax29_retarded_contact_nonlocal (k T : ℝ) (hT : 0<T) (N : ℕ) (c : ℕ → ℂ) :
+    ∃ f : SchwartzMap ℝ ℂ, (f : ℝ → ℂ)=ᶠ[𝓝 (0:ℝ)] (fun _ => 0) ∧
+      ((awRetardedTensor k+∑ n ∈ Finset.range N, c n • awContactJet n) f).re<0 := by
+  obtain ⟨a,b,f,ha,hab,_,hs,hg,hn⟩ := ax29_retarded_nonzero_short k T hT
+  refine ⟨f,hg,?_⟩
+  rw [aw_retarded_contact_independent k a b ha hab N c f hs,← aw_retarded_tensor_represents k a b ha hab f hs]
+  exact hn
+
+theorem ax29_retarded_not_germ_local (k : ℝ) (N : ℕ) (c : ℕ → ℂ) :
+    ¬ ∀ f g : SchwartzMap ℝ ℂ, (f : ℝ → ℂ)=ᶠ[𝓝 (0:ℝ)] (g : ℝ → ℂ) →
+      (awRetardedTensor k+∑ n ∈ Finset.range N, c n • awContactJet n) f =
+      (awRetardedTensor k+∑ n ∈ Finset.range N, c n • awContactJet n) g := by
+  intro h
+  obtain ⟨f,hf,hn⟩ := ax29_retarded_contact_nonlocal k 1 (by norm_num) N c
+  have he := h f 0 (by simpa using hf)
+  rw [map_zero] at he
+  rw [he,Complex.zero_re] at hn
+  exact (lt_irrefl _ hn)
+
+/-- Full null shell, rather than just a future causal cone. -/
+theorem ax29_massless_null (p : avSpaceTime) (hp : avMassSymbol 0 p=0) (ht : 0≤p.ofLp.1) :
+    p.ofLp.1=‖p.ofLp.2‖ := by
+  unfold avMassSymbol at hp
+  have hsq : p.ofLp.1^2=‖p.ofLp.2‖^2 := by linarith
+  have he : (p.ofLp.1-‖p.ofLp.2‖)*(p.ofLp.1+‖p.ofLp.2‖)=0 := by nlinarith only [hsq]
+  rcases mul_eq_zero.mp he with h | h
+  · linarith
+  · linarith [norm_nonneg p.ofLp.2]
+
+theorem ax29_massless_ae_null : ∀ᵐ p ∂(avPhysicalShell 0), p.ofLp.1=‖p.ofLp.2‖ := by
+  filter_upwards [av_physical_shell_mass 0,av_physical_shell_future 0] with p hp ht
+  exact ax29_massless_null p hp ht
+
+/-- Reverse triangle inequality for the temporal minus spatial norm. -/
+theorem ax29_null_gap (q p : avSpaceTime) (hp : p.ofLp.1=‖p.ofLp.2‖) :
+    |q.ofLp.1-‖q.ofLp.2‖|≤2*‖p-q‖ := by
+  have ht := WithLp.norm_fst_le ℝ (p-q)
+  have hs := WithLp.norm_snd_le ℝ (p-q)
+  change ‖p.ofLp.1-q.ofLp.1‖≤‖p-q‖ at ht
+  change ‖p.ofLp.2-q.ofLp.2‖≤‖p-q‖ at hs
+  rw [Real.norm_eq_abs] at ht
+  have hsp : |‖p.ofLp.2‖-‖q.ofLp.2‖|≤‖p.ofLp.2-q.ofLp.2‖ := by
+    rw [abs_le]
+    constructor
+    · have h := norm_sub_norm_le q.ofLp.2 p.ofLp.2
+      rw [norm_sub_rev] at h
+      linarith
+    · exact norm_sub_norm_le _ _
+  have he : q.ofLp.1-‖q.ofLp.2‖ = -(p.ofLp.1-q.ofLp.1)+(‖p.ofLp.2‖-‖q.ofLp.2‖) := by rw [← hp]; ring
+  rw [he]
+  calc
+    _ ≤ |-(p.ofLp.1-q.ofLp.1)|+|‖p.ofLp.2‖-‖q.ofLp.2‖| := abs_add_le _ _
+    _ ≤ 2*‖p-q‖ := by rw [abs_neg]; linarith
+
+theorem ax29_null_full_separation (q p : avSpaceTime) (d : ℝ) (hd : 0<d) (hd1 : d≤1)
+    (hq : d*‖q‖≤|q.ofLp.1-‖q.ofLp.2‖|) (hp : p.ofLp.1=‖p.ofLp.2‖) :
+    (d/8)*(‖q‖+‖p‖)≤‖p-q‖ := by
+  have h := ax29_null_gap q p hp
+  have ht : ‖p‖≤‖p-q‖+‖q‖ := by
+    calc
+      ‖p‖=‖(p-q)+q‖ := by rw [sub_add_cancel]
+      _ ≤ _ := norm_add_le _ _
+  have hmul := mul_le_mul_of_nonneg_left ht hd.le
+  have hr := mul_le_mul_of_nonneg_right hd1 (norm_nonneg (p-q))
+  nlinarith only [h,hq,hmul,hr,norm_nonneg (p-q)]
+
+theorem ax29_null_localized_rapid (f : SchwartzMap avSpaceTime ℂ) (d : ℝ)
+    (hd : 0<d) (hd1 : d≤1) (N : ℕ) :
+    ∃ C : ℝ, 0≤C ∧ ∀ q : avSpaceTime, d*‖q‖≤|q.ofLp.1-‖q.ofLp.2‖| →
+      ‖avPhysicalVacuum 0 (avLocalizedTest q f)‖≤C*avDecay N q := by
+  letI := av_physical_shell_temperate 0
+  obtain ⟨C,hC,h⟩ := av_separated_convolution_rapid (avPhysicalShell 0) (FourierTransform.fourier f)
+    {q | d*‖q‖≤|q.ofLp.1-‖q.ofLp.2‖|} (d/8) (by linarith) (by linarith)
+    (fun q hq => by
+      filter_upwards [ax29_massless_ae_null] with p hp
+      exact ax29_null_full_separation q p d hd hd1 hq hp) N
+  exact ⟨C,hC,fun q hq => by rw [av_localized_vacuum_eval]; exact h q hq⟩
+
+theorem ax29_pair_first_null : ∀ᵐ p ∂(avPairShell 0),
+    (avPairFirst p).ofLp.1=‖(avPairFirst p).ofLp.2‖ := by
+  unfold avPairShell
+  have hs : MeasurableSet {p : avPairSpace | (avPairFirst p).ofLp.1=‖(avPairFirst p).ofLp.2‖} := by
+    apply IsClosed.measurableSet
+    apply isClosed_eq <;> fun_prop
+  apply (ae_map_iff av_pair_embed_continuous.measurable.aemeasurable hs).2
+  filter_upwards [ax29_massless_ae_null] with p hp
+  simpa only [Set.mem_setOf_eq,av_pair_first] using hp
+
+theorem ax29_pair_null_full_separation (q p : avPairSpace) (d : ℝ) (hd : 0<d) (hd1 : d≤1)
+    (hq : d*‖q‖≤|(avPairFirst q).ofLp.1-‖(avPairFirst q).ofLp.2‖|)
+    (hp : (avPairFirst p).ofLp.1=‖(avPairFirst p).ofLp.2‖) :
+    (d/8)*(‖q‖+‖p‖)≤‖p-q‖ := by
+  have h := ax29_null_gap (avPairFirst q) (avPairFirst p) hp
+  have h₁ := WithLp.norm_fst_le avSpaceTime (p-q)
+  change ‖avPairFirst (p-q)‖≤‖p-q‖ at h₁
+  rw [map_sub] at h₁
+  have ht : ‖p‖≤‖p-q‖+‖q‖ := by
+    calc
+      ‖p‖=‖(p-q)+q‖ := by rw [sub_add_cancel]
+      _ ≤ _ := norm_add_le _ _
+  have hmul := mul_le_mul_of_nonneg_left ht hd.le
+  have hr := mul_le_mul_of_nonneg_right hd1 (norm_nonneg (p-q))
+  nlinarith only [h,hq,h₁,hmul,hr,norm_nonneg (p-q)]
+
+theorem ax29_pair_null_rapid (f : SchwartzMap avPairSpace ℂ) (d : ℝ)
+    (hd : 0<d) (hd1 : d≤1) (N : ℕ) :
+    ∃ C : ℝ, 0≤C ∧ ∀ q : avPairSpace, d*‖q‖≤|(avPairFirst q).ofLp.1-‖(avPairFirst q).ofLp.2‖| →
+      ‖avPairVacuum 0 (avLocalizedTest q f)‖≤C*avDecay N q := by
+  letI := av_pair_shell_temperate 0
+  obtain ⟨C,hC,h⟩ := av_separated_convolution_rapid (avPairShell 0) (FourierTransform.fourier f)
+    {q | d*‖q‖≤|(avPairFirst q).ofLp.1-‖(avPairFirst q).ofLp.2‖|} (d/8) (by linarith) (by linarith)
+    (fun q hq => by
+      filter_upwards [ax29_pair_first_null] with p hp
+      exact ax29_pair_null_full_separation q p d hd hd1 hq hp) N
+  exact ⟨C,hC,fun q hq => by rw [av_pair_localized_eval]; exact h q hq⟩
+
+/-- Multiplication of the localized test commutes with a fixed temperate
+conformal weight, hence uniform estimates survive conformal transport. -/
+theorem ax29_conformal_localized_commute (g : avSpaceTime → ℂ) (hg : Function.HasTemperateGrowth g)
+    (q : avPairSpace) (f : SchwartzMap avPairSpace ℂ) :
+    SchwartzMap.smulLeftCLM ℂ (avPairWeight g) (avLocalizedTest q f) =
+      avLocalizedTest q (SchwartzMap.smulLeftCLM ℂ (avPairWeight g) f) := by
+  ext x
+  unfold avLocalizedTest
+  simp only [SchwartzMap.smulLeftCLM_apply_apply (av_pair_weight_temperate g hg),
+    SchwartzMap.smulLeftCLM_apply_apply (av_local_phase_temperate q),smul_eq_mul]
+  ring
+
+theorem ax29_conformal_null_rapid (g : avSpaceTime → ℂ) (hg : Function.HasTemperateGrowth g)
+    (f : SchwartzMap avPairSpace ℂ) (d : ℝ) (hd : 0<d) (hd1 : d≤1) (N : ℕ) :
+    ∃ C : ℝ, 0≤C ∧ ∀ q : avPairSpace, d*‖q‖≤|(avPairFirst q).ofLp.1-‖(avPairFirst q).ofLp.2‖| →
+      ‖avPairConformal g (avPairVacuum 0) (avLocalizedTest q f)‖≤C*avDecay N q := by
+  obtain ⟨C,hC,h⟩ := ax29_pair_null_rapid (SchwartzMap.smulLeftCLM ℂ (avPairWeight g) f) d hd hd1 N
+  exact ⟨C,hC,fun q hq => by rw [av_pair_conformal_eval,ax29_conformal_localized_commute g hg]; exact h q hq⟩
+
+theorem ax29_conformal_antidiagonal_rapid (m : ℝ) (g : avSpaceTime → ℂ) (hg : Function.HasTemperateGrowth g)
+    (f : SchwartzMap avPairSpace ℂ) (d : ℝ) (hd : 0<d) (hd1 : d≤1) (N : ℕ) :
+    ∃ C : ℝ, 0≤C ∧ ∀ q : avPairSpace, d*‖q‖≤‖avPairFirst q+avPairSecond q‖ →
+      ‖avPairConformal g (avPairVacuum m) (avLocalizedTest q f)‖≤C*avDecay N q := by
+  obtain ⟨C,hC,h⟩ := av_pair_localized_rapid m (SchwartzMap.smulLeftCLM ℂ (avPairWeight g) f) d hd hd1 N
+  exact ⟨C,hC,fun q hq => by rw [av_pair_conformal_eval,ax29_conformal_localized_commute g hg]; exact h q hq⟩
+
+end AX29Closure
+
+section AX29Integrated
+open scoped SchwartzMap LinearPMap
+
+/-- A positive rescaling of the actual response preserves the short-time
+nonlocal witness; a nonzero complex rescaling cannot remove it. -/
+theorem ax29_normalized_response_nonlocal (k T : ℝ) (hT : 0<T) (b : ℂ) (hb : b≠0)
+    (N : ℕ) (c : ℕ → ℂ) :
+    ∃ f : SchwartzMap ℝ ℂ, (f : ℝ → ℂ)=ᶠ[𝓝 (0:ℝ)] (fun _ => 0) ∧
+      (b • awRetardedTensor k+∑ n ∈ Finset.range N, c n • awContactJet n) f≠0 := by
+  obtain ⟨a,d,f,ha,had,_,hs,hg,hn⟩ := ax29_retarded_nonzero_short k T hT
+  refine ⟨f,hg,?_⟩
+  have hzero : (∑ n ∈ Finset.range N, c n • awContactJet n) f=0 := by
+    induction N with
+    | zero => simp
+    | succ N ih =>
+      rw [Finset.sum_range_succ]
+      change ((∑ n ∈ Finset.range N, c n • awContactJet n) : TemperedDistribution ℝ ℂ) f+c N • awContactJet N f=0
+      rw [ih,aw_contact_jet_separated N f a d ha hs,smul_zero,add_zero]
+  change b*awRetardedTensor k f+(∑ n ∈ Finset.range N, c n • awContactJet n) f≠0
+  rw [hzero,add_zero]
+  apply mul_ne_zero hb
+  intro he
+  rw [he,Complex.zero_re] at hn
+  exact lt_irrefl _ hn
+
+theorem ax29_contact_sum_causal (N : ℕ) (c : ℕ → ℂ) :
+    awCausal (∑ n ∈ Finset.range N, c n • awContactJet n) := by
+  induction N with
+  | zero => intro f _; simp
+  | succ N ih =>
+    rw [Finset.sum_range_succ]
+    exact aw_causal_add _ _ ih (aw_causal_smul _ _ (aw_contact_jet_causal N))
+
+theorem ax29_normalized_response_causal (k : ℝ) (b : ℂ) (N : ℕ) (c : ℕ → ℂ) :
+    awCausal (b • awRetardedTensor k+∑ n ∈ Finset.range N, c n • awContactJet n) :=
+  aw_causal_add _ _ (aw_causal_smul _ _ (aw_retarded_tensor_causal k)) (ax29_contact_sum_causal N c)
+
+/-- Actual normalized response is causal and cannot be a germ-local operator. -/
+theorem ax29_response_joint (k : ℝ) (b : ℂ) (hb : b≠0) (N : ℕ) (c : ℕ → ℂ) :
+    awCausal (b • awRetardedTensor k+∑ n ∈ Finset.range N, c n • awContactJet n) ∧
+      ¬ ∀ f g : SchwartzMap ℝ ℂ, (f : ℝ → ℂ)=ᶠ[𝓝 (0:ℝ)] (g : ℝ → ℂ) →
+        (b • awRetardedTensor k+∑ n ∈ Finset.range N, c n • awContactJet n) f =
+        (b • awRetardedTensor k+∑ n ∈ Finset.range N, c n • awContactJet n) g := by
+  refine ⟨ax29_normalized_response_causal k b N c,?_⟩
+  intro h
+  obtain ⟨f,hf,hn⟩ := ax29_normalized_response_nonlocal k 1 (by norm_num) b hb N c
+  apply hn
+  have he := h f 0 (by simpa using hf)
+  simpa only [map_zero] using he
+
+/-- A uniform spectral gap in the timelike direction also excludes the
+massless distribution, not just the spacelike and negative-energy directions. -/
+theorem ax29_timelike_rapid (f : SchwartzMap avSpaceTime ℂ) (d : ℝ)
+    (hd : 0<d) (hd1 : d≤1) (N : ℕ) :
+    ∃ C : ℝ, 0≤C ∧ ∀ q : avSpaceTime, d*‖q‖≤q.ofLp.1-‖q.ofLp.2‖ →
+      ‖avPhysicalVacuum 0 (avLocalizedTest q f)‖≤C*avDecay N q := by
+  obtain ⟨C,hC,h⟩ := ax29_null_localized_rapid f d hd hd1 N
+  exact ⟨C,hC,fun q hq => h q (le_trans hq (le_abs_self _))⟩
+
+/-- A joint all-order exclusion for the two-event conformally weighted
+distribution: every direction uniformly away from either constraint decays. -/
+theorem ax29_conformal_joint_rapid (g : avSpaceTime → ℂ) (hg : Function.HasTemperateGrowth g)
+    (f : SchwartzMap avPairSpace ℂ) (d : ℝ) (hd : 0<d) (hd1 : d≤1) (N : ℕ) :
+    ∃ C : ℝ, 0≤C ∧ ∀ q : avPairSpace,
+      (d*‖q‖≤|(avPairFirst q).ofLp.1-‖(avPairFirst q).ofLp.2‖| ∨
+       d*‖q‖≤‖avPairFirst q+avPairSecond q‖) →
+      ‖avPairConformal g (avPairVacuum 0) (avLocalizedTest q f)‖≤C*avDecay N q := by
+  obtain ⟨A,hA,ha⟩ := ax29_conformal_null_rapid g hg f d hd hd1 N
+  obtain ⟨B,hB,hb⟩ := ax29_conformal_antidiagonal_rapid 0 g hg f d hd hd1 N
+  refine ⟨A+B,add_nonneg hA hB,?_⟩
+  intro q hq
+  rcases hq with hq | hq
+  · exact le_trans (ha q hq) (mul_le_mul_of_nonneg_right (by linarith) (av_decay_positive N q).le)
+  · exact le_trans (hb q hq) (mul_le_mul_of_nonneg_right (by linarith) (av_decay_positive N q).le)
+
+/-- The true background potential and local spectral obstruction on the
+same self-consistent solution, including actual factorization. -/
+theorem ax29_background_factor_obstruction (κ η : ℝ) (hκ : 0<κ) (hη : 0<η) :
+    ∃ (u z : ℝ → ℝ) (δ : ℝ), 0<δ ∧
+      (∀ t∈Set.Ioo (-δ) δ, 0<u t ∧ 0<asG κ*z t^2/u t ∧ asG κ*z t^2/u t<η ∧
+        ∀ f : ℝ → ℂ, DifferentiableAt ℝ f t → DifferentiableAt ℝ (deriv f) t →
+          atFactorAdj z (atFactorQ z f) t = -deriv (deriv f) t+
+            ((deriv (deriv (fun r => Real.sqrt (u r))) t / Real.sqrt (u t):ℝ):ℂ)*f t) ∧
+      ∀ W : ℝ → ℂ,
+        (∀ t∈Set.Ioo (-δ) δ, ((deriv (deriv (fun r => Real.sqrt (u r))) t / Real.sqrt (u t):ℝ):ℂ)=W t) →
+        ∀ n : ℕ, 0<n → ∀ c : ℕ → ℂ, ¬ ∀ t : ℝ, ajValue W (ajStationary n c) t=0 := by
+  obtain ⟨_ρ,u,z,δ,_hρ,hδ,hsm,hsol,hno⟩ := ax_smooth_uniform_selfconsistent κ η hκ hη
+  have hz (t : ℝ) (ht : t∈Set.Ioo (-δ) δ) : DifferentiableAt ℝ z t :=
+    ((hsm 1).2.differentiableOn (by norm_num) t ht).differentiableAt (isOpen_Ioo.mem_nhds ht)
+  have hu (t : ℝ) (ht : t∈Set.Ioo (-δ) δ) := (hsol t ht).1
+  have hd (t : ℝ) (ht : t∈Set.Ioo (-δ) δ) := (hsol t ht).2.2.2.2.1
+  refine ⟨u,z,δ,hδ,?_,?_⟩
+  · intro t ht
+    exact ⟨hu t ht,(hsol t ht).2.2.1,(hsol t ht).2.2.2.1,
+      fun f hf hf' => at_factor_actual_scale u z f _ isOpen_Ioo t ht hu hd (hz t ht) hf hf'⟩
+  · intro W hW
+    apply hno W
+    intro t ht
+    have he := av_actual_tensor_potential u z _ isOpen_Ioo t ht hu hd (hz t ht)
+    rw [← hW t ht,he]
+    unfold apPotential
+    push_cast
+    ring
+
+end AX29Integrated
+
 end EBP
 
 #print axioms EBP.background_X
@@ -11329,3 +11678,30 @@ end EBP
 
 #print axioms EBP.av25_cos_growth
 #print axioms EBP.av25_sin_growth
+
+#print axioms EBP.ax29_bump_eval
+#print axioms EBP.ax29_bump_support
+#print axioms EBP.ax29_bump_germ
+#print axioms EBP.ax29_bump_nonnegative
+#print axioms EBP.ax29_bump_positive
+#print axioms EBP.ax29_retarded_nonzero_short
+#print axioms EBP.ax29_retarded_contact_nonlocal
+#print axioms EBP.ax29_retarded_not_germ_local
+#print axioms EBP.ax29_massless_null
+#print axioms EBP.ax29_massless_ae_null
+#print axioms EBP.ax29_null_gap
+#print axioms EBP.ax29_null_full_separation
+#print axioms EBP.ax29_null_localized_rapid
+#print axioms EBP.ax29_pair_first_null
+#print axioms EBP.ax29_pair_null_full_separation
+#print axioms EBP.ax29_pair_null_rapid
+#print axioms EBP.ax29_conformal_localized_commute
+#print axioms EBP.ax29_conformal_null_rapid
+#print axioms EBP.ax29_conformal_antidiagonal_rapid
+#print axioms EBP.ax29_normalized_response_nonlocal
+#print axioms EBP.ax29_contact_sum_causal
+#print axioms EBP.ax29_normalized_response_causal
+#print axioms EBP.ax29_response_joint
+#print axioms EBP.ax29_timelike_rapid
+#print axioms EBP.ax29_conformal_joint_rapid
+#print axioms EBP.ax29_background_factor_obstruction
