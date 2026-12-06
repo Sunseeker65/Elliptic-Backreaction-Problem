@@ -11935,7 +11935,7 @@ theorem ax33_perturbed_resolvent (T θ c : ℝ) (hT : 0<T) (hc : 0<c)
     change w+B (Q w)=y
     rw [hw]
     dsimp [w,y]
-    rw [at_add_bounded_apply,add_right_comm]
+    rw [at_add_bounded_apply,add_right_comm] <;> rfl
   change Q ((↑U⁻¹ : atSeq ℤ →L[ℂ] atSeq ℤ) y)=x.val
   rw [← hy]
   have hu := congrArg (fun A : atSeq ℤ →L[ℂ] atSeq ℤ => A w) (Units.inv_mul U)
@@ -12212,7 +12212,10 @@ theorem ax38_divisor_coeff_above (r : ℕ → ℝ → ℂ) (n k : ℕ) (t : ℝ)
   | zero =>
     cases k with
     | zero => omega
-    | succ k => simp [ax38DivisorCoeff, ax38DivisorPoly]
+    | succ k =>
+      change (1 : Polynomial ℂ).coeff (k+1)=0
+      rw [← Polynomial.C_1, Polynomial.coeff_C]
+      simp
   | succ n ih =>
     cases k with
     | zero => omega
@@ -12305,6 +12308,644 @@ theorem ax38_background_no_finite_divisor (κ η : ℝ) (hκ : 0<κ) (hη : 0<η
   exact hno W he (n+1) (by omega) c hc
 
 end AX38FiniteDivisor
+
+section AX39TransferGreen
+
+/-- The upper-right entry of the monodromy based at t, expressed in a
+fundamental pair with unit Wronskian. -/
+noncomputable def ax39Dirichlet (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) : ℂ :=
+  f t*g (t+T)-g t*f (t+T)
+
+theorem ax39_base_wronskian (V f g : ℝ → ℂ) (E : ℂ)
+    (hf : atSmooth f) (hg : atSmooth g)
+    (he : ∀ t, atL V f t=E*f t) (hF : ∀ t, atL V g t=E*g t)
+    (h0 : ax30Wronskian f g 0=1) (t : ℝ) : ax30Wronskian f g t=1 :=
+  (ax30_wronskian_constant V f g E hf hg he hF t 0).trans h0
+
+/-- The transfer matrix from a normalized fundamental frame at the base. -/
+noncomputable def ax39Transfer (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) : Matrix (Fin 2) (Fin 2) ℂ :=
+  !![f (t+T)*deriv g t-g (t+T)*deriv f t, ax39Dirichlet T f g t;
+     deriv f (t+T)*deriv g t-deriv g (t+T)*deriv f t,
+     f t*deriv g (t+T)-g t*deriv f (t+T)]
+
+theorem ax39_transfer_det (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) :
+    (ax39Transfer T f g t).det=ax30Wronskian f g (t+T)*ax30Wronskian f g t := by
+  simp [Matrix.det_fin_two, ax39Transfer, ax39Dirichlet, ax30Wronskian]
+  <;> ring
+
+theorem ax39_transfer_unimodular (V f g : ℝ → ℂ) (E : ℂ) (T t : ℝ)
+    (hf : atSmooth f) (hg : atSmooth g)
+    (he : ∀ x, atL V f x=E*f x) (hF : ∀ x, atL V g x=E*g x)
+    (h0 : ax30Wronskian f g 0=1) : (ax39Transfer T f g t).det=1 := by
+  rw [ax39_transfer_det, ax39_base_wronskian V f g E hf hg he hF h0,
+    ax39_base_wronskian V f g E hf hg he hF h0, one_mul]
+
+theorem ax39_transfer_action_first (T : ℝ) (f g : ℝ → ℂ) (t : ℝ)
+    (hw : ax30Wronskian f g t=1) :
+    ax39Transfer T f g t 0 0*f t+ax39Transfer T f g t 0 1*deriv f t=f (t+T) := by
+  change (f (t+T)*deriv g t-g (t+T)*deriv f t)*f t+
+    ax39Dirichlet T f g t*deriv f t=f (t+T)
+  unfold ax39Dirichlet
+  unfold ax30Wronskian at hw
+  linear_combination f (t+T)*hw
+
+theorem ax39_transfer_action_second (T : ℝ) (f g : ℝ → ℂ) (t : ℝ)
+    (hw : ax30Wronskian f g t=1) :
+    ax39Transfer T f g t 0 0*g t+ax39Transfer T f g t 0 1*deriv g t=g (t+T) := by
+  change (f (t+T)*deriv g t-g (t+T)*deriv f t)*g t+
+    ax39Dirichlet T f g t*deriv g t=g (t+T)
+  unfold ax39Dirichlet
+  unfold ax30Wronskian at hw
+  linear_combination g (t+T)*hw
+
+theorem ax39_transfer_derivative_first (T : ℝ) (f g : ℝ → ℂ) (t : ℝ)
+    (hw : ax30Wronskian f g t=1) :
+    ax39Transfer T f g t 1 0*f t+ax39Transfer T f g t 1 1*deriv f t=deriv f (t+T) := by
+  change (deriv f (t+T)*deriv g t-deriv g (t+T)*deriv f t)*f t+
+    (f t*deriv g (t+T)-g t*deriv f (t+T))*deriv f t=deriv f (t+T)
+  unfold ax30Wronskian at hw
+  linear_combination deriv f (t+T)*hw
+
+theorem ax39_transfer_derivative_second (T : ℝ) (f g : ℝ → ℂ) (t : ℝ)
+    (hw : ax30Wronskian f g t=1) :
+    ax39Transfer T f g t 1 0*g t+ax39Transfer T f g t 1 1*deriv g t=deriv g (t+T) := by
+  change (deriv f (t+T)*deriv g t-deriv g (t+T)*deriv f t)*g t+
+    (f t*deriv g (t+T)-g t*deriv f (t+T))*deriv g t=deriv g (t+T)
+  unfold ax30Wronskian at hw
+  linear_combination deriv g (t+T)*hw
+
+/-- The Dirichlet endpoint vanishes whenever the transfer map is scalar.
+This is the algebraic cancellation at a double periodic or antiperiodic point;
+its spectral hypotheses still need to be derived from the operator. -/
+theorem ax39_scalar_dirichlet_zero (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) (a : ℂ)
+    (hf : f (t+T)=a*f t) (hg : g (t+T)=a*g t) : ax39Dirichlet T f g t=0 := by
+  unfold ax39Dirichlet
+  rw [hf,hg]
+  ring
+
+/-- Bloch solutions with distinct multipliers give the Dirichlet numerator
+as a constant multiple of their product. -/
+theorem ax39_bloch_dirichlet (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) (a b : ℂ)
+    (hf : f (t+T)=a*f t) (hg : g (t+T)=b*g t) :
+    ax39Dirichlet T f g t=(b-a)*(f t*g t) := by
+  unfold ax39Dirichlet
+  rw [hf,hg]
+  ring
+
+theorem ax39_bloch_product (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) (a b : ℂ)
+    (hf : f (t+T)=a*f t) (hg : g (t+T)=b*g t) (hab : a≠b) :
+    f t*g t=ax39Dirichlet T f g t/(b-a) := by
+  rw [ax39_bloch_dirichlet T f g t a b hf hg]
+  field_simp [sub_ne_zero.mpr (Ne.symm hab)]
+  <;> ring
+
+/-- Trace is the sum of the Bloch multipliers in a normalized eigenframe. -/
+theorem ax39_bloch_trace (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) (a b : ℂ)
+    (hw : ax30Wronskian f g t=1)
+    (hf : f (t+T)=a*f t) (hg : g (t+T)=b*g t)
+    (hdf : deriv f (t+T)=a*deriv f t) (hdg : deriv g (t+T)=b*deriv g t) :
+    ax39Transfer T f g t 0 0+ax39Transfer T f g t 1 1=a+b := by
+  change (f (t+T)*deriv g t-g (t+T)*deriv f t)+
+    (f t*deriv g (t+T)-g t*deriv f (t+T))=a+b
+  rw [hf,hg,hdf,hdg]
+  unfold ax30Wronskian at hw
+  linear_combination (a+b)*hw
+
+theorem ax39_bloch_product_multiplier (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) (a b : ℂ)
+    (hw : ax30Wronskian f g t=1) (hw' : ax30Wronskian f g (t+T)=1)
+    (hf : f (t+T)=a*f t) (hg : g (t+T)=b*g t)
+    (hdf : deriv f (t+T)=a*deriv f t) (hdg : deriv g (t+T)=b*deriv g t) : a*b=1 := by
+  unfold ax30Wronskian at hw hw'
+  rw [hf,hg,hdf,hdg] at hw'
+  linear_combination hw'-a*b*hw
+
+theorem ax39_bloch_discriminant (a b : ℂ) (h : a*b=1) :
+    (a+b)^2-4=(b-a)^2 := by linear_combination 4*h
+
+/-- Wronskian-normalized Green product. -/
+noncomputable def ax39Green (f g : ℝ → ℂ) (t : ℝ) : ℂ :=
+  f t*g t/ax30Wronskian f g t
+
+theorem ax39_green_basis_rescale (f g : ℝ → ℂ) (t : ℝ) (a b : ℂ)
+    (ha : a≠0) (hb : b≠0) (hw : ax30Wronskian f g t≠0)
+    (hf : DifferentiableAt ℝ f t) (hg : DifferentiableAt ℝ g t) :
+    ax39Green (fun x => a*f x) (fun x => b*g x) t=ax39Green f g t := by
+  have hdf := (hf.hasDerivAt.const_mul a).deriv
+  have hdg := (hg.hasDerivAt.const_mul b).deriv
+  have hW : ax30Wronskian (fun x => a*f x) (fun x => b*g x) t=
+      a*b*ax30Wronskian f g t := by
+    unfold ax30Wronskian
+    rw [hdf,hdg]
+    ring
+  unfold ax39Green
+  rw [hW]
+  field_simp [ha,hb,hw]
+  <;> ring
+
+/-- Exact endpoint/Green identity without square-root choices. -/
+theorem ax39_dirichlet_green (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) (a b : ℂ)
+    (hf : f (t+T)=a*f t) (hg : g (t+T)=b*g t)
+    (hw : ax30Wronskian f g t≠0) :
+    ax39Dirichlet T f g t=(b-a)*ax30Wronskian f g t*ax39Green f g t := by
+  rw [ax39_bloch_dirichlet T f g t a b hf hg]
+  unfold ax39Green
+  field_simp [hw]
+  <;> ring
+
+end AX39TransferGreen
+
+
+section AX40WholeLine
+open scoped LinearPMap
+open MeasureTheory
+
+/-- A bounded reciprocal kinetic symbol on the genuine continuous momentum space. -/
+noncomputable def ax40K (p : ℝ) : ℝ := (2*Real.pi*p)^2
+noncomputable def ax40Weight (p : ℝ) : ℂ := (((1+ax40K p : ℝ):ℂ))⁻¹
+
+theorem ax40_kinetic_nonnegative (p : ℝ) : 0≤ax40K p := sq_nonneg _
+
+theorem ax40_weight_denominator (p : ℝ) : (1+(ax40K p:ℂ))≠0 := by
+  have h : 0<1+ax40K p := by linarith [ax40_kinetic_nonnegative p]
+  exact_mod_cast (ne_of_gt h)
+
+theorem ax40_weight_nonzero (p : ℝ) : ax40Weight p≠0 := by
+  unfold ax40Weight
+  apply inv_ne_zero
+  exact_mod_cast (show 1+ax40K p≠0 by linarith [ax40_kinetic_nonnegative p])
+
+theorem ax40_weight_inverse (p : ℝ) : (1+(ax40K p:ℂ))*ax40Weight p=1 := by
+  have h := ax40_weight_denominator p
+  unfold ax40Weight
+  push_cast
+  exact mul_inv_cancel₀ h
+
+theorem ax40_weight_real (p : ℝ) : (starRingEnd ℂ) (ax40Weight p)=ax40Weight p := by
+  unfold ax40Weight
+  simp
+
+theorem ax40_weight_norm (p : ℝ) : ‖ax40Weight p‖≤1 := by
+  unfold ax40Weight
+  rw [norm_inv, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (by linarith [ax40_kinetic_nonnegative p])]
+  exact inv_le_one_of_one_le₀ (by linarith [ax40_kinetic_nonnegative p])
+
+theorem ax40_weight_continuous : Continuous ax40Weight := by
+  unfold ax40Weight ax40K
+  exact (by fun_prop : Continuous (fun p : ℝ => ((1+(2*Real.pi*p)^2:ℝ):ℂ))).inv₀
+    (fun p => by exact_mod_cast (show 1+(2*Real.pi*p)^2≠0 by nlinarith [sq_nonneg (2*Real.pi*p)]))
+
+noncomputable abbrev ax40L2 := Lp ℂ 2 (volume : Measure ℝ)
+
+theorem ax40_weight_memLp (f : ax40L2) : MemLp (fun p => ax40Weight p*f p) 2 volume := by
+  apply (Lp.memLp f).mono (ax40_weight_continuous.aestronglyMeasurable.mul (Lp.aestronglyMeasurable f))
+  filter_upwards [] with p
+  rw [norm_mul]
+  exact mul_le_of_le_one_left (norm_nonneg _) (ax40_weight_norm p)
+
+noncomputable def ax40Q (f : ax40L2) : ax40L2 := (ax40_weight_memLp f).toLp _
+
+theorem ax40_Q_ae (f : ax40L2) : (fun p => ax40Q f p) =ᵐ[volume] (fun p => ax40Weight p*f p) :=
+  (ax40_weight_memLp f).coeFn_toLp
+
+theorem ax40_Q_add (f g : ax40L2) : ax40Q (f+g)=ax40Q f+ax40Q g := by
+  apply Lp.ext
+  filter_upwards [ax40_Q_ae (f+g),ax40_Q_ae f,ax40_Q_ae g,Lp.coeFn_add f g,
+    Lp.coeFn_add (ax40Q f) (ax40Q g)] with p hfg hf hg ha hb
+  change ax40Q (f+g) p=(ax40Q f+ax40Q g) p
+  rw [hfg,hb,ha,hf,hg]
+  change ax40Weight p*(f p+g p)=ax40Weight p*f p+ax40Weight p*g p
+  ring
+
+theorem ax40_Q_smul (a : ℂ) (f : ax40L2) : ax40Q (a • f)=a • ax40Q f := by
+  apply Lp.ext
+  filter_upwards [ax40_Q_ae (a • f),ax40_Q_ae f,Lp.coeFn_smul a f,
+    Lp.coeFn_smul a (ax40Q f)] with p h1 h2 h3 h4
+  change ax40Q (a • f) p=(a • ax40Q f) p
+  rw [h1,h4,h3,h2]
+  change ax40Weight p*(a*f p)=a*(ax40Weight p*f p)
+  ring
+
+noncomputable def ax40QLinear : ax40L2 →ₗ[ℂ] ax40L2 where
+  toFun := ax40Q
+  map_add' := ax40_Q_add
+  map_smul' := ax40_Q_smul
+
+theorem ax40_Q_injective : Function.Injective ax40QLinear := by
+  intro f g h
+  apply Lp.ext
+  have he : (fun p => ax40Q f p) =ᵐ[volume] (fun p => ax40Q g p) := by
+    change ax40Q f=ax40Q g at h
+    rw [h]
+  filter_upwards [ax40_Q_ae f,ax40_Q_ae g,he] with p hf hg he
+  rw [hf,hg] at he
+  exact mul_left_cancel₀ (ax40_weight_nonzero p) he
+
+theorem ax40_Q_symmetric (f g : ax40L2) : inner ℂ (ax40QLinear f) g=inner ℂ f (ax40QLinear g) := by
+  rw [MeasureTheory.L2.inner_def,MeasureTheory.L2.inner_def]
+  apply integral_congr_ae
+  filter_upwards [ax40_Q_ae f,ax40_Q_ae g] with p hf hg
+  change inner ℂ (ax40Q f p) (g p)=inner ℂ (f p) (ax40Q g p)
+  rw [hf,hg]
+  simp only [RCLike.inner_apply,map_mul,ax40_weight_real]
+  ring
+
+/-- Generic inverse of an injective symmetric everywhere-defined linear map.
+The operator is defined on the actual range; no domain density is assumed. -/
+noncomputable def ax40Inverse {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (Q : H →ₗ[ℂ] H) (hq : Function.Injective Q) : H →ₗ.[ℂ] H where
+  domain := Q.range
+  toFun := (LinearEquiv.ofInjective Q hq).symm.toLinearMap
+
+theorem ax40_inverse_domain {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (Q : H →ₗ[ℂ] H) (hq : Function.Injective Q) : (ax40Inverse Q hq).domain=Q.range := rfl
+
+theorem ax40_inverse_right {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (Q : H →ₗ[ℂ] H) (hq : Function.Injective Q) (x : H) :
+    ax40Inverse Q hq ⟨Q x,⟨x,rfl⟩⟩=x := by
+  change (LinearEquiv.ofInjective Q hq).symm ((LinearEquiv.ofInjective Q hq) x)=x
+  exact LinearEquiv.symm_apply_apply _ _
+
+theorem ax40_inverse_left {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (Q : H →ₗ[ℂ] H) (hq : Function.Injective Q) (x : (ax40Inverse Q hq).domain) :
+    Q (ax40Inverse Q hq x)=x.val := by
+  exact congrArg Subtype.val ((LinearEquiv.ofInjective Q hq).apply_symm_apply x)
+
+open scoped InnerProductSpace
+
+theorem ax40_range_dense {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    [CompleteSpace H] (Q : H →ₗ[ℂ] H) (hq : Function.Injective Q)
+    (hs : ∀ x y, inner ℂ (Q x) y=inner ℂ x (Q y)) : Dense (Q.range : Set H) := by
+  have ho : Q.rangeᗮ=⊥ := by
+    apply le_antisymm _ bot_le
+    intro y hy
+    have h := (Submodule.mem_orthogonal Q.range y).mp hy (Q (Q y)) ⟨Q y,rfl⟩
+    rw [hs] at h
+    have hz : Q y=0 := inner_self_eq_zero.mp h
+    exact Submodule.mem_bot.mpr (hq (by simpa using hz))
+  have hc := Submodule.topologicalClosure_eq_top_iff.mpr ho
+  intro x
+  change x∈closure (Q.range : Set H)
+  change x∈Q.range.topologicalClosure
+  rw [hc]
+  trivial
+
+theorem ax40_inverse_symmetric {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (Q : H →ₗ[ℂ] H) (hq : Function.Injective Q)
+    (hs : ∀ x y, inner ℂ (Q x) y=inner ℂ x (Q y)) :
+    (ax40Inverse Q hq).IsFormalAdjoint (ax40Inverse Q hq) := by
+  intro x y
+  have hx := ax40_inverse_left Q hq x
+  have hy := ax40_inverse_left Q hq y
+  calc
+    inner ℂ (ax40Inverse Q hq x) y.val = inner ℂ (ax40Inverse Q hq x) (Q (ax40Inverse Q hq y)) := by rw [hy]
+    _ = inner ℂ (Q (ax40Inverse Q hq x)) (ax40Inverse Q hq y) := (hs _ _).symm
+    _ = inner ℂ x.val (ax40Inverse Q hq y) := by rw [hx]
+
+theorem ax40_inverse_selfadjoint {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    [CompleteSpace H] (Q : H →ₗ[ℂ] H) (hq : Function.Injective Q)
+    (hs : ∀ x y, inner ℂ (Q x) y=inner ℂ x (Q y)) : IsSelfAdjoint (ax40Inverse Q hq) := by
+  let A := ax40Inverse Q hq
+  have hd : Dense (A.domain : Set H) := ax40_range_dense Q hq hs
+  have hle := (ax40_inverse_symmetric Q hq hs).le_adjoint hd
+  apply LinearPMap.isSelfAdjoint_def.mpr
+  symm
+  apply LinearPMap.eq_of_le_of_domain_eq hle
+  apply le_antisymm hle.1
+  intro y hy
+  let v := A.adjoint ⟨y,hy⟩
+  have he (x : H) : inner ℂ v (Q x)=inner ℂ y x := by
+    have h := LinearPMap.adjoint_isFormalAdjoint hd (⟨y,hy⟩ : A.adjoint.domain)
+      (⟨Q x,⟨x,rfl⟩⟩ : A.domain)
+    change inner ℂ v (Q x)=inner ℂ y (ax40Inverse Q hq ⟨Q x,⟨x,rfl⟩⟩) at h
+    rw [ax40_inverse_right] at h
+    exact h
+  have hz : Q v=y := by
+    have h := he (Q v-y)
+    rw [← hs] at h
+    have h' : inner ℂ (Q v-y) (Q v-y)=0 := by
+      rw [inner_sub_left,h,sub_self]
+    exact sub_eq_zero.mp (inner_self_eq_zero.mp h')
+  exact ⟨v,hz⟩
+
+/-- Plancherel is used on the genuine Lebesgue L² space, not on a sequence model. -/
+noncomputable def ax40Fourier : ax40L2 ≃ₗᵢ[ℂ] ax40L2 := Lp.fourierTransformₗᵢ ℝ ℂ
+
+noncomputable def ax40PositionQ : ax40L2 →ₗ[ℂ] ax40L2 :=
+  ax40Fourier.symm.toLinearEquiv.toLinearMap.comp (ax40QLinear.comp ax40Fourier.toLinearEquiv.toLinearMap)
+
+theorem ax40_position_Q_apply (f : ax40L2) : ax40PositionQ f=ax40Fourier.symm (ax40QLinear (ax40Fourier f)) := rfl
+
+theorem ax40_position_Q_injective : Function.Injective ax40PositionQ := by
+  intro f g h
+  apply ax40Fourier.injective
+  apply ax40_Q_injective
+  apply ax40Fourier.symm.injective
+  exact h
+
+theorem ax40_position_Q_symmetric (f g : ax40L2) : inner ℂ (ax40PositionQ f) g=inner ℂ f (ax40PositionQ g) := by
+  rw [ax40_position_Q_apply,ax40_position_Q_apply]
+  calc
+    inner ℂ (ax40Fourier.symm (ax40QLinear (ax40Fourier f))) g =
+        inner ℂ (ax40QLinear (ax40Fourier f)) (ax40Fourier g) := by
+      simpa only [ax40Fourier.symm_apply_apply] using ax40Fourier.symm.inner_map_map (ax40QLinear (ax40Fourier f)) (ax40Fourier g)
+    _ = inner ℂ (ax40Fourier f) (ax40QLinear (ax40Fourier g)) := ax40_Q_symmetric _ _
+    _ = inner ℂ f (ax40Fourier.symm (ax40QLinear (ax40Fourier g))) := by
+      simpa only [ax40Fourier.symm_apply_apply] using (ax40Fourier.symm.inner_map_map (ax40Fourier f) (ax40QLinear (ax40Fourier g))).symm
+
+noncomputable def ax40ShiftedFree : ax40L2 →ₗ.[ℂ] ax40L2 := ax40Inverse ax40PositionQ ax40_position_Q_injective
+
+noncomputable def ax40Free : ax40L2 →ₗ.[ℂ] ax40L2 :=
+  atAddBounded ax40ShiftedFree (-(1 : ax40L2 →L[ℂ] ax40L2))
+
+theorem ax40_shifted_selfadjoint : IsSelfAdjoint ax40ShiftedFree :=
+  ax40_inverse_selfadjoint _ _ ax40_position_Q_symmetric
+
+theorem ax40_free_selfadjoint : IsSelfAdjoint ax40Free := by
+  apply at_add_bounded_selfadjoint _ _ ax40_shifted_selfadjoint
+  intro x y
+  change inner ℂ (-x) y=inner ℂ x (-y)
+  rw [inner_neg_left,inner_neg_right]
+
+theorem ax40_free_closed : ax40Free.IsClosed := ax40_free_selfadjoint.isClosed
+
+theorem ax40_free_dense : Dense (ax40Free.domain : Set ax40L2) := ax40_free_selfadjoint.dense_domain
+
+theorem ax40_free_action (x : ax40Free.domain) : ax40Free x=ax40ShiftedFree x-x.val := by
+  change ax40ShiftedFree x+(-x.val)=ax40ShiftedFree x-x.val
+  rw [sub_eq_add_neg]
+
+theorem ax40_free_fourier_domain (f : ax40L2) : f∈ax40Free.domain ↔ ax40Fourier f∈ax40QLinear.range := by
+  change f∈ax40PositionQ.range ↔ ax40Fourier f∈ax40QLinear.range
+  constructor
+  · rintro ⟨g,rfl⟩
+    exact ⟨ax40Fourier g,by simp [ax40_position_Q_apply]⟩
+  · rintro ⟨g,hg⟩
+    refine ⟨ax40Fourier.symm g,?_⟩
+    rw [ax40_position_Q_apply,ax40Fourier.apply_symm_apply,hg,ax40Fourier.symm_apply_apply]
+
+theorem ax40_free_fourier_action (x : ax40Free.domain) :
+    (fun p => ax40Fourier (ax40Free x) p) =ᵐ[volume]
+      (fun p => (ax40K p:ℂ)*ax40Fourier x.val p) := by
+  have h := ax40_inverse_left ax40PositionQ ax40_position_Q_injective x
+  change ax40PositionQ (ax40ShiftedFree x)=x.val at h
+  have hf : ax40QLinear (ax40Fourier (ax40ShiftedFree x))=ax40Fourier x.val := by
+    simpa only [ax40_position_Q_apply,ax40Fourier.apply_symm_apply] using congrArg ax40Fourier h
+  rw [ax40_free_action,map_sub]
+  filter_upwards [Lp.coeFn_sub (ax40Fourier (ax40ShiftedFree x)) (ax40Fourier x.val),
+    ax40_Q_ae (ax40Fourier (ax40ShiftedFree x))] with p hsub hq
+  change ax40QLinear (ax40Fourier (ax40ShiftedFree x)) p = _ at hq
+  rw [hf] at hq
+  change (ax40Fourier (ax40ShiftedFree x)-ax40Fourier x.val) p = _
+  rw [hsub]
+  have he := ax40_weight_inverse p
+  change ax40Fourier (ax40ShiftedFree x) p-ax40Fourier x.val p = _
+  linear_combination -(1+(ax40K p:ℂ))*hq - ax40Fourier (ax40ShiftedFree x) p*he
+
+theorem ax40_momentum_range_iff (f : ax40L2) : f∈ax40QLinear.range ↔
+    MemLp (fun p => (1+(ax40K p:ℂ))*f p) 2 volume := by
+  constructor
+  · rintro ⟨g,rfl⟩
+    apply (Lp.memLp g).ae_eq
+    filter_upwards [ax40_Q_ae g] with p h
+    change g p=(1+(ax40K p:ℂ))*ax40Q g p
+    rw [h,← mul_assoc,ax40_weight_inverse,one_mul]
+  · intro h
+    let g := h.toLp _
+    refine ⟨g,?_⟩
+    apply Lp.ext
+    filter_upwards [ax40_Q_ae g,h.coeFn_toLp] with p hp hg
+    change ax40Q g p=f p
+    rw [hp]
+    change g p=(1+(ax40K p:ℂ))*f p at hg
+    rw [hg,← mul_assoc,mul_comm (ax40Weight p),ax40_weight_inverse,one_mul]
+
+theorem ax40_free_domain_weighted (f : ax40L2) : f∈ax40Free.domain ↔
+    MemLp (fun p => (1+(ax40K p:ℂ))*ax40Fourier f p) 2 volume := by
+  rw [ax40_free_fourier_domain,ax40_momentum_range_iff]
+
+noncomputable def ax40Schrodinger (v : Lp ℂ ⊤ (volume : Measure ℝ)) : ax40L2 →ₗ.[ℂ] ax40L2 :=
+  atAddBounded ax40Free (atL2Multiply volume v)
+
+theorem ax40_schrodinger_domain (v : Lp ℂ ⊤ (volume : Measure ℝ)) (f : ax40L2) :
+    f∈(ax40Schrodinger v).domain ↔ MemLp (fun p => (1+(ax40K p:ℂ))*ax40Fourier f p) 2 volume :=
+  ax40_free_domain_weighted f
+
+theorem ax40_schrodinger_selfadjoint (v : Lp ℂ ⊤ (volume : Measure ℝ))
+    (hv : ∀ᵐ x ∂(volume : Measure ℝ), (starRingEnd ℂ) (v x)=v x) : IsSelfAdjoint (ax40Schrodinger v) :=
+  at_add_bounded_selfadjoint _ _ ax40_free_selfadjoint (at_l2_multiply_symmetric _ v hv)
+
+theorem ax40_schrodinger_closed (v : Lp ℂ ⊤ (volume : Measure ℝ))
+    (hv : ∀ᵐ x ∂(volume : Measure ℝ), (starRingEnd ℂ) (v x)=v x) : (ax40Schrodinger v).IsClosed :=
+  (ax40_schrodinger_selfadjoint v hv).isClosed
+
+theorem ax40_schrodinger_dense (v : Lp ℂ ⊤ (volume : Measure ℝ)) : Dense ((ax40Schrodinger v).domain : Set ax40L2) := ax40_free_dense
+
+theorem ax40_schrodinger_action (v : Lp ℂ ⊤ (volume : Measure ℝ)) (f : (ax40Schrodinger v).domain) :
+    (fun x => ax40Schrodinger v f x) =ᵐ[volume] (fun x => ax40Free f x+v x*f.val x) := by
+  rw [show ax40Schrodinger v f=ax40Free f+atL2Multiply volume v f.val from rfl]
+  filter_upwards [Lp.coeFn_add (ax40Free f) (atL2Multiply volume v f.val),at_l2_multiply_ae volume v f.val] with x h1 h2
+  change (ax40Free f+atL2Multiply volume v f.val) x=_
+  rw [h1]
+  change ax40Free f x+atL2Multiply volume v f.val x=_
+  rw [h2]
+
+end AX40WholeLine
+
+section AX40SchwartzConnection
+open MeasureTheory
+open scoped LinearPMap SchwartzMap
+
+theorem ax40_kinetic_temperate : Function.HasTemperateGrowth (fun p : ℝ => (ax40K p:ℂ)) := by
+  apply Function.Complex.hasTemperateGrowth_ofReal.comp
+  unfold ax40K
+  exact ((Function.HasTemperateGrowth.const (2*Real.pi)).fun_mul Function.HasTemperateGrowth.id).fun_pow 2
+
+noncomputable def ax40SchwartzK (f : SchwartzMap ℝ ℂ) : SchwartzMap ℝ ℂ :=
+  SchwartzMap.fourierMultiplierCLM ℂ (fun p : ℝ => (ax40K p:ℂ)) f
+
+theorem ax40_schwartz_K_fourier (f : SchwartzMap ℝ ℂ) (p : ℝ) :
+    FourierTransform.fourier (ax40SchwartzK f) p=(ax40K p:ℂ)*FourierTransform.fourier f p := by
+  unfold ax40SchwartzK
+  rw [SchwartzMap.fourierMultiplierCLM_apply]
+  simp [SchwartzMap.smulLeftCLM_apply_apply ax40_kinetic_temperate,smul_eq_mul]
+
+theorem ax40_schwartz_K_laplacian (f : SchwartzMap ℝ ℂ) :
+    ax40SchwartzK f= -Laplacian.laplacian f := by
+  rw [SchwartzMap.laplacian_eq_fourierMultiplierCLM]
+  have hg : (fun p : ℝ => (ax40K p:ℂ)) = (fun p : ℝ => (((2*Real.pi)^2 * ‖p‖^2 : ℝ):ℂ)) := by
+    funext p
+    apply congrArg (fun x : ℝ => (x:ℂ))
+    rw [Real.norm_eq_abs,sq_abs]
+    unfold ax40K
+    ring
+  unfold ax40SchwartzK
+  rw [hg]
+  -- Compare in Fourier coordinates, where both expressions are scalar multiplication.
+  apply (show Function.Injective (FourierTransform.fourier : SchwartzMap ℝ ℂ → SchwartzMap ℝ ℂ) from
+    fun a b h => by simpa using congrArg FourierTransformInv.fourierInv h)
+  have hreal : Function.HasTemperateGrowth (fun p : ℝ => (2*Real.pi)^2*‖p‖^2) :=
+    (Function.HasTemperateGrowth.const _).fun_mul Function.hasTemperateGrowth_norm_sq
+  rw [SchwartzMap.fourierMultiplierCLM_apply]
+  simp only [FourierTransform.fourier_fourierInv_eq,map_neg,map_smul]
+  rw [SchwartzMap.fourierMultiplierCLM_apply]
+  simp only [FourierTransform.fourier_fourierInv_eq]
+  ext p
+  rw [SchwartzMap.smulLeftCLM_apply_apply (Function.Complex.hasTemperateGrowth_ofReal.comp hreal)]
+  simp [SchwartzMap.smulLeftCLM_apply_apply Function.hasTemperateGrowth_norm_sq,Complex.real_smul]
+  <;> ring
+
+theorem ax40_schwartz_fourier_L2 (f : SchwartzMap ℝ ℂ) :
+    ax40Fourier (f.toLp 2)= (FourierTransform.fourier f).toLp 2 :=
+  SchwartzMap.toLp_fourier_eq f
+
+theorem ax40_schwartz_domain (f : SchwartzMap ℝ ℂ) : f.toLp 2∈ax40Free.domain := by
+  rw [ax40_free_domain_weighted,ax40_schwartz_fourier_L2]
+  let g := FourierTransform.fourier f
+  let h := FourierTransform.fourier (ax40SchwartzK f)
+  have hm := (Lp.memLp (g.toLp 2)).add (Lp.memLp (h.toLp 2))
+  apply hm.ae_eq
+  filter_upwards [g.coeFn_toLp (by norm_num : (2:ENNReal)≠0) volume,
+    h.coeFn_toLp (by norm_num : (2:ENNReal)≠0) volume] with p hg hh
+  change g.toLp 2 p+h.toLp 2 p=(1+(ax40K p:ℂ))*g.toLp 2 p
+  rw [hg,hh]
+  change g p+FourierTransform.fourier (ax40SchwartzK f) p=(1+(ax40K p:ℂ))*g p
+  rw [ax40_schwartz_K_fourier]
+  change g p+(ax40K p:ℂ)*g p=(1+(ax40K p:ℂ))*g p
+  ring
+
+theorem ax40_schwartz_action (f : SchwartzMap ℝ ℂ) :
+    ax40Free ⟨f.toLp 2,ax40_schwartz_domain f⟩=(ax40SchwartzK f).toLp 2 := by
+  apply ax40Fourier.injective
+  rw [ax40_schwartz_fourier_L2]
+  apply Lp.ext
+  have ha := ax40_free_fourier_action ⟨f.toLp 2,ax40_schwartz_domain f⟩
+  change (fun p => ax40Fourier (ax40Free ⟨f.toLp 2,ax40_schwartz_domain f⟩) p) =ᵐ[volume]
+    (fun p => (ax40K p:ℂ)*ax40Fourier (f.toLp 2) p) at ha
+  rw [ax40_schwartz_fourier_L2] at ha
+  filter_upwards [ha,(FourierTransform.fourier f).coeFn_toLp (by norm_num : (2:ENNReal)≠0) volume,
+    (FourierTransform.fourier (ax40SchwartzK f)).coeFn_toLp (by norm_num : (2:ENNReal)≠0) volume] with p h h1 h2
+  rw [h,h1,h2,ax40_schwartz_K_fourier]
+
+theorem ax40_schwartz_differential_action (f : SchwartzMap ℝ ℂ) :
+    ax40Free ⟨f.toLp 2,ax40_schwartz_domain f⟩=(-Laplacian.laplacian f).toLp 2 := by
+  rw [ax40_schwartz_action,ax40_schwartz_K_laplacian]
+
+theorem ax40_schrodinger_schwartz_action (v : Lp ℂ ⊤ (volume : Measure ℝ)) (f : SchwartzMap ℝ ℂ) :
+    (fun x => ax40Schrodinger v ⟨f.toLp 2,ax40_schwartz_domain f⟩ x) =ᵐ[volume]
+      (fun x => -Laplacian.laplacian f x+v x*f x) := by
+  have ha := ax40_schrodinger_action v ⟨f.toLp 2,ax40_schwartz_domain f⟩
+  change (fun x => ax40Schrodinger v ⟨f.toLp 2,ax40_schwartz_domain f⟩ x) =ᵐ[volume]
+    (fun x => ax40Free ⟨f.toLp 2,ax40_schwartz_domain f⟩ x+v x*f.toLp 2 x) at ha
+  rw [ax40_schwartz_differential_action] at ha
+  filter_upwards [ha,f.coeFn_toLp (by norm_num : (2:ENNReal)≠0) volume,
+    (-Laplacian.laplacian f).coeFn_toLp (by norm_num : (2:ENNReal)≠0) volume] with x h h1 h2
+  rw [h,h1,h2]
+  rfl
+
+end AX40SchwartzConnection
+
+section AX40AnalyticCancellation
+
+/-- At a scalar unimodular monodromy, differentiating the determinant
+forces the first derivative of its trace to vanish. This proves the
+local double-zero mechanism; no assertion that every closed gap is
+scalar is implicit in this statement. -/
+theorem ax40_scalar_det_derivative (a b c d : ℂ → ℂ) (z s : ℂ)
+    (ha : DifferentiableAt ℂ a z) (hb : DifferentiableAt ℂ b z)
+    (hc : DifferentiableAt ℂ c z) (hd : DifferentiableAt ℂ d z)
+    (hdet : ∀ w, a w*d w-b w*c w=1)
+    (ha0 : a z=s) (hd0 : d z=s) (hb0 : b z=0) (hc0 : c z=0) (hs : s≠0) :
+    deriv a z+deriv d z=0 := by
+  have h := (ha.hasDerivAt.mul hd.hasDerivAt).sub (hb.hasDerivAt.mul hc.hasDerivAt)
+  have he : a*d-b*c=(fun _ : ℂ => (1:ℂ)) := funext hdet
+  rw [he] at h
+  have hh := h.deriv
+  rw [deriv_const,ha0,hd0,hb0,hc0] at hh
+  have hz : s*(deriv a z+deriv d z)=0 := by linear_combination hh
+  exact (mul_eq_zero.mp hz).resolve_left hs
+
+theorem ax40_scalar_trace_derivative (a b c d : ℂ → ℂ) (z s : ℂ)
+    (ha : DifferentiableAt ℂ a z) (hb : DifferentiableAt ℂ b z)
+    (hc : DifferentiableAt ℂ c z) (hd : DifferentiableAt ℂ d z)
+    (hdet : ∀ w, a w*d w-b w*c w=1)
+    (ha0 : a z=s) (hd0 : d z=s) (hb0 : b z=0) (hc0 : c z=0) (hs : s≠0) :
+    deriv (a+d) z=0 := by
+  rw [deriv_add ha hd]
+  exact ax40_scalar_det_derivative a b c d z s ha hb hc hd hdet ha0 hd0 hb0 hc0 hs
+
+theorem ax40_scalar_discriminant_zero (a b c d : ℂ → ℂ) (z s : ℂ)
+    (hdet : a z*d z-b z*c z=1)
+    (ha : a z=s) (hd : d z=s) (hb : b z=0) (hc : c z=0) :
+    (a z+d z)^2-4=0 := by
+  rw [ha,hd,hb,hc] at hdet
+  rw [ha,hd]
+  linear_combination 4*hdet
+
+theorem ax40_scalar_discriminant_derivative (a b c d : ℂ → ℂ) (z s : ℂ)
+    (ha : DifferentiableAt ℂ a z) (hb : DifferentiableAt ℂ b z)
+    (hc : DifferentiableAt ℂ c z) (hd : DifferentiableAt ℂ d z)
+    (hdet : ∀ w, a w*d w-b w*c w=1)
+    (ha0 : a z=s) (hd0 : d z=s) (hb0 : b z=0) (hc0 : c z=0) (hs : s≠0) :
+    deriv (fun w => (a w+d w)^2-4) z=0 := by
+  have ht := ax40_scalar_det_derivative a b c d z s ha hb hc hd hdet ha0 hd0 hb0 hc0 hs
+  have h := ((ha.hasDerivAt.add hd.hasDerivAt).pow 2).sub_const 4
+  have he : (a+d)^2-(fun _ : ℂ => (4:ℂ))=(fun w => (a w+d w)^2-4) := by funext w; rfl
+  rw [he] at h
+  rw [h.deriv,ht]
+  simp
+
+/-- Exact cancellation of a common finite or infinite-product factor,
+expressed at the level of its nonzero limit. -/
+theorem ax40_cancel_common_factor (P D C A B : ℂ)
+    (hA : A=P*C) (hB : B=D*C) : A*D=B*P := by
+  rw [hA,hB]
+  ring
+
+theorem ax40_cancel_ratio (P D C A B : ℂ) (hC : C≠0) (hD : D≠0)
+    (hA : A=P*C) (hB : B=D*C) : A/B=P/D := by
+  rw [hA,hB]
+  field_simp [hC,hD]
+
+/-- Taking a limit of the common tail before forming the quotient avoids
+any division by a vanishing truncated factor. -/
+theorem ax40_product_tail_limit (P D : ℂ) (C : ℕ → ℂ) (c : ℂ)
+    (h : Filter.Tendsto C Filter.atTop (nhds c)) :
+    Filter.Tendsto (fun n => P*C n) Filter.atTop (nhds (P*c)) ∧
+    Filter.Tendsto (fun n => D*C n) Filter.atTop (nhds (D*c)) :=
+  ⟨Filter.tendsto_const_nhds.mul h,Filter.tendsto_const_nhds.mul h⟩
+
+theorem ax40_product_tail_ratio (P D : ℂ) (C : ℕ → ℂ) (c : ℂ)
+    (h : Filter.Tendsto C Filter.atTop (nhds c)) (hc : c≠0) (hd : D≠0) :
+    Filter.Tendsto (fun n => (P*C n)/(D*C n)) Filter.atTop (nhds (P/D)) := by
+  obtain ⟨hP,hD⟩ := ax40_product_tail_limit P D C c h
+  have ht := hP.div hD (mul_ne_zero hd hc)
+  rwa [ax40_cancel_ratio P D c (P*c) (D*c) hc hd rfl rfl] at ht
+
+/-- A bounded entire quotient that has a normalized value is identically
+that value. Analytic extension and growth are independent obligations. -/
+theorem ax40_entire_unit_constant (F : ℂ → ℂ) (hF : Differentiable ℂ F)
+    (hb : Bornology.IsBounded (Set.range F)) (z : ℂ) (hz : F z=1) : ∀ w, F w=1 := by
+  intro w
+  exact (hF.apply_eq_apply_of_bounded hb w z).trans hz
+
+open scoped Asymptotics
+
+theorem ax40_entire_polynomial (F : ℂ → ℂ) (n : ℕ) (hF : Differentiable ℂ F)
+    (hg : F =O[Bornology.cobounded ℂ] (fun z : ℂ => z^n)) :
+    ∃ P : Polynomial ℂ, P.natDegree≤n ∧ ∀ z, P.eval z=F z := by
+  obtain ⟨P,hP,he⟩ := hF.exists_eq_polynomial_eval_of_isBigO_pow hg
+  exact ⟨P,hP,fun z => (congrFun he z).symm⟩
+
+theorem ax40_entire_polynomial_family (F : ℝ → ℂ → ℂ) (n : ℕ)
+    (hF : ∀ t, Differentiable ℂ (F t))
+    (hg : ∀ t, F t =O[Bornology.cobounded ℂ] (fun z : ℂ => z^n)) :
+    ∃ P : ℝ → Polynomial ℂ, (∀ t, (P t).natDegree≤n) ∧ ∀ t z, (P t).eval z=F t z := by
+  classical
+  have h (t : ℝ) := ax40_entire_polynomial (F t) n (hF t) (hg t)
+  choose P hP he using h
+  exact ⟨P,hP,he⟩
+
+end AX40AnalyticCancellation
 
 end EBP
 
@@ -13247,3 +13888,75 @@ end EBP
 #print axioms EBP.ax38_divisor_residual
 #print axioms EBP.ax38_divisor_stationary
 #print axioms EBP.ax38_background_no_finite_divisor
+
+#print axioms EBP.ax39_base_wronskian
+#print axioms EBP.ax39_transfer_det
+#print axioms EBP.ax39_transfer_unimodular
+#print axioms EBP.ax39_transfer_action_first
+#print axioms EBP.ax39_transfer_action_second
+#print axioms EBP.ax39_transfer_derivative_first
+#print axioms EBP.ax39_transfer_derivative_second
+#print axioms EBP.ax39_scalar_dirichlet_zero
+#print axioms EBP.ax39_bloch_dirichlet
+#print axioms EBP.ax39_bloch_product
+#print axioms EBP.ax39_bloch_trace
+#print axioms EBP.ax39_bloch_product_multiplier
+#print axioms EBP.ax39_bloch_discriminant
+#print axioms EBP.ax39_green_basis_rescale
+#print axioms EBP.ax39_dirichlet_green
+
+#print axioms EBP.ax40_kinetic_nonnegative
+#print axioms EBP.ax40_weight_denominator
+#print axioms EBP.ax40_weight_nonzero
+#print axioms EBP.ax40_weight_inverse
+#print axioms EBP.ax40_weight_real
+#print axioms EBP.ax40_weight_norm
+#print axioms EBP.ax40_weight_continuous
+#print axioms EBP.ax40_weight_memLp
+#print axioms EBP.ax40_Q_ae
+#print axioms EBP.ax40_Q_add
+#print axioms EBP.ax40_Q_smul
+#print axioms EBP.ax40_Q_injective
+#print axioms EBP.ax40_Q_symmetric
+#print axioms EBP.ax40_inverse_domain
+#print axioms EBP.ax40_inverse_right
+#print axioms EBP.ax40_inverse_left
+#print axioms EBP.ax40_range_dense
+#print axioms EBP.ax40_inverse_symmetric
+#print axioms EBP.ax40_inverse_selfadjoint
+#print axioms EBP.ax40_position_Q_apply
+#print axioms EBP.ax40_position_Q_injective
+#print axioms EBP.ax40_position_Q_symmetric
+#print axioms EBP.ax40_shifted_selfadjoint
+#print axioms EBP.ax40_free_selfadjoint
+#print axioms EBP.ax40_free_closed
+#print axioms EBP.ax40_free_dense
+#print axioms EBP.ax40_free_action
+#print axioms EBP.ax40_free_fourier_domain
+#print axioms EBP.ax40_free_fourier_action
+#print axioms EBP.ax40_momentum_range_iff
+#print axioms EBP.ax40_free_domain_weighted
+#print axioms EBP.ax40_schrodinger_domain
+#print axioms EBP.ax40_schrodinger_selfadjoint
+#print axioms EBP.ax40_schrodinger_closed
+#print axioms EBP.ax40_schrodinger_dense
+#print axioms EBP.ax40_schrodinger_action
+#print axioms EBP.ax40_kinetic_temperate
+#print axioms EBP.ax40_schwartz_K_fourier
+#print axioms EBP.ax40_schwartz_K_laplacian
+#print axioms EBP.ax40_schwartz_fourier_L2
+#print axioms EBP.ax40_schwartz_domain
+#print axioms EBP.ax40_schwartz_action
+#print axioms EBP.ax40_schwartz_differential_action
+#print axioms EBP.ax40_schrodinger_schwartz_action
+#print axioms EBP.ax40_scalar_det_derivative
+#print axioms EBP.ax40_scalar_trace_derivative
+#print axioms EBP.ax40_scalar_discriminant_zero
+#print axioms EBP.ax40_scalar_discriminant_derivative
+#print axioms EBP.ax40_cancel_common_factor
+#print axioms EBP.ax40_cancel_ratio
+#print axioms EBP.ax40_product_tail_limit
+#print axioms EBP.ax40_product_tail_ratio
+#print axioms EBP.ax40_entire_unit_constant
+#print axioms EBP.ax40_entire_polynomial
+#print axioms EBP.ax40_entire_polynomial_family
