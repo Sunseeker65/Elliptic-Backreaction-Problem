@@ -8166,10 +8166,13 @@ theorem at_conjugate_bounded_symmetric {H K : Type*} [NormedAddCommGroup H]
       simpa only [U.apply_symm_apply] using (U.inner_map_map (U.symm x) (B (U.symm y))).symm
 
 /-- Fourier representation on the genuine normalized Haar L² circle. -/
-abbrev atCircleL2 (T : ℝ) [Fact (0<T)] := Lp ℂ 2 (@AddCircle.haarAddCircle T _)
+noncomputable abbrev atCircleL2 (T : ℝ) [Fact (0<T)] := Lp ℂ 2 (@AddCircle.haarAddCircle T _)
 
 noncomputable def atCircleFourier (T : ℝ) [Fact (0<T)] : atCircleL2 T ≃ₗᵢ[ℂ] atSeq ℤ :=
-  (AddCircle.fourierBasis (T:=T)).repr
+  by
+    first
+    | exact (fourierBasis (T:=T)).repr
+    | exact (AddCircle.fourierBasis (T:=T)).repr
 
 noncomputable def atCirclePotential (T : ℝ) [Fact (0<T)]
     (v : Lp ℂ ⊤ (@AddCircle.haarAddCircle T _)) : atSeq ℤ →L[ℂ] atSeq ℤ :=
@@ -8238,13 +8241,14 @@ theorem av_decay_positive {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) :
 theorem av_decay_le_one {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) :
     avDecay n x≤1 := by
   unfold avDecay
-  have h : 1≤(1+‖x‖)^n := one_le_pow₀ (by positivity : 1≤1+‖x‖)
+  have h : 1≤(1+‖x‖)^n := one_le_pow₀ (by linarith [norm_nonneg x] : 1≤1+‖x‖)
   exact inv_le_one_of_one_le₀ h
 
 theorem av_decay_continuous {E : Type*} [NormedAddCommGroup E] (n : ℕ) :
     Continuous (avDecay (E:=E) n) := by
   unfold avDecay
-  exact ((continuous_const.add continuous_norm).pow n).inv₀ (fun x => by positivity)
+  exact ((continuous_const.add continuous_norm).pow n).inv₀ (fun x =>
+    ne_of_gt (pow_pos (by linarith [norm_nonneg x] : 0 < 1+‖x‖) n))
 
 theorem av_decay_norm_comparison {E F : Type*} [NormedAddCommGroup E] [NormedAddCommGroup F]
     (n : ℕ) (x : E) (y : F) (h : ‖x‖≤‖y‖) : avDecay n y≤avDecay n x := by
@@ -8306,9 +8310,11 @@ theorem av_volume_decay_integrable :
   let μ : Measure avSpatial := volume
   refine ⟨μ.integrablePower,?_⟩
   have h := μ.integrable_pow_neg_integrablePower
-  convert h using 1
-  funext p
-  exact av_decay_eq_rpow _ p
+  have he : avDecay (E:=avSpatial) μ.integrablePower =
+      (fun p : avSpatial => (1+‖p‖)^(-(μ.integrablePower:ℝ))) :=
+    funext (av_decay_eq_rpow _)
+  rw [he]
+  exact h
 
 noncomputable def avWeightedShell (n : ℕ) (m : ℝ) (p : avSpatial) : ℝ :=
   avDecay n (avShellPoint m p)*avShellWeight m p
@@ -8395,14 +8401,21 @@ theorem av_physical_shell_temperate (m : ℝ) : (avPhysicalShell m).HasTemperate
       (av_shell_point_continuous m).measurable.aemeasurable]
     rw [integrable_withDensity_iff ((av_shell_weight_measurable m).ennreal_ofReal)
       (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
-    convert hw using 1
-    funext p
-    change avDecay n (avShellPoint m p)*(ENNReal.ofReal (avShellWeight m p)).toReal=avWeightedShell n m p
-    rw [ENNReal.toReal_ofReal (av_shell_weight_nonnegative m p)]
-    all_goals rfl
-  convert hdecay using 1
-  funext q
-  exact (av_decay_eq_rpow n q).symm
+    have he : (fun p : avSpatial =>
+        (ENNReal.ofReal (avShellWeight m p)).toReal • avDecay n (avShellPoint m p)) =
+        avWeightedShell n m := by
+      funext p
+      rw [ENNReal.toReal_ofReal (av_shell_weight_nonnegative m p)]
+      change avShellWeight m p * avDecay n (avShellPoint m p) =
+        avDecay n (avShellPoint m p) * avShellWeight m p
+      exact mul_comm _ _
+    first
+    | rw [he]; exact hw
+    | convert hw using 1 <;> first | rfl | (funext p; simp [avWeightedShell, ENNReal.toReal_ofReal (av_shell_weight_nonnegative m p), mul_comm])
+  have he : avDecay (E:=avSpaceTime) n =
+      (fun q : avSpaceTime => (1+‖q‖)^(-(n:ℝ))) := funext (av_decay_eq_rpow n)
+  rw [he] at hdecay
+  exact hdecay
 
 /-- The actual uncut spectral distribution and its Fourier transform.
 Positive energy refers to the temporal component of the spectral measure,
@@ -8433,7 +8446,7 @@ theorem av_mass_symbol_temperate (m : ℝ) : Function.HasTemperateGrowth (fun q 
   have hg : Function.HasTemperateGrowth (fun q : avSpaceTime => ‖g q‖^2) :=
     (Function.hasTemperateGrowth_norm_sq avSpatial).comp g.hasTemperateGrowth
   have h := (hf.fun_sub hg).fun_sub (Function.HasTemperateGrowth.const (m^2))
-  exact Complex.hasTemperateGrowth_ofReal.comp h
+  exact Function.Complex.hasTemperateGrowth_ofReal.comp h
 
 /-- Distributional mass-shell equation, not merely almost-everywhere
 support of the defining measure. -/
@@ -8502,6 +8515,7 @@ theorem aw_abel_primitive_derivative (e r w : ℝ) (hr : r≠0) :
   have hd := ((he.exp.neg.mul ((hr'.sin.const_mul e).add (hr'.cos.const_mul r))).div_const (e^2+r^2))
   have hn : e^2+r^2≠0 := by positivity
   apply hd.congr_deriv
+  simp only [Pi.add_apply, Pi.neg_apply]
   field_simp [hn]
   <;> ring
 
@@ -8535,17 +8549,16 @@ theorem aw_abel_primitive_bound (e r w : ℝ) (hr : r≠0) :
   apply mul_le_mul_of_nonneg_left _ (Real.exp_nonneg _)
   calc
     |e*Real.sin (r*w)+r*Real.cos (r*w)|≤|e*Real.sin (r*w)|+|r*Real.cos (r*w)| := abs_add_le _ _
-    _=|e|*|Real.sin (r*w)|+|r|*|Real.cos (r*w)| := by rw [abs_mul,abs_mul]
-    _≤|e|*1+|r|*1 := add_le_add (mul_le_mul_of_nonneg_left (abs_le.mpr ⟨Real.neg_one_le_sin _,Real.sin_le_one _⟩) (abs_nonneg _))
+    _ = |e| * |Real.sin (r*w)| + |r| * |Real.cos (r*w)| := by rw [abs_mul,abs_mul]
+    _ ≤ |e| * 1 + |r| * 1 := add_le_add (mul_le_mul_of_nonneg_left (abs_le.mpr ⟨Real.neg_one_le_sin _,Real.sin_le_one _⟩) (abs_nonneg _))
       (mul_le_mul_of_nonneg_left (abs_le.mpr ⟨Real.neg_one_le_cos _,Real.cos_le_one _⟩) (abs_nonneg _))
     _=|e|+|r| := by simp
 
 theorem aw_abel_boundary_zero (r k : ℝ) (hr : r≠0) :
     -awAbelPrimitive 0 r k=Real.cos (r*k)/r := by
   unfold awAbelPrimitive
-  simp only [neg_zero,zero_mul,Real.exp_zero,one_mul,zero_add,zero_pow (by decide : (2:ℕ)≠0),neg_neg]
+  simp only [neg_zero,zero_mul,Real.exp_zero,zero_add,zero_pow (by decide : (2:ℕ)≠0)]
   field_simp [hr]
-  <;> ring
 
 /-- Removal of the exponential regulator in the separated boundary
 expression. This is a pointwise Abel limit, not a distributional limit. -/
