@@ -13824,7 +13824,8 @@ theorem ax51_shift_smooth (f : ℝ → ℂ) (hf : atSmooth f) (T : ℝ) :
 
 theorem ax51_shift_hasDerivAt (f : ℝ → ℂ) {t T : ℝ} (hf : DifferentiableAt ℝ f (t+T)) :
     HasDerivAt (fun r => f (r+T)) (deriv f (t+T)) t := by
-  simpa [Function.comp_def] using hf.hasDerivAt.comp t ((hasDerivAt_id t).add_const T)
+  have hshift : HasDerivAt (fun r : ℝ => r+T) 1 t := (hasDerivAt_id t).add_const T
+  simpa only [Function.comp_def, mul_one] using hf.hasDerivAt.comp t hshift
 
 theorem ax51_ode_second (V f : ℝ → ℂ) (E : ℂ) (t : ℝ)
     (he : atL V f t=E*f t) : deriv (deriv f) t=(V t-E)*f t := by
@@ -14287,14 +14288,13 @@ theorem ax51_free_resolvent_norm (ζ : ℂ) (δ : ℝ) (hδ : 0<δ)
   unfold ax51FreeResolvent
   rw [at_conjugate_bounded_apply]
   change ‖ax40Fourier.symm (ax51MomentumResolvent ζ δ hδ hs (ax40Fourier y))‖≤δ⁻¹*‖y‖
-  simpa only [LinearIsometryEquiv.norm_map] using hh
+  simpa only [LinearIsometryEquiv.norm_map, ax51MomentumResolvent, ax51Multiplier] using hh
 
 theorem ax51_free_resolvent_coordinate (ζ : ℂ) (δ : ℝ) (hδ : 0<δ)
     (hs : ∀ p, δ≤‖(ax40K p:ℂ)-ζ‖) (y : ax40L2) :
     (fun p => ((ax40K p:ℂ)-ζ)*ax40Fourier (ax51FreeResolvent ζ δ hδ hs y) p) =ᵐ[volume]
       (fun p => ax40Fourier y p) := by
   filter_upwards [ax51_free_resolvent_fourier ζ δ hδ hs y] with p hp
-  change ((ax40K p:ℂ)-ζ)*ax40Fourier (ax51FreeResolvent ζ δ hδ hs y) p= ax40Fourier y p
   rw [hp,ax51Weight,← mul_assoc,mul_inv_cancel₀ (ax33_separated_ne ax40K ζ δ hδ hs p),one_mul]
 
 theorem ax51_free_resolvent_domain (ζ : ℂ) (δ : ℝ) (hδ : 0<δ)
@@ -14305,7 +14305,9 @@ theorem ax51_free_resolvent_domain (ζ : ℂ) (δ : ℝ) (hδ : 0<δ)
   apply (Lp.memLp (ax40Fourier y+(1+ζ) • ax40Fourier (R y))).ae_eq
   filter_upwards [Lp.coeFn_add (ax40Fourier y) ((1+ζ) • ax40Fourier (R y)),
     Lp.coeFn_smul (1+ζ) (ax40Fourier (R y)),ax51_free_resolvent_coordinate ζ δ hδ hs y] with p h1 h2 h3
-  rw [h1,h2]
+  rw [h1]
+  change ax40Fourier y p + ((1+ζ) • ax40Fourier (R y)) p = _
+  rw [h2]
   change ax40Fourier y p+(1+ζ)*ax40Fourier (R y) p=(1+(ax40K p:ℂ))*ax40Fourier (R y) p
   change ((ax40K p:ℂ)-ζ)*ax40Fourier (R y) p=ax40Fourier y p at h3
   linear_combination -h3
@@ -14323,7 +14325,9 @@ theorem ax51_free_resolvent_right (ζ : ℂ) (δ : ℝ) (hδ : 0<δ)
   filter_upwards [Lp.coeFn_sub (ax40Fourier (ax40Free x)) (ζ • ax40Fourier x.val),
     Lp.coeFn_smul ζ (ax40Fourier x.val),ax40_free_fourier_action x,
     ax51_free_resolvent_coordinate ζ δ hδ hs y] with p hsub hsm ha hc
-  rw [hsub,hsm,ha]
+  rw [hsub]
+  change ax40Fourier (ax40Free x) p - (ζ • ax40Fourier x.val) p = _
+  rw [hsm,ha]
   change (ax40K p:ℂ)*ax40Fourier x.val p-ζ*ax40Fourier x.val p=ax40Fourier y p
   change ((ax40K p:ℂ)-ζ)*ax40Fourier x.val p=ax40Fourier y p at hc
   linear_combination hc
@@ -14335,10 +14339,11 @@ theorem ax51_free_resolvent_left (ζ : ℂ) (δ : ℝ) (hδ : 0<δ)
   apply ax40Fourier.injective
   apply Lp.ext
   have hh := ax51_free_resolvent_fourier ζ δ hδ hs (ax40Free x-ζ • x.val)
-  rw [map_sub,map_smul] at hh
   filter_upwards [hh,Lp.coeFn_sub (ax40Fourier (ax40Free x)) (ζ • ax40Fourier x.val),
     Lp.coeFn_smul ζ (ax40Fourier x.val),ax40_free_fourier_action x] with p h1 h2 h3 h4
-  rw [h1,h2,h3,h4]
+  rw [h1, map_sub, map_smul, h2]
+  change ax51Weight ζ p * (ax40Fourier (ax40Free x) p - (ζ • ax40Fourier x.val) p) = _
+  rw [h3,h4]
   change ((ax40K p:ℂ)-ζ)⁻¹*((ax40K p:ℂ)*ax40Fourier x.val p-ζ*ax40Fourier x.val p)=ax40Fourier x.val p
   rw [← sub_mul,← mul_assoc,inv_mul_cancel₀ (ax33_separated_ne ax40K ζ δ hδ hs p),one_mul]
 
@@ -14369,7 +14374,7 @@ theorem ax51_schrodinger_resolvent (v : Lp ℂ ⊤ (volume : Measure ℝ))
     calc
       ‖B*Q‖≤‖B‖*‖Q‖ := norm_mul_le _ _
       _≤‖B‖*δ⁻¹ := mul_le_mul_of_nonneg_left hQ (norm_nonneg _)
-      _<1 := by rw [← div_eq_mul_inv]; exact (div_lt_iff₀ hδ).mpr hB
+      _<1 := by rw [← div_eq_mul_inv]; exact (div_lt_iff₀ hδ).mpr (by simpa only [one_mul] using hB)
   have hu : IsUnit (1+B*Q) := by
     simpa only [sub_neg_eq_add] using
       (isUnit_one_sub_of_norm_lt_one (x:= -(B*Q)) (by simpa only [norm_neg] using hsmall))
@@ -14436,7 +14441,10 @@ theorem ax51_canonical_local_uniform (a : ℕ → ℂ)
     intro i
     fun_prop
   have hp := hu.hasProdLocallyUniformlyOn_nat_one_add Metric.isOpen_ball hb hc
-  simpa only [← sub_eq_add_neg,ax49CanonicalProduct] using hp
+  first
+  | exact hp
+  | simpa only [← sub_eq_add_neg,ax49CanonicalProduct] using hp
+  | convert hp using 1 <;> simp [ax49CanonicalProduct, sub_eq_add_neg]
 
 /-- Holomorphy of the actual infinite canonical product. -/
 theorem ax51_canonical_entire (a : ℕ → ℂ)
