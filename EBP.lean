@@ -9778,7 +9778,7 @@ theorem av_local_phase_temperate {E : Type*} [NormedAddCommGroup E] [InnerProduc
       (Real.sin (2*Real.pi*inner ℝ x q):ℂ)*Complex.I) := by
     funext x
     unfold avLocalPhase
-    first | exact Complex.exp_ofReal_mul_I _ | rw [Complex.exp_mul_I,Complex.ofReal_cos,Complex.ofReal_sin]
+    exact Complex.exp_ofReal_mul_I _
   rw [he]
   exact hc.fun_add (hs.fun_mul (Function.HasTemperateGrowth.const Complex.I))
 
@@ -9920,7 +9920,7 @@ theorem aw_log_plus_temperate : awLogPlusMeasure.HasTemperateGrowth := by
   rw [← he,awLogPlusMeasure,integrable_withDensity_iff Real.measurable_log.ennreal_ofReal
     (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
   apply (hi.integrableOn : IntegrableOn (avDecay n) (Set.Ioi (1:ℝ)) volume).mono'
-  · exact (Real.measurable_log.ennreal_ofReal.ennreal_toReal.smul (av_decay_continuous (E:=ℝ) (n+1)).measurable).aestronglyMeasurable
+  · exact ((av_decay_continuous (E:=ℝ) (n+1)).measurable.mul Real.measurable_log.ennreal_ofReal.ennreal_toReal).aestronglyMeasurable
   · filter_upwards [ae_restrict_mem measurableSet_Ioi] with r hr
     have hl : 0≤Real.log r := Real.log_nonneg (le_of_lt hr)
     simp only [ENNReal.toReal_ofReal hl,Real.norm_eq_abs]
@@ -10097,7 +10097,10 @@ theorem aw_contact_jet_causal (n : ℕ) : awCausal (awContactJet n) := by
     intro f hf
     change f 0=0
     have h₁ : Continuous (f : ℝ → ℂ) := f.continuous
-    have h₂ : (0:ℝ)∈closure (Set.Ioi (0:ℝ)) := by rw [closure_Ioi]; exact le_rfl
+    have h₂ : (0:ℝ)∈closure (Set.Ioi (0:ℝ)) := by
+      rw [closure_Ioi]
+      change (0:ℝ) ≤ 0
+      exact le_rfl
     have hsub : Set.Ioi (0:ℝ) ⊆ {r : ℝ | f r = 0} := fun r hr => hf r hr
     exact (closure_minimal hsub (isClosed_eq h₁ continuous_const)) h₂
   | succ n ih => exact aw_causal_derivative _ ih
@@ -10113,10 +10116,10 @@ theorem aw_log_plus_product_integrable (f : SchwartzMap ℝ ℂ) :
     IntegrableOn (fun r => (Real.log r:ℂ)*f r) (Set.Ioi (1:ℝ)) volume := by
   letI := aw_log_plus_temperate
   have hi : Integrable f awLogPlusMeasure := f.integrable
-  unfold awLogPlusMeasure at hi
-  have hi' := (integrable_withDensity_iff (f := (f : ℝ → ℂ))
-    Real.measurable_log.ennreal_ofReal
-    (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))).mp hi
+  change Integrable (f : ℝ → ℂ) ((volume.restrict (Set.Ioi (1:ℝ))).withDensity (fun r : ℝ => ENNReal.ofReal (Real.log r))) at hi
+  rw [integrable_withDensity_iff Real.measurable_log.ennreal_ofReal
+    (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))] at hi
+  have hi' := hi
   apply hi'.congr
   filter_upwards [ae_restrict_mem measurableSet_Ioi] with r hr
   rw [ENNReal.toReal_ofReal (Real.log_nonneg (le_of_lt hr))]
@@ -10126,10 +10129,10 @@ theorem aw_log_minus_product_integrable (f : SchwartzMap ℝ ℂ) :
     IntegrableOn (fun r => (Real.log r:ℂ)*f r) (Set.Ioc (0:ℝ) 1) volume := by
   letI := aw_log_minus_temperate
   have hi : Integrable f awLogMinusMeasure := f.integrable
-  unfold awLogMinusMeasure at hi
-  have hi' := (integrable_withDensity_iff (f := (f : ℝ → ℂ))
-    (show Measurable (fun r : ℝ => -Real.log r) from Real.measurable_log.neg).ennreal_ofReal
-    (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))).mp hi
+  change Integrable (f : ℝ → ℂ) ((volume.restrict (Set.Ioc (0:ℝ) 1)).withDensity (fun r : ℝ => ENNReal.ofReal (-Real.log r))) at hi
+  rw [integrable_withDensity_iff (show Measurable (fun r : ℝ => -Real.log r) from Real.measurable_log.neg).ennreal_ofReal
+    (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))] at hi
+  have hi' := hi
   apply hi'.neg.congr
   filter_upwards [ae_restrict_mem measurableSet_Ioc] with r hr
   rw [ENNReal.toReal_ofReal (neg_nonneg.mpr (Real.log_nonpos hr.1.le hr.2))]
