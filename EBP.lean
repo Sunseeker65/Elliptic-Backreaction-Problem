@@ -9036,8 +9036,12 @@ noncomputable def avDirectionSymbol {E : Type*} [NormedAddCommGroup E] [InnerPro
 
 theorem av_direction_symbol_temperate {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     (v : E) : Function.HasTemperateGrowth (avDirectionSymbol v) := by
-  exact Function.Complex.hasTemperateGrowth_ofReal.comp
-    ((innerSL ℝ v).hasTemperateGrowth.congr (fun x => by simp [avDirectionSymbol,real_inner_comm]))
+  have he : avDirectionSymbol v = (fun q : E => ((innerSL ℝ v) q : ℂ)) := by
+    funext q
+    simp only [avDirectionSymbol, innerSL_apply_apply]
+    rw [real_inner_comm q v]
+  rw [he]
+  exact Function.Complex.hasTemperateGrowth_ofReal.comp (innerSL ℝ v).hasTemperateGrowth
 
 noncomputable def avFourierDerivativeFactor : ℂ := -(2*(Real.pi:ℂ)*Complex.I)
 
@@ -9072,9 +9076,13 @@ theorem av_pair_translation_directional (m : ℝ) (v : avSpaceTime) :
   have he : (fun q : avPairSpace => (inner ℝ q (WithLp.toLp 2 (v,v)):ℂ)) =
       (fun q : avPairSpace => ((innerSL ℝ v) (avPairFirst q+avPairSecond q):ℂ)) := by
     funext q
-    simp only [WithLp.prod_inner_apply,innerSL_apply_apply,inner_add_left,Complex.ofReal_add]
-    change (inner ℝ (avPairFirst q) v:ℂ)+(inner ℝ (avPairSecond q) v:ℂ)=_
-    rw [real_inner_comm (avPairFirst q) v,real_inner_comm (avPairSecond q) v]
+    apply congrArg (fun x : ℝ => (x : ℂ))
+    rw [innerSL_apply_apply, inner_add_right]
+    change inner ℝ q (WithLp.toLp 2 (v,v)) =
+      inner ℝ v (avPairFirst q) + inner ℝ v (avPairSecond q)
+    rw [WithLp.prod_inner_apply]
+    change inner ℝ (avPairFirst q) v + inner ℝ (avPairSecond q) v = _
+    rw [real_inner_comm (avPairFirst q) v, real_inner_comm (avPairSecond q) v]
   rw [he,av_pair_translation_multiplier]
   simp
 
@@ -9095,7 +9103,7 @@ theorem av_physical_shell_cone (m : ℝ) : ∀ᵐ q ∂(avPhysicalShell m), ‖q
 theorem av_past_cone_separation (q p : avSpaceTime) (d : ℝ)
     (hq : q.ofLp.1≤ -d*‖q‖) (hp : 0≤p.ofLp.1) :
     d*‖q‖+p.ofLp.1≤‖q-p‖ := by
-  have h := WithLp.norm_fst_le avSpatial (q-p)
+  have h := WithLp.norm_fst_le ℝ (q-p)
   change ‖q.ofLp.1-p.ofLp.1‖≤‖q-p‖ at h
   rw [Real.norm_eq_abs] at h
   have h' := neg_le_abs (q.ofLp.1-p.ofLp.1)
@@ -9180,7 +9188,7 @@ theorem aw_stress_spectrum_eval (k : ℝ) (f : SchwartzMap ℝ ℂ) :
       (∫ w, awStressMultiplier k w*f w ∂(awNegativeFrequency k)) := by
   unfold awStressSpectrum
   rw [TemperedDistribution.smulLeftCLM_apply_apply,aw_odd_spectrum_eval]
-  simp [SchwartzMap.smulLeftCLM_apply,aw_stress_multiplier_temperate k,smul_eq_mul]
+  simp [aw_stress_multiplier_temperate k,smul_eq_mul]
 
 theorem aw_stress_time_distribution_eval (k : ℝ) (f : SchwartzMap ℝ ℂ) :
     awStressTimeDistribution k f=
@@ -9200,7 +9208,7 @@ theorem aw_stress_multiplier_even (k w : ℝ) : awStressMultiplier k (-w)=awStre
 theorem aw_stress_multiplier_threshold (k : ℝ) : awStressMultiplier k k=0 := by
   simp [awStressMultiplier]
 
-theorem aw_stress_multiplier_strict (k w : ℝ) (h : |k|<|w|) : 0<(awStressMultiplier k w).re := by
+theorem aw_stress_multiplier_strict (k w : ℝ) (h : |k| < |w|) : 0<(awStressMultiplier k w).re := by
   change 0<2*ySpin2Coefficient*(w^2-k^2)^2
   have hh : w^2-k^2≠0 := by
     intro he
@@ -9230,7 +9238,8 @@ theorem aw_stress_spectrum_spacelike_zero (k : ℝ) (f : SchwartzMap ℝ ℂ)
     rw [← integral_zero ℝ]
     apply integral_congr_ae
     filter_upwards [hn] with w hw
-    have he : |k|≤|w| := le_trans (by linarith [hw]) (neg_le_abs w)
+    have hw' : w < -|k| := hw
+    have he : |k|≤|w| := le_trans (by linarith [hw']) (neg_le_abs w)
     simp [hf w he]
   rw [h₁,h₂,sub_zero]
 
