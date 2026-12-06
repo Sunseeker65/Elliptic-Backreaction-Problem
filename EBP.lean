@@ -13800,6 +13800,666 @@ theorem ax49_anomaly_transport_reduction (x y b V Vp PV0 : ℝ)
   · intro he
     linarith
 
+/-! AX51. Direct monodromy dynamics and whole-line resolvent.
+The Dirichlet function satisfies the squared-eigenfunction ODE without
+choosing Bloch eigenvectors, even at a scalar or Jordan monodromy.
+The last spectral implication is kept explicit: the factorization of the
+actual spectral functions and identification of the bands on the line
+are not consequences of merely constructing a canonical product.
+-/
+section AX51Monodromy
+
+noncomputable def ax51A (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) : ℂ :=
+  f (t+T)*deriv g t-g (t+T)*deriv f t
+noncomputable def ax51C (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) : ℂ :=
+  deriv f (t+T)*deriv g t-deriv g (t+T)*deriv f t
+noncomputable def ax51D (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) : ℂ :=
+  f t*deriv g (t+T)-g t*deriv f (t+T)
+noncomputable def ax51Trace (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) : ℂ :=
+  ax51A T f g t+ax51D T f g t
+
+theorem ax51_shift_smooth (f : ℝ → ℂ) (hf : atSmooth f) (T : ℝ) :
+    atSmooth (fun t => f (t+T)) := by
+  exact hf.comp (contDiff_id.add contDiff_const)
+
+theorem ax51_shift_hasDerivAt (f : ℝ → ℂ) {t T : ℝ} (hf : DifferentiableAt ℝ f (t+T)) :
+    HasDerivAt (fun r => f (r+T)) (deriv f (t+T)) t := by
+  simpa [Function.comp_def] using hf.hasDerivAt.comp t ((hasDerivAt_id t).add_const T)
+
+theorem ax51_ode_second (V f : ℝ → ℂ) (E : ℂ) (t : ℝ)
+    (he : atL V f t=E*f t) : deriv (deriv f) t=(V t-E)*f t := by
+  change -deriv (deriv f) t+V t*f t=E*f t at he
+  linear_combination -he
+
+theorem ax51_dirichlet_smooth (T : ℝ) (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g) :
+    atSmooth (ax39Dirichlet T f g) :=
+  (hf.mul (ax51_shift_smooth g hg T)).sub (hg.mul (ax51_shift_smooth f hf T))
+
+theorem ax51_dirichlet_derivative (T : ℝ) (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g) (t : ℝ) :
+    HasDerivAt (ax39Dirichlet T f g) (ax51D T f g t-ax51A T f g t) t := by
+  have hf0 : HasDerivAt f (deriv f t) t := (at_smooth_all_jets f hf 0 t).hasDerivAt
+  have hg0 : HasDerivAt g (deriv g t) t := (at_smooth_all_jets g hg 0 t).hasDerivAt
+  have hft := ax51_shift_hasDerivAt f (at_smooth_all_jets f hf 0 (t+T))
+  have hgt := ax51_shift_hasDerivAt g (at_smooth_all_jets g hg 0 (t+T))
+  apply ((hf0.mul hgt).sub (hg0.mul hft)).congr_deriv
+  unfold ax51D ax51A
+  ring
+
+theorem ax51_A_derivative (T : ℝ) (V f g : ℝ → ℂ) (E : ℂ)
+    (hf : atSmooth f) (hg : atSmooth g)
+    (hfe : ∀ t, atL V f t=E*f t) (hge : ∀ t, atL V g t=E*g t) (t : ℝ) :
+    HasDerivAt (ax51A T f g) (ax51C T f g t-(V t-E)*ax39Dirichlet T f g t) t := by
+  have hf1 : HasDerivAt (deriv f) ((V t-E)*f t) t := by
+    rw [← ax51_ode_second V f E t (hfe t)]
+    exact (at_smooth_all_jets f hf 1 t).hasDerivAt
+  have hg1 : HasDerivAt (deriv g) ((V t-E)*g t) t := by
+    rw [← ax51_ode_second V g E t (hge t)]
+    exact (at_smooth_all_jets g hg 1 t).hasDerivAt
+  have hft := ax51_shift_hasDerivAt f (at_smooth_all_jets f hf 0 (t+T))
+  have hgt := ax51_shift_hasDerivAt g (at_smooth_all_jets g hg 0 (t+T))
+  apply ((hft.mul hg1).sub (hgt.mul hf1)).congr_deriv
+  unfold ax51C ax39Dirichlet
+  ring
+
+theorem ax51_D_derivative (T : ℝ) (V f g : ℝ → ℂ) (E : ℂ)
+    (hp : Function.Periodic V T) (hf : atSmooth f) (hg : atSmooth g)
+    (hfe : ∀ t, atL V f t=E*f t) (hge : ∀ t, atL V g t=E*g t) (t : ℝ) :
+    HasDerivAt (ax51D T f g) ((V t-E)*ax39Dirichlet T f g t-ax51C T f g t) t := by
+  have hf0 : HasDerivAt f (deriv f t) t := (at_smooth_all_jets f hf 0 t).hasDerivAt
+  have hg0 : HasDerivAt g (deriv g t) t := (at_smooth_all_jets g hg 0 t).hasDerivAt
+  have hft := ax51_shift_hasDerivAt (deriv f) (at_smooth_all_jets f hf 1 (t+T))
+  have hgt := ax51_shift_hasDerivAt (deriv g) (at_smooth_all_jets g hg 1 (t+T))
+  rw [ax51_ode_second V f E (t+T) (hfe (t+T)),hp t] at hft
+  rw [ax51_ode_second V g E (t+T) (hge (t+T)),hp t] at hgt
+  apply ((hf0.mul hgt).sub (hg0.mul hft)).congr_deriv
+  unfold ax51C ax39Dirichlet
+  ring
+
+theorem ax51_C_derivative (T : ℝ) (V f g : ℝ → ℂ) (E : ℂ)
+    (hp : Function.Periodic V T) (hf : atSmooth f) (hg : atSmooth g)
+    (hfe : ∀ t, atL V f t=E*f t) (hge : ∀ t, atL V g t=E*g t) (t : ℝ) :
+    HasDerivAt (ax51C T f g) ((V t-E)*(ax51A T f g t-ax51D T f g t)) t := by
+  have hf1 : HasDerivAt (deriv f) ((V t-E)*f t) t := by
+    rw [← ax51_ode_second V f E t (hfe t)]
+    exact (at_smooth_all_jets f hf 1 t).hasDerivAt
+  have hg1 : HasDerivAt (deriv g) ((V t-E)*g t) t := by
+    rw [← ax51_ode_second V g E t (hge t)]
+    exact (at_smooth_all_jets g hg 1 t).hasDerivAt
+  have hft := ax51_shift_hasDerivAt (deriv f) (at_smooth_all_jets f hf 1 (t+T))
+  have hgt := ax51_shift_hasDerivAt (deriv g) (at_smooth_all_jets g hg 1 (t+T))
+  rw [ax51_ode_second V f E (t+T) (hfe (t+T)),hp t] at hft
+  rw [ax51_ode_second V g E (t+T) (hge (t+T)),hp t] at hgt
+  apply ((hft.mul hg1).sub (hgt.mul hf1)).congr_deriv
+  unfold ax51A ax51D
+  ring
+
+/-- Trace independence of base point, without diagonalizability. -/
+theorem ax51_trace_constant (T : ℝ) (V f g : ℝ → ℂ) (E : ℂ)
+    (hp : Function.Periodic V T) (hf : atSmooth f) (hg : atSmooth g)
+    (hfe : ∀ t, atL V f t=E*f t) (hge : ∀ t, atL V g t=E*g t) (s t : ℝ) :
+    ax51Trace T f g s=ax51Trace T f g t := by
+  have hd (r : ℝ) : HasDerivAt (ax51Trace T f g) 0 r := by
+    apply ((ax51_A_derivative T V f g E hf hg hfe hge r).add
+      (ax51_D_derivative T V f g E hp hf hg hfe hge r)).congr_deriv
+    ring
+  exact is_const_of_deriv_eq_zero (fun r => (hd r).differentiableAt) (fun r => (hd r).deriv) s t
+
+theorem ax51_dirichlet_second (T : ℝ) (V f g : ℝ → ℂ) (E : ℂ)
+    (hp : Function.Periodic V T) (hf : atSmooth f) (hg : atSmooth g)
+    (hfe : ∀ t, atL V f t=E*f t) (hge : ∀ t, atL V g t=E*g t) (t : ℝ) :
+    HasDerivAt (deriv (ax39Dirichlet T f g))
+      (2*((V t-E)*ax39Dirichlet T f g t-ax51C T f g t)) t := by
+  have he : deriv (ax39Dirichlet T f g) = fun r => ax51D T f g r-ax51A T f g r :=
+    funext (fun r => (ax51_dirichlet_derivative T f g hf hg r).deriv)
+  rw [he]
+  apply ((ax51_D_derivative T V f g E hp hf hg hfe hge t).sub
+    (ax51_A_derivative T V f g E hf hg hfe hge t)).congr_deriv
+  ring
+
+/-- Direct third-order equation for the actual Dirichlet endpoint. -/
+theorem ax51_dirichlet_third (T : ℝ) (V f g : ℝ → ℂ) (E : ℂ)
+    (hp : Function.Periodic V T) (hV : atSmooth V) (hf : atSmooth f) (hg : atSmooth g)
+    (hfe : ∀ t, atL V f t=E*f t) (hge : ∀ t, atL V g t=E*g t) (t : ℝ) :
+    HasDerivAt (deriv (deriv (ax39Dirichlet T f g)))
+      (4*(V t-E)*deriv (ax39Dirichlet T f g) t+2*deriv V t*ax39Dirichlet T f g t) t := by
+  have he : deriv (deriv (ax39Dirichlet T f g)) =
+      fun r => 2*((V r-E)*ax39Dirichlet T f g r-ax51C T f g r) :=
+    funext (fun r => (ax51_dirichlet_second T V f g E hp hf hg hfe hge r).deriv)
+  rw [he]
+  have hV' : HasDerivAt V (deriv V t) t := (at_smooth_all_jets V hV 0 t).hasDerivAt
+  have hb := ax51_dirichlet_derivative T f g hf hg t
+  have hc := ax51_C_derivative T V f g E hp hf hg hfe hge t
+  apply ((((hV'.sub_const E).mul hb).sub hc).const_mul 2).congr_deriv
+  rw [hb.deriv]
+  ring
+
+theorem ax51_transfer_det_entries (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) :
+    ax51A T f g t*ax51D T f g t-ax39Dirichlet T f g t*ax51C T f g t=
+      ax30Wronskian f g (t+T)*ax30Wronskian f g t := by
+  unfold ax51A ax51C ax51D ax39Dirichlet ax30Wronskian
+  ring
+
+/-- The first integral is exactly the Floquet discriminant, including
+at the band edges. No division by a Bloch multiplier is used. -/
+theorem ax51_dirichlet_discriminant (T : ℝ) (V f g : ℝ → ℂ) (E : ℂ)
+    (hp : Function.Periodic V T) (hf : atSmooth f) (hg : atSmooth g)
+    (hfe : ∀ t, atL V f t=E*f t) (hge : ∀ t, atL V g t=E*g t)
+    (hw : ax30Wronskian f g 0=1) (t : ℝ) :
+    (deriv (ax39Dirichlet T f g) t)^2-
+      2*ax39Dirichlet T f g t*deriv (deriv (ax39Dirichlet T f g)) t+
+      4*(V t-E)*(ax39Dirichlet T f g t)^2=(ax51Trace T f g 0)^2-4 := by
+  rw [(ax51_dirichlet_derivative T f g hf hg t).deriv,
+    (ax51_dirichlet_second T V f g E hp hf hg hfe hge t).deriv,
+    ← ax51_trace_constant T V f g E hp hf hg hfe hge t 0]
+  have hd := ax51_transfer_det_entries T f g t
+  rw [ax39_base_wronskian V f g E hf hg hfe hge hw,
+    ax39_base_wronskian V f g E hf hg hfe hge hw,one_mul] at hd
+  unfold ax51Trace
+  linear_combination -4*hd
+
+/-- If both endpoint eigenvalues are equal but the matrix has two
+independent eigenvectors, the matrix is scalar. -/
+theorem ax51_repeated_eigen_scalar (a b c d l x y u v : ℂ)
+    (hdet : x*v-y*u≠0)
+    (hx : a*x+b*y=l*x) (hy : c*x+d*y=l*y)
+    (hu : a*u+b*v=l*u) (hv : c*u+d*v=l*v) :
+    a=l ∧ b=0 ∧ c=0 ∧ d=l := by
+  have ha : (a-l)*(x*v-y*u)=0 := by linear_combination v*hx-y*hu
+  have hb : b*(x*v-y*u)=0 := by linear_combination x*hu-u*hx
+  have hc : c*(x*v-y*u)=0 := by linear_combination v*hy-y*hv
+  have hd : (d-l)*(x*v-y*u)=0 := by linear_combination x*hv-u*hy
+  exact ⟨sub_eq_zero.mp ((mul_eq_zero.mp ha).resolve_right hdet),
+    (mul_eq_zero.mp hb).resolve_right hdet,(mul_eq_zero.mp hc).resolve_right hdet,
+    sub_eq_zero.mp ((mul_eq_zero.mp hd).resolve_right hdet)⟩
+
+/-- A scalar band-edge monodromy gives a vanishing Dirichlet value and
+first base derivative. This is a statement about actual endpoint data. -/
+theorem ax51_scalar_dirichlet_jets (T : ℝ) (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (t : ℝ) (l : ℂ) (ha : ax51A T f g t=l) (hb : ax39Dirichlet T f g t=0)
+    (hd : ax51D T f g t=l) :
+    ax39Dirichlet T f g t=0 ∧ deriv (ax39Dirichlet T f g) t=0 := by
+  refine ⟨hb,?_⟩
+  rw [(ax51_dirichlet_derivative T f g hf hg t).deriv,ha,hd,sub_self]
+
+end AX51Monodromy
+
+section AX51FiniteGapBridge
+open scoped Asymptotics
+
+/-- All iterated derivatives commute with an energy-only scalar factor. -/
+theorem ax51_jet_const_mul (f : ℝ → ℂ) (hf : atSmooth f) (c : ℂ) (n : ℕ) :
+    agActual (fun t => c*f t) n = fun t => c*agActual f n t := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    change deriv (agActual (fun t => c*f t) n) = fun t => c*deriv (agActual f n) t
+    rw [ih]
+    funext t
+    exact ((at_smooth_all_jets f hf n t).hasDerivAt.const_mul c).deriv
+
+/-- Cancellation of a common energy-only factor transfers the actual
+Dirichlet differential equation, without a nondegenerate Bloch basis. -/
+theorem ax51_dirichlet_scaled_residual (T : ℝ) (V f g : ℝ → ℂ) (q c : ℂ)
+    (hp : Function.Periodic V T) (hV : atSmooth V) (hf : atSmooth f) (hg : atSmooth g)
+    (hfe : ∀ t, atL V f t=(-q/4)*f t) (hge : ∀ t, atL V g t=(-q/4)*g t) (t : ℝ) :
+    agActual (fun r => c*ax39Dirichlet T f g r) 3 t-
+      4*V t*agActual (fun r => c*ax39Dirichlet T f g r) 1 t-
+      2*agActual V 1 t*(c*ax39Dirichlet T f g t)-
+      q*agActual (fun r => c*ax39Dirichlet T f g r) 1 t=0 := by
+  have hs := ax51_dirichlet_smooth T f g hf hg
+  rw [ax51_jet_const_mul _ hs c 3,ax51_jet_const_mul _ hs c 1]
+  have h3 := (ax51_dirichlet_third T V f g (-q/4) hp hV hf hg hfe hge t).deriv
+  change c*deriv (deriv (deriv (ax39Dirichlet T f g))) t-
+    4*V t*(c*deriv (ax39Dirichlet T f g) t)-2*deriv V t*(c*ax39Dirichlet T f g t)-
+    q*(c*deriv (ax39Dirichlet T f g) t)=0
+  rw [h3]
+  ring
+
+/-- A uniformly polynomial entire normalized Dirichlet quotient implies a
+stationary KdV equation. The actual spectral-product factorization is a
+separate hypothesis here; this theorem does not prove it from finite gaps. -/
+theorem ax51_entire_dirichlet_stationary (T : ℝ) (V : ℝ → ℂ) (F : ℝ → ℂ → ℂ) (N : ℕ)
+    (hp : Function.Periodic V T) (hV : atSmooth V) (hF : ∀ t, Differentiable ℂ (F t))
+    (hg : ∀ t, F t =O[Bornology.cobounded ℂ] (fun z : ℂ => z^N))
+    (v : ℕ → ℂ) (hv : Set.InjOn v (↑(Finset.range (N+1)) : Set ℕ))
+    (hs : ∀ i∈Finset.range (N+1), atSmooth (fun t => F t (v i)))
+    (hm : ∀ P : Polynomial ℂ, ∀ t : ℝ, P.natDegree≤N → (∀ q, P.eval q=F t q) → P.coeff N=1)
+    (S : Set ℂ) (hS : S.Infinite)
+    (hrep : ∀ q∈S, ∃ (b : ℂ) (f g : ℝ → ℂ), atSmooth f ∧ atSmooth g ∧
+      (∀ t, atL V f t=(-q/4)*f t) ∧ (∀ t, atL V g t=(-q/4)*g t) ∧
+      ∀ t, F t q=b*ax39Dirichlet T f g t) :
+    ∃ c : ℕ → ℂ, ∀ t, ajValue V (ajStationary (N+1) c) t=0 := by
+  obtain ⟨P,hP,he,hsm⟩ := ax49_entire_smooth_polynomial_family F N hF hg v hv hs
+  let A : ℕ → ℝ → ℂ := fun j t => (P t).coeff j
+  have hA : ∀ j≤N, atSmooth (A j) := fun j _ => hsm j
+  have hmon : ∀ t, A N t=1 := fun t => hm (P t) t (hP t) (he t)
+  apply ax33_polynomial_stationary V A N hV hA hmon S hS
+  intro t q hq
+  obtain ⟨b,f,g,hf,hg',hfe,hge,hfg⟩ := hrep q hq
+  have heq : (fun r => (ax33PolyJet A N 0 r).eval q) = fun r => b*ax39Dirichlet T f g r := by
+    funext r
+    change (ax33PolyJet (fun j s => (P s).coeff j) N 0 r).eval q = _
+    rw [ax49_polynomial_jet_recovery P N hP r,he r q,hfg r]
+  rw [ax33_poly_residual_eval,← ax33_poly_eval_jets A N 3 t q hA,
+    ← ax33_poly_eval_jets A N 1 t q hA,← ax33_poly_eval_jets A N 0 t q hA,heq]
+  exact ax51_dirichlet_scaled_residual T V f g q b hp hV hf hg' hfe hge t
+
+/-- Direct EBOT obstruction for the normalized entire Dirichlet quotient. -/
+theorem ax51_background_no_dirichlet_quotient (κ η : ℝ) (hκ : 0<κ) (hη : 0<η) :
+    ∃ (u z : ℝ → ℝ) (δ : ℝ), 0<δ ∧
+      (∀ t∈Set.Ioo (-δ) δ, 0<u t ∧ 0<asG κ*z t^2/u t ∧ asG κ*z t^2/u t<η) ∧
+      ∀ (T : ℝ) (V : ℝ → ℂ), atSmooth V → Function.Periodic V T →
+        (∀ t∈Set.Ioo (-δ) δ, ((deriv (deriv (fun r => Real.sqrt (u r))) t / Real.sqrt (u t):ℝ):ℂ)=V t) →
+        ∀ (F : ℝ → ℂ → ℂ) (N : ℕ),
+          (∀ t, Differentiable ℂ (F t)) →
+          (∀ t, F t =O[Bornology.cobounded ℂ] (fun q : ℂ => q^N)) →
+          ∀ v : ℕ → ℂ, Set.InjOn v (↑(Finset.range (N+1)) : Set ℕ) →
+          (∀ i∈Finset.range (N+1), atSmooth (fun t => F t (v i))) →
+          (∀ P : Polynomial ℂ, ∀ t : ℝ, P.natDegree≤N → (∀ q, P.eval q=F t q) → P.coeff N=1) →
+          ∀ S : Set ℂ, S.Infinite →
+          ¬ ∀ q∈S, ∃ (b : ℂ) (f g : ℝ → ℂ), atSmooth f ∧ atSmooth g ∧
+            (∀ t, atL V f t=(-q/4)*f t) ∧ (∀ t, atL V g t=(-q/4)*g t) ∧
+            ∀ t, F t q=b*ax39Dirichlet T f g t := by
+  obtain ⟨u,z,δ,hδ,hreg,hno⟩ := ax_actual_scale_stationary_exclusion κ η hκ hη
+  refine ⟨u,z,δ,hδ,hreg,?_⟩
+  intro T V hV hp he F N hF hg v hv hs hm S hS hrep
+  obtain ⟨c,hc⟩ := ax51_entire_dirichlet_stationary T V F N hp hV hF hg v hv hs hm S hS hrep
+  exact hno V he (N+1) (by omega) c hc
+
+end AX51FiniteGapBridge
+
+section AX51BlochSolutions
+
+/-- Additivity of all genuine derivatives on smooth functions. -/
+theorem ax51_jet_add (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g) (n : ℕ) :
+    agActual (fun t => f t+g t) n = fun t => agActual f n t+agActual g n t := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    change deriv (agActual (fun t => f t+g t) n)=fun t => deriv (agActual f n) t+deriv (agActual g n) t
+    rw [ih]
+    funext t
+    exact ((at_smooth_all_jets f hf n t).hasDerivAt.add
+      (at_smooth_all_jets g hg n t).hasDerivAt).deriv
+
+theorem ax51_solution_linear (V f g : ℝ → ℂ) (E a b : ℂ)
+    (hf : atSmooth f) (hg : atSmooth g)
+    (hfe : ∀ t, atL V f t=E*f t) (hge : ∀ t, atL V g t=E*g t) :
+    atSmooth (fun t => a*f t+b*g t) ∧ ∀ t, atL V (fun r => a*f r+b*g r) t=E*(a*f t+b*g t) := by
+  have hfa : atSmooth (fun t => a*f t) := contDiff_const.mul hf
+  have hgb : atSmooth (fun t => b*g t) := contDiff_const.mul hg
+  refine ⟨hfa.add hgb,fun t => ?_⟩
+  unfold atL
+  rw [ax51_jet_add _ _ hfa hgb 2,ax51_jet_const_mul f hf a 2,ax51_jet_const_mul g hg b 2]
+  have h1 := hfe t
+  have h2 := hge t
+  unfold atL at h1 h2
+  linear_combination a*h1+b*h2
+
+/-- A normalized fundamental pair spans every smooth solution of the
+actual second order ODE. Wronskian conservation supplies the coefficients,
+so no separate uniqueness axiom for the ODE is needed. -/
+theorem ax51_solution_span (V f g h : ℝ → ℂ) (E : ℂ)
+    (hf : atSmooth f) (hg : atSmooth g) (hh : atSmooth h)
+    (hfe : ∀ t, atL V f t=E*f t) (hge : ∀ t, atL V g t=E*g t)
+    (hhe : ∀ t, atL V h t=E*h t) (hw : ax30Wronskian f g 0=1) (s t : ℝ) :
+    h t=ax30Wronskian h g s*f t+ax30Wronskian f h s*g t := by
+  rw [← ax30_wronskian_constant V h g E hh hg hhe hge t s,
+    ← ax30_wronskian_constant V f h E hf hh hfe hhe t s]
+  have hW := ax39_base_wronskian V f g E hf hg hfe hge hw t
+  unfold ax30Wronskian at hW ⊢
+  linear_combination -h t*hW
+
+theorem ax51_solution_initial (V f g h : ℝ → ℂ) (E : ℂ)
+    (hf : atSmooth f) (hg : atSmooth g) (hh : atSmooth h)
+    (hfe : ∀ t, atL V f t=E*f t) (hge : ∀ t, atL V g t=E*g t)
+    (hhe : ∀ t, atL V h t=E*h t)
+    (hf0 : f 0=1) (hf1 : deriv f 0=0) (hg0 : g 0=0) (hg1 : deriv g 0=1) (t : ℝ) :
+    h t=h 0*f t+deriv h 0*g t := by
+  have hw : ax30Wronskian f g 0=1 := by simp [ax30Wronskian,hf0,hf1,hg0,hg1]
+  rw [ax51_solution_span V f g h E hf hg hh hfe hge hhe hw 0 t]
+  simp [ax30Wronskian,hf0,hf1,hg0,hg1]
+
+theorem ax51_solution_shift (V f : ℝ → ℂ) (T : ℝ) (E : ℂ)
+    (hp : Function.Periodic V T) (hf : atSmooth f) (hfe : ∀ t, atL V f t=E*f t) :
+    atSmooth (fun t => f (t+T)) ∧ ∀ t, atL V (fun r => f (r+T)) t=E*f (t+T) := by
+  refine ⟨ax51_shift_smooth f hf T,fun t => ?_⟩
+  have h1 : deriv (fun r => f (r+T))=fun r => deriv f (r+T) :=
+    funext (fun r => (ax51_shift_hasDerivAt f (at_smooth_all_jets f hf 0 (r+T))).deriv)
+  have h2 := (ax51_shift_hasDerivAt (deriv f) (at_smooth_all_jets f hf 1 (t+T))).deriv
+  change -deriv (deriv (fun r => f (r+T))) t+V t*f (t+T)=E*f (t+T)
+  rw [h1,h2,← hp t]
+  exact hfe (t+T)
+
+/-- Transfer eigenvectors lift to nonzero, genuine global Bloch solutions
+whenever a normalized fundamental pair for the ODE is available. -/
+theorem ax51_bloch_from_endpoint_eigenvector (V f g : ℝ → ℂ) (T : ℝ) (E l x y : ℂ)
+    (hp : Function.Periodic V T) (hf : atSmooth f) (hg : atSmooth g)
+    (hfe : ∀ t, atL V f t=E*f t) (hge : ∀ t, atL V g t=E*g t)
+    (hf0 : f 0=1) (hf1 : deriv f 0=0) (hg0 : g 0=0) (hg1 : deriv g 0=1)
+    (hxy : x≠0 ∨ y≠0) (hx : f T*x+g T*y=l*x) (hy : deriv f T*x+deriv g T*y=l*y) :
+    ∃ u : ℝ → ℂ, atSmooth u ∧ u≠0 ∧ (∀ t, atL V u t=E*u t) ∧
+      u 0=x ∧ deriv u 0=y ∧ ∀ t, u (t+T)=l*u t := by
+  let u : ℝ → ℂ := fun t => x*f t+y*g t
+  obtain ⟨hu,hue⟩ := ax51_solution_linear V f g E x y hf hg hfe hge
+  have hd (t : ℝ) : deriv u t=x*deriv f t+y*deriv g t := by
+    exact (((at_smooth_all_jets f hf 0 t).hasDerivAt.const_mul x).add
+      ((at_smooth_all_jets g hg 0 t).hasDerivAt.const_mul y)).deriv
+  have h0 : u 0=x := by simp [u,hf0,hg0]
+  have h1 : deriv u 0=y := by rw [hd,hf1,hg1]; ring
+  have hne : u≠0 := by
+    intro hz
+    rcases hxy with hx0 | hy0
+    · apply hx0
+      exact h0.symm.trans (congrFun hz 0)
+    · apply hy0
+      simpa [hz] using h1.symm
+  refine ⟨u,hu,hne,hue,h0,h1,fun t => ?_⟩
+  obtain ⟨hs,hse⟩ := ax51_solution_shift V u T E hp hu hue
+  have hA := ax51_solution_initial V f g (fun r => u (r+T)) E hf hg hs hfe hge hse hf0 hf1 hg0 hg1 t
+  have hshift := (ax51_shift_hasDerivAt u (at_smooth_all_jets u hu 0 (0+T))).deriv
+  simp only [zero_add] at hA hshift
+  change u (t+T)=u T*f t+deriv (fun r => u (r+T)) 0*g t at hA
+  rw [hshift,hd] at hA
+  have hval : u T=l*x := by dsimp [u]; linear_combination hx
+  have hder : x*deriv f T+y*deriv g T=l*y := by linear_combination hy
+  rw [hval,hder] at hA
+  change u (t+T)=_ at hA
+  change u (t+T)=l*(x*f t+y*g t)
+  rw [hA]
+  ring
+
+end AX51BlochSolutions
+
+section AX51WholeLineResolvent
+open MeasureTheory
+open scoped LinearPMap
+
+/-- Bounded continuous multipliers on the genuine Lebesgue L² space. -/
+theorem ax51_multiplier_memLp (m : ℝ → ℂ) (C : ℝ) (hC : 0≤C)
+    (hm : Continuous m) (hb : ∀ p, ‖m p‖≤C) (f : ax40L2) :
+    MemLp (fun p => m p*f p) 2 volume := by
+  apply (Lp.memLp ((C:ℂ) • f)).mono (hm.aestronglyMeasurable.mul (Lp.aestronglyMeasurable f))
+  filter_upwards [Lp.coeFn_smul (C:ℂ) f] with p hp
+  change ‖m p*f p‖≤‖((C:ℂ) • f) p‖
+  rw [hp]
+  change ‖m p*f p‖≤‖(C:ℂ)*f p‖
+  rw [norm_mul,norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hC]
+  exact mul_le_mul_of_nonneg_right (hb p) (norm_nonneg _)
+
+noncomputable def ax51Mul (m : ℝ → ℂ) (C : ℝ) (hC : 0≤C)
+    (hm : Continuous m) (hb : ∀ p, ‖m p‖≤C) (f : ax40L2) : ax40L2 :=
+  (ax51_multiplier_memLp m C hC hm hb f).toLp _
+
+theorem ax51_mul_ae (m : ℝ → ℂ) (C : ℝ) (hC : 0≤C)
+    (hm : Continuous m) (hb : ∀ p, ‖m p‖≤C) (f : ax40L2) :
+    (fun p => ax51Mul m C hC hm hb f p) =ᵐ[volume] (fun p => m p*f p) :=
+  (ax51_multiplier_memLp m C hC hm hb f).coeFn_toLp
+
+theorem ax51_mul_add (m : ℝ → ℂ) (C : ℝ) (hC : 0≤C)
+    (hm : Continuous m) (hb : ∀ p, ‖m p‖≤C) (f g : ax40L2) :
+    ax51Mul m C hC hm hb (f+g)=ax51Mul m C hC hm hb f+ax51Mul m C hC hm hb g := by
+  apply Lp.ext
+  filter_upwards [ax51_mul_ae m C hC hm hb (f+g),ax51_mul_ae m C hC hm hb f,
+    ax51_mul_ae m C hC hm hb g,Lp.coeFn_add f g,
+    Lp.coeFn_add (ax51Mul m C hC hm hb f) (ax51Mul m C hC hm hb g)] with p hfg hf hg ha hs
+  rw [hfg,hs,ha]
+  change m p*(f p+g p)=ax51Mul m C hC hm hb f p+ax51Mul m C hC hm hb g p
+  rw [hf,hg]
+  ring
+
+theorem ax51_mul_smul (m : ℝ → ℂ) (C : ℝ) (hC : 0≤C)
+    (hm : Continuous m) (hb : ∀ p, ‖m p‖≤C) (a : ℂ) (f : ax40L2) :
+    ax51Mul m C hC hm hb (a • f)=a • ax51Mul m C hC hm hb f := by
+  apply Lp.ext
+  filter_upwards [ax51_mul_ae m C hC hm hb (a • f),ax51_mul_ae m C hC hm hb f,
+    Lp.coeFn_smul a f,Lp.coeFn_smul a (ax51Mul m C hC hm hb f)] with p h1 h2 h3 h4
+  rw [h1,h4,h3]
+  change m p*(a*f p)=a*ax51Mul m C hC hm hb f p
+  rw [h2]
+  ring
+
+theorem ax51_mul_norm (m : ℝ → ℂ) (C : ℝ) (hC : 0≤C)
+    (hm : Continuous m) (hb : ∀ p, ‖m p‖≤C) (f : ax40L2) :
+    ‖ax51Mul m C hC hm hb f‖≤C*‖f‖ := by
+  apply Lp.norm_le_mul_norm_of_ae_le_mul
+  filter_upwards [ax51_mul_ae m C hC hm hb f] with p hp
+  change ‖ax51Mul m C hC hm hb f p‖≤C*‖f p‖
+  rw [hp,norm_mul]
+  exact mul_le_mul_of_nonneg_right (hb p) (norm_nonneg _)
+
+noncomputable def ax51Multiplier (m : ℝ → ℂ) (C : ℝ) (hC : 0≤C)
+    (hm : Continuous m) (hb : ∀ p, ‖m p‖≤C) : ax40L2 →L[ℂ] ax40L2 :=
+  ({ toFun := ax51Mul m C hC hm hb
+     map_add' := ax51_mul_add m C hC hm hb
+     map_smul' := ax51_mul_smul m C hC hm hb } : ax40L2 →ₗ[ℂ] ax40L2).mkContinuous C
+    (ax51_mul_norm m C hC hm hb)
+
+theorem ax51_multiplier_ae (m : ℝ → ℂ) (C : ℝ) (hC : 0≤C)
+    (hm : Continuous m) (hb : ∀ p, ‖m p‖≤C) (f : ax40L2) :
+    (fun p => ax51Multiplier m C hC hm hb f p) =ᵐ[volume] (fun p => m p*f p) :=
+  ax51_mul_ae m C hC hm hb f
+
+theorem ax51_multiplier_norm (m : ℝ → ℂ) (C : ℝ) (hC : 0≤C)
+    (hm : Continuous m) (hb : ∀ p, ‖m p‖≤C) : ‖ax51Multiplier m C hC hm hb‖≤C := by
+  exact ContinuousLinearMap.opNorm_le_bound _ hC (ax51_mul_norm m C hC hm hb)
+
+/-- Actual continuous-momentum resolvent, not a discrete Fourier fiber. -/
+noncomputable def ax51Weight (ζ : ℂ) (p : ℝ) : ℂ := ((ax40K p:ℂ)-ζ)⁻¹
+
+theorem ax51_weight_continuous (ζ : ℂ) (δ : ℝ) (hδ : 0<δ)
+    (hs : ∀ p, δ≤‖(ax40K p:ℂ)-ζ‖) : Continuous (ax51Weight ζ) := by
+  unfold ax51Weight ax40K
+  apply (by fun_prop : Continuous (fun p : ℝ => (((2*Real.pi*p)^2:ℝ):ℂ)-ζ)).inv₀
+  exact ax33_separated_ne ax40K ζ δ hδ hs
+
+theorem ax51_weight_bound (ζ : ℂ) (δ : ℝ) (hδ : 0<δ)
+    (hs : ∀ p, δ≤‖(ax40K p:ℂ)-ζ‖) (p : ℝ) : ‖ax51Weight ζ p‖≤δ⁻¹ :=
+  ax33_inverse_weight_bound ax40K ζ δ hδ hs p
+
+noncomputable def ax51MomentumResolvent (ζ : ℂ) (δ : ℝ) (hδ : 0<δ)
+    (hs : ∀ p, δ≤‖(ax40K p:ℂ)-ζ‖) : ax40L2 →L[ℂ] ax40L2 :=
+  ax51Multiplier (ax51Weight ζ) δ⁻¹ (by positivity)
+    (ax51_weight_continuous ζ δ hδ hs) (ax51_weight_bound ζ δ hδ hs)
+
+noncomputable def ax51FreeResolvent (ζ : ℂ) (δ : ℝ) (hδ : 0<δ)
+    (hs : ∀ p, δ≤‖(ax40K p:ℂ)-ζ‖) : ax40L2 →L[ℂ] ax40L2 :=
+  atConjugateBounded ax40Fourier.symm (ax51MomentumResolvent ζ δ hδ hs)
+
+theorem ax51_free_resolvent_fourier (ζ : ℂ) (δ : ℝ) (hδ : 0<δ)
+    (hs : ∀ p, δ≤‖(ax40K p:ℂ)-ζ‖) (y : ax40L2) :
+    (fun p => ax40Fourier (ax51FreeResolvent ζ δ hδ hs y) p) =ᵐ[volume]
+      (fun p => ax51Weight ζ p*ax40Fourier y p) := by
+  have he : ax40Fourier (ax51FreeResolvent ζ δ hδ hs y)=
+      ax51MomentumResolvent ζ δ hδ hs (ax40Fourier y) := by
+    unfold ax51FreeResolvent
+    rw [at_conjugate_bounded_apply]
+    simp
+  rw [he]
+  exact ax51_multiplier_ae _ _ _ _ _ _
+
+theorem ax51_free_resolvent_norm (ζ : ℂ) (δ : ℝ) (hδ : 0<δ)
+    (hs : ∀ p, δ≤‖(ax40K p:ℂ)-ζ‖) : ‖ax51FreeResolvent ζ δ hδ hs‖≤δ⁻¹ := by
+  apply ContinuousLinearMap.opNorm_le_bound _ (by positivity)
+  intro y
+  have hh := ax51_mul_norm (ax51Weight ζ) δ⁻¹ (by positivity)
+    (ax51_weight_continuous ζ δ hδ hs) (ax51_weight_bound ζ δ hδ hs) (ax40Fourier y)
+  unfold ax51FreeResolvent
+  rw [at_conjugate_bounded_apply]
+  change ‖ax40Fourier.symm (ax51MomentumResolvent ζ δ hδ hs (ax40Fourier y))‖≤δ⁻¹*‖y‖
+  simpa only [LinearIsometryEquiv.norm_map] using hh
+
+theorem ax51_free_resolvent_coordinate (ζ : ℂ) (δ : ℝ) (hδ : 0<δ)
+    (hs : ∀ p, δ≤‖(ax40K p:ℂ)-ζ‖) (y : ax40L2) :
+    (fun p => ((ax40K p:ℂ)-ζ)*ax40Fourier (ax51FreeResolvent ζ δ hδ hs y) p) =ᵐ[volume]
+      (fun p => ax40Fourier y p) := by
+  filter_upwards [ax51_free_resolvent_fourier ζ δ hδ hs y] with p hp
+  change ((ax40K p:ℂ)-ζ)*ax40Fourier (ax51FreeResolvent ζ δ hδ hs y) p= ax40Fourier y p
+  rw [hp,ax51Weight,← mul_assoc,mul_inv_cancel₀ (ax33_separated_ne ax40K ζ δ hδ hs p),one_mul]
+
+theorem ax51_free_resolvent_domain (ζ : ℂ) (δ : ℝ) (hδ : 0<δ)
+    (hs : ∀ p, δ≤‖(ax40K p:ℂ)-ζ‖) (y : ax40L2) :
+    ax51FreeResolvent ζ δ hδ hs y∈ax40Free.domain := by
+  let R := ax51FreeResolvent ζ δ hδ hs
+  apply (ax40_free_domain_weighted _).mpr
+  apply (Lp.memLp (ax40Fourier y+(1+ζ) • ax40Fourier (R y))).ae_eq
+  filter_upwards [Lp.coeFn_add (ax40Fourier y) ((1+ζ) • ax40Fourier (R y)),
+    Lp.coeFn_smul (1+ζ) (ax40Fourier (R y)),ax51_free_resolvent_coordinate ζ δ hδ hs y] with p h1 h2 h3
+  rw [h1,h2]
+  change ax40Fourier y p+(1+ζ)*ax40Fourier (R y) p=(1+(ax40K p:ℂ))*ax40Fourier (R y) p
+  change ((ax40K p:ℂ)-ζ)*ax40Fourier (R y) p=ax40Fourier y p at h3
+  linear_combination -h3
+
+/-- Right inverse on the exact maximal free-operator domain. -/
+theorem ax51_free_resolvent_right (ζ : ℂ) (δ : ℝ) (hδ : 0<δ)
+    (hs : ∀ p, δ≤‖(ax40K p:ℂ)-ζ‖) (y : ax40L2) :
+    ax40Free ⟨ax51FreeResolvent ζ δ hδ hs y,ax51_free_resolvent_domain ζ δ hδ hs y⟩-
+      ζ • ax51FreeResolvent ζ δ hδ hs y=y := by
+  let x : ax40Free.domain := ⟨ax51FreeResolvent ζ δ hδ hs y,ax51_free_resolvent_domain ζ δ hδ hs y⟩
+  change ax40Free x-ζ • x.val=y
+  apply ax40Fourier.injective
+  rw [map_sub,map_smul]
+  apply Lp.ext
+  filter_upwards [Lp.coeFn_sub (ax40Fourier (ax40Free x)) (ζ • ax40Fourier x.val),
+    Lp.coeFn_smul ζ (ax40Fourier x.val),ax40_free_fourier_action x,
+    ax51_free_resolvent_coordinate ζ δ hδ hs y] with p hsub hsm ha hc
+  rw [hsub,hsm,ha]
+  change (ax40K p:ℂ)*ax40Fourier x.val p-ζ*ax40Fourier x.val p=ax40Fourier y p
+  change ((ax40K p:ℂ)-ζ)*ax40Fourier x.val p=ax40Fourier y p at hc
+  linear_combination hc
+
+/-- Left inverse on the actual unbounded domain. -/
+theorem ax51_free_resolvent_left (ζ : ℂ) (δ : ℝ) (hδ : 0<δ)
+    (hs : ∀ p, δ≤‖(ax40K p:ℂ)-ζ‖) (x : ax40Free.domain) :
+    ax51FreeResolvent ζ δ hδ hs (ax40Free x-ζ • x.val)=x.val := by
+  apply ax40Fourier.injective
+  apply Lp.ext
+  have hh := ax51_free_resolvent_fourier ζ δ hδ hs (ax40Free x-ζ • x.val)
+  rw [map_sub,map_smul] at hh
+  filter_upwards [hh,Lp.coeFn_sub (ax40Fourier (ax40Free x)) (ζ • ax40Fourier x.val),
+    Lp.coeFn_smul ζ (ax40Fourier x.val),ax40_free_fourier_action x] with p h1 h2 h3 h4
+  rw [h1,h2,h3,h4]
+  change ((ax40K p:ℂ)-ζ)⁻¹*((ax40K p:ℂ)*ax40Fourier x.val p-ζ*ax40Fourier x.val p)=ax40Fourier x.val p
+  rw [← sub_mul,← mul_assoc,inv_mul_cancel₀ (ax33_separated_ne ax40K ζ δ hδ hs p),one_mul]
+
+/-- Genuine negative-axis separation of the continuous kinetic symbol. -/
+theorem ax51_negative_separation (c : ℝ) (hc : 0<c) (p : ℝ) : c≤‖(ax40K p:ℂ)-(-(c:ℂ))‖ := by
+  rw [← Complex.ofReal_neg,← Complex.ofReal_sub,Complex.norm_real,Real.norm_eq_abs,
+    abs_of_nonneg (by linarith [ax40_kinetic_nonnegative p])]
+  linarith [ax40_kinetic_nonnegative p]
+
+/-- Nonreal-axis separation for every continuous momentum. -/
+theorem ax51_nonreal_separation (ζ : ℂ) (p : ℝ) : |ζ.im|≤‖(ax40K p:ℂ)-ζ‖ := by
+  have h := Complex.abs_im_le_norm ((ax40K p:ℂ)-ζ)
+  simpa only [Complex.sub_im,Complex.ofReal_im,zero_sub,abs_neg] using h
+
+/-- Resolvent of the actual Schrödinger operator under the explicit
+Neumann separation condition. The result is two-sided on its exact domain. -/
+theorem ax51_schrodinger_resolvent (v : Lp ℂ ⊤ (volume : Measure ℝ))
+    (ζ : ℂ) (δ : ℝ) (hδ : 0<δ) (hs : ∀ p, δ≤‖(ax40K p:ℂ)-ζ‖)
+    (hB : ‖atL2Multiply volume v‖<δ) :
+    ∃ R : ax40L2 →L[ℂ] ax40L2,
+      ∃ hD : ∀ y, R y∈(ax40Schrodinger v).domain,
+      (∀ y, ax40Schrodinger v ⟨R y,hD y⟩-ζ • R y=y) ∧
+      ∀ x : (ax40Schrodinger v).domain, R (ax40Schrodinger v x-ζ • x.val)=x.val := by
+  let Q := ax51FreeResolvent ζ δ hδ hs
+  let B := atL2Multiply volume v
+  have hQ : ‖Q‖≤δ⁻¹ := ax51_free_resolvent_norm ζ δ hδ hs
+  have hsmall : ‖B*Q‖<1 := by
+    calc
+      ‖B*Q‖≤‖B‖*‖Q‖ := norm_mul_le _ _
+      _≤‖B‖*δ⁻¹ := mul_le_mul_of_nonneg_left hQ (norm_nonneg _)
+      _<1 := by rw [← div_eq_mul_inv]; exact (div_lt_iff₀ hδ).mpr hB
+  have hu : IsUnit (1+B*Q) := by
+    simpa only [sub_neg_eq_add] using
+      (isUnit_one_sub_of_norm_lt_one (x:= -(B*Q)) (by simpa only [norm_neg] using hsmall))
+  obtain ⟨U,hU⟩ := hu
+  let R := Q*(↑U⁻¹ : ax40L2 →L[ℂ] ax40L2)
+  have hD (y : ax40L2) : R y∈(ax40Schrodinger v).domain :=
+    ax51_free_resolvent_domain ζ δ hδ hs ((↑U⁻¹ : ax40L2 →L[ℂ] ax40L2) y)
+  have hright (y : ax40L2) : ax40Schrodinger v ⟨R y,hD y⟩-ζ • R y=y := by
+    let w := (↑U⁻¹ : ax40L2 →L[ℂ] ax40L2) y
+    have h := ax51_free_resolvent_right ζ δ hδ hs w
+    change ax40Free ⟨Q w,_⟩-ζ • Q w=w at h
+    have he := congrArg (fun A : ax40L2 →L[ℂ] ax40L2 => A y) (Units.mul_inv U)
+    change (U : ax40L2 →L[ℂ] ax40L2) w=y at he
+    rw [hU] at he
+    change w+B (Q w)=y at he
+    change ax40Free ⟨Q w,_⟩+B (Q w)-ζ • Q w=y
+    rw [add_sub_right_comm,h,he]
+  refine ⟨R,hD,hright,?_⟩
+  intro x
+  let y := ax40Schrodinger v x-ζ • x.val
+  let w := ax40Free ⟨x.val,x.property⟩-ζ • x.val
+  have hw : Q w=x.val := ax51_free_resolvent_left ζ δ hδ hs ⟨x.val,x.property⟩
+  have hy : (U : ax40L2 →L[ℂ] ax40L2) w=y := by
+    rw [hU]
+    change w+B (Q w)=y
+    rw [hw]
+    change (ax40Free ⟨x.val,x.property⟩-ζ • x.val)+B x.val=
+      ax40Free ⟨x.val,x.property⟩+B x.val-ζ • x.val
+    abel
+  change Q ((↑U⁻¹ : ax40L2 →L[ℂ] ax40L2) y)=x.val
+  rw [← hy]
+  have he := congrArg (fun A : ax40L2 →L[ℂ] ax40L2 => A w) (Units.inv_mul U)
+  change (↑U⁻¹ : ax40L2 →L[ℂ] ax40L2) ((U : ax40L2 →L[ℂ] ax40L2) w)=w at he
+  rw [he,hw]
+
+theorem ax51_negative_schrodinger_resolvent (v : Lp ℂ ⊤ (volume : Measure ℝ)) (c : ℝ)
+    (hc : 0<c) (hB : ‖atL2Multiply volume v‖<c) :
+    ∃ R : ax40L2 →L[ℂ] ax40L2,
+      ∃ hD : ∀ y, R y∈(ax40Schrodinger v).domain,
+      (∀ y, ax40Schrodinger v ⟨R y,hD y⟩+(c:ℂ) • R y=y) ∧
+      ∀ x : (ax40Schrodinger v).domain, R (ax40Schrodinger v x+(c:ℂ) • x.val)=x.val := by
+  simpa only [neg_smul,sub_neg_eq_add] using
+    ax51_schrodinger_resolvent v (-(c:ℂ)) c hc (ax51_negative_separation c hc) hB
+
+end AX51WholeLineResolvent
+
+section AX51CanonicalEntire
+open Filter
+
+/-- Uniform convergence on bounded open disks, not merely at individual energies. -/
+theorem ax51_canonical_local_uniform (a : ℕ → ℂ)
+    (h : Summable (fun i => ‖(a i)⁻¹‖)) (R : ℝ) :
+    HasProdLocallyUniformlyOn (fun (i : ℕ) (z : ℂ) => 1-z/a i) (ax49CanonicalProduct a)
+      (Metric.ball (0 : ℂ) R) := by
+  have hu : Summable (fun i => R*‖(a i)⁻¹‖) := h.mul_left R
+  have hb : ∀ᶠ i : ℕ in atTop, ∀ z ∈ Metric.ball (0 : ℂ) R,
+      ‖-(z/a i)‖≤R*‖(a i)⁻¹‖ := by
+    apply Eventually.of_forall
+    intro i z hz
+    rw [Metric.mem_ball,dist_zero_right] at hz
+    rw [norm_neg,div_eq_mul_inv,norm_mul]
+    exact mul_le_mul_of_nonneg_right (le_of_lt hz) (norm_nonneg _)
+  have hc : ∀ i : ℕ, ContinuousOn (fun z : ℂ => -(z/a i)) (Metric.ball (0 : ℂ) R) := by
+    intro i
+    fun_prop
+  have hp := hu.hasProdLocallyUniformlyOn_nat_one_add Metric.isOpen_ball hb hc
+  simpa only [← sub_eq_add_neg,ax49CanonicalProduct] using hp
+
+/-- Holomorphy of the actual infinite canonical product. -/
+theorem ax51_canonical_entire (a : ℕ → ℂ)
+    (h : Summable (fun i => ‖(a i)⁻¹‖)) : Differentiable ℂ (ax49CanonicalProduct a) := by
+  intro z
+  let R := ‖z‖+1
+  have hp := ax51_canonical_local_uniform a h R
+  change TendstoLocallyUniformlyOn (fun s : Finset ℕ => fun w : ℂ => ∏ i ∈ s, (1-w/a i))
+    (ax49CanonicalProduct a) atTop (Metric.ball (0 : ℂ) R) at hp
+  have hd : ∀ᶠ s : Finset ℕ in atTop,
+      DifferentiableOn ℂ (fun w : ℂ => ∏ i ∈ s, (1-w/a i)) (Metric.ball (0 : ℂ) R) := by
+    apply Eventually.of_forall
+    intro s
+    fun_prop
+  have hh := hp.differentiableOn hd Metric.isOpen_ball
+  have hz : z ∈ Metric.ball (0 : ℂ) R := by
+    rw [Metric.mem_ball,dist_zero_right]
+    dsimp [R]
+    linarith
+  exact (hh z hz).differentiableAt (Metric.isOpen_ball.mem_nhds hz)
+
+end AX51CanonicalEntire
+
 end EBP
 
 #print axioms EBP.background_X
@@ -14882,3 +15542,50 @@ end EBP
 #print axioms EBP.ax49_canonical_hasProd
 #print axioms EBP.ax49_canonical_zeros
 #print axioms EBP.ax49_anomaly_transport_reduction
+
+#print axioms EBP.ax51_shift_smooth
+#print axioms EBP.ax51_shift_hasDerivAt
+#print axioms EBP.ax51_ode_second
+#print axioms EBP.ax51_dirichlet_smooth
+#print axioms EBP.ax51_dirichlet_derivative
+#print axioms EBP.ax51_A_derivative
+#print axioms EBP.ax51_D_derivative
+#print axioms EBP.ax51_C_derivative
+#print axioms EBP.ax51_trace_constant
+#print axioms EBP.ax51_dirichlet_second
+#print axioms EBP.ax51_dirichlet_third
+#print axioms EBP.ax51_transfer_det_entries
+#print axioms EBP.ax51_dirichlet_discriminant
+#print axioms EBP.ax51_repeated_eigen_scalar
+#print axioms EBP.ax51_scalar_dirichlet_jets
+#print axioms EBP.ax51_jet_const_mul
+#print axioms EBP.ax51_dirichlet_scaled_residual
+#print axioms EBP.ax51_entire_dirichlet_stationary
+#print axioms EBP.ax51_background_no_dirichlet_quotient
+#print axioms EBP.ax51_jet_add
+#print axioms EBP.ax51_solution_linear
+#print axioms EBP.ax51_solution_span
+#print axioms EBP.ax51_solution_initial
+#print axioms EBP.ax51_solution_shift
+#print axioms EBP.ax51_bloch_from_endpoint_eigenvector
+#print axioms EBP.ax51_multiplier_memLp
+#print axioms EBP.ax51_mul_ae
+#print axioms EBP.ax51_mul_add
+#print axioms EBP.ax51_mul_smul
+#print axioms EBP.ax51_mul_norm
+#print axioms EBP.ax51_multiplier_ae
+#print axioms EBP.ax51_multiplier_norm
+#print axioms EBP.ax51_weight_continuous
+#print axioms EBP.ax51_weight_bound
+#print axioms EBP.ax51_free_resolvent_fourier
+#print axioms EBP.ax51_free_resolvent_norm
+#print axioms EBP.ax51_free_resolvent_coordinate
+#print axioms EBP.ax51_free_resolvent_domain
+#print axioms EBP.ax51_free_resolvent_right
+#print axioms EBP.ax51_free_resolvent_left
+#print axioms EBP.ax51_negative_separation
+#print axioms EBP.ax51_nonreal_separation
+#print axioms EBP.ax51_schrodinger_resolvent
+#print axioms EBP.ax51_negative_schrodinger_resolvent
+#print axioms EBP.ax51_canonical_local_uniform
+#print axioms EBP.ax51_canonical_entire
