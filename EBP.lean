@@ -11903,7 +11903,7 @@ theorem ax33_perturbed_resolvent (T θ c : ℝ) (hT : 0<T) (hc : 0<c)
       change (lp.single (E:=fun _ : ℤ => ℂ) 2 0 1) 0 = 0 at he
       simp at he
     have hi : 1 ≤ ‖(1 : atSeq ℤ →L[ℂ] atSeq ℤ)‖⁻¹ := by
-      simpa using (inv_le_inv₀ hp (by norm_num : (0:ℝ)<1)).2 hnorm
+      simpa using (inv_le_inv₀ (by norm_num : (0:ℝ)<1) hp).2 hnorm
     exact lt_of_lt_of_le hsmall hi)
   have hU : (U : atSeq ℤ →L[ℂ] atSeq ℤ)=1+B*Q := by simp [U]
   let R := Q*(↑U⁻¹ : atSeq ℤ →L[ℂ] atSeq ℤ)
