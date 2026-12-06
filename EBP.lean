@@ -10546,7 +10546,10 @@ noncomputable def ax29Bump (a b : ℝ) (hab : a ≤ b) : SchwartzMap ℝ ℂ :=
     apply HasCompactSupport.of_support_subset_isCompact (K := Set.Icc a b) isCompact_Icc
     intro r hr
     by_contra hn
-    exact hr (by rw [ar_bump_zero_outside a b r hab (fun h => hn ⟨h.1.le,h.2.le⟩)]; norm_num)).toSchwartzMap
+    exact hr (by
+      change (arBump a b r : ℂ) = 0
+      rw [ar_bump_zero_outside a b r hab (fun h => hn ⟨h.1.le,h.2.le⟩)]
+      norm_num)).toSchwartzMap
     (Complex.ofRealCLM.contDiff.comp (ar_bump_smooth a b))
 
 theorem ax29_bump_eval (a b : ℝ) (hab : a ≤ b) (r : ℝ) :
@@ -10646,7 +10649,10 @@ theorem ax29_retarded_not_germ_local (k : ℝ) (N : ℕ) (c : ℕ → ℂ) :
       (awRetardedTensor k+∑ n ∈ Finset.range N, c n • awContactJet n) g := by
   intro h
   obtain ⟨f,hf,hn⟩ := ax29_retarded_contact_nonlocal k 1 (by norm_num) N c
-  have he := h f 0 (by simpa using hf)
+  have he := h f 0 (by
+    filter_upwards [hf] with x hx
+    change f x = (0 : SchwartzMap ℝ ℂ) x
+    simpa using hx)
   rw [map_zero] at he
   rw [he,Complex.zero_re] at hn
   exact (lt_irrefl _ hn)
@@ -10823,7 +10829,10 @@ theorem ax29_response_joint (k : ℝ) (b : ℂ) (hb : b≠0) (N : ℕ) (c : ℕ 
   intro h
   obtain ⟨f,hf,hn⟩ := ax29_normalized_response_nonlocal k 1 (by norm_num) b hb N c
   apply hn
-  have he := h f 0 (by simpa using hf)
+  have he := h f 0 (by
+    filter_upwards [hf] with x hx
+    change f x = (0 : SchwartzMap ℝ ℂ) x
+    simpa using hx)
   simpa only [map_zero] using he
 
 /-- A uniform spectral gap in the timelike direction also excludes the
