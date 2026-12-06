@@ -11935,7 +11935,7 @@ theorem ax33_perturbed_resolvent (T θ c : ℝ) (hT : 0<T) (hc : 0<c)
     change w+B (Q w)=y
     rw [hw]
     dsimp [w,y]
-    rw [at_add_bounded_apply,add_right_comm] <;> rfl
+    rw [at_add_bounded_apply,add_right_comm]; rfl
   change Q ((↑U⁻¹ : atSeq ℤ →L[ℂ] atSeq ℤ) y)=x.val
   rw [← hy]
   have hu := congrArg (fun A : atSeq ℤ →L[ℂ] atSeq ℤ => A w) (Units.inv_mul U)
@@ -12331,7 +12331,7 @@ noncomputable def ax39Transfer (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) : Matrix 
 theorem ax39_transfer_det (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) :
     (ax39Transfer T f g t).det=ax30Wronskian f g (t+T)*ax30Wronskian f g t := by
   simp [Matrix.det_fin_two, ax39Transfer, ax39Dirichlet, ax30Wronskian]
-  <;> ring
+  ring
 
 theorem ax39_transfer_unimodular (V f g : ℝ → ℂ) (E : ℂ) (T t : ℝ)
     (hf : atSmooth f) (hg : atSmooth g)
@@ -12397,7 +12397,7 @@ theorem ax39_bloch_product (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) (a b : ℂ)
     f t*g t=ax39Dirichlet T f g t/(b-a) := by
   rw [ax39_bloch_dirichlet T f g t a b hf hg]
   field_simp [sub_ne_zero.mpr (Ne.symm hab)]
-  <;> ring
+
 
 /-- Trace is the sum of the Bloch multipliers in a normalized eigenframe. -/
 theorem ax39_bloch_trace (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) (a b : ℂ)
@@ -12440,7 +12440,7 @@ theorem ax39_green_basis_rescale (f g : ℝ → ℂ) (t : ℝ) (a b : ℂ)
   unfold ax39Green
   rw [hW]
   field_simp [ha,hb,hw]
-  <;> ring
+
 
 /-- Exact endpoint/Green identity without square-root choices. -/
 theorem ax39_dirichlet_green (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) (a b : ℂ)
@@ -12450,7 +12450,7 @@ theorem ax39_dirichlet_green (T : ℝ) (f g : ℝ → ℂ) (t : ℝ) (a b : ℂ)
   rw [ax39_bloch_dirichlet T f g t a b hf hg]
   unfold ax39Green
   field_simp [hw]
-  <;> ring
+
 
 end AX39TransferGreen
 
@@ -12499,6 +12499,7 @@ noncomputable abbrev ax40L2 := Lp ℂ 2 (volume : Measure ℝ)
 theorem ax40_weight_memLp (f : ax40L2) : MemLp (fun p => ax40Weight p*f p) 2 volume := by
   apply (Lp.memLp f).mono (ax40_weight_continuous.aestronglyMeasurable.mul (Lp.aestronglyMeasurable f))
   filter_upwards [] with p
+  change ‖ax40Weight p * f p‖ ≤ ‖f p‖
   rw [norm_mul]
   exact mul_le_of_le_one_left (norm_nonneg _) (ax40_weight_norm p)
 
@@ -12512,8 +12513,9 @@ theorem ax40_Q_add (f g : ax40L2) : ax40Q (f+g)=ax40Q f+ax40Q g := by
   filter_upwards [ax40_Q_ae (f+g),ax40_Q_ae f,ax40_Q_ae g,Lp.coeFn_add f g,
     Lp.coeFn_add (ax40Q f) (ax40Q g)] with p hfg hf hg ha hb
   change ax40Q (f+g) p=(ax40Q f+ax40Q g) p
-  rw [hfg,hb,ha,hf,hg]
-  change ax40Weight p*(f p+g p)=ax40Weight p*f p+ax40Weight p*g p
+  rw [hfg,hb,ha]
+  change ax40Weight p*(f p+g p)=ax40Q f p+ax40Q g p
+  rw [hf,hg]
   ring
 
 theorem ax40_Q_smul (a : ℂ) (f : ax40L2) : ax40Q (a • f)=a • ax40Q f := by
@@ -12521,8 +12523,9 @@ theorem ax40_Q_smul (a : ℂ) (f : ax40L2) : ax40Q (a • f)=a • ax40Q f := by
   filter_upwards [ax40_Q_ae (a • f),ax40_Q_ae f,Lp.coeFn_smul a f,
     Lp.coeFn_smul a (ax40Q f)] with p h1 h2 h3 h4
   change ax40Q (a • f) p=(a • ax40Q f) p
-  rw [h1,h4,h3,h2]
-  change ax40Weight p*(a*f p)=a*(ax40Weight p*f p)
+  rw [h1,h4,h3]
+  change ax40Weight p*(a*f p)=a*ax40Q f p
+  rw [h2]
   ring
 
 noncomputable def ax40QLinear : ax40L2 →ₗ[ℂ] ax40L2 where
@@ -12581,7 +12584,9 @@ theorem ax40_range_dense {H : Type*} [NormedAddCommGroup H] [InnerProductSpace �
     have h := (Submodule.mem_orthogonal Q.range y).mp hy (Q (Q y)) ⟨Q y,rfl⟩
     rw [hs] at h
     have hz : Q y=0 := inner_self_eq_zero.mp h
-    exact Submodule.mem_bot.mpr (hq (by simpa using hz))
+    have hy0 : y = 0 := hq (by simpa using hz)
+    rw [hy0]
+    exact Submodule.zero_mem _
   have hc := Submodule.topologicalClosure_eq_top_iff.mpr ho
   intro x
   change x∈closure (Q.range : Set H)
@@ -12744,7 +12749,7 @@ theorem ax40_schrodinger_action (v : Lp ℂ ⊤ (volume : Measure ℝ)) (f : (ax
     (fun x => ax40Schrodinger v f x) =ᵐ[volume] (fun x => ax40Free f x+v x*f.val x) := by
   rw [show ax40Schrodinger v f=ax40Free f+atL2Multiply volume v f.val from rfl]
   filter_upwards [Lp.coeFn_add (ax40Free f) (atL2Multiply volume v f.val),at_l2_multiply_ae volume v f.val] with x h1 h2
-  change (ax40Free f+atL2Multiply volume v f.val) x=_
+
   rw [h1]
   change ax40Free f x+atL2Multiply volume v f.val x=_
   rw [h2]
@@ -12772,73 +12777,76 @@ theorem ax40_schwartz_K_fourier (f : SchwartzMap ℝ ℂ) (p : ℝ) :
 theorem ax40_schwartz_K_laplacian (f : SchwartzMap ℝ ℂ) :
     ax40SchwartzK f= -Laplacian.laplacian f := by
   rw [SchwartzMap.laplacian_eq_fourierMultiplierCLM]
-  have hg : (fun p : ℝ => (ax40K p:ℂ)) = (fun p : ℝ => (((2*Real.pi)^2 * ‖p‖^2 : ℝ):ℂ)) := by
+  unfold ax40SchwartzK
+  have hg : (fun p : ℝ => (ax40K p:ℂ)) =
+      (fun p : ℝ => (((2*Real.pi)^2 * ‖p‖^2 : ℝ):ℂ)) := by
     funext p
     apply congrArg (fun x : ℝ => (x:ℂ))
     rw [Real.norm_eq_abs,sq_abs]
     unfold ax40K
     ring
-  unfold ax40SchwartzK
-  rw [hg]
-  -- Compare in Fourier coordinates, where both expressions are scalar multiplication.
-  apply (show Function.Injective (FourierTransform.fourier : SchwartzMap ℝ ℂ → SchwartzMap ℝ ℂ) from
-    fun a b h => by simpa using congrArg FourierTransformInv.fourierInv h)
-  have hreal : Function.HasTemperateGrowth (fun p : ℝ => (2*Real.pi)^2*‖p‖^2) :=
-    (Function.HasTemperateGrowth.const _).fun_mul Function.hasTemperateGrowth_norm_sq
-  rw [SchwartzMap.fourierMultiplierCLM_apply]
-  simp only [FourierTransform.fourier_fourierInv_eq,map_neg,map_smul]
-  rw [SchwartzMap.fourierMultiplierCLM_apply]
-  simp only [FourierTransform.fourier_fourierInv_eq]
-  ext p
-  rw [SchwartzMap.smulLeftCLM_apply_apply (Function.Complex.hasTemperateGrowth_ofReal.comp hreal)]
-  simp [SchwartzMap.smulLeftCLM_apply_apply Function.hasTemperateGrowth_norm_sq,Complex.real_smul]
-  <;> ring
+  rw [hg, SchwartzMap.fourierMultiplierCLM_ofReal ℝ
+    ((Function.HasTemperateGrowth.const _).fun_mul (Function.hasTemperateGrowth_norm_sq ℝ))]
+  have he : (fun p : ℝ => (2*Real.pi)^2*‖p‖^2) =
+      (2*Real.pi)^2 • (fun p : ℝ => ‖p‖^2) := rfl
+  rw [he, SchwartzMap.fourierMultiplierCLM_smul (Function.hasTemperateGrowth_norm_sq ℝ)]
+  simp
 
 theorem ax40_schwartz_fourier_L2 (f : SchwartzMap ℝ ℂ) :
-    ax40Fourier (f.toLp 2)= (FourierTransform.fourier f).toLp 2 :=
+    ax40Fourier (f.toLp 2 (volume : Measure ℝ))= (FourierTransform.fourier f).toLp 2 (volume : Measure ℝ) :=
   SchwartzMap.toLp_fourier_eq f
 
-theorem ax40_schwartz_domain (f : SchwartzMap ℝ ℂ) : f.toLp 2∈ax40Free.domain := by
+theorem ax41_schwartz_coe (f : SchwartzMap ℝ ℂ) :
+    (fun p => f.toLp 2 (volume : Measure ℝ) p) =ᵐ[volume] (fun p => f p) := by
+  first
+  | exact f.coeFn_toLp (p := 2) (by norm_num) volume
+  | exact f.coeFn_toLp 2 volume
+  | exact f.coeFn_toLp 2 (by norm_num) volume
+
+set_option maxHeartbeats 2000000 in
+theorem ax40_schwartz_domain (f : SchwartzMap ℝ ℂ) : f.toLp 2 (volume : Measure ℝ)∈ax40Free.domain := by
   rw [ax40_free_domain_weighted,ax40_schwartz_fourier_L2]
   let g := FourierTransform.fourier f
   let h := FourierTransform.fourier (ax40SchwartzK f)
-  have hm := (Lp.memLp (g.toLp 2)).add (Lp.memLp (h.toLp 2))
+  have hm := (Lp.memLp (g.toLp 2 (volume : Measure ℝ))).add (Lp.memLp (h.toLp 2 (volume : Measure ℝ)))
   apply hm.ae_eq
-  filter_upwards [g.coeFn_toLp (by norm_num : (2:ENNReal)≠0) volume,
-    h.coeFn_toLp (by norm_num : (2:ENNReal)≠0) volume] with p hg hh
-  change g.toLp 2 p+h.toLp 2 p=(1+(ax40K p:ℂ))*g.toLp 2 p
+  filter_upwards [ax41_schwartz_coe g, ax41_schwartz_coe h] with p hg hh
+  change g.toLp 2 (volume : Measure ℝ) p+h.toLp 2 (volume : Measure ℝ) p=(1+(ax40K p:ℂ))*g.toLp 2 (volume : Measure ℝ) p
   rw [hg,hh]
   change g p+FourierTransform.fourier (ax40SchwartzK f) p=(1+(ax40K p:ℂ))*g p
   rw [ax40_schwartz_K_fourier]
   change g p+(ax40K p:ℂ)*g p=(1+(ax40K p:ℂ))*g p
   ring
 
+set_option maxHeartbeats 2000000 in
 theorem ax40_schwartz_action (f : SchwartzMap ℝ ℂ) :
-    ax40Free ⟨f.toLp 2,ax40_schwartz_domain f⟩=(ax40SchwartzK f).toLp 2 := by
+    ax40Free ⟨f.toLp 2 (volume : Measure ℝ),ax40_schwartz_domain f⟩=(ax40SchwartzK f).toLp 2 (volume : Measure ℝ) := by
   apply ax40Fourier.injective
   rw [ax40_schwartz_fourier_L2]
   apply Lp.ext
-  have ha := ax40_free_fourier_action ⟨f.toLp 2,ax40_schwartz_domain f⟩
-  change (fun p => ax40Fourier (ax40Free ⟨f.toLp 2,ax40_schwartz_domain f⟩) p) =ᵐ[volume]
-    (fun p => (ax40K p:ℂ)*ax40Fourier (f.toLp 2) p) at ha
+  have ha := ax40_free_fourier_action ⟨f.toLp 2 (volume : Measure ℝ),ax40_schwartz_domain f⟩
+  change (fun p => ax40Fourier (ax40Free ⟨f.toLp 2 (volume : Measure ℝ),ax40_schwartz_domain f⟩) p) =ᵐ[volume]
+    (fun p => (ax40K p:ℂ)*ax40Fourier (f.toLp 2 (volume : Measure ℝ)) p) at ha
   rw [ax40_schwartz_fourier_L2] at ha
-  filter_upwards [ha,(FourierTransform.fourier f).coeFn_toLp (by norm_num : (2:ENNReal)≠0) volume,
-    (FourierTransform.fourier (ax40SchwartzK f)).coeFn_toLp (by norm_num : (2:ENNReal)≠0) volume] with p h h1 h2
+  filter_upwards [ha,ax41_schwartz_coe (FourierTransform.fourier f),
+    ax41_schwartz_coe (FourierTransform.fourier (ax40SchwartzK f))] with p h h1 h2
+  change ax40Fourier (ax40Free ⟨f.toLp 2 (volume : Measure ℝ),ax40_schwartz_domain f⟩) p = _
   rw [h,h1,h2,ax40_schwartz_K_fourier]
 
 theorem ax40_schwartz_differential_action (f : SchwartzMap ℝ ℂ) :
-    ax40Free ⟨f.toLp 2,ax40_schwartz_domain f⟩=(-Laplacian.laplacian f).toLp 2 := by
+    ax40Free ⟨f.toLp 2 (volume : Measure ℝ),ax40_schwartz_domain f⟩=(-Laplacian.laplacian f).toLp 2 (volume : Measure ℝ) := by
   rw [ax40_schwartz_action,ax40_schwartz_K_laplacian]
 
+set_option maxHeartbeats 2000000 in
 theorem ax40_schrodinger_schwartz_action (v : Lp ℂ ⊤ (volume : Measure ℝ)) (f : SchwartzMap ℝ ℂ) :
-    (fun x => ax40Schrodinger v ⟨f.toLp 2,ax40_schwartz_domain f⟩ x) =ᵐ[volume]
+    (fun x => ax40Schrodinger v ⟨f.toLp 2 (volume : Measure ℝ),ax40_schwartz_domain f⟩ x) =ᵐ[volume]
       (fun x => -Laplacian.laplacian f x+v x*f x) := by
-  have ha := ax40_schrodinger_action v ⟨f.toLp 2,ax40_schwartz_domain f⟩
-  change (fun x => ax40Schrodinger v ⟨f.toLp 2,ax40_schwartz_domain f⟩ x) =ᵐ[volume]
-    (fun x => ax40Free ⟨f.toLp 2,ax40_schwartz_domain f⟩ x+v x*f.toLp 2 x) at ha
+  have ha := ax40_schrodinger_action v ⟨f.toLp 2 (volume : Measure ℝ),ax40_schwartz_domain f⟩
+  change (fun x => ax40Schrodinger v ⟨f.toLp 2 (volume : Measure ℝ),ax40_schwartz_domain f⟩ x) =ᵐ[volume]
+    (fun x => ax40Free ⟨f.toLp 2 (volume : Measure ℝ),ax40_schwartz_domain f⟩ x+v x*f.toLp 2 (volume : Measure ℝ) x) at ha
   rw [ax40_schwartz_differential_action] at ha
-  filter_upwards [ha,f.coeFn_toLp (by norm_num : (2:ENNReal)≠0) volume,
-    (-Laplacian.laplacian f).coeFn_toLp (by norm_num : (2:ENNReal)≠0) volume] with x h h1 h2
+  filter_upwards [ha,ax41_schwartz_coe f,
+    ax41_schwartz_coe (-Laplacian.laplacian f)] with x h h1 h2
   rw [h,h1,h2]
   rfl
 
@@ -12861,7 +12869,7 @@ theorem ax40_scalar_det_derivative (a b c d : ℂ → ℂ) (z s : ℂ)
   rw [he] at h
   have hh := h.deriv
   rw [deriv_const,ha0,hd0,hb0,hc0] at hh
-  have hz : s*(deriv a z+deriv d z)=0 := by linear_combination hh
+  have hz : s*(deriv a z+deriv d z)=0 := by linear_combination -hh
   exact (mul_eq_zero.mp hz).resolve_left hs
 
 theorem ax40_scalar_trace_derivative (a b c d : ℂ → ℂ) (z s : ℂ)
@@ -12889,8 +12897,7 @@ theorem ax40_scalar_discriminant_derivative (a b c d : ℂ → ℂ) (z s : ℂ)
     deriv (fun w => (a w+d w)^2-4) z=0 := by
   have ht := ax40_scalar_det_derivative a b c d z s ha hb hc hd hdet ha0 hd0 hb0 hc0 hs
   have h := ((ha.hasDerivAt.add hd.hasDerivAt).pow 2).sub_const 4
-  have he : (a+d)^2-(fun _ : ℂ => (4:ℂ))=(fun w => (a w+d w)^2-4) := by funext w; rfl
-  rw [he] at h
+  change HasDerivAt (fun w => (a w+d w)^2-4) _ z at h
   rw [h.deriv,ht]
   simp
 
@@ -12912,7 +12919,7 @@ theorem ax40_product_tail_limit (P D : ℂ) (C : ℕ → ℂ) (c : ℂ)
     (h : Filter.Tendsto C Filter.atTop (nhds c)) :
     Filter.Tendsto (fun n => P*C n) Filter.atTop (nhds (P*c)) ∧
     Filter.Tendsto (fun n => D*C n) Filter.atTop (nhds (D*c)) :=
-  ⟨Filter.tendsto_const_nhds.mul h,Filter.tendsto_const_nhds.mul h⟩
+  ⟨tendsto_const_nhds.mul h,tendsto_const_nhds.mul h⟩
 
 theorem ax40_product_tail_ratio (P D : ℂ) (C : ℕ → ℂ) (c : ℂ)
     (h : Filter.Tendsto C Filter.atTop (nhds c)) (hc : c≠0) (hd : D≠0) :
@@ -12933,7 +12940,11 @@ open scoped Asymptotics
 theorem ax40_entire_polynomial (F : ℂ → ℂ) (n : ℕ) (hF : Differentiable ℂ F)
     (hg : F =O[Bornology.cobounded ℂ] (fun z : ℂ => z^n)) :
     ∃ P : Polynomial ℂ, P.natDegree≤n ∧ ∀ z, P.eval z=F z := by
-  obtain ⟨P,hP,he⟩ := hF.exists_eq_polynomial_eval_of_isBigO_pow hg
+  have hex : ∃ P : Polynomial ℂ, P.natDegree≤n ∧ F = fun z => P.eval z := by
+    first
+    | exact Differentiable.exists_eq_polynomial_eval_of_isBigO_pow hF hg
+    | exact?
+  obtain ⟨P,hP,he⟩ := hex
   exact ⟨P,hP,fun z => (congrFun he z).symm⟩
 
 theorem ax40_entire_polynomial_family (F : ℝ → ℂ → ℂ) (n : ℕ)
@@ -13960,3 +13971,5 @@ end EBP
 #print axioms EBP.ax40_entire_unit_constant
 #print axioms EBP.ax40_entire_polynomial
 #print axioms EBP.ax40_entire_polynomial_family
+
+#print axioms EBP.ax41_schwartz_coe
