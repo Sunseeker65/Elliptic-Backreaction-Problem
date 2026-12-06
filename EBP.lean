@@ -13825,7 +13825,7 @@ theorem ax51_shift_smooth (f : ℝ → ℂ) (hf : atSmooth f) (T : ℝ) :
 theorem ax51_shift_hasDerivAt (f : ℝ → ℂ) {t T : ℝ} (hf : DifferentiableAt ℝ f (t+T)) :
     HasDerivAt (fun r => f (r+T)) (deriv f (t+T)) t := by
   have hshift : HasDerivAt (fun r : ℝ => r+T) 1 t := (hasDerivAt_id t).add_const T
-  simpa only [Function.comp_def, mul_one] using hf.hasDerivAt.comp t hshift
+  simpa only [Function.comp_def, one_smul] using hf.hasDerivAt.scomp t hshift
 
 theorem ax51_ode_second (V f : ℝ → ℂ) (E : ℂ) (t : ℝ)
     (he : atL V f t=E*f t) : deriv (deriv f) t=(V t-E)*f t := by
@@ -14288,7 +14288,10 @@ theorem ax51_free_resolvent_norm (ζ : ℂ) (δ : ℝ) (hδ : 0<δ)
   unfold ax51FreeResolvent
   rw [at_conjugate_bounded_apply]
   change ‖ax40Fourier.symm (ax51MomentumResolvent ζ δ hδ hs (ax40Fourier y))‖≤δ⁻¹*‖y‖
-  simpa only [LinearIsometryEquiv.norm_map, ax51MomentumResolvent, ax51Multiplier] using hh
+  rw [LinearIsometryEquiv.norm_map]
+  change ‖ax51Mul (ax51Weight ζ) δ⁻¹ (by positivity)
+    (ax51_weight_continuous ζ δ hδ hs) (ax51_weight_bound ζ δ hδ hs) (ax40Fourier y)‖≤δ⁻¹*‖y‖
+  simpa only [LinearIsometryEquiv.norm_map] using hh
 
 theorem ax51_free_resolvent_coordinate (ζ : ℂ) (δ : ℝ) (hδ : 0<δ)
     (hs : ∀ p, δ≤‖(ax40K p:ℂ)-ζ‖) (y : ax40L2) :
@@ -14441,10 +14444,7 @@ theorem ax51_canonical_local_uniform (a : ℕ → ℂ)
     intro i
     fun_prop
   have hp := hu.hasProdLocallyUniformlyOn_nat_one_add Metric.isOpen_ball hb hc
-  first
-  | exact hp
-  | simpa only [← sub_eq_add_neg,ax49CanonicalProduct] using hp
-  | convert hp using 1 <;> simp [ax49CanonicalProduct, sub_eq_add_neg]
+  exact hp
 
 /-- Holomorphy of the actual infinite canonical product. -/
 theorem ax51_canonical_entire (a : ℕ → ℂ)
