@@ -7458,73 +7458,73 @@ abbrev atSeq (ι : Type*) := ↥(lp (fun _ : ι => ℂ) 2)
 
 /-- Maximal square-summable multiplication domain for an arbitrary real
 sequence, with no boundedness assumption on the multiplier. -/
-noncomputable def atDiagDomain {ι : Type*} (λ₀ : ι → ℝ) : Submodule ℂ (atSeq ι) where
-  carrier := {x | Memℓp (fun i => (λ₀ i : ℂ)*x i) 2}
+noncomputable def atDiagDomain {ι : Type*} (lam : ι → ℝ) : Submodule ℂ (atSeq ι) where
+  carrier := {x | Memℓp (fun i => (lam i : ℂ)*x i) 2}
   zero_mem' := by
-    change Memℓp (fun i => (λ₀ i : ℂ)*(0:atSeq ι) i) 2
+    change Memℓp (fun i => (lam i : ℂ)*(0:atSeq ι) i) 2
     simpa only [lp.coeFn_zero, Pi.zero_apply, mul_zero] using
       (lp.memℓp (0 : atSeq ι))
   add_mem' := by
     intro x y hx hy
-    change Memℓp (fun i => (λ₀ i : ℂ)*x i) 2 at hx
-    change Memℓp (fun i => (λ₀ i : ℂ)*y i) 2 at hy
-    change Memℓp (fun i => (λ₀ i : ℂ)*(x+y) i) 2
+    change Memℓp (fun i => (lam i : ℂ)*x i) 2 at hx
+    change Memℓp (fun i => (lam i : ℂ)*y i) 2 at hy
+    change Memℓp (fun i => (lam i : ℂ)*(x+y) i) 2
     simpa only [lp.coeFn_add, Pi.add_apply, mul_add] using hx.add hy
   smul_mem' := by
     intro c x hx
-    change Memℓp (fun i => (λ₀ i : ℂ)*x i) 2 at hx
-    change Memℓp (fun i => (λ₀ i : ℂ)*(c • x) i) 2
+    change Memℓp (fun i => (lam i : ℂ)*x i) 2 at hx
+    change Memℓp (fun i => (lam i : ℂ)*(c • x) i) 2
     have h := hx.const_mul c
     convert h using 1
     funext i
-    change (λ₀ i : ℂ)*(c*x i)=c*((λ₀ i : ℂ)*x i)
+    change (lam i : ℂ)*(c*x i)=c*((lam i : ℂ)*x i)
     ring
 
-noncomputable def atDiag {ι : Type*} (λ₀ : ι → ℝ) : atSeq ι →ₗ.[ℂ] atSeq ι where
-  domain := atDiagDomain λ₀
+noncomputable def atDiag {ι : Type*} (lam : ι → ℝ) : atSeq ι →ₗ.[ℂ] atSeq ι where
+  domain := atDiagDomain lam
   toFun := {
-    toFun := fun x => ⟨fun i => (λ₀ i : ℂ)*x.val i, x.property⟩
+    toFun := fun x => ⟨fun i => (lam i : ℂ)*x.val i, x.property⟩
     map_add' := by
       intro x y
       apply lp.ext
       funext i
-      change (λ₀ i : ℂ)*(x.val i+y.val i)=(λ₀ i : ℂ)*x.val i+(λ₀ i : ℂ)*y.val i
+      change (lam i : ℂ)*(x.val i+y.val i)=(lam i : ℂ)*x.val i+(lam i : ℂ)*y.val i
       ring
     map_smul' := by
       intro c x
       apply lp.ext
       funext i
-      change (λ₀ i : ℂ)*(c*x.val i)=c*((λ₀ i : ℂ)*x.val i)
+      change (lam i : ℂ)*(c*x.val i)=c*((lam i : ℂ)*x.val i)
       ring }
 
-theorem at_diag_domain_iff {ι : Type*} (λ₀ : ι → ℝ) (x : atSeq ι) :
-    x∈(atDiag λ₀).domain ↔ Memℓp (fun i => (λ₀ i : ℂ)*x i) 2 := Iff.rfl
+theorem at_diag_domain_iff {ι : Type*} (lam : ι → ℝ) (x : atSeq ι) :
+    x∈(atDiag lam).domain ↔ Memℓp (fun i => (lam i : ℂ)*x i) 2 := Iff.rfl
 
-theorem at_diag_apply {ι : Type*} (λ₀ : ι → ℝ) (x : (atDiag λ₀).domain) (i : ι) :
-    (atDiag λ₀ x) i=(λ₀ i : ℂ)*x.val i := rfl
+theorem at_diag_apply {ι : Type*} (lam : ι → ℝ) (x : (atDiag lam).domain) (i : ι) :
+    (atDiag lam x) i=(lam i : ℂ)*x.val i := rfl
 
-theorem at_diag_single_product {ι : Type*} [DecidableEq ι] (λ₀ : ι → ℝ) (i : ι) (c : ℂ) :
-    (fun j => (λ₀ j : ℂ)*(lp.single (E:=fun _ : ι => ℂ) 2 i c) j) =
-      (fun j => (lp.single (E:=fun _ : ι => ℂ) 2 i ((λ₀ i : ℂ)*c)) j) := by
+theorem at_diag_single_product {ι : Type*} [DecidableEq ι] (lam : ι → ℝ) (i : ι) (c : ℂ) :
+    (fun j => (lam j : ℂ)*(lp.single (E:=fun _ : ι => ℂ) 2 i c) j) =
+      (fun j => (lp.single (E:=fun _ : ι => ℂ) 2 i ((lam i : ℂ)*c)) j) := by
   funext j
   by_cases h : j=i
   · subst j
     simp only [lp.single_apply_self]
-  · rw [lp.single_apply_ne 2 i c h,lp.single_apply_ne 2 i ((λ₀ i : ℂ)*c) h,mul_zero]
+  · rw [lp.single_apply_ne 2 i c h,lp.single_apply_ne 2 i ((lam i : ℂ)*c) h,mul_zero]
 
-theorem at_diag_single_mem {ι : Type*} [DecidableEq ι] (λ₀ : ι → ℝ) (i : ι) (c : ℂ) :
-    lp.single (E:=fun _ : ι => ℂ) 2 i c∈(atDiag λ₀).domain := by
+theorem at_diag_single_mem {ι : Type*} [DecidableEq ι] (lam : ι → ℝ) (i : ι) (c : ℂ) :
+    lp.single (E:=fun _ : ι => ℂ) 2 i c∈(atDiag lam).domain := by
   rw [at_diag_domain_iff,at_diag_single_product]
-  exact lp.memℓp (lp.single (E:=fun _ : ι => ℂ) 2 i ((λ₀ i : ℂ)*c))
+  exact lp.memℓp (lp.single (E:=fun _ : ι => ℂ) 2 i ((lam i : ℂ)*c))
 
-theorem at_diag_single_action {ι : Type*} [DecidableEq ι] (λ₀ : ι → ℝ) (i : ι) (c : ℂ) :
-    atDiag λ₀ ⟨lp.single (E:=fun _ : ι => ℂ) 2 i c,at_diag_single_mem λ₀ i c⟩ =
-      lp.single (E:=fun _ : ι => ℂ) 2 i ((λ₀ i : ℂ)*c) := by
+theorem at_diag_single_action {ι : Type*} [DecidableEq ι] (lam : ι → ℝ) (i : ι) (c : ℂ) :
+    atDiag lam ⟨lp.single (E:=fun _ : ι => ℂ) 2 i c,at_diag_single_mem lam i c⟩ =
+      lp.single (E:=fun _ : ι => ℂ) 2 i ((lam i : ℂ)*c) := by
   apply lp.ext
-  exact at_diag_single_product λ₀ i c
+  exact at_diag_single_product lam i c
 
 /-- Finite support approximations prove density of the maximal domain. -/
-theorem at_diag_dense {ι : Type*} (λ₀ : ι → ℝ) : Dense ((atDiag λ₀).domain : Set (atSeq ι)) := by
+theorem at_diag_dense {ι : Type*} (lam : ι → ℝ) : Dense ((atDiag lam).domain : Set (atSeq ι)) := by
   classical
   intro x
   have h := lp.hasSum_single (p:=(2:ENNReal)) (by norm_num) x
@@ -7532,29 +7532,29 @@ theorem at_diag_dense {ι : Type*} (λ₀ : ι → ℝ) : Dense ((atDiag λ₀).
   apply Filter.Eventually.of_forall
   intro s
   apply subset_closure
-  exact Submodule.sum_mem _ (fun i _ => at_diag_single_mem λ₀ i (x i))
+  exact Submodule.sum_mem _ (fun i _ => at_diag_single_mem lam i (x i))
 
 /-- Real diagonal multiplication is symmetric on its maximal domain. -/
-theorem at_diag_symmetric {ι : Type*} (λ₀ : ι → ℝ) :
-    (atDiag λ₀).IsFormalAdjoint (atDiag λ₀) := by
+theorem at_diag_symmetric {ι : Type*} (lam : ι → ℝ) :
+    (atDiag lam).IsFormalAdjoint (atDiag lam) := by
   intro x y
   rw [lp.inner_eq_tsum,lp.inner_eq_tsum]
   apply tsum_congr
   intro i
-  change inner ℂ ((λ₀ i : ℂ)*x.val i) (y.val i)=inner ℂ (x.val i) ((λ₀ i : ℂ)*y.val i)
+  change inner ℂ ((lam i : ℂ)*x.val i) (y.val i)=inner ℂ (x.val i) ((lam i : ℂ)*y.val i)
   simp only [RCLike.inner_apply,map_mul,Complex.conj_ofReal]
   ring
 
 /-- Testing against single coordinates identifies the actual Hilbert-space
 adjoint, including its maximal domain. -/
-theorem at_diag_adjoint_coordinate {ι : Type*} (λ₀ : ι → ℝ)
-    (y : (atDiag λ₀).adjoint.domain) (i : ι) :
-    ((atDiag λ₀).adjoint y) i=(λ₀ i : ℂ)*y.val i := by
+theorem at_diag_adjoint_coordinate {ι : Type*} (lam : ι → ℝ)
+    (y : (atDiag lam).adjoint.domain) (i : ι) :
+    ((atDiag lam).adjoint y) i=(lam i : ℂ)*y.val i := by
   classical
-  let x : (atDiag λ₀).domain := ⟨lp.single (E:=fun _ : ι => ℂ) 2 i 1,at_diag_single_mem λ₀ i 1⟩
-  have h := LinearPMap.adjoint_isFormalAdjoint (at_diag_dense λ₀) y x
-  change inner ℂ ((atDiag λ₀).adjoint y) (lp.single (E:=fun _ : ι => ℂ) 2 i 1)=
-    inner ℂ y.val (atDiag λ₀ ⟨lp.single (E:=fun _ : ι => ℂ) 2 i 1,at_diag_single_mem λ₀ i 1⟩) at h
+  let x : (atDiag lam).domain := ⟨lp.single (E:=fun _ : ι => ℂ) 2 i 1,at_diag_single_mem lam i 1⟩
+  have h := LinearPMap.adjoint_isFormalAdjoint (at_diag_dense lam) y x
+  change inner ℂ ((atDiag lam).adjoint y) (lp.single (E:=fun _ : ι => ℂ) 2 i 1)=
+    inner ℂ y.val (atDiag lam ⟨lp.single (E:=fun _ : ι => ℂ) 2 i 1,at_diag_single_mem lam i 1⟩) at h
   rw [at_diag_single_action,lp.inner_single_right,lp.inner_single_right] at h
   simp only [RCLike.inner_apply,mul_one,one_mul] at h
   have hc := congrArg (starRingEnd ℂ) h
@@ -7562,29 +7562,29 @@ theorem at_diag_adjoint_coordinate {ι : Type*} (λ₀ : ι → ℝ)
 
 /-- Self-adjointness is in Mathlib's sense of equality with the actual
 unbounded adjoint, not merely formal symmetry. -/
-theorem at_diag_selfadjoint {ι : Type*} (λ₀ : ι → ℝ) : IsSelfAdjoint (atDiag λ₀) := by
-  have hle := (at_diag_symmetric λ₀).le_adjoint (at_diag_dense λ₀)
+theorem at_diag_selfadjoint {ι : Type*} (lam : ι → ℝ) : IsSelfAdjoint (atDiag lam) := by
+  have hle := (at_diag_symmetric lam).le_adjoint (at_diag_dense lam)
   apply LinearPMap.isSelfAdjoint_def.mpr
   symm
   apply LinearPMap.eq_of_le_of_domain_eq hle
   apply le_antisymm hle.1
   intro y hy
-  apply (at_diag_domain_iff λ₀ y).mpr
-  have h := lp.memℓp ((atDiag λ₀).adjoint ⟨y,hy⟩)
+  apply (at_diag_domain_iff lam y).mpr
+  have h := lp.memℓp ((atDiag lam).adjoint ⟨y,hy⟩)
   convert h using 1
   funext i
-  exact (at_diag_adjoint_coordinate λ₀ ⟨y,hy⟩ i).symm
+  exact (at_diag_adjoint_coordinate lam ⟨y,hy⟩ i).symm
 
-theorem at_diag_closed {ι : Type*} (λ₀ : ι → ℝ) : (atDiag λ₀).IsClosed :=
-  (at_diag_selfadjoint λ₀).isClosed
+theorem at_diag_closed {ι : Type*} (lam : ι → ℝ) : (atDiag lam).IsClosed :=
+  (at_diag_selfadjoint lam).isClosed
 
 /-- Uniformly separated complex spectral parameters have a genuine
 square-summable resolvent solution in the maximal domain. -/
-theorem at_diag_resolvent_surjective {ι : Type*} (λ₀ : ι → ℝ) (ζ : ℂ) (δ : ℝ)
-    (hδ : 0<δ) (hsep : ∀ i, δ≤‖(λ₀ i:ℂ)-ζ‖) (y : atSeq ι) :
-    ∃ x : (atDiag λ₀).domain, atDiag λ₀ x-ζ • x.val=y := by
-  let f : ι → ℂ := fun i => y i/((λ₀ i:ℂ)-ζ)
-  have hden (i : ι) : (λ₀ i:ℂ)-ζ≠0 := by
+theorem at_diag_resolvent_surjective {ι : Type*} (lam : ι → ℝ) (ζ : ℂ) (δ : ℝ)
+    (hδ : 0<δ) (hsep : ∀ i, δ≤‖(lam i:ℂ)-ζ‖) (y : atSeq ι) :
+    ∃ x : (atDiag lam).domain, atDiag lam x-ζ • x.val=y := by
+  let f : ι → ℂ := fun i => y i/((lam i:ℂ)-ζ)
+  have hden (i : ι) : (lam i:ℂ)-ζ≠0 := by
     intro h
     have h' := hsep i
     rw [h,norm_zero] at h'
@@ -7592,19 +7592,19 @@ theorem at_diag_resolvent_surjective {ι : Type*} (λ₀ : ι → ℝ) (ζ : ℂ
   have hf : Memℓp f 2 := by
     apply ((lp.memℓp y).const_mul ((δ:ℂ)⁻¹)).mono'
     intro i
-    change ‖y i/((λ₀ i:ℂ)-ζ)‖≤‖(δ:ℂ)⁻¹*y i‖
+    change ‖y i/((lam i:ℂ)-ζ)‖≤‖(δ:ℂ)⁻¹*y i‖
     rw [norm_div,norm_mul,norm_inv,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hδ]
     calc
-      ‖y i‖/‖(λ₀ i:ℂ)-ζ‖ ≤ ‖y i‖/δ :=
+      ‖y i‖/‖(lam i:ℂ)-ζ‖ ≤ ‖y i‖/δ :=
         div_le_div_of_nonneg_left (norm_nonneg _) hδ (hsep i)
       _=δ⁻¹*‖y i‖ := by ring
   let x₀ : atSeq ι := ⟨f,hf⟩
-  have hmul (i : ι) : (λ₀ i:ℂ)*x₀ i=y i+ζ*x₀ i := by
-    change (λ₀ i:ℂ)*(y i/((λ₀ i:ℂ)-ζ))=y i+ζ*(y i/((λ₀ i:ℂ)-ζ))
+  have hmul (i : ι) : (lam i:ℂ)*x₀ i=y i+ζ*x₀ i := by
+    change (lam i:ℂ)*(y i/((lam i:ℂ)-ζ))=y i+ζ*(y i/((lam i:ℂ)-ζ))
     field_simp [hden i]
     all_goals ring
-  have hx : x₀∈(atDiag λ₀).domain := by
-    apply (at_diag_domain_iff λ₀ x₀).mpr
+  have hx : x₀∈(atDiag lam).domain := by
+    apply (at_diag_domain_iff lam x₀).mpr
     have h := (lp.memℓp y).add (hf.const_mul ζ)
     convert h using 1
     funext i
@@ -7612,35 +7612,35 @@ theorem at_diag_resolvent_surjective {ι : Type*} (λ₀ : ι → ℝ) (ζ : ℂ
   refine ⟨⟨x₀,hx⟩,?_⟩
   apply lp.ext
   funext i
-  change (λ₀ i:ℂ)*x₀ i-ζ*x₀ i=y i
+  change (lam i:ℂ)*x₀ i-ζ*x₀ i=y i
   rw [hmul]
   ring
 
-theorem at_diag_resolvent_injective {ι : Type*} (λ₀ : ι → ℝ) (ζ : ℂ)
-    (hsep : ∀ i, (λ₀ i:ℂ)-ζ≠0) :
-    Function.Injective (fun x : (atDiag λ₀).domain => atDiag λ₀ x-ζ • x.val) := by
+theorem at_diag_resolvent_injective {ι : Type*} (lam : ι → ℝ) (ζ : ℂ)
+    (hsep : ∀ i, (lam i:ℂ)-ζ≠0) :
+    Function.Injective (fun x : (atDiag lam).domain => atDiag lam x-ζ • x.val) := by
   intro x y h
   apply Subtype.ext
   apply lp.ext
   funext i
   have hi := congrArg (fun q : atSeq ι => q i) h
-  change (λ₀ i:ℂ)*x.val i-ζ*x.val i=(λ₀ i:ℂ)*y.val i-ζ*y.val i at hi
-  have hz : ((λ₀ i:ℂ)-ζ)*(x.val i-y.val i)=0 := by linear_combination hi
+  change (lam i:ℂ)*x.val i-ζ*x.val i=(lam i:ℂ)*y.val i-ζ*y.val i at hi
+  have hz : ((lam i:ℂ)-ζ)*(x.val i-y.val i)=0 := by linear_combination hi
   exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left (hsep i))
 
 /-- In particular every nonreal spectral parameter is in the resolvent
 set in the algebraic sense of a bijective shifted operator. -/
-theorem at_diag_nonreal_resolvent {ι : Type*} (λ₀ : ι → ℝ) (ζ : ℂ) (hζ : ζ.im≠0) :
-    Function.Bijective (fun x : (atDiag λ₀).domain => atDiag λ₀ x-ζ • x.val) := by
-  have hsep (i : ι) : |ζ.im|≤‖(λ₀ i:ℂ)-ζ‖ := by
-    have h := Complex.abs_im_le_norm ((λ₀ i:ℂ)-ζ)
+theorem at_diag_nonreal_resolvent {ι : Type*} (lam : ι → ℝ) (ζ : ℂ) (hζ : ζ.im≠0) :
+    Function.Bijective (fun x : (atDiag lam).domain => atDiag lam x-ζ • x.val) := by
+  have hsep (i : ι) : |ζ.im|≤‖(lam i:ℂ)-ζ‖ := by
+    have h := Complex.abs_im_le_norm ((lam i:ℂ)-ζ)
     simpa only [Complex.sub_im,Complex.ofReal_im,zero_sub,abs_neg] using h
   have hδ := abs_pos.mpr hζ
-  refine ⟨at_diag_resolvent_injective λ₀ ζ (fun i h => ?_),?_⟩
+  refine ⟨at_diag_resolvent_injective lam ζ (fun i h => ?_),?_⟩
   · have h' := hsep i
     rw [h,norm_zero] at h'
     exact (not_le_of_gt hδ) h'
-  · exact at_diag_resolvent_surjective λ₀ ζ |ζ.im| hδ hsep
+  · exact at_diag_resolvent_surjective lam ζ |ζ.im| hδ hsep
 
 /-- A bounded perturbation on the exact domain of an unbounded operator. -/
 noncomputable def atAddBounded {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
@@ -7668,7 +7668,7 @@ theorem at_add_bounded_adjoint_subset {H : Type*} [NormedAddCommGroup H] [InnerP
     (hB : ∀ x y : H, inner ℂ (B x) y=inner ℂ x (B y)) :
     (atAddBounded A B).adjoint.domain≤A.adjoint.domain := by
   intro y hy
-  apply LinearPMap.mem_adjoint_domain_of_exists A y
+  apply LinearPMap.mem_adjoint_domain_of_exists (T:=A) y
   refine ⟨(atAddBounded A B).adjoint ⟨y,hy⟩-B y,?_⟩
   intro x
   have h := LinearPMap.adjoint_isFormalAdjoint (T:=atAddBounded A B) hd
@@ -7734,8 +7734,7 @@ theorem au_general_fluid_conservation (C : ℝ) (a : ℝ → ℝ) (t v : ℝ) (n
   | succ n =>
     apply (au_power_redshift_derivative C (n+1) a t v ha hd).congr_deriv
     simp only [Nat.add_sub_cancel, Nat.cast_add, Nat.cast_one, pow_succ]
-    field_simp [ha]
-    ring
+    field_simp [ha] <;> ring
 
 /-! AV: actual mass-shell measures and tempered distributions. The measure
 normalization uses cycles-per-length momentum (the Fourier convention with
@@ -7782,7 +7781,7 @@ theorem av_massless_energy (p : avSpatial) : avEnergy 0 p=‖p‖ := by
 
 theorem av_shell_weight_nonnegative (m : ℝ) (p : avSpatial) : 0≤avShellWeight m p := by
   unfold avShellWeight
-  positivity
+  exact div_nonneg zero_le_one (mul_nonneg (mul_nonneg (by norm_num) Real.pi_pos.le) (av_energy_nonnegative m p))
 
 theorem av_shell_weight_positive (m : ℝ) (p : avSpatial) (h : m≠0 ∨ p≠0) : 0<avShellWeight m p :=
   div_pos one_pos (mul_pos (mul_pos (by norm_num) Real.pi_pos) (av_energy_positive m p h))
@@ -7841,8 +7840,10 @@ theorem av_measure_multiplier_zero {E : Type*} [NormedAddCommGroup E] [NormedSpa
     (hg : Function.HasTemperateGrowth g) (hz : ∀ᵐ x ∂μ, g x=0) :
     TemperedDistribution.smulLeftCLM ℂ g (μ.toTemperedDistribution)=0 := by
   ext f
-  rw [TemperedDistribution.smulLeftCLM_apply_apply,Measure.toTemperedDistribution_apply]
-  change (∫ x, (SchwartzMap.smulLeftCLM ℂ g f) x ∂μ)=0
+  rw [TemperedDistribution.smulLeftCLM_apply_apply]
+  have he := Measure.toTemperedDistribution_apply μ (SchwartzMap.smulLeftCLM ℂ g f)
+  change μ.toTemperedDistribution (SchwartzMap.smulLeftCLM ℂ g f) = 0
+  rw [he]
   have h : (fun x => (SchwartzMap.smulLeftCLM ℂ g f) x) =ᵐ[μ] (fun _ => (0:ℂ)) := by
     filter_upwards [hz] with x hx
     rw [SchwartzMap.smulLeftCLM_apply_apply hg,hx,zero_smul]
@@ -7907,7 +7908,7 @@ theorem av_finite_shell (m : ℝ) (ν : Measure avSpatial) [IsFiniteMeasure ν] 
   constructor
   unfold avShellMeasure
   rw [Measure.map_apply (av_shell_point_continuous m).measurable MeasurableSet.univ]
-  simpa using (measure_lt_top ν Set.univ)
+  simpa only [Set.preimage_univ] using (measure_lt_top ν Set.univ)
 
 /-- In particular, each finite positive spectral regularization defines an
 actual tempered distribution without any additional growth hypothesis. -/
@@ -8009,7 +8010,7 @@ theorem aw_general_nonlocality (K : ℝ → ℝ) (T r₀ : ℝ) (hr : 0<r₀) (h
 
 /-- Subtracted finite cutoff dispersion has the expected logarithmic limit.
 The cancellation is performed before the ultraviolet limit. -/
-theorem aw_dispersion_log_limit (m x : ℝ) (hm : 0<m) (hx : 0<x) :
+theorem aw_dispersion_log_limit (m x : ℝ) (hm : 0 < m) (hx : 0 < x) :
     Tendsto (fun R : ℝ => Real.log (R+m)-Real.log (R+x)-Real.log m+Real.log x)
       atTop (𝓝 (Real.log x-Real.log m)) := by
   have hR : Tendsto (fun R : ℝ => R+x) atTop atTop := tendsto_atTop_add_const_right _ _ tendsto_id
@@ -8029,7 +8030,7 @@ theorem aw_dispersion_log_limit (m x : ℝ) (hm : 0<m) (hx : 0<x) :
     rw [he,Real.log_div (ne_of_gt hq) (ne_of_gt hp)]
   convert (hl'.sub_const (Real.log m)).add_const (Real.log x) using 1 <;> ring
 
-theorem aw_dispersion_integral_limit (m x : ℝ) (hm : 0<m) (hx : 0<x) :
+theorem aw_dispersion_integral_limit (m x : ℝ) (hm : 0 < m) (hx : 0 < x) :
     Tendsto (fun R : ℝ => ∫ s in (0:ℝ)..R, (1/(s+m)-1/(s+x)))
       atTop (𝓝 (Real.log x-Real.log m)) := by
   apply (aw_dispersion_log_limit m x hm hx).congr'
@@ -8039,8 +8040,8 @@ theorem aw_dispersion_integral_limit (m x : ℝ) (hm : 0<m) (hx : 0<x) :
 /-- Real polynomial local counterterms have zero absorptive part. The
 nonzero spectral discontinuity is therefore independent of every such term. -/
 theorem aw_polynomial_contact_imaginary (b μ x : ℝ) (p : Polynomial ℝ) :
-    (wRetardedSymbol b μ x+(p.eval x:ℂ)).im=wAbsorptive b x := by
-  simp only [Complex.add_im,Complex.ofReal_im,add_zero]
+    (wRetardedSymbol b μ x+((p.eval x : ℝ) : ℂ)).im=wAbsorptive b x := by
+  rw [Complex.add_im, Complex.ofReal_im, add_zero]
   exact w_symbol_imaginary_part b μ x
 
 /-- Finite separated histories and the weak self-consistent trajectory
