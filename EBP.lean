@@ -10651,7 +10651,6 @@ theorem ax29_retarded_not_germ_local (k : ℝ) (N : ℕ) (c : ℕ → ℂ) :
   obtain ⟨f,hf,hn⟩ := ax29_retarded_contact_nonlocal k 1 (by norm_num) N c
   have he := h f 0 (by
     filter_upwards [hf] with x hx
-    change f x = (0 : SchwartzMap ℝ ℂ) x
     simpa using hx)
   rw [map_zero] at he
   rw [he,Complex.zero_re] at hn
@@ -10831,7 +10830,6 @@ theorem ax29_response_joint (k : ℝ) (b : ℂ) (hb : b≠0) (N : ℕ) (c : ℕ 
   apply hn
   have he := h f 0 (by
     filter_upwards [hf] with x hx
-    change f x = (0 : SchwartzMap ℝ ℂ) x
     simpa using hx)
   simpa only [map_zero] using he
 
@@ -10890,6 +10888,544 @@ theorem ax29_background_factor_obstruction (κ η : ℝ) (hκ : 0<κ) (hη : 0<�
     ring
 
 end AX29Integrated
+
+/-! AX30: spectral realization, twisted fibers, differential Green identity,
+monodromy algebra and Darboux transformation. The inverse spectral theorem
+from actual full-line gaps to stationary KdV is not assumed as a Lean axiom. -/
+section AX30Spectral
+open scoped LinearPMap
+
+noncomputable def ax30Frequency (T θ : ℝ) (n : ℤ) : ℝ := (2*Real.pi*(n:ℝ)+θ)/T
+noncomputable def ax30Kinetic (T θ : ℝ) (n : ℤ) : ℝ := (ax30Frequency T θ n)^2
+noncomputable def ax30Fiber (T θ : ℝ) [Fact (0<T)]
+    (v : Lp ℂ ⊤ (@AddCircle.haarAddCircle T _)) : atSeq ℤ →ₗ.[ℂ] atSeq ℤ :=
+  atAddBounded (atDiag (ax30Kinetic T θ)) (atCirclePotential T v)
+
+theorem ax30_fiber_selfadjoint (T θ : ℝ) [Fact (0<T)]
+    (v : Lp ℂ ⊤ (@AddCircle.haarAddCircle T _))
+    (hv : ∀ᵐ x ∂(@AddCircle.haarAddCircle T _), (starRingEnd ℂ) (v x)=v x) :
+    IsSelfAdjoint (ax30Fiber T θ v) :=
+  at_add_bounded_selfadjoint _ _ (at_diag_selfadjoint _) (at_circle_potential_symmetric T v hv)
+
+theorem ax30_fiber_closed (T θ : ℝ) [Fact (0<T)]
+    (v : Lp ℂ ⊤ (@AddCircle.haarAddCircle T _))
+    (hv : ∀ᵐ x ∂(@AddCircle.haarAddCircle T _), (starRingEnd ℂ) (v x)=v x) :
+    (ax30Fiber T θ v).IsClosed := (ax30_fiber_selfadjoint T θ v hv).isClosed
+
+theorem ax30_fiber_dense (T θ : ℝ) [Fact (0<T)]
+    (v : Lp ℂ ⊤ (@AddCircle.haarAddCircle T _)) :
+    Dense ((ax30Fiber T θ v).domain : Set (atSeq ℤ)) := at_diag_dense _
+
+theorem ax30_fiber_domain (T θ : ℝ) [Fact (0<T)]
+    (v : Lp ℂ ⊤ (@AddCircle.haarAddCircle T _)) (x : atSeq ℤ) :
+    x∈(ax30Fiber T θ v).domain ↔ Memℓp (fun n => (ax30Kinetic T θ n:ℂ)*x n) 2 := Iff.rfl
+
+theorem ax30_fiber_action (T θ : ℝ) [Fact (0<T)]
+    (v : Lp ℂ ⊤ (@AddCircle.haarAddCircle T _)) (x : (ax30Fiber T θ v).domain) (n : ℤ) :
+    ax30Fiber T θ v x n=(ax30Kinetic T θ n:ℂ)*x.val n+atCirclePotential T v x.val n := rfl
+
+theorem ax30_fiber_single_domain (T θ : ℝ) [Fact (0<T)]
+    (v : Lp ℂ ⊤ (@AddCircle.haarAddCircle T _)) (n : ℤ) (c : ℂ) :
+    lp.single (E:=fun _ : ℤ => ℂ) 2 n c∈(ax30Fiber T θ v).domain := at_diag_single_mem _ _ _
+
+theorem ax30_periodic_fiber (T : ℝ) [Fact (0<T)]
+    (v : Lp ℂ ⊤ (@AddCircle.haarAddCircle T _)) : ax30Fiber T 0 v=atCircleSchrodinger T v := by
+  have he : ax30Kinetic T 0=(fun n : ℤ => (2*Real.pi*(n:ℝ)/T)^2) := by
+    funext n
+    simp [ax30Kinetic,ax30Frequency]
+  unfold ax30Fiber atCircleSchrodinger
+  rw [he]
+
+theorem ax30_frequency_shift (T θ : ℝ) (n j : ℤ) :
+    ax30Frequency T (θ+2*Real.pi*(j:ℝ)) n=ax30Frequency T θ (n+j) := by
+  unfold ax30Frequency
+  push_cast
+  ring
+
+theorem ax30_kinetic_shift (T θ : ℝ) (n j : ℤ) :
+    ax30Kinetic T (θ+2*Real.pi*(j:ℝ)) n=ax30Kinetic T θ (n+j) := by
+  unfold ax30Kinetic
+  rw [ax30_frequency_shift]
+
+theorem ax30_kinetic_reflection (T θ : ℝ) (n : ℤ) :
+    ax30Kinetic T (-θ) (-n)=ax30Kinetic T θ n := by
+  unfold ax30Kinetic ax30Frequency
+  push_cast
+  ring
+
+theorem ax30_kinetic_nonnegative (T θ : ℝ) (n : ℤ) : 0≤ax30Kinetic T θ n := sq_nonneg _
+
+theorem ax30_free_nonreal_resolvent (T θ : ℝ) (ζ : ℂ) (hζ : ζ.im≠0) :
+    Function.Bijective (fun x : (atDiag (ax30Kinetic T θ)).domain =>
+      atDiag (ax30Kinetic T θ) x-ζ • x.val) := at_diag_nonreal_resolvent _ _ hζ
+
+theorem ax30_free_negative_resolvent (T θ E : ℝ) (hE : E<0) :
+    Function.Bijective (fun x : (atDiag (ax30Kinetic T θ)).domain =>
+      atDiag (ax30Kinetic T θ) x-(E:ℂ) • x.val) := by
+  have hsep (i : ℤ) : -E≤‖(ax30Kinetic T θ i:ℂ)-(E:ℂ)‖ := by
+    rw [← Complex.ofReal_sub,Complex.norm_real,Real.norm_eq_abs]
+    rw [abs_of_nonneg (by linarith [ax30_kinetic_nonnegative T θ i])]
+    linarith [ax30_kinetic_nonnegative T θ i]
+  refine ⟨at_diag_resolvent_injective _ _ (fun i hi => ?_),at_diag_resolvent_surjective _ _ (-E) (by linarith) hsep⟩
+  have h := hsep i
+  rw [hi,norm_zero] at h
+  linarith
+
+/-- Equivalent weighted sequence domains for every real twist. -/
+theorem ax30_twisted_domain_inclusion (T θ φ : ℝ) (_hT : T≠0) (x : atSeq ℤ)
+    (hx : Memℓp (fun n => (ax30Kinetic T θ n:ℂ)*x n) 2) :
+    Memℓp (fun n => (ax30Kinetic T φ n:ℂ)*x n) 2 := by
+  let C : ℝ := 2*((φ-θ)/T)^2
+  have hbound (n : ℤ) : ax30Kinetic T φ n≤2*ax30Kinetic T θ n+C := by
+    have he : ax30Frequency T φ n=ax30Frequency T θ n+(φ-θ)/T := by
+      unfold ax30Frequency
+      ring
+    unfold ax30Kinetic
+    rw [he]
+    dsimp [C]
+    nlinarith [sq_nonneg (ax30Frequency T θ n-(φ-θ)/T)]
+  have hsum := (hx.const_mul (2:ℂ)).add ((lp.memℓp x).const_mul (C:ℂ))
+  apply hsum.mono'
+  intro n
+  change ‖(ax30Kinetic T φ n:ℂ)*x n‖≤‖(2:ℂ)*((ax30Kinetic T θ n:ℂ)*x n)+(C:ℂ)*x n‖
+  rw [show (2:ℂ)*((ax30Kinetic T θ n:ℂ)*x n)+(C:ℂ)*x n =
+    ((2*ax30Kinetic T θ n+C:ℝ):ℂ)*x n by push_cast; ring]
+  rw [norm_mul,norm_mul,Complex.norm_real,Complex.norm_real,Real.norm_eq_abs,Real.norm_eq_abs]
+  have hC : 0≤C := by dsimp [C]; positivity
+  rw [abs_of_nonneg (ax30_kinetic_nonnegative T φ n),abs_of_nonneg (by linarith [ax30_kinetic_nonnegative T θ n])]
+  exact mul_le_mul_of_nonneg_right (hbound n) (norm_nonneg _)
+
+theorem ax30_twisted_domain_eq (T θ φ : ℝ) (hT : T≠0) :
+    (atDiag (ax30Kinetic T θ)).domain=(atDiag (ax30Kinetic T φ)).domain := by
+  ext x
+  exact ⟨ax30_twisted_domain_inclusion T θ φ hT x,ax30_twisted_domain_inclusion T φ θ hT x⟩
+
+/-- Wronskian and exact differential Green identity for actual solutions. -/
+noncomputable def ax30Wronskian (f g : ℝ → ℂ) (t : ℝ) : ℂ := f t*deriv g t-deriv f t*g t
+
+theorem ax30_wronskian_derivative (f g : ℝ → ℂ) (t : ℝ)
+    (hf : DifferentiableAt ℝ f t) (hg : DifferentiableAt ℝ g t)
+    (hf' : DifferentiableAt ℝ (deriv f) t) (hg' : DifferentiableAt ℝ (deriv g) t) :
+    HasDerivAt (ax30Wronskian f g) (f t*deriv (deriv g) t-deriv (deriv f) t*g t) t := by
+  apply ((hf.hasDerivAt.mul hg'.hasDerivAt).sub (hf'.hasDerivAt.mul hg.hasDerivAt)).congr_deriv
+  ring
+
+theorem ax30_green_identity (V f g : ℝ → ℂ) (t : ℝ)
+    (hf : DifferentiableAt ℝ f t) (hg : DifferentiableAt ℝ g t)
+    (hf' : DifferentiableAt ℝ (deriv f) t) (hg' : DifferentiableAt ℝ (deriv g) t) :
+    HasDerivAt (ax30Wronskian f g) (atL V f t*g t-f t*atL V g t) t := by
+  apply (ax30_wronskian_derivative f g t hf hg hf' hg').congr_deriv
+  unfold atL
+  change _ = (-deriv (deriv f) t+V t*f t)*g t-f t*(-deriv (deriv g) t+V t*g t)
+  ring
+
+theorem ax30_wronskian_solutions (V f g : ℝ → ℂ) (E F : ℂ) (t : ℝ)
+    (hf : DifferentiableAt ℝ f t) (hg : DifferentiableAt ℝ g t)
+    (hf' : DifferentiableAt ℝ (deriv f) t) (hg' : DifferentiableAt ℝ (deriv g) t)
+    (he : atL V f t=E*f t) (hF : atL V g t=F*g t) :
+    HasDerivAt (ax30Wronskian f g) ((E-F)*f t*g t) t := by
+  apply (ax30_green_identity V f g t hf hg hf' hg').congr_deriv
+  rw [he,hF]
+  ring
+
+theorem ax30_wronskian_constant (V f g : ℝ → ℂ) (E : ℂ)
+    (hf : atSmooth f) (hg : atSmooth g)
+    (he : ∀ t, atL V f t=E*f t) (hF : ∀ t, atL V g t=E*g t) (s t : ℝ) :
+    ax30Wronskian f g s=ax30Wronskian f g t := by
+  have hd (r : ℝ) : HasDerivAt (ax30Wronskian f g) 0 r := by
+    have h := ax30_wronskian_solutions V f g E E r
+      (at_smooth_all_jets f hf 0 r) (at_smooth_all_jets g hg 0 r)
+      (at_smooth_all_jets f hf 1 r) (at_smooth_all_jets g hg 1 r) (he r) (hF r)
+    simpa using h
+  exact is_const_of_deriv_eq_zero (fun r => (hd r).differentiableAt) (fun r => (hd r).deriv) s t
+
+theorem ax30_wronskian_antisymmetric (f g : ℝ → ℂ) (t : ℝ) :
+    ax30Wronskian f g t= -ax30Wronskian g f t := by unfold ax30Wronskian; ring
+
+/-- Actual fundamental solutions yield a unimodular endpoint matrix. -/
+theorem ax30_monodromy_unimodular (V f g : ℝ → ℂ) (E : ℂ) (T : ℝ)
+    (hf : atSmooth f) (hg : atSmooth g)
+    (he : ∀ t, atL V f t=E*f t) (hF : ∀ t, atL V g t=E*g t)
+    (h0 : f 0=1) (h1 : deriv f 0=0) (h2 : g 0=0) (h3 : deriv g 0=1) :
+    f T*deriv g T-g T*deriv f T=1 := by
+  have h := ax30_wronskian_constant V f g E hf hg he hF T 0
+  unfold ax30Wronskian at h
+  rw [h0,h1,h2,h3] at h
+  simpa [mul_comm] using h
+
+/-- Characteristic polynomial of a unimodular two-by-two transfer map. -/
+theorem ax30_floquet_characteristic (a b c d λ : ℂ) (h : a*d-b*c=1) :
+    (a-λ)*(d-λ)-b*c=λ^2-(a+d)*λ+1 := by linear_combination h
+
+theorem ax30_floquet_multiplier_nonzero (a b c d λ : ℂ) (h : a*d-b*c=1)
+    (hλ : (a-λ)*(d-λ)-b*c=0) : λ≠0 := by
+  intro hz
+  subst λ
+  simp at hλ
+  have hz : (1:ℂ)=0 := by linear_combination hλ-h
+  exact one_ne_zero hz
+
+theorem ax30_floquet_reciprocal (a b c d λ : ℂ) (h : a*d-b*c=1)
+    (hλ : (a-λ)*(d-λ)-b*c=0) : (a-λ⁻¹)*(d-λ⁻¹)-b*c=0 := by
+  have hn := ax30_floquet_multiplier_nonzero a b c d λ h hλ
+  rw [ax30_floquet_characteristic _ _ _ _ _ h] at hλ ⊢
+  field_simp [hn]
+  first | linear_combination hλ | linear_combination -hλ
+
+theorem ax30_floquet_trace (a b c d λ : ℂ) (h : a*d-b*c=1)
+    (hλ : (a-λ)*(d-λ)-b*c=0) : a+d=λ+λ⁻¹ := by
+  have hn := ax30_floquet_multiplier_nonzero a b c d λ h hλ
+  rw [ax30_floquet_characteristic _ _ _ _ _ h] at hλ
+  field_simp [hn]
+  linear_combination -hλ
+
+theorem ax30_floquet_eigen_characteristic (a b c d λ x y : ℂ)
+    (hxy : x≠0 ∨ y≠0) (hx : a*x+b*y=λ*x) (hy : c*x+d*y=λ*y) :
+    (a-λ)*(d-λ)-b*c=0 := by
+  rcases hxy with hx0 | hy0
+  · have h : ((a-λ)*(d-λ)-b*c)*x=0 := by linear_combination (d-λ)*hx-b*hy
+    exact (mul_eq_zero.mp h).resolve_right hx0
+  · have h : ((a-λ)*(d-λ)-b*c)*y=0 := by linear_combination (a-λ)*hy-c*hx
+    exact (mul_eq_zero.mp h).resolve_right hy0
+
+theorem ax30_floquet_characteristic_eigen (a b c d λ : ℂ)
+    (hλ : (a-λ)*(d-λ)-b*c=0) :
+    ∃ x y : ℂ, (x≠0 ∨ y≠0) ∧ a*x+b*y=λ*x ∧ c*x+d*y=λ*y := by
+  by_cases hb : b=0
+  · by_cases ha : a=λ
+    · by_cases hc : c=0
+      · exact ⟨1,0,Or.inl one_ne_zero,by simp [ha],by simp [hc]⟩
+      · refine ⟨d-λ,-c,Or.inr (neg_ne_zero.mpr hc),?_,?_⟩
+        · rw [ha,hb]; ring
+        · ring
+    · have hd : d=λ := by
+        rw [hb,zero_mul,sub_zero] at hλ
+        exact sub_eq_zero.mp ((mul_eq_zero.mp hλ).resolve_left (sub_ne_zero.mpr ha))
+      exact ⟨0,1,Or.inr one_ne_zero,by simp [hb],by simp [hd]⟩
+  · refine ⟨b,λ-a,Or.inl hb,?_,?_⟩
+    · ring
+    · linear_combination -hλ
+
+theorem ax30_floquet_unit_trace_bound (a b c d λ : ℂ) (h : a*d-b*c=1)
+    (hλ : (a-λ)*(d-λ)-b*c=0) (hu : ‖λ‖=1) : ‖a+d‖≤2 := by
+  rw [ax30_floquet_trace a b c d λ h hλ]
+  calc
+    ‖λ+λ⁻¹‖≤‖λ‖+‖λ⁻¹‖ := norm_add_le _ _
+    _=2 := by rw [norm_inv,hu]; norm_num
+
+theorem ax30_real_band_root (D : ℝ) (hD : |D|≤2) :
+    ∃ λ : ℂ, ‖λ‖=1 ∧ λ^2-(D:ℂ)*λ+1=0 := by
+  have hb := abs_le.mp hD
+  have hs : 0≤1-(D/2)^2 := by nlinarith [mul_nonneg (show 0≤2-D by linarith) (show 0≤2+D by linarith)]
+  let y := Real.sqrt (1-(D/2)^2)
+  have hy : y^2=1-(D/2)^2 := Real.sq_sqrt hs
+  let λ : ℂ := ⟨D/2,y⟩
+  refine ⟨λ,?_,?_⟩
+  · have h : ‖λ‖^2=1 := by
+      rw [← Complex.normSq_eq_norm_sq]
+      change (D/2)*(D/2)+y*y=1
+      nlinarith
+    nlinarith [norm_nonneg λ]
+  · apply Complex.ext <;> simp [λ,Complex.mul_re,Complex.mul_im,pow_two] <;> nlinarith
+
+/-- Boundary form vanishes under a common unitary Floquet twist. -/
+theorem ax30_twisted_boundary_form (a b c d λ : ℂ) (hu : (starRingEnd ℂ) λ*λ=1) :
+    (starRingEnd ℂ) (λ*a)*(λ*d)-(starRingEnd ℂ) (λ*b)*(λ*c)=
+      (starRingEnd ℂ) a*d-(starRingEnd ℂ) b*c := by
+  simp only [map_mul]
+  linear_combination ((starRingEnd ℂ) a*d-(starRingEnd ℂ) b*c)*hu
+
+/-- Polynomial resolvent identity for a product of two actual solutions. -/
+theorem ax30_squared_eigenfunction_first_integral (f g df dg V E : ℂ) :
+    (df*g+f*dg)^2-2*(f*g)*(2*(V-E)*f*g+2*df*dg)+4*(V-E)*(f*g)^2 =
+      (f*dg-df*g)^2 := by ring
+
+theorem ax30_product_first_derivative (f g : ℝ → ℂ) (t : ℝ)
+    (hf : DifferentiableAt ℝ f t) (hg : DifferentiableAt ℝ g t) :
+    HasDerivAt (fun r => f r*g r) (deriv f t*g t+f t*deriv g t) t := by
+  apply (hf.hasDerivAt.mul hg.hasDerivAt).congr_deriv
+  ring
+
+theorem ax30_product_second_derivative (V f g : ℝ → ℂ) (E : ℂ) (t : ℝ)
+    (hf : atSmooth f) (hg : atSmooth g)
+    (he : atL V f t=E*f t) (hF : atL V g t=E*g t) :
+    HasDerivAt (deriv (fun r => f r*g r))
+      (2*(V t-E)*f t*g t+2*deriv f t*deriv g t) t := by
+  have hfe : deriv (deriv f) t=(V t-E)*f t := by
+    change -deriv (deriv f) t+V t*f t=E*f t at he
+    linear_combination -he
+  have hge : deriv (deriv g) t=(V t-E)*g t := by
+    change -deriv (deriv g) t+V t*g t=E*g t at hF
+    linear_combination -hF
+  have heq : deriv (fun r => f r*g r)=(fun r => deriv f r*g r+f r*deriv g r) := by
+    funext r
+    exact (ax30_product_first_derivative f g r (at_smooth_all_jets f hf 0 r) (at_smooth_all_jets g hg 0 r)).deriv
+  rw [heq]
+  apply (((at_smooth_all_jets f hf 1 t).hasDerivAt.mul (at_smooth_all_jets g hg 0 t).hasDerivAt).add
+    ((at_smooth_all_jets f hf 0 t).hasDerivAt.mul (at_smooth_all_jets g hg 1 t).hasDerivAt)).congr_deriv
+  rw [hfe,hge]
+  ring
+
+theorem ax30_product_third_derivative (V f g : ℝ → ℂ) (E : ℂ) (t : ℝ)
+    (hV : atSmooth V) (hf : atSmooth f) (hg : atSmooth g)
+    (he : ∀ r, atL V f r=E*f r) (hF : ∀ r, atL V g r=E*g r) :
+    HasDerivAt (deriv (deriv (fun r => f r*g r)))
+      (4*(V t-E)*(deriv f t*g t+f t*deriv g t)+2*deriv V t*f t*g t) t := by
+  have heq : deriv (deriv (fun r => f r*g r))=(fun r => 2*(V r-E)*f r*g r+2*deriv f r*deriv g r) := by
+    funext r
+    exact (ax30_product_second_derivative V f g E r hf hg (he r) (hF r)).deriv
+  have hfe := he t
+  have hge := hF t
+  change -deriv (deriv f) t+V t*f t=E*f t at hfe
+  change -deriv (deriv g) t+V t*g t=E*g t at hge
+  rw [heq]
+  have hdV := (at_smooth_all_jets V hV 0 t).hasDerivAt.sub_const E
+  have hdf := (at_smooth_all_jets f hf 0 t).hasDerivAt
+  have hdg := (at_smooth_all_jets g hg 0 t).hasDerivAt
+  have hdf' := (at_smooth_all_jets f hf 1 t).hasDerivAt
+  have hdg' := (at_smooth_all_jets g hg 1 t).hasDerivAt
+  apply ((((hdV.const_mul 2).mul hdf).mul hdg).add ((hdf'.const_mul 2).mul hdg')).congr_deriv
+  linear_combination -2*deriv g t*hfe-2*deriv f t*hge
+
+theorem ax30_actual_product_resolvent (V f g : ℝ → ℂ) (E : ℂ) (t : ℝ)
+    (hf : atSmooth f) (hg : atSmooth g) (he : atL V f t=E*f t) (hF : atL V g t=E*g t) :
+    (deriv (fun r => f r*g r) t)^2-2*(f t*g t)*deriv (deriv (fun r => f r*g r)) t+
+      4*(V t-E)*(f t*g t)^2=(ax30Wronskian f g t)^2 := by
+  rw [(ax30_product_first_derivative f g t (at_smooth_all_jets f hf 0 t) (at_smooth_all_jets g hg 0 t)).deriv,
+      (ax30_product_second_derivative V f g E t hf hg he hF).deriv]
+  exact ax30_squared_eigenfunction_first_integral _ _ _ _ _ _
+
+/-- Darboux partner, with signs fixed by the first-order factors. -/
+noncomputable def ax30Partner (z : ℝ → ℝ) : ℝ → ℂ := fun t => (z t:ℂ)^2-(deriv z t:ℂ)
+
+theorem ax30_reverse_factor (z : ℝ → ℝ) (f : ℝ → ℂ) (t : ℝ)
+    (hz : DifferentiableAt ℝ z t) (hf : DifferentiableAt ℝ f t)
+    (hf' : DifferentiableAt ℝ (deriv f) t) :
+    atFactorQ z (atFactorAdj z f) t=atL (ax30Partner z) f t := by
+  have hd := (hf'.hasDerivAt.neg.sub (hz.hasDerivAt.ofReal_comp.mul hf.hasDerivAt)).deriv
+  unfold atFactorQ atFactorAdj
+  rw [show deriv (fun t => -deriv f t-(z t:ℂ)*f t) t = _ from hd]
+  unfold atL ax30Partner
+  change _ = -deriv (deriv f) t+((z t:ℂ)^2-(deriv z t:ℂ))*f t
+  ring
+
+theorem ax30_factor_smooth_adj (z : ℝ → ℝ) (f : ℝ → ℂ)
+    (hz : atSmooth (fun r => (z r:ℂ))) (hf : atSmooth f) : atSmooth (atFactorAdj z f) :=
+  (at_smooth_deriv f hf).neg.sub (hz.mul hf)
+
+theorem ax30_factor_compact_adj (z : ℝ → ℝ) (f : ℝ → ℂ) (hf : HasCompactSupport f) :
+    HasCompactSupport (atFactorAdj z f) := by
+  have h : HasCompactSupport ((fun r => (z r:ℂ))*f) := hf.mul_left
+  exact hf.deriv.neg.sub h
+
+theorem ax30_darboux_intertwine (z : ℝ → ℝ) (f : ℝ → ℂ)
+    (hz : ∀ t, DifferentiableAt ℝ z t) (hzs : atSmooth (fun r => (z r:ℂ))) (hf : atSmooth f) :
+    atL (ax30Partner z) (atFactorQ z f)=atFactorQ z (atL (apPotential z 0) f) := by
+  have hq := at_factor_smooth_Q z f hzs hf
+  have h1 : atFactorAdj z (atFactorQ z f)=atL (apPotential z 0) f := by
+    funext t
+    exact at_factor_geometric_operator z f t (hz t) (at_smooth_all_jets f hf 0 t) (at_smooth_all_jets f hf 1 t)
+  funext t
+  rw [← ax30_reverse_factor z (atFactorQ z f) t (hz t) (at_smooth_all_jets _ hq 0 t) (at_smooth_all_jets _ hq 1 t),h1]
+
+end AX30Spectral
+
+section AX30FourierCore
+open scoped LinearPMap
+
+noncomputable def ax30Plane (T θ : ℝ) (n : ℤ) (t : ℝ) : ℂ :=
+  Complex.exp (Complex.I*(ax30Frequency T θ n:ℂ)*(t:ℂ))
+
+theorem ax30_plane_derivative (T θ : ℝ) (n : ℤ) (t : ℝ) :
+    HasDerivAt (ax30Plane T θ n) (Complex.I*(ax30Frequency T θ n:ℂ)*ax30Plane T θ n t) t := by
+  have h := (((hasDerivAt_id t).ofReal_comp).const_mul
+    (Complex.I*(ax30Frequency T θ n:ℂ))).cexp
+  apply h.congr_deriv
+  unfold ax30Plane
+  ring
+
+theorem ax30_plane_second (T θ : ℝ) (n : ℤ) (t : ℝ) :
+    HasDerivAt (deriv (ax30Plane T θ n)) (-(ax30Kinetic T θ n:ℂ)*ax30Plane T θ n t) t := by
+  have he : deriv (ax30Plane T θ n)=(fun r => Complex.I*(ax30Frequency T θ n:ℂ)*ax30Plane T θ n r) :=
+    funext (fun r => (ax30_plane_derivative T θ n r).deriv)
+  rw [he]
+  apply ((ax30_plane_derivative T θ n t).const_mul (Complex.I*(ax30Frequency T θ n:ℂ))).congr_deriv
+  unfold ax30Kinetic
+  push_cast
+  linear_combination ((ax30Frequency T θ n:ℂ)^2*ax30Plane T θ n t)*Complex.I_sq
+
+theorem ax30_plane_free_action (T θ : ℝ) (n : ℤ) (t : ℝ) :
+    atL (fun _ => 0) (ax30Plane T θ n) t=(ax30Kinetic T θ n:ℂ)*ax30Plane T θ n t := by
+  change -deriv (deriv (ax30Plane T θ n)) t+0*ax30Plane T θ n t=_
+  rw [(ax30_plane_second T θ n t).deriv]
+  ring
+
+theorem ax30_plane_nonzero (T θ : ℝ) (n : ℤ) (t : ℝ) : ax30Plane T θ n t≠0 :=
+  Complex.exp_ne_zero _
+
+theorem ax30_plane_translation (T θ : ℝ) (n : ℤ) (t s : ℝ) :
+    ax30Plane T θ n (t+s)=ax30Plane T θ n t*ax30Plane T θ n s := by
+  unfold ax30Plane
+  rw [← Complex.exp_add]
+  congr 1
+  push_cast
+  ring
+
+theorem ax30_plane_period_phase (T θ : ℝ) (hT : T≠0) (n : ℤ) :
+    ax30Plane T θ n T=Complex.exp (Complex.I*((2*Real.pi*(n:ℝ)+θ:ℝ):ℂ)) := by
+  unfold ax30Plane ax30Frequency
+  congr 1
+  push_cast
+  have hc : (T:ℂ)≠0 := by exact_mod_cast hT
+  field_simp [hc]
+
+theorem ax30_plane_boundary (T θ : ℝ) (hT : T≠0) (n : ℤ) (t : ℝ) :
+    ax30Plane T θ n (t+T)=ax30Plane T θ n t*Complex.exp (Complex.I*((2*Real.pi*(n:ℝ)+θ:ℝ):ℂ)) := by
+  rw [ax30_plane_translation,ax30_plane_period_phase T θ hT]
+
+theorem ax30_plane_derivative_boundary (T θ : ℝ) (hT : T≠0) (n : ℤ) (t : ℝ) :
+    deriv (ax30Plane T θ n) (t+T)=deriv (ax30Plane T θ n) t*Complex.exp (Complex.I*((2*Real.pi*(n:ℝ)+θ:ℝ):ℂ)) := by
+  rw [(ax30_plane_derivative T θ n (t+T)).deriv,(ax30_plane_derivative T θ n t).deriv,
+    ax30_plane_boundary T θ hT]
+  ring
+
+/-- Gauge transformation of the actual differential expression by a plane wave. -/
+theorem ax30_gauge_first (T θ : ℝ) (n : ℤ) (f : ℝ → ℂ) (t : ℝ)
+    (hf : DifferentiableAt ℝ f t) :
+    HasDerivAt (fun r => ax30Plane T θ n r*f r)
+      (ax30Plane T θ n t*(deriv f t+Complex.I*(ax30Frequency T θ n:ℂ)*f t)) t := by
+  apply ((ax30_plane_derivative T θ n t).mul hf.hasDerivAt).congr_deriv
+  ring
+
+theorem ax30_gauge_second (T θ : ℝ) (n : ℤ) (f : ℝ → ℂ) (t : ℝ)
+    (hf : atSmooth f) :
+    HasDerivAt (deriv (fun r => ax30Plane T θ n r*f r))
+      (ax30Plane T θ n t*(deriv (deriv f) t+2*Complex.I*(ax30Frequency T θ n:ℂ)*deriv f t-
+        (ax30Kinetic T θ n:ℂ)*f t)) t := by
+  have he : deriv (fun r => ax30Plane T θ n r*f r) =
+    (fun r => ax30Plane T θ n r*(deriv f r+Complex.I*(ax30Frequency T θ n:ℂ)*f r)) := by
+    funext r
+    exact (ax30_gauge_first T θ n f r (at_smooth_all_jets f hf 0 r)).deriv
+  rw [he]
+  apply ((ax30_plane_derivative T θ n t).mul
+    ((at_smooth_all_jets f hf 1 t).hasDerivAt.add
+      ((at_smooth_all_jets f hf 0 t).hasDerivAt.const_mul (Complex.I*(ax30Frequency T θ n:ℂ))))).congr_deriv
+  unfold ax30Kinetic
+  push_cast
+  linear_combination (ax30Plane T θ n t*(ax30Frequency T θ n:ℂ)^2*f t)*Complex.I_sq
+
+theorem ax30_gauge_operator (T θ : ℝ) (n : ℤ) (V f : ℝ → ℂ) (t : ℝ)
+    (hf : atSmooth f) :
+    atL V (fun r => ax30Plane T θ n r*f r) t = ax30Plane T θ n t*
+      (atL V f t-2*Complex.I*(ax30Frequency T θ n:ℂ)*deriv f t+(ax30Kinetic T θ n:ℂ)*f t) := by
+  change -deriv (deriv (fun r => ax30Plane T θ n r*f r)) t+V t*(ax30Plane T θ n t*f t)=_
+  rw [(ax30_gauge_second T θ n f t hf).deriv]
+  change _=ax30Plane T θ n t*((-deriv (deriv f) t+V t*f t)-2*Complex.I*(ax30Frequency T θ n:ℂ)*deriv f t+(ax30Kinetic T θ n:ℂ)*f t)
+  ring
+
+/-- All-order normalized KdV coefficient identity in sum form. -/
+theorem ax30_stationary_sum (V : ℝ → ℂ) (n : ℕ) (c : ℕ → ℂ) (t : ℝ) :
+    ajValue V (ajStationary n c) t = aoF V 1 n t+
+      ∑ i ∈ Finset.range (n-1), c (i+1)*aoF V 1 (i+1) t := by
+  unfold ajStationary
+  rw [aj_value_append,ao_value_flat_range]
+  congr 1
+  apply Finset.sum_congr rfl
+  intro i _
+  exact ao_value_scale V (c (i+1)) (ajDiff (ajGD (i+1))) t
+
+/-- If the normalized finite coefficient chain terminates, the existing
+EBOT exclusion applies. This statement does not identify actual spectral gaps
+with termination; that inverse spectral implication remains external. -/
+theorem ax30_no_terminating_extension (κ η : ℝ) (hκ : 0<κ) (hη : 0<η) :
+    ∃ (u z : ℝ → ℝ) (δ : ℝ), 0<δ ∧
+      (∀ t∈Set.Ioo (-δ) δ, 0<u t ∧ 0<asG κ*z t^2/u t ∧ asG κ*z t^2/u t<η) ∧
+      ∀ W : ℝ → ℂ,
+        (∀ t∈Set.Ioo (-δ) δ, ((deriv (deriv (fun r => Real.sqrt (u r))) t / Real.sqrt (u t):ℝ):ℂ)=W t) →
+        ∀ n : ℕ, 0<n → ∀ c : ℕ → ℂ,
+          ¬ ∀ t : ℝ, aoF W 1 n t+∑ i ∈ Finset.range (n-1), c (i+1)*aoF W 1 (i+1) t=0 := by
+  obtain ⟨u,z,δ,hδ,hreg,hno⟩ := ax29_background_factor_obstruction κ η hκ hη
+  refine ⟨u,z,δ,hδ,fun t ht => ⟨(hreg t ht).1,(hreg t ht).2.1,(hreg t ht).2.2.1⟩,?_⟩
+  intro W hW n hn c h
+  apply hno W hW n hn c
+  intro t
+  rw [ax30_stationary_sum]
+  exact h t
+
+end AX30FourierCore
+
+section AX30PeriodicDifferential
+open scoped LinearPMap
+
+/-- The Fourier isometry reads the actual Fourier coefficients. -/
+theorem ax30_fourier_coordinate (T : ℝ) [Fact (0<T)] (f : atCircleL2 T) (n : ℤ) :
+    atCircleFourier T f n=fourierCoeff (f : AddCircle T → ℂ) n := by
+  unfold atCircleFourier
+  exact fourierBasis_repr f n
+
+/-- The differentiated periodic coefficient, with the boundary term
+removed by equality of the actual endpoint values. -/
+theorem ax30_periodic_derivative_coeff (a b : ℝ) (hab : a<b) (f : ℝ → ℂ) (n : ℤ)
+    (hf : atSmooth f) (hper : f b=f a) (hn : n≠0) :
+    fourierCoeffOn hab (deriv f) n =
+      (2*(Real.pi:ℂ)*Complex.I*(n:ℂ)/((b:ℂ)-(a:ℂ)))*fourierCoeffOn hab f n := by
+  have h := fourierCoeffOn_of_hasDerivAt hab hn
+    (fun x _ => (at_smooth_all_jets f hf 0 x).hasDerivAt)
+    ((at_smooth_deriv f hf).continuous.intervalIntegrable a b)
+  rw [hper,sub_self,mul_zero,zero_sub] at h
+  have hπ : (Real.pi:ℂ)≠0 := by exact_mod_cast Real.pi_ne_zero
+  have hnC : (n:ℂ)≠0 := by exact_mod_cast hn
+  have habC : (b:ℂ)-(a:ℂ)≠0 := sub_ne_zero.mpr (by exact_mod_cast (ne_of_gt hab))
+  field_simp [hπ,hnC,Complex.I_ne_zero] at h
+  field_simp [habC]
+  first | linear_combination h | linear_combination -h | linear_combination Complex.I*h | linear_combination -Complex.I*h
+
+theorem ax30_periodic_second_coeff (a b : ℝ) (hab : a<b) (f : ℝ → ℂ) (n : ℤ)
+    (hf : atSmooth f) (hper : f b=f a) (hper' : deriv f b=deriv f a) (hn : n≠0) :
+    fourierCoeffOn hab (deriv (deriv f)) n =
+      -(ax30Kinetic (b-a) 0 n:ℂ)*fourierCoeffOn hab f n := by
+  rw [ax30_periodic_derivative_coeff a b hab (deriv f) n (at_smooth_deriv f hf) hper' hn,
+    ax30_periodic_derivative_coeff a b hab f n hf hper hn]
+  unfold ax30Kinetic ax30Frequency
+  push_cast
+  have hne : (b:ℂ)-(a:ℂ)≠0 := sub_ne_zero.mpr (by exact_mod_cast (ne_of_gt hab))
+  field_simp [hne]
+  linear_combination (4*(Real.pi:ℂ)^2*(n:ℂ)^2*fourierCoeffOn hab f n)*Complex.I_sq
+
+/-- For any represented derivative, membership in the maximal Fourier
+kinetic domain follows from the actual L² coefficient sequence. -/
+theorem ax30_fourier_domain_from_second (T : ℝ) [Fact (0<T)] (f g : atCircleL2 T)
+    (h : ∀ n : ℤ, atCircleFourier T g n=(ax30Kinetic T 0 n:ℂ)*atCircleFourier T f n) :
+    atCircleFourier T f∈(atDiag (ax30Kinetic T 0)).domain := by
+  apply (at_diag_domain_iff _ _).mpr
+  have he : (fun n : ℤ => (ax30Kinetic T 0 n:ℂ)*atCircleFourier T f n)=
+    (atCircleFourier T g : ℤ → ℂ) := funext (fun n => (h n).symm)
+  rw [he]
+  exact lp.memℓp _
+
+theorem ax30_fourier_kinetic_from_second (T : ℝ) [Fact (0<T)] (f g : atCircleL2 T)
+    (h : ∀ n : ℤ, atCircleFourier T g n=(ax30Kinetic T 0 n:ℂ)*atCircleFourier T f n) :
+    atDiag (ax30Kinetic T 0) ⟨atCircleFourier T f,ax30_fourier_domain_from_second T f g h⟩=
+      atCircleFourier T g := by
+  apply lp.ext
+  funext n
+  exact (h n).symm
+
+theorem ax30_configuration_action (T : ℝ) [Fact (0<T)]
+    (v : Lp ℂ ⊤ (@AddCircle.haarAddCircle T _)) (f g : atCircleL2 T)
+    (h : ∀ n : ℤ, atCircleFourier T g n=(ax30Kinetic T 0 n:ℂ)*atCircleFourier T f n) :
+    (atCircleFourier T).symm
+      (ax30Fiber T 0 v ⟨atCircleFourier T f,ax30_fourier_domain_from_second T f g h⟩)=
+        g+atL2Multiply (@AddCircle.haarAddCircle T _) v f := by
+  change (atCircleFourier T).symm
+    (atDiag (ax30Kinetic T 0) ⟨atCircleFourier T f,ax30_fourier_domain_from_second T f g h⟩+
+      atCirclePotential T v (atCircleFourier T f))=_
+  rw [ax30_fourier_kinetic_from_second T f g h]
+  unfold atCirclePotential
+  rw [at_conjugate_bounded_apply]
+  simp
+
+end AX30PeriodicDifferential
 
 end EBP
 
@@ -11714,3 +12250,62 @@ end EBP
 #print axioms EBP.ax29_timelike_rapid
 #print axioms EBP.ax29_conformal_joint_rapid
 #print axioms EBP.ax29_background_factor_obstruction
+
+#print axioms EBP.ax30_fiber_selfadjoint
+#print axioms EBP.ax30_fiber_closed
+#print axioms EBP.ax30_fiber_dense
+#print axioms EBP.ax30_fiber_domain
+#print axioms EBP.ax30_fiber_action
+#print axioms EBP.ax30_fiber_single_domain
+#print axioms EBP.ax30_periodic_fiber
+#print axioms EBP.ax30_frequency_shift
+#print axioms EBP.ax30_kinetic_shift
+#print axioms EBP.ax30_kinetic_reflection
+#print axioms EBP.ax30_kinetic_nonnegative
+#print axioms EBP.ax30_free_nonreal_resolvent
+#print axioms EBP.ax30_free_negative_resolvent
+#print axioms EBP.ax30_twisted_domain_inclusion
+#print axioms EBP.ax30_twisted_domain_eq
+#print axioms EBP.ax30_wronskian_derivative
+#print axioms EBP.ax30_green_identity
+#print axioms EBP.ax30_wronskian_solutions
+#print axioms EBP.ax30_wronskian_constant
+#print axioms EBP.ax30_wronskian_antisymmetric
+#print axioms EBP.ax30_monodromy_unimodular
+#print axioms EBP.ax30_floquet_characteristic
+#print axioms EBP.ax30_floquet_multiplier_nonzero
+#print axioms EBP.ax30_floquet_reciprocal
+#print axioms EBP.ax30_floquet_trace
+#print axioms EBP.ax30_floquet_eigen_characteristic
+#print axioms EBP.ax30_floquet_characteristic_eigen
+#print axioms EBP.ax30_floquet_unit_trace_bound
+#print axioms EBP.ax30_real_band_root
+#print axioms EBP.ax30_twisted_boundary_form
+#print axioms EBP.ax30_squared_eigenfunction_first_integral
+#print axioms EBP.ax30_product_first_derivative
+#print axioms EBP.ax30_product_second_derivative
+#print axioms EBP.ax30_product_third_derivative
+#print axioms EBP.ax30_actual_product_resolvent
+#print axioms EBP.ax30_reverse_factor
+#print axioms EBP.ax30_factor_smooth_adj
+#print axioms EBP.ax30_factor_compact_adj
+#print axioms EBP.ax30_darboux_intertwine
+#print axioms EBP.ax30_plane_derivative
+#print axioms EBP.ax30_plane_second
+#print axioms EBP.ax30_plane_free_action
+#print axioms EBP.ax30_plane_nonzero
+#print axioms EBP.ax30_plane_translation
+#print axioms EBP.ax30_plane_period_phase
+#print axioms EBP.ax30_plane_boundary
+#print axioms EBP.ax30_plane_derivative_boundary
+#print axioms EBP.ax30_gauge_first
+#print axioms EBP.ax30_gauge_second
+#print axioms EBP.ax30_gauge_operator
+#print axioms EBP.ax30_stationary_sum
+#print axioms EBP.ax30_no_terminating_extension
+#print axioms EBP.ax30_fourier_coordinate
+#print axioms EBP.ax30_periodic_derivative_coeff
+#print axioms EBP.ax30_periodic_second_coeff
+#print axioms EBP.ax30_fourier_domain_from_second
+#print axioms EBP.ax30_fourier_kinetic_from_second
+#print axioms EBP.ax30_configuration_action
