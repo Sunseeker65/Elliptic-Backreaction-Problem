@@ -11458,7 +11458,7 @@ theorem ax32_mix_lenard (V : ℝ → ℂ) (c : ℕ → ℂ) (n : ℕ) (t : ℝ)
       2*agActual V 1 t*ax32Mix V c 0 n t := by
   unfold ax32Mix
   rw [Finset.sum_range_succ']
-  rw [(ao_f_initial V t).2.1,mul_zero,zero_add]
+  rw [(ao_f_initial V t).2.1,mul_zero,add_zero]
   simp only [Finset.mul_sum,← Finset.sum_sub_distrib]
   apply Finset.sum_congr rfl
   intro i _
@@ -11556,8 +11556,12 @@ theorem ax32_mix_stationary (V : ℝ → ℂ) (c : ℕ → ℂ) (n : ℕ) (hn : 
   rw [ax30_stationary_sum]
   unfold ax32Mix
   rw [Finset.sum_range_succ, Nat.sub_self,hc,one_mul]
-  rw [Finset.sum_range_succ',(ao_f_initial V t).2.1,mul_zero,zero_add]
-  rw [show n-1+1=n by omega]
+  have hnEq : n = (n-1)+1 := by omega
+  have hs : (∑ i ∈ Finset.range n, c (n-i)*aoF V 1 i t) =
+      (∑ i ∈ Finset.range (n-1), c (n-(i+1))*aoF V 1 (i+1) t) := by
+    conv_lhs => rw [show Finset.range n = Finset.range ((n-1)+1) by rw [← hnEq], Finset.sum_range_succ']
+    rw [(ao_f_initial V t).2.1,mul_zero,add_zero]
+  rw [hs]
   ring
 
 /-- A terminating smooth normalized chain necessarily gives a stationary KdV equation. -/
@@ -11623,6 +11627,7 @@ noncomputable def ax33Multiplier {ι : Type*} (m : ι → ℂ) (C : ℝ)
       change ‖m i*x i‖≤‖(C:ℂ)*x i‖
       rw [norm_mul,norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hC]
       exact mul_le_mul_of_nonneg_right (hm i) (norm_nonneg _)
+    change ‖(⟨fun i => m i*x i, _⟩ : atSeq ι)‖ ≤ C * ‖x‖
     simpa only [norm_smul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hC] using h)
 
 theorem ax33_multiplier_apply {ι : Type*} (m : ι → ℂ) (C : ℝ)
@@ -11661,6 +11666,7 @@ noncomputable def ax33Eval {ι : Type*} (i : ι) : atSeq ι →L[ℂ] ℂ :=
      map_add' := by intros; rfl
      map_smul' := by intros; rfl } : atSeq ι →ₗ[ℂ] ℂ).mkContinuous 1 (by
        intro x
+       change ‖x i‖ ≤ 1 * ‖x‖
        simpa only [one_mul] using lp.norm_apply_le_norm (by norm_num : (2:ENNReal)≠0) x i)
 
 noncomputable def ax33Mode (m : ℤ → ℂ) (i : ℤ) : atSeq ℤ →L[ℂ] atSeq ℤ :=
@@ -11669,7 +11675,7 @@ noncomputable def ax33Mode (m : ℤ → ℂ) (i : ℤ) : atSeq ℤ →L[ℂ] atS
 theorem ax33_mode_apply (m : ℤ → ℂ) (i : ℤ) (x : atSeq ℤ) (j : ℤ) :
     ax33Mode m i x j=if i=j then m i*x i else 0 := by
   unfold ax33Mode ax33Eval
-  simp only [ContinuousLinearMap.comp_apply,ContinuousLinearMap.smul_apply,
+  simp only [ContinuousLinearMap.comp_apply,smul_apply,
     lp.singleContinuousLinearMap_apply]
   by_cases h : i=j
   · subst j
@@ -11677,7 +11683,7 @@ theorem ax33_mode_apply (m : ℤ → ℂ) (i : ℤ) (x : atSeq ℤ) (j : ℤ) :
   · simp [lp.single_apply,h,Ne.symm h]
 
 theorem ax33_mode_compact (m : ℤ → ℂ) (i : ℤ) : IsCompactOperator (ax33Mode m i) := by
-  exact (isCompactOperator_of_locallyCompactSpace_dom
+  exact (isCompactOperator_of_locallyCompactSpace_rng
     (lp.singleContinuousLinearMap ℂ (fun _ : ℤ => ℂ) 2 i)).comp_clm _
 
 noncomputable def ax33Cut (m : ℤ → ℂ) (s : Finset ℤ) : atSeq ℤ →L[ℂ] atSeq ℤ :=
@@ -11701,7 +11707,10 @@ theorem ax33_cut_apply (m : ℤ → ℂ) (s : Finset ℤ) (x : atSeq ℤ) (j : �
 theorem ax33_cut_compact (m : ℤ → ℂ) (s : Finset ℤ) : IsCompactOperator (ax33Cut m s) := by
   classical
   induction s using Finset.induction_on with
-  | empty => simpa [ax33Cut] using (isCompactOperator_zero : IsCompactOperator (0 : atSeq ℤ → atSeq ℤ))
+  | empty =>
+    rw [ax33Cut, Finset.sum_empty]
+    change IsCompactOperator (0 : atSeq ℤ → atSeq ℤ)
+    exact isCompactOperator_zero
   | @insert i s hi ih =>
     unfold ax33Cut at *
     rw [Finset.sum_insert hi]
@@ -11718,7 +11727,8 @@ theorem ax33_cut_error (m : ℤ → ℂ) (C ε : ℝ) (hC : 0≤C) (he : 0≤ε)
     change ‖m i*x i-ax33Cut m s x i‖≤‖(ε:ℂ)*x i‖
     rw [ax33_cut_apply]
     by_cases hi : i∈s
-    · simp [hi]
+    · rw [if_pos hi,sub_self,norm_zero]
+      positivity
     · rw [if_neg hi,sub_zero,norm_mul,norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg he]
       exact mul_le_mul_of_nonneg_right (hs i hi) (norm_nonneg _)
   simpa only [norm_smul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg he] using h
@@ -11728,7 +11738,7 @@ theorem ax33_multiplier_compact (m : ℤ → ℂ) (C : ℝ) (hC : 0≤C)
     (hm : ∀ i, ‖m i‖≤C) (ht : ∀ ε>0, ∃ s : Finset ℤ, ∀ i∉s, ‖m i‖≤ε) :
     IsCompactOperator (ax33Multiplier m C hC hm) := by
   let S : Set (atSeq ℤ →L[ℂ] atSeq ℤ) := {R | IsCompactOperator R}
-  have hc : IsClosed S := isClosed_setOfPred_isCompactOperator
+  have hc : IsClosed S := isClosed_setOf_isCompactOperator
   change ax33Multiplier m C hC hm∈S
   rw [← hc.closure_eq]
   apply Metric.mem_closure_iff.mpr
@@ -11745,7 +11755,7 @@ theorem ax33_inverse_weight_bound {ι : Type*} (lam : ι → ℝ) (ζ : ℂ) (δ
     (hδ : 0<δ) (hs : ∀ i, δ≤‖(lam i:ℂ)-ζ‖) (i : ι) :
     ‖ax33InverseWeight lam ζ i‖≤δ⁻¹ := by
   rw [ax33InverseWeight,norm_inv]
-  exact inv_le_inv₀ hδ (hs i)
+  exact (inv_le_inv₀ (lt_of_lt_of_le hδ (hs i)) hδ).2 (hs i)
 
 noncomputable def ax33FreeResolvent {ι : Type*} (lam : ι → ℝ) (ζ : ℂ) (δ : ℝ)
     (hδ : 0<δ) (hs : ∀ i, δ≤‖(lam i:ℂ)-ζ‖) : atSeq ι →L[ℂ] atSeq ι :=
@@ -11803,7 +11813,7 @@ theorem ax33_kinetic_gap (T θ : ℝ) (hT : 0<T) (M : ℝ) (hM : 0≤M) :
   obtain ⟨N,hN⟩ := exists_nat_gt ((T*(M+1)+|θ|)/(2*Real.pi))
   refine ⟨Finset.Icc (-(N:ℤ)) (N:ℤ),?_⟩
   intro i hi
-  have hn : (N:ℝ)≤| (i:ℝ) | := by
+  have hn : (N:ℝ)≤ |(i:ℝ)| := by
     rw [Finset.mem_Icc] at hi
     push_neg at hi
     rcases hi with hi|hi
@@ -11847,13 +11857,15 @@ theorem ax33_inverse_weight_tail (T θ c : ℝ) (hT : 0<T) (hc : 0<c) (ε : ℝ)
   rw [ax33InverseWeight,norm_inv,← Complex.ofReal_neg,← Complex.ofReal_sub,Complex.norm_real,Real.norm_eq_abs]
   rw [abs_of_nonneg (by linarith [ax30_kinetic_nonnegative T θ i])]
   have h : ε⁻¹≤ax30Kinetic T θ i-(-c) := by linarith [hs i hi]
-  simpa using inv_le_inv₀ (inv_pos.mpr he) h
+  have hp : 0 < ax30Kinetic T θ i - (-c) := lt_of_lt_of_le (inv_pos.mpr he) h
+  simpa using (inv_le_inv₀ hp (inv_pos.mpr he)).2 h
 
 noncomputable def ax33NegativeResolvent (T θ c : ℝ) (hc : 0<c) : atSeq ℤ →L[ℂ] atSeq ℤ :=
   ax33FreeResolvent (ax30Kinetic T θ) (-(c:ℂ)) c hc (ax33_negative_separation T θ c hc)
 
 theorem ax33_negative_resolvent_compact (T θ c : ℝ) (hT : 0<T) (hc : 0<c) :
     IsCompactOperator (ax33NegativeResolvent T θ c hc) := by
+  unfold ax33NegativeResolvent ax33FreeResolvent
   apply ax33_multiplier_compact
   intro ε he
   exact ax33_inverse_weight_tail T θ c hT hc ε he
@@ -11877,7 +11889,7 @@ theorem ax33_perturbed_resolvent (T θ c : ℝ) (hT : 0<T) (hc : 0<c)
       ‖B*Q‖≤‖B‖*‖Q‖ := norm_mul_le _ _
       _≤‖B‖*c⁻¹ := mul_le_mul_of_nonneg_left hQ (norm_nonneg _)
       _<1 := by rw [← div_eq_mul_inv]; exact (div_lt_iff₀ hc).mpr (by simpa using hB)
-  let U : (atSeq ℤ →L[ℂ] atSeq ℤ)ˣ := (1 : (atSeq ℤ →L[ℂ] atSeq ℤ)ˣ).add (B*Q) (by simpa using hsmall)
+  let U : (atSeq ℤ →L[ℂ] atSeq ℤ)ˣ := (1 : (atSeq ℤ →L[ℂ] atSeq ℤ)ˣ).add (B*Q) (by change ‖B*Q‖ < ‖(1 : atSeq ℤ →L[ℂ] atSeq ℤ)‖⁻¹; rw [ContinuousLinearMap.norm_id, inv_one]; exact hsmall)
   have hU : (U : atSeq ℤ →L[ℂ] atSeq ℤ)=1+B*Q := by simp [U]
   let R := Q*(↑U⁻¹ : atSeq ℤ →L[ℂ] atSeq ℤ)
   have hD (y : atSeq ℤ) : R y∈(atAddBounded (atDiag (ax30Kinetic T θ)) B).domain :=
@@ -11946,7 +11958,7 @@ theorem ax33_poly_coeff (F : ℕ → ℝ → ℂ) (N j k : ℕ) (t : ℝ) :
   · rw [if_pos hk,Finset.sum_eq_single k]
     · simp
     · intro i _ hi
-      simp [hi,Ne.symm hi]
+      simp [hi]
     · intro h
       exact (h (Finset.mem_range.mpr (by omega))).elim
   · rw [if_neg hk]
@@ -11954,12 +11966,13 @@ theorem ax33_poly_coeff (F : ℕ → ℝ → ℂ) (N j k : ℕ) (t : ℝ) :
     intro i hi
     have h := Finset.mem_range.mp hi
     have hne : i≠k := by omega
-    simp [hne,Ne.symm hne]
+    simp [hne]
 
 theorem ax33_poly_eval (F : ℕ → ℝ → ℂ) (N j : ℕ) (t : ℝ) (q : ℂ) :
     (ax33PolyJet F N j t).eval q=∑ i ∈ Finset.range (N+1), agActual (F i) j t*q^i := by
   unfold ax33PolyJet
-  simp [Polynomial.eval_monomial]
+  rw [Polynomial.eval_finsetSum]
+  simp only [Polynomial.eval_monomial]
 
 theorem ax33_poly_eval_derivative (F : ℕ → ℝ → ℂ) (N j : ℕ) (t : ℝ) (q : ℂ)
     (hF : ∀ i≤N, atSmooth (F i)) :
@@ -12014,6 +12027,7 @@ theorem ax33_poly_step (V : ℝ → ℂ) (F : ℕ → ℝ → ℂ) (N k : ℕ) (
   have he := congrArg (fun p : Polynomial ℂ => p.coeff (k+1)) h
   simp only [ax33PolyResidual,Polynomial.coeff_sub,Polynomial.coeff_C_mul,Polynomial.coeff_X_mul,
     ax33_poly_coeff,if_pos hk,if_pos (show k≤N by omega),Polynomial.coeff_zero] at he
+  change _ - 4 * V t * _ - 2 * agActual V 1 t * F (k+1) t - _ = 0 at he
   linear_combination -he
 
 noncomputable def ax33Reverse (F : ℕ → ℝ → ℂ) (N : ℕ) (k : ℕ) : ℝ → ℂ :=
