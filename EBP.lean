@@ -10133,8 +10133,10 @@ theorem aw_log_minus_product_integrable (f : SchwartzMap ℝ ℂ) :
     (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))] at hi
   apply hi.neg.congr
   filter_upwards [ae_restrict_mem measurableSet_Ioc] with r hr
+  change -((ENNReal.ofReal (-Real.log r)).toReal • f r) = (Real.log r : ℂ) * f r
   rw [ENNReal.toReal_ofReal (neg_nonneg.mpr (Real.log_nonpos hr.1.le hr.2))]
-  simp [neg_smul]
+  rw [← neg_smul, neg_neg]
+  rfl
 
 theorem aw_log_primitive_full_eval (f : SchwartzMap ℝ ℂ) :
     awLogPrimitive f=∫ r in Set.Ioi (0:ℝ), (Real.log r:ℂ)*f r := by
