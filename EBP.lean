@@ -9279,7 +9279,7 @@ theorem av_shell_integrable_decay (m : ℝ) : ∃ n : ℕ,
 /-- A uniform separation in the past direction also controls the size
 of the positive-energy shell momentum. -/
 theorem av_past_cone_shell_norm (q p : avSpaceTime) (d : ℝ)
-    (hd : 0≤d) (hq : q.ofLp.1≤ -d*‖q‖)
+    (_hd : 0≤d) (hq : q.ofLp.1≤ -d*‖q‖)
     (hp : 0≤p.ofLp.1) (hc : ‖p.ofLp.2‖≤p.ofLp.1) :
     d*‖q‖ + ‖p.ofLp.2‖ ≤ ‖q-p‖ := by
   exact le_trans (add_le_add_right hc (d*‖q‖)) (av_past_cone_separation q p d hq hp)
