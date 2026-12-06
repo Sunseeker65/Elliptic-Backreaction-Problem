@@ -12940,63 +12940,57 @@ theorem ax40_entire_polynomial (F : ℂ → ℂ) (n : ℕ) (hF : Differentiable 
     (hg : F =O[Bornology.cobounded ℂ] (fun z : ℂ => z^n)) :
     ∃ P : Polynomial ℂ, P.natDegree≤n ∧ ∀ z, P.eval z=F z := by
   classical
-  first
-  | obtain ⟨P,hP,he⟩ := Differentiable.exists_eq_polynomial_eval_of_isBigO_pow hF hg
-    exact ⟨P,hP,fun z => (congrFun he z).symm⟩
-  | induction n generalizing F with
-    | zero =>
-      have hb : F =O[Filter.cocompact ℂ] (fun _ : ℂ => (1:ℝ)) := by
-        rw [← Metric.cobounded_eq_cocompact]
-        refine hg.trans (Asymptotics.isBigO_of_le _ fun z => ?_)
-        simp
-      have hr : Bornology.IsBounded (Set.range F) := by
-        first
-        | exact hF.continuous.isBounded_range_iff_isBigO.2 hb
-        | exact?
-      refine ⟨Polynomial.C (F 0), by simp, fun z => ?_⟩
-      simpa using hF.apply_eq_apply_of_bounded hr 0 z
-    | succ n ih =>
-      have hconst : (fun _ : ℂ => F 0) =O[Bornology.cobounded ℂ] (fun z : ℂ => z^(n+1)) := by
-        refine (Asymptotics.isBigO_const_one ℂ (F 0) _).trans ?_
-        simpa using (Asymptotics.isBigO_pow_pow_cobounded_of_le (R := ℂ) (Nat.zero_le (n+1)))
-      have hsub : (fun z => F z - F 0) =O[Bornology.cobounded ℂ] (fun z => z^(n+1)) := hg.sub hconst
-      have hne : ∀ᶠ z : ℂ in Bornology.cobounded ℂ, z ≠ 0 := by
-        rw [Metric.cobounded_eq_cocompact]
-        change {z : ℂ | z ≠ 0} ∈ Filter.cocompact ℂ
-        exact Filter.mem_cocompact.mpr ⟨{0}, isCompact_singleton, by
-          intro z hz
-          change z ∉ ({0} : Set ℂ) at hz
-          change z ≠ 0
-          intro he
-          apply hz
-          simpa only [Set.mem_singleton_iff] using he⟩
-      have hs : dslope F 0 =O[Bornology.cobounded ℂ] (fun z : ℂ => z^n) := by
-        refine ((Asymptotics.isBigO_refl (fun z : ℂ => z⁻¹) _).mul hsub).congr' ?_ ?_
-        · filter_upwards [hne] with z hz
-          simp [dslope_of_ne F hz, slope_def_field, div_eq_mul_inv, mul_comm]
-        · filter_upwards [hne] with z hz
-          simp only [pow_succ]
-          field_simp
-          <;> ring
-      have hd : Differentiable ℂ (dslope F 0) := by
-        apply differentiableOn_univ.mp
-        exact (Complex.differentiableOn_dslope (f := F) (c := (0:ℂ)) (s := Set.univ) (by simp)).2 hF.differentiableOn
-      obtain ⟨P,hP,hval⟩ := ih (dslope F 0) hd hs
-      refine ⟨Polynomial.X * P + Polynomial.C (F 0), ?_, ?_⟩
-      · calc
-          (Polynomial.X * P + Polynomial.C (F 0)).natDegree ≤ max (Polynomial.X * P).natDegree (Polynomial.C (F 0)).natDegree :=
-            Polynomial.natDegree_add_le _ _
-          _ ≤ n+1 := by
-            apply max_le
-            · calc
-                (Polynomial.X * P).natDegree ≤ Polynomial.X.natDegree + P.natDegree := Polynomial.natDegree_mul_le
-                _ ≤ n+1 := by simp; omega
-            · simp
-      · intro z
-        rw [Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_X,Polynomial.eval_C,hval]
-        have h := sub_smul_dslope F 0 z
-        simp [smul_eq_mul] at h
-        linear_combination h
+  induction n generalizing F with
+  | zero =>
+    have hb : F =O[Filter.cocompact ℂ] (fun _ : ℂ => (1:ℝ)) := by
+      rw [← Metric.cobounded_eq_cocompact]
+      refine hg.trans (Asymptotics.isBigO_of_le _ fun z => ?_)
+      simp
+    have hr : Bornology.IsBounded (Set.range F) := by
+      exact hF.continuous.isBounded_range_iff_isBigO.2 hb
+    refine ⟨Polynomial.C (F 0), by simp, fun z => ?_⟩
+    simpa using hF.apply_eq_apply_of_bounded hr 0 z
+  | succ n ih =>
+    have hconst : (fun _ : ℂ => F 0) =O[Bornology.cobounded ℂ] (fun z : ℂ => z^(n+1)) := by
+      refine (Asymptotics.isBigO_const_one ℂ (F 0) _).trans ?_
+      simpa using (Asymptotics.isBigO_pow_pow_cobounded_of_le (R := ℂ) (Nat.zero_le (n+1)))
+    have hsub : (fun z => F z - F 0) =O[Bornology.cobounded ℂ] (fun z => z^(n+1)) := hg.sub hconst
+    have hne : ∀ᶠ z : ℂ in Bornology.cobounded ℂ, z ≠ 0 := by
+      rw [Metric.cobounded_eq_cocompact]
+      change {z : ℂ | z ≠ 0} ∈ Filter.cocompact ℂ
+      exact Filter.mem_cocompact.mpr ⟨{0}, isCompact_singleton, by
+        intro z hz
+        change z ∉ ({0} : Set ℂ) at hz
+        change z ≠ 0
+        intro he
+        apply hz
+        simpa only [Set.mem_singleton_iff] using he⟩
+    have hs : dslope F 0 =O[Bornology.cobounded ℂ] (fun z : ℂ => z^n) := by
+      refine ((Asymptotics.isBigO_refl (fun z : ℂ => z⁻¹) _).mul hsub).congr' ?_ ?_
+      · filter_upwards [hne] with z hz
+        simp [dslope_of_ne F hz, slope_def_field, div_eq_mul_inv, mul_comm]
+      · filter_upwards [hne] with z hz
+        simp only [pow_succ]
+        field_simp
+    have hd : Differentiable ℂ (dslope F 0) := by
+      apply differentiableOn_univ.mp
+      exact (Complex.differentiableOn_dslope (f := F) (c := (0:ℂ)) (s := Set.univ) (by simp)).2 hF.differentiableOn
+    obtain ⟨P,hP,hval⟩ := ih (dslope F 0) hd hs
+    refine ⟨Polynomial.X * P + Polynomial.C (F 0), ?_, ?_⟩
+    · calc
+        (Polynomial.X * P + Polynomial.C (F 0)).natDegree ≤ max (Polynomial.X * P).natDegree (Polynomial.C (F 0)).natDegree :=
+          Polynomial.natDegree_add_le _ _
+        _ ≤ n+1 := by
+          apply max_le
+          · calc
+              (Polynomial.X * P).natDegree ≤ Polynomial.X.natDegree + P.natDegree := Polynomial.natDegree_mul_le
+              _ ≤ n+1 := by simp; omega
+          · simp
+    · intro z
+      rw [Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_X,Polynomial.eval_C,hval]
+      have h := sub_smul_dslope F 0 z
+      simp [smul_eq_mul] at h
+      linear_combination h
 
 theorem ax40_entire_polynomial_family (F : ℝ → ℂ → ℂ) (n : ℕ)
     (hF : ∀ t, Differentiable ℂ (F t))
@@ -13008,6 +13002,282 @@ theorem ax40_entire_polynomial_family (F : ℝ → ℂ → ℂ) (n : ℕ)
   exact ⟨P,hP,he⟩
 
 end AX40AnalyticCancellation
+
+/-! AX46: Hadamard regular-remainder calculus and renormalized coincidence
+limits. This constructs the regular subtraction sector on the actual
+Schwartz dual. It does NOT establish the position-dependent Hadamard
+wavefront equality or derive the curvature anomaly from a parametrix.
+The vacuum reference and the trace normalization must not be mistaken
+for proofs of those missing statements. -/
+section AX46Hadamard
+open scoped SchwartzMap InnerProductSpace
+open MeasureTheory
+
+noncomputable def ax46Regular (R : SchwartzMap avPairSpace ℂ) :
+    TemperedDistribution avPairSpace ℂ :=
+  SchwartzMap.toTemperedDistributionCLM avPairSpace ℂ volume R
+
+theorem ax46_regular_eval (R f : SchwartzMap avPairSpace ℂ) :
+    ax46Regular R f = ∫ x, f x * R x := by
+  simp only [ax46Regular, SchwartzMap.toTemperedDistributionCLM_apply_apply, smul_eq_mul]
+
+theorem ax46_regular_add (R S : SchwartzMap avPairSpace ℂ) :
+    ax46Regular (R+S) = ax46Regular R+ax46Regular S := by
+  exact map_add (SchwartzMap.toTemperedDistributionCLM avPairSpace ℂ volume) R S
+
+theorem ax46_regular_sub (R S : SchwartzMap avPairSpace ℂ) :
+    ax46Regular (R-S) = ax46Regular R-ax46Regular S := by
+  exact map_sub (SchwartzMap.toTemperedDistributionCLM avPairSpace ℂ volume) R S
+
+theorem ax46_regular_smul (c : ℂ) (R : SchwartzMap avPairSpace ℂ) :
+    ax46Regular (c • R) = c • ax46Regular R := by
+  exact map_smul (SchwartzMap.toTemperedDistributionCLM avPairSpace ℂ volume) c R
+
+/-- Actual localized Fourier transform of a smooth temperate density. -/
+theorem ax46_temperate_localized_fourier (R : avPairSpace → ℂ)
+    (hR : Function.HasTemperateGrowth R) (f : SchwartzMap avPairSpace ℂ)
+    (q : avPairSpace) :
+    hR.toTemperedDistribution volume (avLocalizedTest q f) =
+      FourierTransform.fourier (SchwartzMap.smulLeftCLM ℂ R f) (-q) := by
+  rw [Function.HasTemperateGrowth.toTemperedDistribution_apply]
+  change (∫ x, avLocalizedTest q f x • R x) =
+    (FourierTransform.fourier (SchwartzMap.smulLeftCLM ℂ R f : avPairSpace → ℂ)) (-q)
+  rw [Real.fourier_eq']
+  apply integral_congr_ae
+  apply Filter.Eventually.of_forall
+  intro x
+  rw [av_localized_test_eval, SchwartzMap.smulLeftCLM_apply_apply hR]
+  simp only [avLocalPhase, inner_neg_right, smul_eq_mul]
+  congr 1 <;> ring
+
+theorem ax46_temperate_localized_rapid (R : avPairSpace → ℂ)
+    (hR : Function.HasTemperateGrowth R) (f : SchwartzMap avPairSpace ℂ) (N : ℕ) :
+    ∃ C : ℝ, 0≤C ∧ ∀ q : avPairSpace,
+      ‖hR.toTemperedDistribution volume (avLocalizedTest q f)‖≤C*avDecay N q := by
+  obtain ⟨C,hC,h⟩ := av_schwartz_decay_uniform
+    (FourierTransform.fourier (SchwartzMap.smulLeftCLM ℂ R f)) N
+  refine ⟨C,hC,fun q => ?_⟩
+  rw [ax46_temperate_localized_fourier R hR f q]
+  simpa [avDecay] using h (-q)
+
+/-- Uniform conic decay at every order for a fixed localization test. -/
+def ax46Rapid (W : TemperedDistribution avPairSpace ℂ)
+    (f : SchwartzMap avPairSpace ℂ) (S : Set avPairSpace) : Prop :=
+  ∀ N : ℕ, ∃ C : ℝ, 0≤C ∧ ∀ q∈S,
+    ‖W (avLocalizedTest q f)‖≤C*avDecay N q
+
+theorem ax46_rapid_mono (W : TemperedDistribution avPairSpace ℂ)
+    (f : SchwartzMap avPairSpace ℂ) {S T : Set avPairSpace}
+    (h : ax46Rapid W f S) (hST : T⊆S) : ax46Rapid W f T := by
+  intro N
+  obtain ⟨C,hC,hb⟩ := h N
+  exact ⟨C,hC,fun q hq => hb q (hST hq)⟩
+
+theorem ax46_rapid_add (W V : TemperedDistribution avPairSpace ℂ)
+    (f : SchwartzMap avPairSpace ℂ) (S : Set avPairSpace)
+    (hW : ax46Rapid W f S) (hV : ax46Rapid V f S) : ax46Rapid (W+V) f S := by
+  intro N
+  obtain ⟨A,hA,ha⟩ := hW N
+  obtain ⟨B,hB,hb⟩ := hV N
+  refine ⟨A+B,add_nonneg hA hB,fun q hq => ?_⟩
+  change ‖W (avLocalizedTest q f)+V (avLocalizedTest q f)‖≤(A+B)*avDecay N q
+  calc
+    _ ≤ ‖W (avLocalizedTest q f)‖+‖V (avLocalizedTest q f)‖ := norm_add_le _ _
+    _ ≤ A*avDecay N q+B*avDecay N q := add_le_add (ha q hq) (hb q hq)
+    _ = _ := by ring
+
+theorem ax46_rapid_neg (W : TemperedDistribution avPairSpace ℂ)
+    (f : SchwartzMap avPairSpace ℂ) (S : Set avPairSpace)
+    (hW : ax46Rapid W f S) : ax46Rapid (-W) f S := by
+  intro N
+  obtain ⟨C,hC,h⟩ := hW N
+  refine ⟨C,hC,fun q hq => ?_⟩
+  change ‖-W (avLocalizedTest q f)‖≤C*avDecay N q
+  simpa only [norm_neg] using h q hq
+
+theorem ax46_rapid_sub (W V : TemperedDistribution avPairSpace ℂ)
+    (f : SchwartzMap avPairSpace ℂ) (S : Set avPairSpace)
+    (hW : ax46Rapid W f S) (hV : ax46Rapid V f S) : ax46Rapid (W-V) f S := by
+  rw [sub_eq_add_neg]
+  exact ax46_rapid_add W (-V) f S hW (ax46_rapid_neg V f S hV)
+
+theorem ax46_rapid_regular (R : avPairSpace → ℂ) (hR : Function.HasTemperateGrowth R)
+    (f : SchwartzMap avPairSpace ℂ) (S : Set avPairSpace) :
+    ax46Rapid (hR.toTemperedDistribution volume) f S := by
+  intro N
+  obtain ⟨C,hC,h⟩ := ax46_temperate_localized_rapid R hR f N
+  exact ⟨C,hC,fun q _ => h q⟩
+
+/-- Adding a regular density cannot create OR cancel a nonrapid direction.
+This is a two-sided localization statement, not the full WF equality. -/
+theorem ax46_rapid_regular_iff (W : TemperedDistribution avPairSpace ℂ)
+    (R : avPairSpace → ℂ) (hR : Function.HasTemperateGrowth R)
+    (f : SchwartzMap avPairSpace ℂ) (S : Set avPairSpace) :
+    ax46Rapid (W+hR.toTemperedDistribution volume) f S ↔ ax46Rapid W f S := by
+  have h := ax46_rapid_regular R hR f S
+  constructor
+  · intro hW
+    simpa only [add_sub_cancel_right] using
+      ax46_rapid_sub (W+hR.toTemperedDistribution volume) (hR.toTemperedDistribution volume) f S hW h
+  · intro hW
+    exact ax46_rapid_add W _ f S hW h
+
+theorem ax46_vacuum_regular_conic (g : avSpaceTime → ℂ) (hg : Function.HasTemperateGrowth g)
+    (R : avPairSpace → ℂ) (hR : Function.HasTemperateGrowth R)
+    (f : SchwartzMap avPairSpace ℂ) (d : ℝ) (hd : 0<d) (hd1 : d≤1) :
+    ax46Rapid (avPairConformal g (avPairVacuum 0)+hR.toTemperedDistribution volume) f
+      {q | d*‖q‖≤|(avPairFirst q).ofLp.1-‖(avPairFirst q).ofLp.2‖| ∨
+        d*‖q‖≤‖avPairFirst q+avPairSecond q‖} := by
+  apply (ax46_rapid_regular_iff _ R hR f _).2
+  intro N
+  exact ax29_conformal_joint_rapid g hg f d hd hd1 N
+
+/-- Exact distributional subtraction before restricting to the diagonal. -/
+noncomputable def ax46RelativeState (H : TemperedDistribution avPairSpace ℂ)
+    (R : SchwartzMap avPairSpace ℂ) : TemperedDistribution avPairSpace ℂ := H+ax46Regular R
+
+theorem ax46_subtraction (H : TemperedDistribution avPairSpace ℂ)
+    (R : SchwartzMap avPairSpace ℂ) : ax46RelativeState H R-H=ax46Regular R := by
+  unfold ax46RelativeState
+  abel
+
+theorem ax46_state_difference (H : TemperedDistribution avPairSpace ℂ)
+    (R S : SchwartzMap avPairSpace ℂ) :
+    ax46RelativeState H R-ax46RelativeState H S=ax46Regular (R-S) := by
+  rw [ax46_regular_sub]
+  unfold ax46RelativeState
+  abel
+
+theorem ax46_reference_shift (H : TemperedDistribution avPairSpace ℂ)
+    (R S : SchwartzMap avPairSpace ℂ) :
+    ax46RelativeState (H+ax46Regular S) (R-S)=ax46RelativeState H R := by
+  rw [ax46RelativeState,ax46_regular_sub,ax46RelativeState]
+  abel
+
+/-- All finite directional derivative words on a smooth remainder. -/
+noncomputable def ax46Jet : List avPairSpace → SchwartzMap avPairSpace ℂ → SchwartzMap avPairSpace ℂ
+  | [], R => R
+  | v::vs, R => LineDeriv.lineDerivOp v (ax46Jet vs R)
+
+noncomputable def ax46DistJet : List avPairSpace → TemperedDistribution avPairSpace ℂ →
+    TemperedDistribution avPairSpace ℂ
+  | [], W => W
+  | v::vs, W => LineDeriv.lineDerivOp v (ax46DistJet vs W)
+
+theorem ax46_jet_distribution (vs : List avPairSpace) (R : SchwartzMap avPairSpace ℂ) :
+    ax46DistJet vs (ax46Regular R)=ax46Regular (ax46Jet vs R) := by
+  induction vs with
+  | nil => rfl
+  | cons v vs ih =>
+    simp only [ax46DistJet,ax46Jet,ih,ax46Regular]
+    exact TemperedDistribution.lineDerivOp_toTemperedDistributionCLM_eq _ _
+
+noncomputable def ax46Diagonal (x : avSpaceTime) : avPairSpace := WithLp.toLp 2 (x,x)
+
+theorem ax46_diagonal_continuous : Continuous ax46Diagonal := by
+  change Continuous (fun x : avSpaceTime =>
+    (WithLp.prodContinuousLinearEquiv 2 ℝ avSpaceTime avSpaceTime).symm (x,x))
+  exact (WithLp.prodContinuousLinearEquiv 2 ℝ avSpaceTime avSpaceTime).symm.continuous.comp
+    (continuous_id.prodMk continuous_id)
+
+noncomputable def ax46Coincidence (vs : List avPairSpace) (R : SchwartzMap avPairSpace ℂ)
+    (x : avSpaceTime) : ℂ := ax46Jet vs R (ax46Diagonal x)
+
+theorem ax46_coincidence_limit (vs : List avPairSpace) (R : SchwartzMap avPairSpace ℂ)
+    (x : avSpaceTime) : Tendsto (fun q : avPairSpace => ax46Jet vs R q)
+      (𝓝 (ax46Diagonal x)) (𝓝 (ax46Coincidence vs R x)) := by
+  exact (ax46Jet vs R).continuous.continuousAt
+
+theorem ax46_coincidence_path (vs : List avPairSpace) (R : SchwartzMap avPairSpace ℂ)
+    (x : avSpaceTime) (p : ℝ → avPairSpace) (t : ℝ)
+    (hp : Tendsto p (𝓝 t) (𝓝 (ax46Diagonal x))) :
+    Tendsto (fun s => ax46Jet vs R (p s)) (𝓝 t) (𝓝 (ax46Coincidence vs R x)) :=
+  (ax46_coincidence_limit vs R x).comp hp
+
+theorem ax46_coincidence_continuous (vs : List avPairSpace) (R : SchwartzMap avPairSpace ℂ) :
+    Continuous (ax46Coincidence vs R) :=
+  (ax46Jet vs R).continuous.comp ax46_diagonal_continuous
+
+/-- Mixed derivative point splitting of a regular two-event remainder. -/
+noncomputable def ax46Mixed (v w : avSpaceTime) (R : SchwartzMap avPairSpace ℂ)
+    (x : avSpaceTime) : ℂ :=
+  ax46Coincidence [WithLp.toLp 2 (v,0),WithLp.toLp 2 (0,w)] R x
+
+theorem ax46_mixed_limit (v w : avSpaceTime) (R : SchwartzMap avPairSpace ℂ) (x : avSpaceTime) :
+    Tendsto (fun q : avPairSpace => LineDeriv.lineDerivOp (WithLp.toLp 2 (v,0))
+      (LineDeriv.lineDerivOp (WithLp.toLp 2 (0,w)) R) q)
+      (𝓝 (ax46Diagonal x)) (𝓝 (ax46Mixed v w R x)) :=
+  ax46_coincidence_limit _ R x
+
+/-- Finite point-split differential prescription, with actual derivatives. -/
+noncomputable def ax46Split (N : ℕ) (c : ℕ → avSpaceTime → ℂ)
+    (vs : ℕ → List avPairSpace) (R : SchwartzMap avPairSpace ℂ) (x : avSpaceTime) : ℂ :=
+  ∑ i ∈ Finset.range N, c i x * ax46Coincidence (vs i) R x
+
+theorem ax46_split_limit (N : ℕ) (c : ℕ → avSpaceTime → ℂ)
+    (vs : ℕ → List avPairSpace) (R : SchwartzMap avPairSpace ℂ) (x : avSpaceTime) :
+    Tendsto (fun q : avPairSpace => ∑ i ∈ Finset.range N, c i x * ax46Jet (vs i) R q)
+      (𝓝 (ax46Diagonal x)) (𝓝 (ax46Split N c vs R x)) := by
+  have hc : Continuous (fun q : avPairSpace => ∑ i ∈ Finset.range N, c i x * ax46Jet (vs i) R q) := by
+    exact continuous_finset_sum _ (fun i _ => continuous_const.mul (ax46Jet (vs i) R).continuous)
+  exact hc.continuousAt
+
+theorem ax46_split_continuous (N : ℕ) (c : ℕ → avSpaceTime → ℂ)
+    (vs : ℕ → List avPairSpace) (R : SchwartzMap avPairSpace ℂ)
+    (hc : ∀ i, Continuous (c i)) : Continuous (ax46Split N c vs R) := by
+  exact continuous_finset_sum _ (fun i _ => (hc i).mul (ax46_coincidence_continuous (vs i) R))
+
+/-- Independent uniqueness of the homogeneous finite renormalization
+constant, using the actual density/pressure reconstruction. -/
+theorem ax46_density_difference (D E u x : ℝ) :
+    asDensity D u x-asDensity E u x=(D-E)/u^2 := by
+  unfold asDensity
+  ring
+
+theorem ax46_pressure_difference (D E u x y : ℝ) :
+    asPressure D u x y-asPressure E u x y=(D-E)/(3*u^2) := by
+  by_cases hu : u=0
+  · subst u
+    simp [asPressure,asDensity]
+  · unfold asPressure asDensity
+    field_simp [hu]
+    all_goals ring
+
+theorem ax46_density_parameter_injective (u x : ℝ) (hu : u≠0) :
+    Function.Injective (fun D => asDensity D u x) := by
+  intro D E h
+  have he := ax46_density_difference D E u x
+  rw [h,sub_self] at he
+  have hh : (D-E)/u^2=0 := he.symm
+  have hn : u^2≠0 := pow_ne_zero 2 hu
+  apply sub_eq_zero.mp
+  simpa only [zero_mul] using (div_eq_iff hn).mp hh
+
+theorem ax46_trace_independent (D E u x y : ℝ) :
+    -asDensity D u x+3*asPressure D u x y = -asDensity E u x+3*asPressure E u x y := by
+  unfold asPressure
+  ring
+
+theorem ax46_reconstruction_unique (u z r p : ℝ → ℝ) (U : Set ℝ)
+    (t₀ : ℝ) (h₀ : t₀∈U) (hu : u t₀≠0) (D E : ℝ)
+    (hD : ∀ t∈U, r t=asDensity D (u t) (z t^2/u t) ∧
+      p t=asPressure D (u t) (z t^2/u t) (deriv z t/u t))
+    (hE : ∀ t∈U, r t=asDensity E (u t) (z t^2/u t) ∧
+      p t=asPressure E (u t) (z t^2/u t) (deriv z t/u t)) : D=E :=
+  ax46_density_parameter_injective _ _ hu ((hD t₀ h₀).1.symm.trans (hE t₀ h₀).1)
+
+theorem ax46_actual_source_unique (u z r p : ℝ → ℝ) (U : Set ℝ) (hU : IsOpen U)
+    (hc : IsPreconnected U) (t₀ : ℝ) (h₀ : t₀∈U)
+    (hu : ∀ t∈U, 0<u t) (hd : ∀ t∈U, HasDerivAt u (2*u t*z t) t)
+    (hz : ∀ t∈U, DifferentiableAt ℝ z t) (hr : ∀ t∈U, DifferentiableAt ℝ r t)
+    (htrace : ∀ t∈U, -r t+3*p t= -asB*(z t^2/u t)*(deriv z t/u t))
+    (hcons : ∀ t∈U, deriv r t+3*z t*(r t+p t)=0) :
+    ∃! D : ℝ, ∀ t∈U, r t=asDensity D (u t) (z t^2/u t) ∧
+      p t=asPressure D (u t) (z t^2/u t) (deriv z t/u t) := by
+  obtain ⟨D,hD⟩ := au_actual_trace_reconstruction u z r p U hU hc t₀ h₀ hu hd hz hr htrace hcons
+  exact ⟨D,hD,fun E hE => ax46_reconstruction_unique u z r p U t₀ h₀ (ne_of_gt (hu t₀ h₀)) E D hE hD⟩
+
+end AX46Hadamard
 
 end EBP
 
@@ -14024,3 +14294,34 @@ end EBP
 #print axioms EBP.ax40_entire_polynomial_family
 
 #print axioms EBP.ax41_schwartz_coe
+
+#print axioms EBP.ax46_regular_eval
+#print axioms EBP.ax46_regular_add
+#print axioms EBP.ax46_regular_sub
+#print axioms EBP.ax46_regular_smul
+#print axioms EBP.ax46_temperate_localized_fourier
+#print axioms EBP.ax46_temperate_localized_rapid
+#print axioms EBP.ax46_rapid_mono
+#print axioms EBP.ax46_rapid_add
+#print axioms EBP.ax46_rapid_neg
+#print axioms EBP.ax46_rapid_sub
+#print axioms EBP.ax46_rapid_regular
+#print axioms EBP.ax46_rapid_regular_iff
+#print axioms EBP.ax46_vacuum_regular_conic
+#print axioms EBP.ax46_subtraction
+#print axioms EBP.ax46_state_difference
+#print axioms EBP.ax46_reference_shift
+#print axioms EBP.ax46_jet_distribution
+#print axioms EBP.ax46_diagonal_continuous
+#print axioms EBP.ax46_coincidence_limit
+#print axioms EBP.ax46_coincidence_path
+#print axioms EBP.ax46_coincidence_continuous
+#print axioms EBP.ax46_mixed_limit
+#print axioms EBP.ax46_split_limit
+#print axioms EBP.ax46_split_continuous
+#print axioms EBP.ax46_density_difference
+#print axioms EBP.ax46_pressure_difference
+#print axioms EBP.ax46_density_parameter_injective
+#print axioms EBP.ax46_trace_independent
+#print axioms EBP.ax46_reconstruction_unique
+#print axioms EBP.ax46_actual_source_unique
