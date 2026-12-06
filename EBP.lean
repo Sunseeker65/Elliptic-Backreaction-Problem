@@ -11824,12 +11824,12 @@ theorem ax33_kinetic_gap (T θ : ℝ) (hT : 0<T) (M : ℝ) (hM : 0≤M) :
       exact le_trans (le_of_lt h) (le_abs_self (i:ℝ))
   have hp : 0<2*Real.pi := by positivity
   have hnum := (div_lt_iff₀ hp).mp hN
-  have hnum2 : T*(M+1)+|θ|≤2*Real.pi*|(i:ℝ)| := by
+  have hnum2 : T*(M+1)+|θ|≤2*Real.pi * |(i:ℝ)| := by
     calc
       _≤(N:ℝ)*(2*Real.pi) := le_of_lt hnum
-      _≤|(i:ℝ)|*(2*Real.pi) := mul_le_mul_of_nonneg_right hn hp.le
+      _ ≤ |(i:ℝ)| * (2*Real.pi) := mul_le_mul_of_nonneg_right hn hp.le
       _=_ := mul_comm _ _
-  have htri : 2*Real.pi*|(i:ℝ)|≤|2*Real.pi*(i:ℝ)+θ|+|θ| := by
+  have htri : 2*Real.pi * |(i:ℝ)|≤|2*Real.pi*(i:ℝ)+θ|+|θ| := by
     have h := abs_sub (2*Real.pi*(i:ℝ)+θ) θ
     rw [add_sub_cancel_right,abs_mul,abs_of_pos hp] at h
     exact h
@@ -11889,13 +11889,22 @@ theorem ax33_perturbed_resolvent (T θ c : ℝ) (hT : 0<T) (hc : 0<c)
       ‖B*Q‖≤‖B‖*‖Q‖ := norm_mul_le _ _
       _≤‖B‖*c⁻¹ := mul_le_mul_of_nonneg_left hQ (norm_nonneg _)
       _<1 := by rw [← div_eq_mul_inv]; exact (div_lt_iff₀ hc).mpr (by simpa using hB)
-  have hnorm : ‖(1 : atSeq ℤ →L[ℂ] atSeq ℤ)‖ = 1 := by
-    change ‖ContinuousLinearMap.id ℂ (atSeq ℤ)‖ = 1
-    exact ContinuousLinearMap.norm_id
+  have hnorm : ‖(1 : atSeq ℤ →L[ℂ] atSeq ℤ)‖ ≤ 1 := by
+    apply ContinuousLinearMap.opNorm_le_bound _ (by norm_num)
+    intro x
+    change ‖x‖ ≤ 1 * ‖x‖
+    rw [one_mul]
   let U : (atSeq ℤ →L[ℂ] atSeq ℤ)ˣ := (1 : (atSeq ℤ →L[ℂ] atSeq ℤ)ˣ).add (B*Q) (by
     change ‖B*Q‖ < ‖(1 : atSeq ℤ →L[ℂ] atSeq ℤ)‖⁻¹
-    rw [hnorm, inv_one]
-    exact hsmall)
+    have hp : 0 < ‖(1 : atSeq ℤ →L[ℂ] atSeq ℤ)‖ := by
+      apply norm_pos_iff.mpr
+      intro hz
+      have he := congrArg (fun A : atSeq ℤ →L[ℂ] atSeq ℤ => A (lp.single (E:=fun _ : ℤ => ℂ) 2 0 1) 0) hz
+      change (lp.single (E:=fun _ : ℤ => ℂ) 2 0 1) 0 = 0 at he
+      simp at he
+    have hi : 1 ≤ ‖(1 : atSeq ℤ →L[ℂ] atSeq ℤ)‖⁻¹ := by
+      simpa using (inv_le_inv₀ hp (by norm_num : (0:ℝ)<1)).2 hnorm
+    exact lt_of_lt_of_le hsmall hi)
   have hU : (U : atSeq ℤ →L[ℂ] atSeq ℤ)=1+B*Q := by simp [U]
   let R := Q*(↑U⁻¹ : atSeq ℤ →L[ℂ] atSeq ℤ)
   have hD (y : atSeq ℤ) : R y∈(atAddBounded (atDiag (ax30Kinetic T θ)) B).domain :=
