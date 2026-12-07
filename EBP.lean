@@ -16781,3 +16781,10 @@ end EBP
 #print axioms EBP.ax64_extend_core_right_inverse
 #print axioms EBP.ax64_forced_smooth_system
 #print axioms EBP.ax64_schwartz_forced_identity
+
+-- EBP-CACHE-BOUNDARY: active research follows
+namespace EBP
+
+-- Append new research here, before end EBP; append its #print axioms commands below.
+
+end EBP
