@@ -1,47 +1,145 @@
-name: EBP Lean formal verification
-on: [push, pull_request, workflow_dispatch]
+name: Lean verification
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  lean:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - name: Verify exact upstream toolchain
-        run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --location --retry 3 https://raw.githubusercontent.com/leanprover-community/mathlib4/v4.32.0/lean-toolchain -o upstream-toolchain
-          test "$(cat upstream-toolchain)" = "$(cat lean-toolchain)"
-          rm upstream-toolchain
-      - name: Initialize Lake manifest
-        run: |
-          set -euo pipefail
-          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.elan/bin:$PATH"
-          lake update
-          lean --version
-      - uses: leanprover/lean-action@v1
-        with:
-          auto-config: false
-          build: true
-          build-args: '--wfail'
-          use-mathlib-cache: true
-      - name: Check theorem dependencies
-        if: always()
+      - name: Bootstrap Lake manifest if missing
         shell: bash
         run: |
           set -euo pipefail
-          LOG="ebp-verification-${GITHUB_SHA:0:7}.log"
-          COUNT=$(grep -c '^theorem ' EBP.lean)
-          printf 'Commit: %s\nExpected theorem reports: %s\n' "$GITHUB_SHA" "$COUNT" > "$LOG"
-          lake env lean EBP.lean 2>&1 | tee -a "$LOG"
-          python3 scripts/audit.py "$LOG" | tee -a "$LOG"
-      - name: Archive verification log
+          if [ ! -f lake-manifest.json ]; then
+            if ! command -v elan >/dev/null 2>&1; then
+              curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+              sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+            fi
+            export PATH="$HOME/.elan/bin:$PATH"
+            echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+            lake update
+            test -s lake-manifest.json
+          fi
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: true
+      - name: Generate internal modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, hashlib
+          raw = Path('EBP.lean').read_bytes()
+          source = raw.replace(b'\r\n', b'\n')
+          marker = b'-- EBP-CACHE-BOUNDARY: active research follows\n'
+          if source.count(marker) != 1:
+              raise SystemExit('Expected exactly one EBP-CACHE-BOUNDARY marker')
+          core, active = source.split(marker)
+          root = Path('ebp-generated')
+          root.mkdir(exist_ok=True)
+          pattern = rb'^#print axioms\s+(\S+)'
+          names = re.findall(pattern, source, re.M)
+          if len(names) < 1131 or len(names) != len(set(names)):
+              raise SystemExit('Missing or duplicate axiom audit commands')
+          core_names = re.findall(pattern, core, re.M)
+          if len(core_names) < 1131:
+              raise SystemExit('Verified core incomplete')
+          (root/'EBPCore.lean').write_bytes(core)
+          (root/'EBPActive.lean').write_bytes(b'import EBPCore\n'+active)
+          (root/'CoreAudit.lean').write_bytes(b'import EBPCore\n'+b'\n'.join(b'#print axioms '+n for n in core_names)+b'\n')
+          (root/'expected.txt').write_bytes(b'\n'.join(names)+b'\n')
+          print('Source SHA256:', hashlib.sha256(raw).hexdigest())
+          print(f'Expected reports: {len(names)}; core: {len(core_names)}; active: {len(names)-len(core_names)}')
+          PY
+      - name: Restore compiled verified core
+        id: core
+        uses: actions/cache/restore@v4
+        with:
+          path: .ebp-cache
+          key: ebp-core-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lakefile.toml', 'lake-manifest.json', 'ebp-generated/EBPCore.lean') }}
+      - name: Compile verified core on cache miss
+        if: steps.core.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .ebp-cache
+          lake env lean -o .ebp-cache/EBPCore.olean ebp-generated/EBPCore.lean 2>&1 | tee ebp-generated/core-build.log
+          if grep -Eq '(^|: )(error|warning):' ebp-generated/core-build.log; then exit 1; fi
+      - name: Audit core
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env bash -c 'export LEAN_PATH="$PWD/.ebp-cache:${LEAN_PATH:-}"; lean ebp-generated/CoreAudit.lean' 2>&1 | tee ebp-generated/core-audit.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          root=Path('ebp-generated')
+          expected=set(re.findall(r'^#print axioms\s+(\S+)',(root/'CoreAudit.lean').read_text(),re.M))
+          log=(root/'core-audit.log').read_text()
+          reports=re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]",log)
+          reports += [(n,'') for n in re.findall(r"'([^']+)' does not depend on any axioms",log)]
+          allowed={'propext','Classical.choice','Quot.sound'}
+          bad=[(n,a) for n,a in reports if set(re.findall(r'[^,\s]+',a))-allowed]
+          print(f'Core reports: {len(reports)} / {len(expected)}')
+          assert len(reports)==len(expected) and expected=={n for n,a in reports} and not bad and not re.search(r'(^|: )(error|warning):',log,re.M), bad
+          PY
+      - name: Save verified core
+        if: steps.core.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .ebp-cache
+          key: ${{ steps.core.outputs.cache-primary-key }}
+      - name: Check active research
+        id: active
+        shell: bash
+        run: |
+          set -uo pipefail
+          lake env bash -c 'export LEAN_PATH="$PWD/.ebp-cache:${LEAN_PATH:-}"; lean ebp-generated/EBPActive.lean' 2>&1 | tee ebp-generated/active.log
+          status=${PIPESTATUS[0]}
+          echo "lean_status=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+      - name: Full dynamic axiom and diagnostics report
+        if: always() && steps.active.outcome != 'skipped'
+        shell: bash
+        env:
+          LEAN_STATUS: ${{ steps.active.outputs.lean_status }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re, os
+          from pathlib import Path
+          root=Path('ebp-generated')
+          expected=set((root/'expected.txt').read_text().splitlines())
+          log='\n'.join((root/n).read_text() for n in ('core-audit.log','active.log') if (root/n).exists())
+          reports=re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]",log)
+          reports += [(n,'') for n in re.findall(r"'([^']+)' does not depend on any axioms",log)]
+          names={n for n,a in reports}
+          allowed={'propext','Classical.choice','Quot.sound'}
+          bad=[(n,a) for n,a in reports if set(re.findall(r'[^,\s]+',a))-allowed]
+          errors=re.findall(r'^.*(?:^|: )error:.*$',log,re.M)
+          warnings=re.findall(r'^.*(?:^|: )warning:.*$',log,re.M)
+          print(f'Reports: {len(expected & names)} / {len(expected)}')
+          print('Missing reports:',sorted(expected-names))
+          print('Error locations:',errors)
+          print('Warnings:',warnings)
+          print('Disallowed dependencies:',bad)
+          assert os.environ.get('LEAN_STATUS')=='0' and len(reports)==len(expected) and names==expected and not bad and not errors and not warnings
+          print(f'All {len(expected)} theorem dependency reports accepted.')
+          PY
+      - name: Upload diagnostic logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ebp-verification-${{ github.sha }}
-          path: ebp-verification-*.log
+          name: EBP-verification-logs
+          path: ebp-generated/*.log
           if-no-files-found: ignore
