@@ -14610,7 +14610,10 @@ theorem ax54_scaled_second (c r t : ℝ) : deriv (deriv (ax54ScaledChi c r)) t=
     ((at_smooth_deriv _ ax54_chi_smooth).comp ((contDiff_id.sub contDiff_const).div_const r)).differentiable (by simp) t
   have hh := hf.hasDerivAt.const_smul (r⁻¹:ℝ)
   rw [hd] at hh
-  simpa only [Pi.smul_apply,smul_smul] using hh.deriv
+  have he : (r⁻¹ : ℝ) • (fun x => deriv ax54Chi ((x-c)/r)) =
+      (fun x => (r⁻¹ : ℝ) • deriv ax54Chi ((x-c)/r)) := rfl
+  rw [← he]
+  simpa only [smul_smul] using hh.deriv
 
 theorem ax54_scaled_support (c r : ℝ) (hr : 0 < r) :
     tsupport (ax54ScaledChi c r) ⊆ Set.Icc (c-2*r) (c+2*r) := by
@@ -14790,8 +14793,9 @@ theorem ax54_bloch_trial_estimates (v : Lp ℂ ⊤ (volume : Measure ℝ)) (V u 
       have hfirst : ‖deriv (ax54ScaledChi c r) t‖≤P/r := by
         rw [show deriv (ax54ScaledChi c r) t=(r⁻¹:ℝ) • deriv ax54Chi ((t-c)/r) from
           ax54_scaled_deriv _ ax54_chi_smooth c r t,norm_smul,Real.norm_eq_abs,abs_of_pos (inv_pos.mpr hr)]
-        rw [div_eq_mul_inv,mul_comm P]
-        exact mul_le_mul_of_nonneg_left (hPb _) (inv_nonneg.mpr hr.le)
+        calc
+          _ ≤ r⁻¹ * P := mul_le_mul_of_nonneg_left (hPb _) (inv_nonneg.mpr hr.le)
+          _ = P/r := by ring
       have hsecond : ‖deriv (deriv (ax54ScaledChi c r)) t‖≤Q/r := by
         rw [ax54_scaled_second,norm_smul,Real.norm_eq_abs,abs_of_nonneg (by positivity : 0 ≤ r⁻¹*r⁻¹)]
         have hinv : r⁻¹ ≤ 1 := by
@@ -15043,7 +15047,7 @@ theorem ax54_green_trial_equation (V p q F : ℝ → ℂ) (E W : ℂ) (a b : ℝ
     have he : J = -(fun z : ℝ => ∫ y in b..z, q y*F y) := by
       funext z
       change (∫ y in z..b, q y*F y) = -(∫ y in b..z, q y*F y)
-      exact intervalIntegral.integral_symm (f := fun y : ℝ => q y * F y)
+      exact intervalIntegral.integral_symm (f := fun y : ℝ => q y * F y) b z
     rw [he]
     exact h
   have hd (x : ℝ) : deriv (ax54GreenTrial p q F W a b) x =
@@ -15061,7 +15065,9 @@ theorem ax54_green_trial_equation (V p q F : ℝ → ℂ) (E W : ℂ) (a b : ℝ
       (fun x => -(deriv q x*I x+deriv p x*J x)/W) from funext hd]
     have hh := ((((at_smooth_all_jets (deriv q) (at_smooth_deriv q hq) 0 t).hasDerivAt.mul (hi t)).add
       ((at_smooth_all_jets (deriv p) (at_smooth_deriv p hp) 0 t).hasDerivAt.mul (hj t))).neg.div_const W).deriv
-    simpa only [agActual] using hh
+    simp only [agActual] at hh
+    change deriv (fun x => -(deriv q x*I x+deriv p x*J x)/W) t = _ at hh
+    exact hh
   change -deriv (deriv (ax54GreenTrial p q F W a b)) t+
     V t*ax54GreenTrial p q F W a b t-E*ax54GreenTrial p q F W a b t=F t
   rw [hdd,ax51_ode_second V q E t (hqE t),ax51_ode_second V p E t (hpE t)]
