@@ -17090,6 +17090,32 @@ theorem ax68_source_rep (x : ax68Source) : ∃ (F : SchwartzMap ℝ ℂ) (R : �
     change f t=0
     exact image_eq_zero_of_notMem_tsupport hn
 
+/-- Real positive scaling of the elementary exponential integral. -/
+theorem ax73_exp_right_integrable (a : ℝ) (ha : 0<a) (x : ℝ) :
+    IntegrableOn (fun y : ℝ => Real.exp (-(a*y))) (Ioi x) := by
+  exact (integrableOn_Ioi_comp_mul_left_iff (fun z : ℝ => Real.exp (-z)) x ha).mpr
+    (integrableOn_exp_neg_Ioi (a*x))
+
+theorem ax73_exp_right_value (a : ℝ) (ha : 0<a) (x : ℝ) :
+    (∫ y in Ioi x, Real.exp (-(a*y))) = Real.exp (-(a*x))/a := by
+  calc
+    _ = a⁻¹ • (∫ z in Ioi (a*x), Real.exp (-z)) :=
+      integral_comp_mul_left_Ioi (fun z : ℝ => Real.exp (-z)) x ha
+    _ = _ := by rw [integral_exp_neg_Ioi, smul_eq_mul, div_eq_mul_inv, mul_comm]
+
+/-- Reflection supplies the other half-line without complex exponential integrals. -/
+theorem ax73_exp_left_integrable (a : ℝ) (ha : 0<a) (x : ℝ) :
+    IntegrableOn (fun y : ℝ => Real.exp (a*y)) (Iic x) := by
+  apply integrableOn_Iic_iff_integrableOn_Iio.mpr
+  simpa only [Function.comp_def, mul_neg, neg_neg] using
+    (ax73_exp_right_integrable a ha (-x)).comp_neg_Iio
+
+theorem ax73_exp_left_value (a : ℝ) (ha : 0<a) (x : ℝ) :
+    (∫ y in Iic x, Real.exp (a*y)) = Real.exp (a*x)/a := by
+  have h := integral_comp_neg_Iic x (fun z : ℝ => Real.exp (-(a*z)))
+  simp only [mul_neg, neg_neg] at h
+  exact h.trans (by simpa only [mul_neg, neg_neg] using ax73_exp_right_value a ha (-x))
+
 /-- Half-line integrals give a uniform full-line exponential Schur majorant. -/
 theorem ax68_exp_integral (a : ℝ) (ha : 0<a) (x : ℝ) :
     Integrable (fun y : ℝ => Real.exp (-a*|x-y|)) ∧
@@ -17099,37 +17125,39 @@ theorem ax68_exp_integral (a : ℝ) (ha : 0<a) (x : ℝ) :
     intro y hy
     dsimp [k]
     rw [abs_of_nonneg (sub_nonneg.mpr hy), ← Real.exp_add]
-    congr 1 <;> ring
-  have hR : EqOn k (fun y => Real.exp (a*x)*Real.exp (-a*y)) (Ioi x) := by
+    rw [show -a*(x-y) = -a*x+a*y by ring]
+  have hR : EqOn k (fun y => Real.exp (a*x)*Real.exp (-(a*y))) (Ioi x) := by
     intro y hy
     dsimp [k]
     rw [abs_of_nonpos (sub_nonpos.mpr hy.le), ← Real.exp_add]
-    congr 1 <;> ring
-  have iL : IntegrableOn k (Iic x) := by
-    exact ((integrableOn_exp_mul_Iic ha x).const_mul (Real.exp (-a*x))).congr_fun
+    rw [show -a* -(x-y) = a*x + -(a*y) by ring]
+  have iL : IntegrableOn k (Iic x) :=
+    ((ax73_exp_left_integrable a ha x).const_mul (Real.exp (-a*x))).congr_fun
       hL.symm measurableSet_Iic
-  have iR : IntegrableOn k (Ioi x) := by
-    exact ((integrableOn_exp_mul_Ioi (neg_lt_zero.mpr ha) x).const_mul (Real.exp (a*x))).congr_fun
+  have iR : IntegrableOn k (Ioi x) :=
+    ((ax73_exp_right_integrable a ha x).const_mul (Real.exp (a*x))).congr_fun
       hR.symm measurableSet_Ioi
   have hi : Integrable k := by
     have h := iL.union iR
     rw [Iic_union_Ioi, integrableOn_univ] at h
     exact h
-  refine ⟨hi,?_⟩
-  have hsum : (∫ y in Iic x, k y)+(∫ y in Ioi x,k y)=∫ y,k y := by
-    first
-    | simpa [compl_Iic] using integral_add_compl measurableSet_Iic hi
-    | exact?
-  change (∫ y,k y)=_
-  rw [← hsum, setIntegral_congr_fun measurableSet_Iic hL,
-    setIntegral_congr_fun measurableSet_Ioi hR,integral_const_mul,integral_const_mul,
-    integral_exp_mul_Iic ha,integral_exp_mul_Ioi (neg_lt_zero.mpr ha)]
-  have h₁ : Real.exp (-a*x)*Real.exp (a*x)=1 := by rw [← Real.exp_add,show -a*x+a*x=0 by ring,Real.exp_zero]
-  have h₂ : Real.exp (a*x)*Real.exp (-a*x)=1 := by rw [mul_comm,h₁]
-  calc
-    _ = (Real.exp (-a*x)*Real.exp (a*x))/a +
-        (Real.exp (a*x)*Real.exp (-a*x))/a := by ring
-    _ = _ := by rw [h₁,h₂]; ring
+  refine ⟨hi, ?_⟩
+  have hs : (∫ y in Iic x, k y)+(∫ y in Ioi x,k y)=∫ y,k y := by
+    rw [← setIntegral_union (Iic_disjoint_Ioi le_rfl) measurableSet_Ioi iL iR,
+      Iic_union_Ioi, Measure.restrict_univ]
+  have h₁ : Real.exp (-a*x)*Real.exp (a*x)=1 := by
+    rw [← Real.exp_add,show -a*x+a*x=0 by ring,Real.exp_zero]
+  have h₂ : Real.exp (a*x)*Real.exp (-(a*x))=1 := by
+    rw [← Real.exp_add,add_neg_cancel,Real.exp_zero]
+  have eL : (∫ y in Iic x, k y)=1/a := by
+    rw [setIntegral_congr_fun measurableSet_Iic hL, integral_const_mul,
+      ax73_exp_left_value a ha x, ← mul_div_assoc, h₁]
+  have eR : (∫ y in Ioi x, k y)=1/a := by
+    rw [setIntegral_congr_fun measurableSet_Ioi hR, integral_const_mul,
+      ax73_exp_right_value a ha x, ← mul_div_assoc, h₂]
+  change (∫ y,k y)=2/a
+  rw [← hs,eL,eR]
+  ring
 
 /-- The true Green kernel is jointly continuous. -/
 theorem ax68_green_continuous (p q : ℝ → ℂ) (W : ℂ) (hp : Continuous p) (hq : Continuous q) :
@@ -17436,6 +17464,10 @@ end EBP
 
 #print axioms EBP.ax68_source_dense
 #print axioms EBP.ax68_source_rep
+#print axioms EBP.ax73_exp_right_integrable
+#print axioms EBP.ax73_exp_right_value
+#print axioms EBP.ax73_exp_left_integrable
+#print axioms EBP.ax73_exp_left_value
 #print axioms EBP.ax68_exp_integral
 #print axioms EBP.ax68_green_continuous
 #print axioms EBP.ax68_green_symm
