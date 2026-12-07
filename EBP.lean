@@ -18626,7 +18626,7 @@ theorem ax76_real_projection (V u : ℝ → ℂ) (E : ℝ)
         (ax51_ode_second V u (E:ℂ) t (he t))
   rw [hsecond]
   apply Complex.ext
-  · simp [Complex.mul_re,Complex.sub_re,Complex.sub_im,hV] <;> ring
+  · simp [Complex.mul_re,Complex.sub_re,Complex.sub_im,hV]; ring
   · simp [Complex.mul_im,hV]
 
 /-- Uniqueness of the actual normalized fundamental system. -/
@@ -18755,3 +18755,1907 @@ end EBP
 #print axioms EBP.AX76.ax76_fundamental_unique
 #print axioms EBP.AX76.ax76_fundamental_real_trace
 #print axioms EBP.AX76.ax76_actual_complex_floquet
+
+
+/-! AX77: actual entire energy frames and high-energy contour reconstruction.
+Adapted from the supplied SAP source without external project imports.
+The original equation uses q=-V. The remaining local zero classification
+is explicitly exposed in the final theorem, not asserted as an axiom. -/
+namespace EBP
+namespace AX77
+open Set Filter MeasureTheory Polynomial
+open scoped Topology MeasureTheory Polynomial NNReal ENNReal
+
+
+theorem ax77_cross_bound (a b : ℝ) : |2*a*b| ≤ a^2+b^2 := by
+  apply abs_le.mpr
+  constructor <;> nlinarith [sq_nonneg (a+b),sq_nonneg (a-b)]
+
+theorem ax77_periodic_potential_bound (q : ℝ → ℝ) (L : ℝ) (hL : L≠0)
+    (hq : Continuous q) (hp : Function.Periodic q L) :
+    ∃ Q : ℝ, 0≤Q ∧ ∀ t, |q t|≤Q := by
+  apply ax54_periodic_real_bound (fun t => |q t|) L hL hq.abs
+  intro t
+  change |q (t+L)|=|q t|
+  rw [hp t]
+
+theorem ax77_characteristic_eigenvector {a b c d m : ℂ}
+    (h : m^2-(a+d)*m+(a*d-b*c)=0) :
+    ∃ x y : ℂ, (x≠0 ∨ y≠0) ∧ a*x+b*y=m*x ∧ c*x+d*y=m*y := by
+  apply ax30_floquet_characteristic_eigen a b c d m
+  linear_combination h
+
+theorem ax77_energy_gronwall (D d : ℝ → ℝ) (k : ℝ)
+    (hd : ∀ t, HasDerivAt D (d t) t) (hb : ∀ t, |d t|≤k*D t) (t : ℝ) :
+    D t≤Real.exp (k*|t|)*D 0 := by
+  have hplus (s : ℝ) : HasDerivAt (fun x => Real.exp (k*x)*D x)
+      (Real.exp (k*s)*(k*D s+d s)) s := by
+    have h := (((hasDerivAt_id s).const_mul k).exp.mul (hd s))
+    exact h.congr_deriv (by ring)
+  have hminus (s : ℝ) : HasDerivAt (fun x => Real.exp (-k*x)*D x)
+      (Real.exp (-k*s)*(d s-k*D s)) s := by
+    have h := (((hasDerivAt_id s).const_mul (-k)).exp.mul (hd s))
+    exact h.congr_deriv (by ring)
+  have hm : Monotone (fun x => Real.exp (k*x)*D x) := by
+    apply monotone_of_deriv_nonneg (fun s => (hplus s).differentiableAt)
+    intro s
+    rw [(hplus s).deriv]
+    exact mul_nonneg (Real.exp_pos _).le (by linarith [(abs_le.mp (hb s)).1])
+  have ha : Antitone (fun x => Real.exp (-k*x)*D x) := by
+    apply antitone_of_deriv_nonpos (fun s => (hminus s).differentiableAt)
+    intro s
+    rw [(hminus s).deriv]
+    exact mul_nonpos_of_nonneg_of_nonpos (Real.exp_pos _).le (by linarith [(abs_le.mp (hb s)).2])
+  by_cases ht : 0≤t
+  · have h := ha ht
+    change Real.exp (-k*t)*D t≤Real.exp (-k*0)*D 0 at h
+    rw [mul_zero,Real.exp_zero,one_mul] at h
+    have hp := mul_le_mul_of_nonneg_left h (Real.exp_pos (k*t)).le
+    rw [← mul_assoc,← Real.exp_add,show k*t+ -k*t=0 by ring,Real.exp_zero,one_mul] at hp
+    rw [abs_of_nonneg ht]
+    exact hp
+  · have ht' : t≤0 := le_of_not_ge ht
+    have h := hm ht'
+    change Real.exp (k*t)*D t≤Real.exp (k*0)*D 0 at h
+    rw [mul_zero,Real.exp_zero,one_mul] at h
+    have hp := mul_le_mul_of_nonneg_left h (Real.exp_pos (-k*t)).le
+    rw [← mul_assoc,← Real.exp_add,show -k*t+k*t=0 by ring,Real.exp_zero,one_mul] at hp
+    rw [abs_of_nonpos ht',show k*(-t)= -k*t by ring]
+    exact hp
+
+
+def AX77ComplexODESolution (q : ℝ → ℝ) (E : ℂ) (y p : ℝ → ℂ) : Prop :=
+  (∀ t, HasDerivAt y (p t) t) ∧
+  (∀ t, HasDerivAt p (-(E+(q t : ℂ))*y t) t)
+
+
+structure AX77ComplexEnergyFrame (q : ℝ → ℝ) (E : ℂ) where
+  y : ℝ → ℂ
+  p : ℝ → ℂ
+  z : ℝ → ℂ
+  r : ℝ → ℂ
+  first : AX77ComplexODESolution q E y p
+  second : AX77ComplexODESolution q E z r
+  y0 : y 0=1
+  p0 : p 0=0
+  z0 : z 0=0
+  r0 : r 0=1
+
+
+theorem ax77_complex_energy_frame_exists (q : ℝ → ℝ) (E : ℂ) (L : ℝ) (hL : L≠0)
+    (hq : Continuous q) (hp : Function.Periodic q L) : Nonempty (AX77ComplexEnergyFrame q E) := by
+  let V : ℝ → ℂ := fun t => -(q t : ℂ)
+  have hV : Continuous V := (Complex.continuous_ofReal.comp hq).neg
+  have hper : Function.Periodic (fun t => ‖V t-E‖) L := by
+    intro t
+    change ‖-(q (t+L):ℂ)-E‖=‖-(q t:ℂ)-E‖
+    rw [hp t]
+  obtain ⟨M,hM,hb⟩ := ax54_periodic_real_bound _ L hL (hV.sub continuous_const).norm hper
+  let K : ℝ≥0 := ⟨M,hM⟩
+  have hsol (a b : ℂ) : ∃ y p : ℝ → ℂ, y 0=a ∧ p 0=b ∧ AX77ComplexODESolution q E y p := by
+    obtain ⟨z,hz,hdz⟩ := ax59_global_linear_ode (ax59Field V E) (1+K)
+      (ax59_field_lipschitz V E K hb) (fun t => by simp [ax59Field])
+      (fun x => by unfold ax59Field; exact continuous_const.prodMk ((hV.sub continuous_const).mul continuous_const)) (a,b)
+    refine ⟨fun t => (z t).1,fun t => (z t).2,congrArg Prod.fst hz,congrArg Prod.snd hz,?_,?_⟩
+    · intro t
+      exact (ContinuousLinearMap.fst ℝ ℂ ℂ).hasFDerivAt.comp_hasDerivAt t (hdz t)
+    · intro t
+      have h := (ContinuousLinearMap.snd ℝ ℂ ℂ).hasFDerivAt.comp_hasDerivAt t (hdz t)
+      change HasDerivAt (fun t => (z t).2) ((V t-E)*(z t).1) t at h
+      exact h.congr_deriv (by dsimp [V]; ring)
+  obtain ⟨y,p,hy,hp0,hf⟩ := hsol 1 0
+  obtain ⟨z,r,hz,hr,hg⟩ := hsol 0 1
+  exact ⟨⟨y,p,z,r,hf,hg,hy,hp0,hz,hr⟩⟩
+
+
+noncomputable def ax77ComplexEnergyFrame (q : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) : AX77ComplexEnergyFrame q E :=
+  Classical.choice (ax77_complex_energy_frame_exists q E L hL.ne' hq hp)
+
+
+theorem ax77_complex_ode_wronskian {q : ℝ → ℝ} {E : ℂ} {y p z r : ℝ → ℂ}
+    (h : AX77ComplexODESolution q E y p) (g : AX77ComplexODESolution q E z r) (s t : ℝ) :
+    y s*r s-p s*z s=y t*r t-p t*z t := by
+  have hd (x : ℝ) : HasDerivAt (fun x => y x*r x-p x*z x) 0 x :=
+    (((h.1 x).mul (g.2 x)).sub ((h.2 x).mul (g.1 x))).congr_deriv (by ring)
+  exact is_const_of_deriv_eq_zero (fun x => (hd x).differentiableAt) (fun x => (hd x).deriv) s t
+
+
+theorem ax77_complex_ode_frame_det {q : ℝ → ℝ} {E : ℂ} (F : AX77ComplexEnergyFrame q E) (t : ℝ) :
+    F.y t*F.r t-F.z t*F.p t=1 := by
+  have h := ax77_complex_ode_wronskian F.first F.second 0 t
+  rw [F.y0,F.p0,F.z0,F.r0] at h
+  linear_combination -h
+
+
+theorem ax77_complex_ode_coordinates {q : ℝ → ℝ} {E : ℂ} (F : AX77ComplexEnergyFrame q E)
+    {y p : ℝ → ℂ} (h : AX77ComplexODESolution q E y p) (t : ℝ) :
+    y t=y 0*F.y t+p 0*F.z t ∧ p t=y 0*F.p t+p 0*F.r t := by
+  have ha := ax77_complex_ode_wronskian h F.second 0 t
+  have hb := ax77_complex_ode_wronskian F.first h 0 t
+  rw [F.z0,F.r0] at ha
+  rw [F.y0,F.p0] at hb
+  have ha' : y 0=y t*F.r t-p t*F.z t := by linear_combination ha
+  have hb' : p 0=F.y t*p t-F.p t*y t := by linear_combination hb
+  rw [ha',hb']
+  exact ⟨by linear_combination -y t*(ax77_complex_ode_frame_det F t),
+    by linear_combination -p t*(ax77_complex_ode_frame_det F t)⟩
+
+
+theorem ax77_complex_ode_linear_solution {q : ℝ → ℝ} {E : ℂ} {y p z r : ℝ → ℂ}
+    (h : AX77ComplexODESolution q E y p) (g : AX77ComplexODESolution q E z r) (A B : ℂ) :
+    AX77ComplexODESolution q E (fun t => A*y t+B*z t) (fun t => A*p t+B*r t) := by
+  constructor
+  · intro t
+    exact ((h.1 t).const_mul A).add ((g.1 t).const_mul B)
+  · intro t
+    exact (((h.2 t).const_mul A).add ((g.2 t).const_mul B)).congr_deriv (by ring)
+
+
+theorem ax77_complex_solution_components {q : ℝ → ℝ} {E : ℂ} {y p : ℝ → ℂ}
+    (h : AX77ComplexODESolution q E y p) (t : ℝ) :
+    HasDerivAt (fun x => (y x).re) (p t).re t ∧
+    HasDerivAt (fun x => (y x).im) (p t).im t ∧
+    HasDerivAt (fun x => (p x).re) (-(E.re+q t)*(y t).re+E.im*(y t).im) t ∧
+    HasDerivAt (fun x => (p x).im) (-(E.re+q t)*(y t).im-E.im*(y t).re) t := by
+  refine ⟨Complex.reCLM.hasFDerivAt.comp_hasDerivAt t (h.1 t),
+    Complex.imCLM.hasFDerivAt.comp_hasDerivAt t (h.1 t),?_,?_⟩
+  · have hd := Complex.reCLM.hasFDerivAt.comp_hasDerivAt t (h.2 t)
+    apply hd.congr_deriv
+    change (-(E+(q t : ℂ))*y t).re=_
+    simp [Complex.mul_re,Complex.add_re,Complex.add_im,Complex.neg_re,Complex.neg_im]
+  · have hd := Complex.imCLM.hasFDerivAt.comp_hasDerivAt t (h.2 t)
+    apply hd.congr_deriv
+    change (-(E+(q t : ℂ))*y t).im=_
+    simp [Complex.mul_im,Complex.add_re,Complex.add_im,Complex.neg_re,Complex.neg_im]
+    ring
+
+
+noncomputable def ax77ComplexFlux (y p : ℝ → ℂ) (t : ℝ) : ℝ :=
+  (y t).re*(p t).im-(y t).im*(p t).re
+
+
+noncomputable def ax77ComplexMass (y : ℝ → ℂ) (t : ℝ) : ℝ := (y t).re^2+(y t).im^2
+
+
+theorem ax77_complex_flux_derivative {q : ℝ → ℝ} {E : ℂ} {y p : ℝ → ℂ}
+    (h : AX77ComplexODESolution q E y p) (t : ℝ) :
+    HasDerivAt (ax77ComplexFlux y p) (-E.im*ax77ComplexMass y t) t := by
+  obtain ⟨ha,hb,hc,hd⟩ := ax77_complex_solution_components h t
+  apply ((ha.mul hd).sub (hb.mul hc)).congr_deriv
+  unfold ax77ComplexMass
+  ring
+
+
+theorem ax77_complex_mass_integral_positive {q : ℝ → ℝ} {E : ℂ} {y p : ℝ → ℂ} {L : ℝ}
+    (h : AX77ComplexODESolution q E y p) (hL : 0<L) (hn : y 0≠0 ∨ p 0≠0) :
+    0<(∫ t in 0..L,ax77ComplexMass y t) := by
+  have ha : Continuous (fun x => (y x).re) := continuous_iff_continuousAt.mpr
+    (fun x => (ax77_complex_solution_components h x).1.continuousAt)
+  have hb : Continuous (fun x => (y x).im) := continuous_iff_continuousAt.mpr
+    (fun x => (ax77_complex_solution_components h x).2.1.continuousAt)
+  have hc : Continuous (ax77ComplexMass y) := (ha.pow 2).add (hb.pow 2)
+  apply intervalIntegral.integral_pos hL hc.continuousOn
+  · intro t _
+    unfold ax77ComplexMass
+    positivity
+  · by_contra! hz
+    have hzr (t : ℝ) (ht : t∈Icc (0:ℝ) L) : (y t).re=0 := by
+      have he := hz t ht
+      unfold ax77ComplexMass at he
+      nlinarith [sq_nonneg (y t).im]
+    have hzi (t : ℝ) (ht : t∈Icc (0:ℝ) L) : (y t).im=0 := by
+      have he := hz t ht
+      unfold ax77ComplexMass at he
+      nlinarith [sq_nonneg (y t).re]
+    have hmem : (0:ℝ)∈Icc (0:ℝ) L := ⟨le_rfl,hL.le⟩
+    have hy0 : y 0=0 := Complex.ext (by simpa using hzr 0 hmem) (by simpa using hzi 0 hmem)
+    have hu : UniqueDiffWithinAt ℝ (Icc (0:ℝ) L) 0 := uniqueDiffOn_Icc hL 0 hmem
+    have hdr : HasDerivWithinAt (fun x => (y x).re) 0 (Icc (0:ℝ) L) 0 := by
+      apply (hasDerivAt_const (x:=(0:ℝ)) (c:=(0:ℝ))).hasDerivWithinAt.congr
+      · exact hzr
+      · exact hzr 0 hmem
+    have hdi : HasDerivWithinAt (fun x => (y x).im) 0 (Icc (0:ℝ) L) 0 := by
+      apply (hasDerivAt_const (x:=(0:ℝ)) (c:=(0:ℝ))).hasDerivWithinAt.congr
+      · exact hzi
+      · exact hzi 0 hmem
+    have hpr : (p 0).re=0 := (((ax77_complex_solution_components h 0).1.hasDerivWithinAt).derivWithin hu).symm.trans (hdr.derivWithin hu)
+    have hpi : (p 0).im=0 := (((ax77_complex_solution_components h 0).2.1.hasDerivWithinAt).derivWithin hu).symm.trans (hdi.derivWithin hu)
+    have hp0 : p 0=0 := Complex.ext (by simpa using hpr) (by simpa using hpi)
+    exact hn.elim (fun hh => hh hy0) (fun hh => hh hp0)
+
+
+theorem ax77_complex_boundary_energy_real {q : ℝ → ℝ} {E : ℂ} {y p : ℝ → ℂ} {L : ℝ}
+    (h : AX77ComplexODESolution q E y p) (hL : 0<L) (hn : y 0≠0 ∨ p 0≠0)
+    (hb : ax77ComplexFlux y p L=ax77ComplexFlux y p 0) : E.im=0 := by
+  have ha : Continuous (fun x => (y x).re) := continuous_iff_continuousAt.mpr
+    (fun x => (ax77_complex_solution_components h x).1.continuousAt)
+  have hi : Continuous (fun x => (y x).im) := continuous_iff_continuousAt.mpr
+    (fun x => (ax77_complex_solution_components h x).2.1.continuousAt)
+  have hc : Continuous (ax77ComplexMass y) := (ha.pow 2).add (hi.pow 2)
+  have hInt := intervalIntegral.integral_eq_sub_of_hasDerivAt (a:=0) (b:=L)
+    (fun t _ => ax77_complex_flux_derivative h t)
+    ((continuous_const.mul hc).intervalIntegrable 0 L)
+  rw [intervalIntegral.integral_const_mul,hb,sub_self] at hInt
+  have hpos := ax77_complex_mass_integral_positive h hL hn
+  have hn' : -E.im=0 := (mul_eq_zero.mp hInt).resolve_right hpos.ne'
+  exact neg_eq_zero.mp hn'
+
+
+theorem ax77_complex_dirichlet_zero_real {q : ℝ → ℝ} {E : ℂ} {L : ℝ}
+    (F : AX77ComplexEnergyFrame q E) (hL : 0<L) (hz : F.z L=0) : E.im=0 := by
+  apply ax77_complex_boundary_energy_real F.second hL (Or.inr ?_) ?_
+  · rw [F.r0]
+    exact one_ne_zero
+  · simp [ax77ComplexFlux,hz,F.z0]
+
+
+theorem ax77_complex_boundary_multiplier_real {q : ℝ → ℝ} {E m : ℂ} {y p : ℝ → ℂ} {L : ℝ}
+    (h : AX77ComplexODESolution q E y p) (hL : 0<L) (hn : y 0≠0 ∨ p 0≠0)
+    (hm : m.re^2+m.im^2=1) (hy : y L=m*y 0) (hp : p L=m*p 0) : E.im=0 := by
+  apply ax77_complex_boundary_energy_real h hL hn
+  unfold ax77ComplexFlux
+  rw [hy,hp]
+  simp only [Complex.mul_re,Complex.mul_im]
+  linear_combination ((y 0).re*(p 0).im-(y 0).im*(p 0).re)*hm
+
+
+theorem ax77_complex_trace_edge_real {q : ℝ → ℝ} {E : ℂ} {L : ℝ}
+    (F : AX77ComplexEnergyFrame q E) (hL : 0<L) (he : (F.y L+F.r L)^2=4) : E.im=0 := by
+  have hh : (F.y L+F.r L-2)*(F.y L+F.r L+2)=0 := by linear_combination he
+  have hm : ∃ m : ℂ, m.re^2+m.im^2=1 ∧
+      m^2-(F.y L+F.r L)*m+(F.y L*F.r L-F.z L*F.p L)=0 := by
+    rcases mul_eq_zero.mp hh with h | h
+    · refine ⟨1,by norm_num,?_⟩
+      linear_combination -h+ax77_complex_ode_frame_det F L
+    · refine ⟨-1,by norm_num,?_⟩
+      linear_combination h+ax77_complex_ode_frame_det F L
+  obtain ⟨m,hu,hchar⟩ := hm
+  obtain ⟨x,y,hv⟩ := ax77_characteristic_eigenvector hchar
+  let u := fun t => x*F.y t+y*F.z t
+  let p := fun t => x*F.p t+y*F.r t
+  have hs : AX77ComplexODESolution q E u p := ax77_complex_ode_linear_solution F.first F.second x y
+  have h0 : u 0=x := by simp [u,F.y0,F.z0]
+  have h1 : p 0=y := by simp [p,F.p0,F.r0]
+  apply ax77_complex_boundary_multiplier_real hs hL ?_ hu ?_ ?_
+  · rw [h0,h1]
+    exact hv.1
+  · rw [h0]
+    change x*F.y L+y*F.z L=m*x
+    linear_combination hv.2.1
+  · rw [h1]
+    change x*F.p L+y*F.r L=m*y
+    linear_combination hv.2.2
+
+
+theorem ax77_complex_mixed_wronskian_integral {q : ℝ → ℝ} {E B : ℂ}
+    {y p z r : ℝ → ℂ} (hy : AX77ComplexODESolution q E y p)
+    (hz : AX77ComplexODESolution q B z r) (a b : ℝ) :
+    y b*r b-p b*z b-(y a*r a-p a*z a)=(E-B)*(∫ t in a..b,y t*z t) := by
+  have hd (t : ℝ) : HasDerivAt (fun x => y x*r x-p x*z x) ((E-B)*(y t*z t)) t :=
+    (((hy.1 t).mul (hz.2 t)).sub ((hy.2 t).mul (hz.1 t))).congr_deriv (by ring)
+  have hc : Continuous (fun t => y t*z t) :=
+    (continuous_iff_continuousAt.mpr (fun t => (hy.1 t).continuousAt)).mul
+      (continuous_iff_continuousAt.mpr (fun t => (hz.1 t).continuousAt))
+  have hh := intervalIntegral.integral_eq_sub_of_hasDerivAt (a:=a) (b:=b)
+    (fun t _ => hd t) ((continuous_const.mul hc).intervalIntegrable a b)
+  rw [intervalIntegral.integral_const_mul] at hh
+  exact hh.symm
+
+
+theorem ax77_complex_mixed_frame_transfer {q : ℝ → ℝ} {E B : ℂ}
+    (F : AX77ComplexEnergyFrame q E) (G : AX77ComplexEnergyFrame q B) (L : ℝ) :
+    F.r L*G.y L-F.z L*G.p L=1+(B-E)*(∫ t in 0..L,F.z t*G.y t) ∧
+    F.y L*G.p L-F.p L*G.y L=-(B-E)*(∫ t in 0..L,F.y t*G.y t) ∧
+    F.r L*G.z L-F.z L*G.r L=(B-E)*(∫ t in 0..L,F.z t*G.z t) ∧
+    F.y L*G.r L-F.p L*G.z L=1-(B-E)*(∫ t in 0..L,F.y t*G.z t) := by
+  have h1 := ax77_complex_mixed_wronskian_integral F.second G.first 0 L
+  have h2 := ax77_complex_mixed_wronskian_integral F.first G.first 0 L
+  have h3 := ax77_complex_mixed_wronskian_integral F.second G.second 0 L
+  have h4 := ax77_complex_mixed_wronskian_integral F.first G.second 0 L
+  rw [F.z0,F.r0,G.y0,G.p0] at h1
+  rw [F.y0,F.p0,G.y0,G.p0] at h2
+  rw [F.z0,F.r0,G.z0,G.r0] at h3
+  rw [F.y0,F.p0,G.z0,G.r0] at h4
+  exact ⟨by linear_combination -h1,by linear_combination h2,
+    by linear_combination -h3,by linear_combination h4⟩
+
+
+theorem ax77_complex_mixed_trace_difference {q : ℝ → ℝ} {E B : ℂ}
+    (F : AX77ComplexEnergyFrame q E) (G : AX77ComplexEnergyFrame q B) (L : ℝ) :
+    G.y L+G.r L-(F.y L+F.r L)=(B-E)*
+      (F.y L*(∫ t in 0..L,F.z t*G.y t)-F.z L*(∫ t in 0..L,F.y t*G.y t)+
+       F.p L*(∫ t in 0..L,F.z t*G.z t)-F.r L*(∫ t in 0..L,F.y t*G.z t)) := by
+  obtain ⟨h1,h2,h3,h4⟩ := ax77_complex_mixed_frame_transfer F G L
+  linear_combination F.y L*h1+F.z L*h2+F.p L*h3+F.r L*h4-
+    (G.y L+G.r L)*(ax77_complex_ode_frame_det F L)
+
+
+noncomputable def ax77ComplexRebasedFrame {q : ℝ → ℝ} {E : ℂ}
+    (F : AX77ComplexEnergyFrame q E) (t : ℝ) : AX77ComplexEnergyFrame (fun x => q (x+t)) E := by
+  have hy : AX77ComplexODESolution (fun x => q (x+t)) E (fun x => F.y (x+t)) (fun x => F.p (x+t)) := by
+    constructor
+    · intro x
+      have hs : HasDerivAt (fun u : ℝ => u+t) 1 x := by
+        simpa only [id_eq] using (hasDerivAt_id x).add_const t
+      simpa only [Function.comp_def,one_smul] using (F.first.1 (x+t)).scomp x hs
+    · intro x
+      have hs : HasDerivAt (fun u : ℝ => u+t) 1 x := by
+        simpa only [id_eq] using (hasDerivAt_id x).add_const t
+      simpa only [Function.comp_def,one_smul] using (F.first.2 (x+t)).scomp x hs
+  have hz : AX77ComplexODESolution (fun x => q (x+t)) E (fun x => F.z (x+t)) (fun x => F.r (x+t)) := by
+    constructor
+    · intro x
+      have hs : HasDerivAt (fun u : ℝ => u+t) 1 x := by
+        simpa only [id_eq] using (hasDerivAt_id x).add_const t
+      simpa only [Function.comp_def,one_smul] using (F.second.1 (x+t)).scomp x hs
+    · intro x
+      have hs : HasDerivAt (fun u : ℝ => u+t) 1 x := by
+        simpa only [id_eq] using (hasDerivAt_id x).add_const t
+      simpa only [Function.comp_def,one_smul] using (F.second.2 (x+t)).scomp x hs
+  refine ⟨_,_,_,_,ax77_complex_ode_linear_solution hy hz (F.r t) (-F.p t),
+    ax77_complex_ode_linear_solution hy hz (-F.z t) (F.y t),?_,?_,?_,?_⟩
+  · simp only [zero_add]
+    linear_combination ax77_complex_ode_frame_det F t
+  · simp only [zero_add]
+    ring
+  · simp only [zero_add]
+    ring
+  · simp only [zero_add]
+    linear_combination ax77_complex_ode_frame_det F t
+
+
+noncomputable def ax77ComplexMovingDirichlet {q : ℝ → ℝ} {E : ℂ}
+    (F : AX77ComplexEnergyFrame q E) (L t : ℝ) : ℂ :=
+  F.y t*F.z (t+L)-F.z t*F.y (t+L)
+
+
+theorem ax77_complex_rebased_dirichlet {q : ℝ → ℝ} {E : ℂ}
+    (F : AX77ComplexEnergyFrame q E) (L t : ℝ) :
+    (ax77ComplexRebasedFrame F t).z L=ax77ComplexMovingDirichlet F L t := by
+  change -F.z t*F.y (L+t)+F.y t*F.z (L+t)=_
+  unfold ax77ComplexMovingDirichlet
+  rw [add_comm L t]
+  ring
+
+
+theorem ax77_complex_moving_dirichlet_zero_real {q : ℝ → ℝ} {E : ℂ} {L : ℝ}
+    (F : AX77ComplexEnergyFrame q E) (hL : 0<L) (t : ℝ)
+    (hz : ax77ComplexMovingDirichlet F L t=0) : E.im=0 :=
+  ax77_complex_dirichlet_zero_real (ax77ComplexRebasedFrame F t) hL
+    ((ax77_complex_rebased_dirichlet F L t).trans hz)
+
+
+noncomputable def ax77ComplexWeightedEnergy (rho : ℝ) (y p : ℝ → ℂ) (t : ℝ) : ℝ :=
+  rho^2*((y t).re^2+(y t).im^2)+(p t).re^2+(p t).im^2
+
+
+theorem ax77_complex_weighted_energy_derivative {q : ℝ → ℝ} {E : ℂ} {y p : ℝ → ℂ}
+    (h : AX77ComplexODESolution q E y p) (rho t : ℝ) :
+    HasDerivAt (ax77ComplexWeightedEnergy rho y p)
+      ((rho^2-(E.re+q t))*(2*(y t).re*(p t).re+2*(y t).im*(p t).im)+
+        E.im*(2*(y t).im*(p t).re-2*(y t).re*(p t).im)) t := by
+  obtain ⟨hy,hi,hp,hj⟩ := ax77_complex_solution_components h t
+  exact (((((hy.pow 2).add (hi.pow 2)).const_mul (rho^2)).add (hp.pow 2)).add (hj.pow 2)).congr_deriv (by ring)
+
+
+theorem ax77_complex_weighted_cross_bound (rho x y v w : ℝ) :
+    |rho*(2*x*v+2*y*w)|≤rho^2*(x^2+y^2)+v^2+w^2 ∧
+    |rho*(2*y*v-2*x*w)|≤rho^2*(x^2+y^2)+v^2+w^2 := by
+  have h1 := ax77_cross_bound (rho*x) v
+  have h2 := ax77_cross_bound (rho*y) w
+  have h3 := ax77_cross_bound (rho*y) v
+  have h4 := ax77_cross_bound (rho*x) w
+  have he1 : rho*(2*x*v+2*y*w)=2*(rho*x)*v+2*(rho*y)*w := by ring
+  have he2 : rho*(2*y*v-2*x*w)=2*(rho*y)*v+ -(2*(rho*x)*w) := by ring
+  constructor
+  · rw [he1]
+    calc
+      _ ≤ |2*(rho*x)*v|+|2*(rho*y)*w| := abs_add_le _ _
+      _ ≤ (rho*x)^2+v^2+((rho*y)^2+w^2) := add_le_add h1 h2
+      _ = _ := by ring
+  · rw [he2]
+    calc
+      _ ≤ |2*(rho*y)*v|+|-(2*(rho*x)*w)| := abs_add_le _ _
+      _ ≤ (rho*y)^2+v^2+((rho*x)^2+w^2) := by rw [abs_neg]; exact add_le_add h3 h4
+      _ = _ := by ring
+
+
+theorem ax77_complex_weighted_energy_bound {q : ℝ → ℝ} {E : ℂ} {y p : ℝ → ℂ}
+    (h : AX77ComplexODESolution q E y p) (rho : ℝ) (hr : 0<rho)
+    (hA : ∀ t, |E.re+q t|≤rho^2) (hB : |E.im|≤rho^2) (t : ℝ) :
+    ax77ComplexWeightedEnergy rho y p t≤Real.exp (3*rho*|t|)*ax77ComplexWeightedEnergy rho y p 0 := by
+  let D := ax77ComplexWeightedEnergy rho y p
+  let d := fun t => (rho^2-(E.re+q t))*(2*(y t).re*(p t).re+2*(y t).im*(p t).im)+
+        E.im*(2*(y t).im*(p t).re-2*(y t).re*(p t).im)
+  apply ax77_energy_gronwall D d (3*rho) (ax77_complex_weighted_energy_derivative h rho) ?_ t
+  intro s
+  obtain ⟨h1,h2⟩ := ax77_complex_weighted_cross_bound rho (y s).re (y s).im (p s).re (p s).im
+  change _≤D s at h1 h2
+  have hcoef : |rho^2-(E.re+q s)|≤2*rho^2 := by
+    have hq := abs_le.mp (hA s)
+    exact abs_le.mpr ⟨by nlinarith,by nlinarith⟩
+  let u := 2*(y s).re*(p s).re+2*(y s).im*(p s).im
+  let v := 2*(y s).im*(p s).re-2*(y s).re*(p s).im
+  change |rho*u|≤D s at h1
+  change |rho*v|≤D s at h2
+  have ha : |(rho^2-(E.re+q s))*u|≤2*rho*D s := by
+    rw [abs_mul]
+    have hu : rho*|u|≤D s := by simpa only [abs_mul,abs_of_pos hr] using h1
+    calc
+      _ ≤ (2*rho^2)*|u| := mul_le_mul_of_nonneg_right hcoef (abs_nonneg _)
+      _ = (2*rho)*(rho*|u|) := by ring
+      _ ≤ _ := mul_le_mul_of_nonneg_left hu (by positivity)
+  have hb : |E.im*v|≤rho*D s := by
+    rw [abs_mul]
+    have hv : rho*|v|≤D s := by simpa only [abs_mul,abs_of_pos hr] using h2
+    calc
+      _ ≤ rho^2*|v| := mul_le_mul_of_nonneg_right hB (abs_nonneg _)
+      _ = rho*(rho*|v|) := by ring
+      _ ≤ _ := mul_le_mul_of_nonneg_left hv hr.le
+  change |(rho^2-(E.re+q s))*u+E.im*v|≤3*rho*D s
+  calc
+    _ ≤ |(rho^2-(E.re+q s))*u|+|E.im*v| := abs_add_le _ _
+    _ ≤ 2*rho*D s+rho*D s := add_le_add ha hb
+    _ = _ := by ring
+
+
+theorem ax77_complex_dirichlet_growth {q : ℝ → ℝ} {E : ℂ}
+    (F : AX77ComplexEnergyFrame q E) (Q : ℝ) (hQ : 0≤Q) (hq : ∀ t, |q t|≤Q) (t : ℝ) :
+    let rho := Real.sqrt (1+|E.re|+|E.im|+Q)
+    rho^2*ax77ComplexMass F.z t≤Real.exp (3*rho*|t|) := by
+  let rho := Real.sqrt (1+|E.re|+|E.im|+Q)
+  have hs : rho^2=1+|E.re|+|E.im|+Q := Real.sq_sqrt (by linarith [abs_nonneg E.re,abs_nonneg E.im])
+  have hr : 0<rho := Real.sqrt_pos.2 (by linarith [abs_nonneg E.re,abs_nonneg E.im])
+  have ha (s : ℝ) : |E.re+q s|≤rho^2 := by
+    rw [hs]
+    exact (abs_add_le _ _).trans (by linarith [hq s,abs_nonneg E.im])
+  have hb : |E.im|≤rho^2 := by rw [hs]; linarith [abs_nonneg E.re]
+  have h := ax77_complex_weighted_energy_bound F.second rho hr ha hb t
+  have h0 : ax77ComplexWeightedEnergy rho F.z F.r 0=1 := by
+    norm_num [ax77ComplexWeightedEnergy,F.z0,F.r0]
+  rw [h0,mul_one] at h
+  unfold ax77ComplexWeightedEnergy at h
+  unfold ax77ComplexMass
+  exact le_trans (by nlinarith [sq_nonneg (F.r t).re,sq_nonneg (F.r t).im]) h
+
+
+theorem ax77_complex_moving_dirichlet_growth {q : ℝ → ℝ} {E : ℂ}
+    (F : AX77ComplexEnergyFrame q E) (Q : ℝ) (hQ : 0≤Q) (hq : ∀ t, |q t|≤Q) (L t : ℝ) :
+    let rho := Real.sqrt (1+|E.re|+|E.im|+Q)
+    rho^2*((ax77ComplexMovingDirichlet F L t).re^2+(ax77ComplexMovingDirichlet F L t).im^2)
+      ≤Real.exp (3*rho*|L|) := by
+  have h := ax77_complex_dirichlet_growth (ax77ComplexRebasedFrame F t) Q hQ (fun x => hq (x+t)) L
+  dsimp only at h ⊢
+  unfold ax77ComplexMass at h
+  rw [ax77_complex_rebased_dirichlet] at h
+  exact h
+
+
+theorem ax77_complex_normalized_bound {q : ℝ → ℝ} {E : ℂ} {y p : ℝ → ℂ}
+    (h : AX77ComplexODESolution q E y p) (rho : ℝ) (hr : 1≤rho)
+    (hA : ∀ t, |E.re+q t|≤rho^2) (hB : |E.im|≤rho^2)
+    (h0 : ax77ComplexWeightedEnergy rho y p 0≤rho^2) (t : ℝ) :
+    ‖y t‖≤rho*Real.exp (3*rho*|t|) ∧ ‖p t‖≤rho*Real.exp (3*rho*|t|) := by
+  have hG := ax77_complex_weighted_energy_bound h rho (by linarith) hA hB t
+  have hG' := hG.trans (mul_le_mul_of_nonneg_left h0 (Real.exp_pos _).le)
+  let C := Real.exp (3*rho*|t|)
+  have hC : 1≤C := by
+    dsimp [C]
+    rw [← Real.exp_zero]
+    exact Real.exp_le_exp.mpr (by positivity)
+  have hD : rho^2*‖y t‖^2+‖p t‖^2≤C*rho^2 := by
+    rw [AX76.ax76_complex_norm_square (y t),AX76.ax76_complex_norm_square (p t)]
+    unfold ax77ComplexWeightedEnergy at hG'
+    dsimp [C]
+    linarith only [hG']
+  have hr2 : 1≤rho^2 := by nlinarith [sq_nonneg (rho-1)]
+  have hy : ‖y t‖^2≤rho^2*‖y t‖^2 := by
+    nlinarith [mul_nonneg (sub_nonneg.mpr hr2) (sq_nonneg ‖y t‖)]
+  have hy' : ‖y t‖^2≤C*rho^2 := by nlinarith [sq_nonneg ‖p t‖]
+  have hp' : ‖p t‖^2≤C*rho^2 := by nlinarith [mul_nonneg (sq_nonneg rho) (sq_nonneg ‖y t‖)]
+  have hcc : C*rho^2≤(rho*C)^2 := by
+    have hh : 0≤C*(C-1) := mul_nonneg (by linarith) (by linarith)
+    nlinarith [mul_nonneg (sq_nonneg rho) hh]
+  change ‖y t‖≤rho*C ∧ ‖p t‖≤rho*C
+  exact ⟨le_of_sq_le_sq (hy'.trans hcc) (mul_nonneg (by linarith) (by linarith)),
+    le_of_sq_le_sq (hp'.trans hcc) (mul_nonneg (by linarith) (by linarith))⟩
+
+
+theorem ax77_complex_frame_uniform_bound {q : ℝ → ℝ} {E : ℂ}
+    (F : AX77ComplexEnergyFrame q E) (rho : ℝ) (hr : 1≤rho)
+    (hA : ∀ t, |E.re+q t|≤rho^2) (hB : |E.im|≤rho^2) (t : ℝ) :
+    ‖F.y t‖≤rho*Real.exp (3*rho*|t|) ∧ ‖F.p t‖≤rho*Real.exp (3*rho*|t|) ∧
+    ‖F.z t‖≤rho*Real.exp (3*rho*|t|) ∧ ‖F.r t‖≤rho*Real.exp (3*rho*|t|) := by
+  obtain ⟨hy,hp⟩ := ax77_complex_normalized_bound F.first rho hr hA hB (by
+    simp [ax77ComplexWeightedEnergy,F.y0,F.p0]) t
+  obtain ⟨hz,hh⟩ := ax77_complex_normalized_bound F.second rho hr hA hB (by
+    simp [ax77ComplexWeightedEnergy,F.z0,F.r0]
+    rw [abs_of_nonneg (show 0≤rho by linarith)]
+    exact hr) t
+  exact ⟨hy,hp,hz,hh⟩
+
+
+noncomputable def ax77ComplexPairWeight (E B : ℂ) (Q : ℝ) : ℝ :=
+  1+|E.re|+|E.im|+|B.re|+|B.im|+Q
+
+
+noncomputable def ax77ComplexPairBound (E B : ℂ) (Q t : ℝ) : ℝ :=
+  let rho := ax77ComplexPairWeight E B Q
+  rho*Real.exp (3*rho*|t|)
+
+
+theorem ax77_complex_pair_bound_continuous (E : ℂ) (Q : ℝ) :
+    Continuous (fun x : ℂ × ℝ => ax77ComplexPairBound E x.1 Q x.2) := by
+  unfold ax77ComplexPairBound ax77ComplexPairWeight
+  dsimp only
+  fun_prop
+
+
+theorem ax77_complex_pair_weight_ge_one (E B : ℂ) {Q : ℝ} (hQ : 0≤Q) :
+    1≤ax77ComplexPairWeight E B Q := by
+  unfold ax77ComplexPairWeight
+  linarith [abs_nonneg E.re,abs_nonneg E.im,abs_nonneg B.re,abs_nonneg B.im]
+
+
+theorem ax77_complex_pair_frame_bound {q : ℝ → ℝ} {E B : ℂ}
+    (F : AX77ComplexEnergyFrame q E) (G : AX77ComplexEnergyFrame q B)
+    (Q : ℝ) (hQ : 0≤Q) (hq : ∀ t, |q t|≤Q) {s t : ℝ} (hst : |s|≤|t|) :
+    let C := ax77ComplexPairBound E B Q t
+    (‖F.y s‖≤C ∧ ‖F.p s‖≤C ∧ ‖F.z s‖≤C ∧ ‖F.r s‖≤C) ∧
+    (‖G.y s‖≤C ∧ ‖G.p s‖≤C ∧ ‖G.z s‖≤C ∧ ‖G.r s‖≤C) := by
+  let rho := ax77ComplexPairWeight E B Q
+  have hr : 1≤rho := ax77_complex_pair_weight_ge_one E B hQ
+  have hr2 : rho≤rho^2 := by nlinarith [sq_nonneg (rho-1)]
+  have hE (x : ℝ) : |E.re+q x|≤rho^2 := by
+    apply (abs_add_le _ _).trans
+    refine le_trans ?_ hr2
+    dsimp [rho,ax77ComplexPairWeight]
+    linarith [hq x,abs_nonneg E.im,abs_nonneg B.re,abs_nonneg B.im]
+  have hB (x : ℝ) : |B.re+q x|≤rho^2 := by
+    apply (abs_add_le _ _).trans
+    refine le_trans ?_ hr2
+    dsimp [rho,ax77ComplexPairWeight]
+    linarith [hq x,abs_nonneg E.re,abs_nonneg E.im,abs_nonneg B.im]
+  have hEi : |E.im|≤rho^2 := by
+    refine le_trans ?_ hr2
+    dsimp [rho,ax77ComplexPairWeight]
+    linarith [abs_nonneg E.re,abs_nonneg B.re,abs_nonneg B.im]
+  have hBi : |B.im|≤rho^2 := by
+    refine le_trans ?_ hr2
+    dsimp [rho,ax77ComplexPairWeight]
+    linarith [abs_nonneg E.re,abs_nonneg E.im,abs_nonneg B.re]
+  have hh : rho*Real.exp (3*rho*|s|)≤rho*Real.exp (3*rho*|t|) :=
+    mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr
+      (mul_le_mul_of_nonneg_left hst (by positivity))) (by linarith)
+  obtain ⟨a,b,c,d⟩ := ax77_complex_frame_uniform_bound F rho hr hE hEi s
+  obtain ⟨e,f,g,h⟩ := ax77_complex_frame_uniform_bound G rho hr hB hBi s
+  exact ⟨⟨a.trans hh,b.trans hh,c.trans hh,d.trans hh⟩,
+    ⟨e.trans hh,f.trans hh,g.trans hh,h.trans hh⟩⟩
+
+
+theorem ax77_complex_interval_abs_le {s t : ℝ} (h : s∈Set.uIoc 0 t) : |s|≤|t| := by
+  rcases le_total 0 t with ht | ht
+  · rw [Set.uIoc_of_le ht] at h
+    rw [abs_of_nonneg h.1.le,abs_of_nonneg ht]
+    exact h.2
+  · rw [Set.uIoc_of_ge ht] at h
+    rw [abs_of_nonpos h.2,abs_of_nonpos ht]
+    exact neg_le_neg h.1.le
+
+
+theorem ax77_complex_mixed_integral_bound {f g : ℝ → ℂ} (C t : ℝ) (hC : 0≤C)
+    (hf : ∀ s, |s|≤|t| → ‖f s‖≤C) (hg : ∀ s, |s|≤|t| → ‖g s‖≤C) :
+    ‖∫ s in 0..t,f s*g s‖≤C^2*|t| := by
+  have hh (s : ℝ) (hs : s∈Set.uIoc 0 t) : ‖f s*g s‖≤C^2 := by
+    rw [norm_mul,pow_two]
+    exact mul_le_mul (hf s (ax77_complex_interval_abs_le hs))
+      (hg s (ax77_complex_interval_abs_le hs)) (norm_nonneg _) hC
+  simpa only [sub_zero] using intervalIntegral.norm_integral_le_of_norm_le_const hh
+
+
+theorem ax77_complex_frame_difference {q : ℝ → ℝ} {E B : ℂ}
+    (F : AX77ComplexEnergyFrame q E) (G : AX77ComplexEnergyFrame q B) (t : ℝ) :
+    G.y t-F.y t=(B-E)*(F.y t*(∫ s in 0..t,F.z s*G.y s)-F.z t*(∫ s in 0..t,F.y s*G.y s)) ∧
+    G.p t-F.p t=(B-E)*(F.p t*(∫ s in 0..t,F.z s*G.y s)-F.r t*(∫ s in 0..t,F.y s*G.y s)) ∧
+    G.z t-F.z t=(B-E)*(F.y t*(∫ s in 0..t,F.z s*G.z s)-F.z t*(∫ s in 0..t,F.y s*G.z s)) ∧
+    G.r t-F.r t=(B-E)*(F.p t*(∫ s in 0..t,F.z s*G.z s)-F.r t*(∫ s in 0..t,F.y s*G.z s)) := by
+  obtain ⟨h1,h2,h3,h4⟩ := ax77_complex_mixed_frame_transfer F G t
+  have hd := ax77_complex_ode_frame_det F t
+  exact ⟨by linear_combination F.y t*h1+F.z t*h2-G.y t*hd,
+    by linear_combination F.p t*h1+F.r t*h2-G.p t*hd,
+    by linear_combination F.y t*h3+F.z t*h4-G.z t*hd,
+    by linear_combination F.p t*h3+F.r t*h4-G.r t*hd⟩
+
+
+theorem ax77_complex_difference_majorant {q : ℝ → ℝ} {E B : ℂ}
+    (F : AX77ComplexEnergyFrame q E) (G : AX77ComplexEnergyFrame q B)
+    (Q : ℝ) (hQ : 0≤Q) (hq : ∀ t, |q t|≤Q) (t : ℝ) :
+    let C := ax77ComplexPairBound E B Q t
+    let A := ‖B-E‖*(2*C^3*|t|)
+    ‖G.y t-F.y t‖≤A ∧ ‖G.p t-F.p t‖≤A ∧
+      ‖G.z t-F.z t‖≤A ∧ ‖G.r t-F.r t‖≤A := by
+  let C := ax77ComplexPairBound E B Q t
+  have hb (s : ℝ) (hs : |s|≤|t|) := ax77_complex_pair_frame_bound F G Q hQ hq hs
+  have hC : 0≤C := (norm_nonneg _).trans (hb t le_rfl).1.1
+  obtain ⟨hy,hp,hz,hr⟩ := (hb t le_rfl).1
+  have ha (f g : ℂ) (I J : ℂ) (hf : ‖f‖≤C) (hg : ‖g‖≤C)
+      (hI : ‖I‖≤C^2*|t|) (hJ : ‖J‖≤C^2*|t|) :
+      ‖(B-E)*(f*I-g*J)‖≤‖B-E‖*(2*C^3*|t|) := by
+    rw [norm_mul]
+    apply mul_le_mul_of_nonneg_left _ (norm_nonneg _)
+    calc
+      _ ≤ ‖f*I‖+‖g*J‖ := norm_sub_le _ _
+      _ ≤ C*(C^2*|t|)+C*(C^2*|t|) := by
+        rw [norm_mul,norm_mul]
+        exact add_le_add (mul_le_mul hf hI (norm_nonneg _) hC)
+          (mul_le_mul hg hJ (norm_nonneg _) hC)
+      _ = _ := by ring
+  have Izy := ax77_complex_mixed_integral_bound (f:=F.z) (g:=G.y) C t hC
+    (fun s hs => (hb s hs).1.2.2.1) (fun s hs => (hb s hs).2.1)
+  have Iyy := ax77_complex_mixed_integral_bound (f:=F.y) (g:=G.y) C t hC
+    (fun s hs => (hb s hs).1.1) (fun s hs => (hb s hs).2.1)
+  have Izz := ax77_complex_mixed_integral_bound (f:=F.z) (g:=G.z) C t hC
+    (fun s hs => (hb s hs).1.2.2.1) (fun s hs => (hb s hs).2.2.2.1)
+  have Iyz := ax77_complex_mixed_integral_bound (f:=F.y) (g:=G.z) C t hC
+    (fun s hs => (hb s hs).1.1) (fun s hs => (hb s hs).2.2.2.1)
+  obtain ⟨a,b,c,d⟩ := ax77_complex_frame_difference F G t
+  exact ⟨by rw [a]; exact ha _ _ _ _ hy hz Izy Iyy,
+    by rw [b]; exact ha _ _ _ _ hp hr Izy Iyy,
+    by rw [c]; exact ha _ _ _ _ hy hz Izz Iyz,
+    by rw [d]; exact ha _ _ _ _ hp hr Izz Iyz⟩
+
+
+theorem ax77_complex_joint_of_majorant (f : ℂ → ℝ → ℂ) (Q : ℝ)
+    (ht : ∀ E, Continuous (f E))
+    (hd : ∀ E B t, ‖f B t-f E t‖≤‖B-E‖*(2*(ax77ComplexPairBound E B Q t)^3*|t|)) :
+    Continuous (fun x : ℂ × ℝ => f x.1 x.2) := by
+  apply continuous_iff_continuousAt.mpr
+  intro x
+  have hC : ContinuousAt (fun u : ℂ × ℝ => ax77ComplexPairBound x.1 u.1 Q u.2) x :=
+    (ax77_complex_pair_bound_continuous x.1 Q).continuousAt
+  have hD : ContinuousAt (fun u : ℂ × ℝ => ‖u.1-x.1‖*(2*(ax77ComplexPairBound x.1 u.1 Q u.2)^3*|u.2|)) x := by
+    exact ((continuous_fst.sub continuous_const).norm.continuousAt).mul
+      ((continuousAt_const.mul (hC.pow 3)).mul continuous_snd.abs.continuousAt)
+  have hD0 : Tendsto (fun u : ℂ × ℝ => ‖u.1-x.1‖*(2*(ax77ComplexPairBound x.1 u.1 Q u.2)^3*|u.2|))
+      (𝓝 x) (𝓝 0) := by
+    simpa only [sub_self,norm_zero,zero_mul] using hD.tendsto
+  have hT : Tendsto (fun u : ℂ × ℝ => f x.1 u.2) (𝓝 x) (𝓝 (f x.1 x.2)) :=
+    ((ht x.1).comp continuous_snd).continuousAt.tendsto
+  have hZ : Tendsto (fun u : ℂ × ℝ => f u.1 u.2-f x.1 u.2) (𝓝 x) (𝓝 0) := by
+    apply tendsto_iff_dist_tendsto_zero.mpr
+    apply squeeze_zero' (Filter.Eventually.of_forall (fun u => dist_nonneg)) _ hD0
+    exact Filter.Eventually.of_forall (fun u => by rw [dist_zero_right]; exact hd x.1 u.1 u.2)
+  have hh := hZ.add hT
+  rw [ContinuousAt]
+  simpa only [sub_add_cancel,zero_add] using hh
+
+
+theorem ax77_complex_frame_joint {q : ℝ → ℝ} (F : ∀ E : ℂ, AX77ComplexEnergyFrame q E)
+    (Q : ℝ) (hQ : 0≤Q) (hq : ∀ t, |q t|≤Q) :
+    Continuous (fun x : ℂ × ℝ => (F x.1).y x.2) ∧
+    Continuous (fun x : ℂ × ℝ => (F x.1).p x.2) ∧
+    Continuous (fun x : ℂ × ℝ => (F x.1).z x.2) ∧
+    Continuous (fun x : ℂ × ℝ => (F x.1).r x.2) := by
+  have hy := ax77_complex_joint_of_majorant (fun E t => (F E).y t) Q
+    (fun E => continuous_iff_continuousAt.mpr (fun t => ((F E).first.1 t).continuousAt))
+    (fun E B t => (ax77_complex_difference_majorant (F E) (F B) Q hQ hq t).1)
+  have hp := ax77_complex_joint_of_majorant (fun E t => (F E).p t) Q
+    (fun E => continuous_iff_continuousAt.mpr (fun t => ((F E).first.2 t).continuousAt))
+    (fun E B t => (ax77_complex_difference_majorant (F E) (F B) Q hQ hq t).2.1)
+  have hz := ax77_complex_joint_of_majorant (fun E t => (F E).z t) Q
+    (fun E => continuous_iff_continuousAt.mpr (fun t => ((F E).second.1 t).continuousAt))
+    (fun E B t => (ax77_complex_difference_majorant (F E) (F B) Q hQ hq t).2.2.1)
+  have hr := ax77_complex_joint_of_majorant (fun E t => (F E).r t) Q
+    (fun E => continuous_iff_continuousAt.mpr (fun t => ((F E).second.2 t).continuousAt))
+    (fun E B t => (ax77_complex_difference_majorant (F E) (F B) Q hQ hq t).2.2.2)
+  exact ⟨hy,hp,hz,hr⟩
+
+
+theorem ax77_complex_actual_frame_joint {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) :
+    Continuous (fun x : ℂ × ℝ => (ax77ComplexEnergyFrame q L hL hq hp x.1).y x.2) ∧
+    Continuous (fun x : ℂ × ℝ => (ax77ComplexEnergyFrame q L hL hq hp x.1).p x.2) ∧
+    Continuous (fun x : ℂ × ℝ => (ax77ComplexEnergyFrame q L hL hq hp x.1).z x.2) ∧
+    Continuous (fun x : ℂ × ℝ => (ax77ComplexEnergyFrame q L hL hq hp x.1).r x.2) := by
+  obtain ⟨Q,hQ,hb⟩ := ax77_periodic_potential_bound q L hL.ne' hq hp
+  exact ax77_complex_frame_joint (ax77ComplexEnergyFrame q L hL hq hp) Q hQ hb
+
+
+theorem ax77_complex_mixed_integral_continuous {f : ℝ → ℂ} {g : ℂ → ℝ → ℂ}
+    (hf : Continuous f) (hg : Continuous (Function.uncurry g)) (t : ℝ) :
+    Continuous (fun E => ∫ s in 0..t,f s*g E s) := by
+  apply intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' (μ := volume) _ 0 t
+  exact (hf.comp continuous_snd).mul hg
+
+
+theorem ax77_complex_derivative_from_factor (f C : ℂ → ℂ) (E : ℂ)
+    (hc : ContinuousAt C E) (he : ∀ B, f B-f E=(B-E)*C B) :
+    HasDerivAt f (C E) E := by
+  apply hasDerivAt_iff_tendsto_slope.mpr
+  have ht : Tendsto C (𝓝[≠] E) (𝓝 (C E)) := hc.tendsto.mono_left nhdsWithin_le_nhds
+  apply ht.congr'
+  filter_upwards [self_mem_nhdsWithin] with B hB
+  have hn : B≠E := hB
+  change C B=slope f E B
+  rw [slope_fun_def_field]
+  change C B=(f B-f E)/(B-E)
+  rw [he B]
+  field_simp [sub_ne_zero.mpr hn]
+
+
+theorem ax77_complex_frame_y_energy_derivative {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) (t : ℝ) :
+    let F := ax77ComplexEnergyFrame q L hL hq hp E
+    HasDerivAt (fun B => (ax77ComplexEnergyFrame q L hL hq hp B).y t)
+      (F.y t*(∫ s in 0..t,F.z s*F.y s)-F.z t*(∫ s in 0..t,F.y s*F.y s)) E := by
+  let F := ax77ComplexEnergyFrame q L hL hq hp E
+  let G := ax77ComplexEnergyFrame q L hL hq hp
+  let C := fun B => F.y t*(∫ s in 0..t,F.z s*(G B).y s)-F.z t*(∫ s in 0..t,F.y s*(G B).y s)
+  change HasDerivAt (fun B => (G B).y t) (C E) E
+  apply ax77_complex_derivative_from_factor
+  · have hz : Continuous F.z := continuous_iff_continuousAt.mpr (fun s => (F.second.1 s).continuousAt)
+    have hy : Continuous F.y := continuous_iff_continuousAt.mpr (fun s => (F.first.1 s).continuousAt)
+    have hg : Continuous (Function.uncurry (fun B s => (G B).y s)) :=
+      (ax77_complex_actual_frame_joint hL hq hp).1
+    exact ((continuous_const.mul (ax77_complex_mixed_integral_continuous hz hg t)).sub
+      (continuous_const.mul (ax77_complex_mixed_integral_continuous hy hg t))).continuousAt
+  · intro B
+    exact (ax77_complex_frame_difference F (G B) t).1
+
+
+theorem ax77_complex_frame_p_energy_derivative {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) (t : ℝ) :
+    let F := ax77ComplexEnergyFrame q L hL hq hp E
+    HasDerivAt (fun B => (ax77ComplexEnergyFrame q L hL hq hp B).p t)
+      (F.p t*(∫ s in 0..t,F.z s*F.y s)-F.r t*(∫ s in 0..t,F.y s*F.y s)) E := by
+  let F := ax77ComplexEnergyFrame q L hL hq hp E
+  let G := ax77ComplexEnergyFrame q L hL hq hp
+  let C := fun B => F.p t*(∫ s in 0..t,F.z s*(G B).y s)-F.r t*(∫ s in 0..t,F.y s*(G B).y s)
+  change HasDerivAt (fun B => (G B).p t) (C E) E
+  apply ax77_complex_derivative_from_factor
+  · have hz : Continuous F.z := continuous_iff_continuousAt.mpr (fun s => (F.second.1 s).continuousAt)
+    have hy : Continuous F.y := continuous_iff_continuousAt.mpr (fun s => (F.first.1 s).continuousAt)
+    have hg : Continuous (Function.uncurry (fun B s => (G B).y s)) :=
+      (ax77_complex_actual_frame_joint hL hq hp).1
+    exact ((continuous_const.mul (ax77_complex_mixed_integral_continuous hz hg t)).sub
+      (continuous_const.mul (ax77_complex_mixed_integral_continuous hy hg t))).continuousAt
+  · intro B
+    exact (ax77_complex_frame_difference F (G B) t).2.1
+
+
+theorem ax77_complex_frame_z_energy_derivative {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) (t : ℝ) :
+    let F := ax77ComplexEnergyFrame q L hL hq hp E
+    HasDerivAt (fun B => (ax77ComplexEnergyFrame q L hL hq hp B).z t)
+      (F.y t*(∫ s in 0..t,F.z s*F.z s)-F.z t*(∫ s in 0..t,F.y s*F.z s)) E := by
+  let F := ax77ComplexEnergyFrame q L hL hq hp E
+  let G := ax77ComplexEnergyFrame q L hL hq hp
+  let C := fun B => F.y t*(∫ s in 0..t,F.z s*(G B).z s)-F.z t*(∫ s in 0..t,F.y s*(G B).z s)
+  change HasDerivAt (fun B => (G B).z t) (C E) E
+  apply ax77_complex_derivative_from_factor
+  · have hz : Continuous F.z := continuous_iff_continuousAt.mpr (fun s => (F.second.1 s).continuousAt)
+    have hy : Continuous F.y := continuous_iff_continuousAt.mpr (fun s => (F.first.1 s).continuousAt)
+    have hg : Continuous (Function.uncurry (fun B s => (G B).z s)) :=
+      (ax77_complex_actual_frame_joint hL hq hp).2.2.1
+    exact ((continuous_const.mul (ax77_complex_mixed_integral_continuous hz hg t)).sub
+      (continuous_const.mul (ax77_complex_mixed_integral_continuous hy hg t))).continuousAt
+  · intro B
+    exact (ax77_complex_frame_difference F (G B) t).2.2.1
+
+
+theorem ax77_complex_frame_r_energy_derivative {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) (t : ℝ) :
+    let F := ax77ComplexEnergyFrame q L hL hq hp E
+    HasDerivAt (fun B => (ax77ComplexEnergyFrame q L hL hq hp B).r t)
+      (F.p t*(∫ s in 0..t,F.z s*F.z s)-F.r t*(∫ s in 0..t,F.y s*F.z s)) E := by
+  let F := ax77ComplexEnergyFrame q L hL hq hp E
+  let G := ax77ComplexEnergyFrame q L hL hq hp
+  let C := fun B => F.p t*(∫ s in 0..t,F.z s*(G B).z s)-F.r t*(∫ s in 0..t,F.y s*(G B).z s)
+  change HasDerivAt (fun B => (G B).r t) (C E) E
+  apply ax77_complex_derivative_from_factor
+  · have hz : Continuous F.z := continuous_iff_continuousAt.mpr (fun s => (F.second.1 s).continuousAt)
+    have hy : Continuous F.y := continuous_iff_continuousAt.mpr (fun s => (F.first.1 s).continuousAt)
+    have hg : Continuous (Function.uncurry (fun B s => (G B).z s)) :=
+      (ax77_complex_actual_frame_joint hL hq hp).2.2.1
+    exact ((continuous_const.mul (ax77_complex_mixed_integral_continuous hz hg t)).sub
+      (continuous_const.mul (ax77_complex_mixed_integral_continuous hy hg t))).continuousAt
+  · intro B
+    exact (ax77_complex_frame_difference F (G B) t).2.2.2
+
+
+theorem ax77_complex_frame_entire {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (t : ℝ) :
+    let F := ax77ComplexEnergyFrame q L hL hq hp
+    (∀ E, AnalyticAt ℂ (fun B => (F B).y t) E) ∧
+    (∀ E, AnalyticAt ℂ (fun B => (F B).p t) E) ∧
+    (∀ E, AnalyticAt ℂ (fun B => (F B).z t) E) ∧
+    (∀ E, AnalyticAt ℂ (fun B => (F B).r t) E) := by
+  let F := ax77ComplexEnergyFrame q L hL hq hp
+  have hy : Differentiable ℂ (fun B => (F B).y t) :=
+    fun E => (ax77_complex_frame_y_energy_derivative hL hq hp E t).differentiableAt
+  have hpD : Differentiable ℂ (fun B => (F B).p t) :=
+    fun E => (ax77_complex_frame_p_energy_derivative hL hq hp E t).differentiableAt
+  have hz : Differentiable ℂ (fun B => (F B).z t) :=
+    fun E => (ax77_complex_frame_z_energy_derivative hL hq hp E t).differentiableAt
+  have hr : Differentiable ℂ (fun B => (F B).r t) :=
+    fun E => (ax77_complex_frame_r_energy_derivative hL hq hp E t).differentiableAt
+  exact ⟨hy.analyticAt,hpD.analyticAt,hz.analyticAt,hr.analyticAt⟩
+
+
+noncomputable def ax77ComplexEnergyTrace {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) : ℂ :=
+  (ax77ComplexEnergyFrame q L hL hq hp E).y L+(ax77ComplexEnergyFrame q L hL hq hp E).r L
+
+
+theorem ax77_complex_trace_entire {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) :
+    AnalyticAt ℂ (ax77ComplexEnergyTrace hL hq hp) E := by
+  obtain ⟨hy,_,_,hr⟩ := ax77_complex_frame_entire hL hq hp L
+  exact (hy E).add (hr E)
+
+
+theorem ax77_complex_discriminant_entire {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) :
+    AnalyticAt ℂ (fun B => 1-(ax77ComplexEnergyTrace hL hq hp B/2)^2) E := by
+  simp only [div_eq_mul_inv]
+  exact analyticAt_const.sub (((ax77_complex_trace_entire hL hq hp E).mul (show AnalyticAt ℂ (fun _ : ℂ => (2:ℂ)⁻¹) E from analyticAt_const)).pow 2)
+
+
+theorem ax77_complex_moving_dirichlet_entire {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) (t : ℝ) :
+    AnalyticAt ℂ (fun B => ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp B) L t) E := by
+  obtain ⟨hy,_,hz,_⟩ := ax77_complex_frame_entire hL hq hp t
+  obtain ⟨hy',_,hz',_⟩ := ax77_complex_frame_entire hL hq hp (t+L)
+  exact ((hy E).mul (hz' E)).sub ((hz E).mul (hy' E))
+
+
+noncomputable def ax77ComplexDiscriminant {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) : ℂ :=
+  1-(ax77ComplexEnergyTrace hL hq hp E/2)^2
+
+
+theorem ax77_complex_discriminant_zero_real {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ)
+    (hz : ax77ComplexDiscriminant hL hq hp E=0) : E.im=0 := by
+  apply ax77_complex_trace_edge_real (ax77ComplexEnergyFrame q L hL hq hp E) hL
+  unfold ax77ComplexDiscriminant ax77ComplexEnergyTrace at hz
+  linear_combination -4*hz
+
+
+noncomputable def ax77ComplexMixedGram {q : ℝ → ℝ} {E B : ℂ}
+    (F : AX77ComplexEnergyFrame q E) (G : AX77ComplexEnergyFrame q B) (L : ℝ) : ℂ :=
+  (∫ t in 0..L,F.y t*G.y t)*(∫ t in 0..L,F.z t*G.z t)-
+  (∫ t in 0..L,F.z t*G.y t)*(∫ t in 0..L,F.y t*G.z t)
+
+
+theorem ax77_complex_scalar_edge_trace_exact {q : ℝ → ℝ} {E B : ℂ} {L : ℝ} {s : ℂ}
+    (F : AX77ComplexEnergyFrame q E) (G : AX77ComplexEnergyFrame q B)
+    (hs : s^2=1) (ha : F.y L=s) (hb : F.z L=0) (hc : F.p L=0) (hd : F.r L=s) :
+    2-s*(G.y L+G.r L)=(B-E)^2*ax77ComplexMixedGram F G L := by
+  obtain ⟨h1,h2,h3,h4⟩ := ax77_complex_mixed_frame_transfer F G L
+  simp only [ha,hb,hc,hd,zero_mul,sub_zero] at h1 h2 h3 h4
+  have hx : s*G.y L-1=(B-E)*(∫ t in 0..L,F.z t*G.y t) := by linear_combination h1
+  have hy : s*G.r L-1=-(B-E)*(∫ t in 0..L,F.y t*G.z t) := by linear_combination h4
+  have hz : s*G.z L=(B-E)*(∫ t in 0..L,F.z t*G.z t) := by linear_combination h3
+  have hw : s*G.p L=-(B-E)*(∫ t in 0..L,F.y t*G.y t) := by linear_combination h2
+  have hh : (s*G.y L-1)*(s*G.r L-1)-(s*G.z L)*(s*G.p L)=
+      (B-E)^2*ax77ComplexMixedGram F G L := by
+    rw [hx,hy,hz,hw]
+    unfold ax77ComplexMixedGram
+    ring
+  linear_combination hh-s^2*ax77_complex_ode_frame_det G L-hs
+
+
+theorem ax77_complex_mixed_gram_continuous {q : ℝ → ℝ} {L : ℝ} {E : ℂ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (F : AX77ComplexEnergyFrame q E) :
+    Continuous (fun B => ax77ComplexMixedGram F (ax77ComplexEnergyFrame q L hL hq hp B) L) := by
+  have hy : Continuous F.y := continuous_iff_continuousAt.mpr (fun t => (F.first.1 t).continuousAt)
+  have hz : Continuous F.z := continuous_iff_continuousAt.mpr (fun t => (F.second.1 t).continuousAt)
+  obtain ⟨hY,_,hZ,_⟩ := ax77_complex_actual_frame_joint hL hq hp
+  exact ((ax77_complex_mixed_integral_continuous (g := fun B t => (ax77ComplexEnergyFrame q L hL hq hp B).y t) hy hY L).mul
+    (ax77_complex_mixed_integral_continuous (g := fun B t => (ax77ComplexEnergyFrame q L hL hq hp B).z t) hz hZ L)).sub
+    ((ax77_complex_mixed_integral_continuous (g := fun B t => (ax77ComplexEnergyFrame q L hL hq hp B).y t) hz hY L).mul
+      (ax77_complex_mixed_integral_continuous (g := fun B t => (ax77ComplexEnergyFrame q L hL hq hp B).z t) hy hZ L))
+
+
+theorem ax77_complex_real_energy_of_im_zero (z : ℂ) (hz : z.im=0) : (z.re:ℂ)=z := by
+  apply Complex.ext
+  · simp
+  · simpa only [Complex.ofReal_im] using hz.symm
+
+
+theorem ax77_complex_square_energy_defect (w : ℂ) :
+    ‖((‖w‖^2:ℝ):ℂ)-w^2‖=2*‖w‖*|w.im| := by
+  have h := AX76.ax76_complex_norm_square w
+  have hs : ‖((‖w‖^2:ℝ):ℂ)-w^2‖^2=(2*‖w‖*|w.im|)^2 := by
+    rw [AX76.ax76_complex_norm_square]
+    simp only [Complex.sub_re,Complex.sub_im,Complex.ofReal_re,Complex.ofReal_im,pow_two,Complex.mul_re,Complex.mul_im,zero_sub]
+    have ha : |w.im| * |w.im| = w.im * w.im := by
+      simpa only [pow_two] using sq_abs w.im
+    have hb : ‖w‖*‖w‖=w.re*w.re+w.im*w.im := by simpa only [pow_two] using h
+    calc
+      _ = 4 * (w.re*w.re+w.im*w.im) * (w.im*w.im) := by rw [hb]; ring
+      _ = 4 * (‖w‖*‖w‖) * (|w.im| * |w.im|) := by rw [hb,ha]
+      _ = _ := by ring
+  have hn : 0≤2*‖w‖*|w.im| := by positivity
+  nlinarith [norm_nonneg (((‖w‖^2:ℝ):ℂ)-w^2)]
+
+
+theorem ax77_complex_perturbed_energy_defect (w : ℂ) (q Q : ℝ) (hq : |q|≤Q) :
+    ‖((‖w‖^2:ℝ):ℂ)-(w^2+(q:ℂ))‖≤2*‖w‖*|w.im|+Q := by
+  calc
+    _ = ‖(((‖w‖^2:ℝ):ℂ)-w^2)-(q:ℂ)‖ := by congr 1; ring
+    _ ≤ ‖((‖w‖^2:ℝ):ℂ)-w^2‖+‖(q:ℂ)‖ := norm_sub_le _ _
+    _ ≤ _ := by rw [ax77_complex_square_energy_defect,Complex.norm_real,Real.norm_eq_abs]; linarith
+
+
+theorem ax77_complex_weighted_cross_norm (rho : ℝ) (_hr : 0<rho) (y p : ℂ) :
+    rho*(2*‖y‖*‖p‖)≤rho^2*‖y‖^2+‖p‖^2 := by
+  nlinarith [sq_nonneg (rho*‖y‖-‖p‖)]
+
+
+theorem ax77_complex_weighted_energy_norm (rho : ℝ) (y p : ℝ → ℂ) (t : ℝ) :
+    ax77ComplexWeightedEnergy rho y p t=rho^2*‖y t‖^2+‖p t‖^2 := by
+  unfold ax77ComplexWeightedEnergy
+  rw [AX76.ax76_complex_norm_square,AX76.ax76_complex_norm_square]
+  ring
+
+
+theorem ax77_complex_weighted_energy_derivative_product {q : ℝ → ℝ} {E : ℂ} {y p : ℝ → ℂ}
+    (h : AX77ComplexODESolution q E y p) (rho t : ℝ) :
+    HasDerivAt (ax77ComplexWeightedEnergy rho y p)
+      (2*((((rho^2:ℝ):ℂ)-(E+(q t:ℂ)))*y t*star (p t)).re) t := by
+  apply (ax77_complex_weighted_energy_derivative h rho t).congr_deriv
+  simp only [Complex.mul_re,Complex.mul_im,Complex.sub_re,Complex.sub_im,
+    Complex.add_re,Complex.add_im,Complex.ofReal_re,Complex.ofReal_im,Complex.star_def,
+    Complex.conj_re,Complex.conj_im,add_zero,zero_sub]
+  ring
+
+
+theorem ax77_complex_weighted_energy_sharp_derivative {q : ℝ → ℝ} {w : ℂ} {y p : ℝ → ℂ}
+    (hw : w≠0) (Q : ℝ) (hQ : 0≤Q) (hq : ∀ t, |q t|≤Q) (t : ℝ) :
+    |2*((((‖w‖^2:ℝ):ℂ)-(w^2+(q t:ℂ)))*y t*star (p t)).re| ≤
+      (2*|w.im|+Q/‖w‖)*ax77ComplexWeightedEnergy ‖w‖ y p t := by
+  let C := (((‖w‖^2:ℝ):ℂ)-(w^2+(q t:ℂ)))
+  have hr : 0<‖w‖ := norm_pos_iff.mpr hw
+  have hC := ax77_complex_perturbed_energy_defect w (q t) Q (hq t)
+  have hx := ax77_complex_weighted_cross_norm ‖w‖ hr (y t) (p t)
+  have hk : 0≤2*|w.im|+Q/‖w‖ := by positivity
+  change |2*(C*y t*star (p t)).re|≤_
+  rw [abs_mul,abs_of_nonneg (by norm_num : (0:ℝ)≤2),ax77_complex_weighted_energy_norm]
+  calc
+    _ ≤ 2*‖C*y t*star (p t)‖ := mul_le_mul_of_nonneg_left (Complex.abs_re_le_norm _) (by norm_num)
+    _ = ‖C‖*(2*‖y t‖*‖p t‖) := by rw [norm_mul,norm_mul,norm_star]; ring
+    _ ≤ (2*‖w‖*|w.im|+Q)*(2*‖y t‖*‖p t‖) := mul_le_mul_of_nonneg_right hC (by positivity)
+    _ = (2*|w.im|+Q/‖w‖)*(‖w‖*(2*‖y t‖*‖p t‖)) := by field_simp
+    _ ≤ _ := mul_le_mul_of_nonneg_left hx hk
+
+
+theorem ax77_complex_weighted_energy_sharp_bound {q : ℝ → ℝ} {w : ℂ} {y p : ℝ → ℂ}
+    (h : AX77ComplexODESolution q (w^2) y p) (hw : w≠0)
+    (Q : ℝ) (hQ : 0≤Q) (hq : ∀ t, |q t|≤Q) (t : ℝ) :
+    ax77ComplexWeightedEnergy ‖w‖ y p t≤
+      Real.exp ((2*|w.im|+Q/‖w‖)*|t|)*ax77ComplexWeightedEnergy ‖w‖ y p 0 := by
+  exact ax77_energy_gronwall _ _ _ (fun s => ax77_complex_weighted_energy_derivative_product h ‖w‖ s)
+    (fun s => ax77_complex_weighted_energy_sharp_derivative hw Q hQ hq s) t
+
+
+theorem ax77_complex_frame_sharp_bound {q : ℝ → ℝ} {w : ℂ}
+    (F : AX77ComplexEnergyFrame q (w^2)) (hw : w≠0)
+    (Q : ℝ) (hQ : 0≤Q) (hq : ∀ t, |q t|≤Q) (t : ℝ) :
+    let M := Real.exp ((2*|w.im|+Q/‖w‖)*|t|)
+    ‖w‖^2*‖F.y t‖^2+‖F.p t‖^2≤M*‖w‖^2 ∧
+      ‖w‖^2*‖F.z t‖^2+‖F.r t‖^2≤M := by
+  have hy := ax77_complex_weighted_energy_sharp_bound F.first hw Q hQ hq t
+  have hz := ax77_complex_weighted_energy_sharp_bound F.second hw Q hQ hq t
+  rw [ax77_complex_weighted_energy_norm,ax77_complex_weighted_energy_norm,F.y0,F.p0] at hy
+  rw [ax77_complex_weighted_energy_norm,ax77_complex_weighted_energy_norm,F.z0,F.r0] at hz
+  constructor
+  · simpa using hy
+  · simpa using hz
+
+
+theorem ax77_complex_moving_dirichlet_sharp_bound {q : ℝ → ℝ} {w : ℂ}
+    (F : AX77ComplexEnergyFrame q (w^2)) (hw : w≠0)
+    (Q : ℝ) (hQ : 0≤Q) (hq : ∀ t, |q t|≤Q) (L t : ℝ) :
+    ‖w‖^2*‖ax77ComplexMovingDirichlet F L t‖^2≤
+      Real.exp ((2*|w.im|+Q/‖w‖)*|L|) := by
+  have h := (ax77_complex_frame_sharp_bound (ax77ComplexRebasedFrame F t) hw Q hQ
+    (fun x => hq (x+t)) L).2
+  rw [ax77_complex_rebased_dirichlet] at h
+  exact le_trans (le_add_of_nonneg_right (sq_nonneg _)) h
+
+
+theorem ax77_complex_cos_real_derivative (w : ℂ) (t : ℝ) :
+    HasDerivAt (fun s : ℝ => Complex.cos (w*(s:ℂ))) (-w*Complex.sin (w*(t:ℂ))) t := by
+  have ha : HasDerivAt (fun s : ℝ => w*(s:ℂ)) w t := by
+    simpa using ((Complex.ofRealCLM.hasFDerivAt).hasDerivAt.const_mul w :
+      HasDerivAt (fun s : ℝ => w*(s:ℂ)) (w*Complex.ofRealCLM 1) t)
+  have hc := ((Complex.hasDerivAt_cos (w*(t:ℂ))).hasFDerivAt.restrictScalars ℝ).comp_hasDerivAt t ha
+  apply hc.congr_deriv
+  change w * (-Complex.sin (w*(t:ℂ))) = _
+  ring
+
+
+theorem ax77_complex_sin_real_derivative (w : ℂ) (t : ℝ) :
+    HasDerivAt (fun s : ℝ => Complex.sin (w*(s:ℂ))) (w*Complex.cos (w*(t:ℂ))) t := by
+  have ha : HasDerivAt (fun s : ℝ => w*(s:ℂ)) w t := by
+    simpa using ((Complex.ofRealCLM.hasFDerivAt).hasDerivAt.const_mul w :
+      HasDerivAt (fun s : ℝ => w*(s:ℂ)) (w*Complex.ofRealCLM 1) t)
+  have hc := ((Complex.hasDerivAt_sin (w*(t:ℂ))).hasFDerivAt.restrictScalars ℝ).comp_hasDerivAt t ha
+  apply hc.congr_deriv
+  change w * Complex.cos (w*(t:ℂ)) = _
+  rfl
+
+
+noncomputable def ax77FreeComplexFrame (w : ℂ) (hw : w≠0) : AX77ComplexEnergyFrame (fun _ => 0) (w^2) where
+  y t := Complex.cos (w*(t:ℂ))
+  p t := -w*Complex.sin (w*(t:ℂ))
+  z t := Complex.sin (w*(t:ℂ))/w
+  r t := Complex.cos (w*(t:ℂ))
+  first := by
+    constructor
+    · exact ax77_complex_cos_real_derivative w
+    · intro t
+      apply ((ax77_complex_sin_real_derivative w t).const_mul (-w)).congr_deriv
+      simp only [Complex.ofReal_zero,add_zero]
+      ring
+  second := by
+    constructor
+    · intro t
+      apply ((ax77_complex_sin_real_derivative w t).div_const w).congr_deriv
+      field_simp
+    · intro t
+      apply (ax77_complex_cos_real_derivative w t).congr_deriv
+      simp only [Complex.ofReal_zero,add_zero]
+      field_simp
+  y0 := by simp
+  p0 := by simp
+  z0 := by simp
+  r0 := by simp
+
+
+theorem ax77_complex_mixed_potential_wronskian {q v : ℝ → ℝ} {E : ℂ}
+    {y p z r : ℝ → ℂ} (hy : AX77ComplexODESolution q E y p)
+    (hz : AX77ComplexODESolution v E z r) (hq : Continuous q) (hv : Continuous v) (a b : ℝ) :
+    y b*r b-p b*z b-(y a*r a-p a*z a)=
+      ∫ t in a..b, ((q t:ℂ)-(v t:ℂ))*y t*z t := by
+  have hd (t : ℝ) : HasDerivAt (fun x => y x*r x-p x*z x)
+      (((q t:ℂ)-(v t:ℂ))*y t*z t) t :=
+    (((hy.1 t).mul (hz.2 t)).sub ((hy.2 t).mul (hz.1 t))).congr_deriv (by ring)
+  have hcq : Continuous (fun t => (q t:ℂ)) := Complex.continuous_ofReal.comp hq
+  have hcv : Continuous (fun t => (v t:ℂ)) := Complex.continuous_ofReal.comp hv
+  have hcy : Continuous y := continuous_iff_continuousAt.mpr (fun t => (hy.1 t).continuousAt)
+  have hcz : Continuous z := continuous_iff_continuousAt.mpr (fun t => (hz.1 t).continuousAt)
+  exact (intervalIntegral.integral_eq_sub_of_hasDerivAt (a:=a) (b:=b)
+    (fun t _ => hd t) (((hcq.sub hcv).mul hcy).mul hcz |>.intervalIntegrable a b)).symm
+
+
+theorem ax77_complex_free_transfer {q : ℝ → ℝ} {w : ℂ}
+    (F : AX77ComplexEnergyFrame q (w^2)) (hw : w≠0) (hq : Continuous q) (t : ℝ) :
+    let G := ax77FreeComplexFrame w hw
+    G.r t*F.y t-G.z t*F.p t=1+ (∫ s in 0..t,(q s:ℂ)*G.z s*F.y s) ∧
+    G.y t*F.p t-G.p t*F.y t= -(∫ s in 0..t,(q s:ℂ)*G.y s*F.y s) ∧
+    G.r t*F.z t-G.z t*F.r t= (∫ s in 0..t,(q s:ℂ)*G.z s*F.z s) ∧
+    G.y t*F.r t-G.p t*F.z t=1-(∫ s in 0..t,(q s:ℂ)*G.y s*F.z s) := by
+  let G := ax77FreeComplexFrame w hw
+  have h1 := ax77_complex_mixed_potential_wronskian G.second F.first continuous_const hq 0 t
+  have h2 := ax77_complex_mixed_potential_wronskian G.first F.first continuous_const hq 0 t
+  have h3 := ax77_complex_mixed_potential_wronskian G.second F.second continuous_const hq 0 t
+  have h4 := ax77_complex_mixed_potential_wronskian G.first F.second continuous_const hq 0 t
+  simp only [Complex.ofReal_zero,zero_sub,neg_mul,intervalIntegral.integral_neg,
+    G.y0,G.p0,G.z0,G.r0,F.y0,F.p0,F.z0,F.r0,mul_zero,mul_one] at h1 h2 h3 h4
+  exact ⟨by linear_combination -h1,by linear_combination h2,
+    by linear_combination -h3,by linear_combination h4⟩
+
+
+theorem ax77_complex_free_frame_difference {q : ℝ → ℝ} {w : ℂ}
+    (F : AX77ComplexEnergyFrame q (w^2)) (hw : w≠0) (hq : Continuous q) (t : ℝ) :
+    let G := ax77FreeComplexFrame w hw
+    F.y t-G.y t=G.y t*(∫ s in 0..t,(q s:ℂ)*G.z s*F.y s)-G.z t*(∫ s in 0..t,(q s:ℂ)*G.y s*F.y s) ∧
+    F.p t-G.p t=G.p t*(∫ s in 0..t,(q s:ℂ)*G.z s*F.y s)-G.r t*(∫ s in 0..t,(q s:ℂ)*G.y s*F.y s) ∧
+    F.z t-G.z t=G.y t*(∫ s in 0..t,(q s:ℂ)*G.z s*F.z s)-G.z t*(∫ s in 0..t,(q s:ℂ)*G.y s*F.z s) ∧
+    F.r t-G.r t=G.p t*(∫ s in 0..t,(q s:ℂ)*G.z s*F.z s)-G.r t*(∫ s in 0..t,(q s:ℂ)*G.y s*F.z s) := by
+  let G := ax77FreeComplexFrame w hw
+  obtain ⟨h1,h2,h3,h4⟩ := ax77_complex_free_transfer F hw hq t
+  have hd := ax77_complex_ode_frame_det G t
+  exact ⟨by linear_combination G.y t*h1+G.z t*h2-F.y t*hd,
+    by linear_combination G.p t*h1+G.r t*h2-F.p t*hd,
+    by linear_combination G.y t*h3+G.z t*h4-F.z t*hd,
+    by linear_combination G.p t*h3+G.r t*h4-F.r t*hd⟩
+
+
+noncomputable def ax77HighEnvelope (w : ℂ) (Q t : ℝ) : ℝ :=
+  Real.exp ((|w.im|+Q/(2*‖w‖))*t)
+
+
+theorem ax77_high_envelope_square (w : ℂ) (Q t : ℝ) (hw : w ≠ 0) :
+    (ax77HighEnvelope w Q t)^2 = Real.exp ((2*|w.im|+Q/‖w‖)*t) := by
+  have hn : ‖w‖ ≠ 0 := norm_ne_zero_iff.mpr hw
+  unfold ax77HighEnvelope
+  rw [pow_two, ← Real.exp_add]
+  congr 1
+  field_simp; ring
+
+
+theorem ax77_high_envelope_pos (w : ℂ) (Q t : ℝ) : 0 < ax77HighEnvelope w Q t :=
+  Real.exp_pos _
+
+
+theorem ax77_high_frame_norms {q : ℝ → ℝ} {w : ℂ}
+    (F : AX77ComplexEnergyFrame q (w^2)) (hw : w ≠ 0)
+    (Q : ℝ) (hQ : 0 ≤ Q) (hq : ∀ s, |q s| ≤ Q) (t : ℝ) :
+    ‖F.y t‖ ≤ ax77HighEnvelope w Q |t| ∧
+    ‖F.p t‖ ≤ ‖w‖*ax77HighEnvelope w Q |t| ∧
+    ‖w‖*‖F.z t‖ ≤ ax77HighEnvelope w Q |t| ∧
+    ‖F.r t‖ ≤ ax77HighEnvelope w Q |t| := by
+  obtain ⟨hy,hz⟩ := ax77_complex_frame_sharp_bound F hw Q hQ hq t
+  rw [← ax77_high_envelope_square w Q |t| hw] at hy hz
+  have hn : 0 < ‖w‖ := norm_pos_iff.mpr hw
+  have hm := ax77_high_envelope_pos w Q |t|
+  have hy' : ‖w‖^2*‖F.y t‖^2 ≤ (ax77HighEnvelope w Q |t|)^2*‖w‖^2 :=
+    le_trans (le_add_of_nonneg_right (sq_nonneg _)) hy
+  have hy'' : ‖F.y t‖^2 ≤ (ax77HighEnvelope w Q |t|)^2 := by
+    apply le_of_mul_le_mul_left _ (by positivity : 0 < ‖w‖^2)
+    calc
+      ‖w‖^2*‖F.y t‖^2 ≤ (ax77HighEnvelope w Q |t|)^2*‖w‖^2 := hy'
+      _ = _ := mul_comm _ _
+  have hp' : ‖F.p t‖^2 ≤ (‖w‖*ax77HighEnvelope w Q |t|)^2 := by
+    calc
+      _ ≤ ‖w‖^2*‖F.y t‖^2+‖F.p t‖^2 := le_add_of_nonneg_left (by positivity)
+      _ ≤ _ := hy.trans_eq (by ring)
+  have hz' : (‖w‖*‖F.z t‖)^2 ≤ (ax77HighEnvelope w Q |t|)^2 := by
+    rw [mul_pow]
+    exact (le_add_of_nonneg_right (sq_nonneg _)).trans hz
+  have hr' : ‖F.r t‖^2 ≤ (ax77HighEnvelope w Q |t|)^2 :=
+    (le_add_of_nonneg_left (by positivity)).trans hz
+  exact ⟨by nlinarith [norm_nonneg (F.y t)],by nlinarith [norm_nonneg (F.p t),mul_nonneg hn.le hm.le],
+    by nlinarith [mul_nonneg hn.le (norm_nonneg (F.z t))],by nlinarith [norm_nonneg (F.r t)]⟩
+
+
+theorem ax77_high_free_trig (w : ℂ) (hw : w ≠ 0) (t : ℝ) :
+    ‖Complex.sin (w*(t:ℂ))‖ ≤ Real.exp (|w.im| * |t|) ∧
+    ‖Complex.cos (w*(t:ℂ))‖ ≤ Real.exp (|w.im| * |t|) := by
+  have h := ax77_high_frame_norms (ax77FreeComplexFrame w hw) hw 0 (le_refl 0)
+    (fun _ => by simp) t
+  have hz := h.2.2.1
+  have hy := h.1
+  change ‖w‖*‖Complex.sin (w*(t:ℂ))/w‖ ≤ _ at hz
+  rw [norm_div, mul_comm ‖w‖,div_mul_cancel₀ _ (norm_ne_zero_iff.mpr hw)] at hz
+  exact ⟨by simpa [ax77HighEnvelope] using hz,by simpa [ax77FreeComplexFrame,ax77HighEnvelope] using hy⟩
+
+
+theorem ax77_high_backward_sine (w : ℂ) (hw : w ≠ 0) (T : ℝ) :
+    AX77ComplexODESolution (fun _ => 0) (w^2)
+      (fun s : ℝ => Complex.sin (w*((s-T:ℝ):ℂ))/w)
+      (fun s : ℝ => Complex.cos (w*((s-T:ℝ):ℂ))) := by
+  constructor
+  · intro s
+    have hs := (hasDerivAt_id s).sub_const T
+    have hd := ((ax77_complex_sin_real_derivative w (s-T)).div_const w).scomp s hs
+    have he : w * Complex.cos (w*((s-T:ℝ):ℂ)) / w = Complex.cos (w*((s-T:ℝ):ℂ)) :=
+      (div_eq_iff hw).2 (mul_comm _ _)
+    simpa only [Function.comp_def,id_eq,one_smul,he] using hd
+  · intro s
+    have hs := (hasDerivAt_id s).sub_const T
+    have hd := (ax77_complex_cos_real_derivative w (s-T)).scomp s hs
+    have he : -(w^2 + ((0:ℝ):ℂ)) * (Complex.sin (w*((s-T:ℝ):ℂ))/w) =
+        -w * Complex.sin (w*((s-T:ℝ):ℂ)) := by
+      rw [← mul_div_assoc]
+      apply (div_eq_iff hw).2
+      simp only [Complex.ofReal_zero,add_zero]
+      ring
+    simpa only [Function.comp_def,id_eq,one_smul,he] using hd
+
+
+theorem ax77_high_backward_cosine (w : ℂ) (T : ℝ) :
+    AX77ComplexODESolution (fun _ => 0) (w^2)
+      (fun s : ℝ => Complex.cos (w*((s-T:ℝ):ℂ)))
+      (fun s : ℝ => -w*Complex.sin (w*((s-T:ℝ):ℂ))) := by
+  constructor
+  · intro s
+    simpa [Function.comp_def] using (ax77_complex_cos_real_derivative w (s-T)).scomp s ((hasDerivAt_id s).sub_const T)
+  · intro s
+    have hd := ((ax77_complex_sin_real_derivative w (s-T)).const_mul (-w)).scomp s ((hasDerivAt_id s).sub_const T)
+    have he : -(w^2 + ((0:ℝ):ℂ)) * Complex.cos (w*((s-T:ℝ):ℂ)) =
+        -w * (w * Complex.cos (w*((s-T:ℝ):ℂ))) := by
+      simp only [Complex.ofReal_zero,add_zero]
+      ring
+    simpa only [Function.comp_def,id_eq,one_smul,he] using hd
+
+
+theorem ax77_high_volterra_position {q : ℝ → ℝ} {w : ℂ} {y p : ℝ → ℂ}
+    (h : AX77ComplexODESolution q (w^2) y p) (hw : w ≠ 0) (hq : Continuous q) (T : ℝ) :
+    y T = y 0*Complex.cos (w*(T:ℂ)) + p 0*(Complex.sin (w*(T:ℂ))/w) -
+      ∫ s in 0..T, (q s:ℂ)*(Complex.sin (w*((T-s:ℝ):ℂ))/w)*y s := by
+  -- Normalize the integral pointwise before using the endpoint equality.
+  have hi : (∫ s in 0..T, (-(q s:ℂ))*(Complex.sin (w*((s-T:ℝ):ℂ))/w)*y s) =
+      ∫ s in 0..T, (q s:ℂ)*(Complex.sin (w*((T-s:ℝ):ℂ))/w)*y s := by
+    congr 1
+    funext s
+    rw [show s-T=-(T-s) by ring,Complex.ofReal_neg,mul_neg,Complex.sin_neg,neg_div]
+    ring
+  -- The simplifier may normalize the negative signs on either side of the integral.
+  have hm' : -(y T) - (-(Complex.sin (w*(T:ℂ))/w)*p 0-Complex.cos (w*(T:ℂ))*y 0) =
+      ∫ s in 0..T, (q s:ℂ)*(Complex.sin (w*((T-s:ℝ):ℂ))/w)*y s := by
+    have hh := ax77_complex_mixed_potential_wronskian (ax77_high_backward_sine w hw T) h continuous_const hq 0 T
+    change (Complex.sin (w*((T-T:ℝ):ℂ))/w)*p T-Complex.cos (w*((T-T:ℝ):ℂ))*y T-
+      ((Complex.sin (w*((0-T:ℝ):ℂ))/w)*p 0-Complex.cos (w*((0-T:ℝ):ℂ))*y 0) =
+      (∫ s in 0..T, (((0:ℝ):ℂ)-(q s:ℂ))*(Complex.sin (w*((s-T:ℝ):ℂ))/w)*y s) at hh
+    simp only [Complex.ofReal_zero,zero_sub] at hh
+    rw [hi] at hh
+    simpa only [sub_self,Complex.ofReal_zero,mul_zero,Complex.sin_zero,Complex.cos_zero,
+      zero_div,zero_mul,one_mul,zero_sub,Complex.ofReal_neg,mul_neg,Complex.sin_neg,Complex.cos_neg,neg_div] using hh
+  linear_combination -hm'
+
+
+theorem ax77_high_volterra_velocity {q : ℝ → ℝ} {w : ℂ} {y p : ℝ → ℂ}
+    (h : AX77ComplexODESolution q (w^2) y p) (hq : Continuous q) (T : ℝ) :
+    p T = -w*Complex.sin (w*(T:ℂ))*y 0 + Complex.cos (w*(T:ℂ))*p 0 -
+      ∫ s in 0..T, (q s:ℂ)*Complex.cos (w*((T-s:ℝ):ℂ))*y s := by
+  have hh := ax77_complex_mixed_potential_wronskian (ax77_high_backward_cosine w T) h continuous_const hq 0 T
+  change Complex.cos (w*((T-T:ℝ):ℂ))*p T-(-w*Complex.sin (w*((T-T:ℝ):ℂ)))*y T-
+    (Complex.cos (w*((0-T:ℝ):ℂ))*p 0-(-w*Complex.sin (w*((0-T:ℝ):ℂ)))*y 0) =
+    (∫ s in 0..T, (((0:ℝ):ℂ)-(q s:ℂ))*Complex.cos (w*((s-T:ℝ):ℂ))*y s) at hh
+  have hi : (∫ s in 0..T, (((0:ℝ):ℂ)-(q s:ℂ))*Complex.cos (w*((s-T:ℝ):ℂ))*y s) =
+      -(∫ s in 0..T, (q s:ℂ)*Complex.cos (w*((T-s:ℝ):ℂ))*y s) := by
+    rw [← intervalIntegral.integral_neg]
+    congr 1
+    funext s
+    rw [show s-T=-(T-s) by ring,Complex.ofReal_neg,mul_neg,Complex.cos_neg,Complex.ofReal_zero,zero_sub]
+    ring
+  rw [hi] at hh
+  simp only [sub_self,Complex.ofReal_zero,mul_zero,Complex.sin_zero,Complex.cos_zero,
+    mul_zero,zero_mul,one_mul,sub_zero,zero_sub,Complex.ofReal_neg,mul_neg,Complex.sin_neg,Complex.cos_neg] at hh
+  linear_combination hh
+
+
+theorem ax77_high_envelope_split (w : ℂ) (Q T s : ℝ) (hQ : 0 ≤ Q) (hs : 0 ≤ s) (hst : s ≤ T) :
+    Real.exp (|w.im| * |T-s|)*ax77HighEnvelope w Q |s| ≤ ax77HighEnvelope w Q T := by
+  unfold ax77HighEnvelope
+  rw [← Real.exp_add,abs_of_nonneg (sub_nonneg.mpr hst),abs_of_nonneg hs]
+  apply Real.exp_le_exp.mpr
+  have h : 0 ≤ Q/(2*‖w‖) := by positivity
+  nlinarith [mul_nonneg h (sub_nonneg.mpr hst)]
+
+
+theorem ax77_high_volterra_integral {q : ℝ → ℝ} {w : ℂ} {y : ℝ → ℂ}
+    (hw : w ≠ 0) (Q B T : ℝ) (hQ : 0 ≤ Q) (hB : 0 ≤ B) (hT : 0 ≤ T)
+    (hq : ∀ s, |q s| ≤ Q) (hy : ∀ s, 0 ≤ s → s ≤ T → ‖y s‖ ≤ B*ax77HighEnvelope w Q s) :
+    ‖∫ s in 0..T, (q s:ℂ)*(Complex.sin (w*((T-s:ℝ):ℂ))/w)*y s‖ ≤
+      Q*B*T*ax77HighEnvelope w Q T/‖w‖ ∧
+    ‖∫ s in 0..T, (q s:ℂ)*Complex.cos (w*((T-s:ℝ):ℂ))*y s‖ ≤
+      Q*B*T*ax77HighEnvelope w Q T := by
+  have hn : 0 < ‖w‖ := norm_pos_iff.mpr hw
+  have hb (s : ℝ) (hs : s ∈ Set.uIoc 0 T) :
+      ‖(q s:ℂ)‖*‖Complex.sin (w*((T-s:ℝ):ℂ))‖*‖y s‖ ≤ Q*B*ax77HighEnvelope w Q T ∧
+      ‖(q s:ℂ)‖*‖Complex.cos (w*((T-s:ℝ):ℂ))‖*‖y s‖ ≤ Q*B*ax77HighEnvelope w Q T := by
+    rw [Set.uIoc_of_le hT] at hs
+    obtain ⟨hsi,hco⟩ := ax77_high_free_trig w hw (T-s)
+    have hys := hy s hs.1.le hs.2
+    have hqs : ‖(q s:ℂ)‖ ≤ Q := by simpa [Complex.norm_real,Real.norm_eq_abs] using hq s
+    have hsplit := ax77_high_envelope_split w Q T s hQ hs.1.le hs.2
+    rw [abs_of_nonneg hs.1.le] at hsplit
+    have haux (a : ℝ) (ha : 0 ≤ a) (hb' : a ≤ Real.exp (|w.im| * |T-s|)) :
+        ‖(q s:ℂ)‖*a*‖y s‖ ≤ Q*B*ax77HighEnvelope w Q T := by
+      calc
+        _ ≤ (Q*Real.exp (|w.im| * |T-s|))*(B*ax77HighEnvelope w Q s) :=
+          mul_le_mul (mul_le_mul hqs hb' ha hQ) hys (norm_nonneg _) (by positivity)
+        _ = (Q*B)*(Real.exp (|w.im| * |T-s|)*ax77HighEnvelope w Q s) := by ring
+        _ ≤ _ := mul_le_mul_of_nonneg_left hsplit (mul_nonneg hQ hB)
+    exact ⟨haux _ (norm_nonneg _) hsi,haux _ (norm_nonneg _) hco⟩
+  have hs (s : ℝ) (hs : s ∈ Set.uIoc 0 T) :
+      ‖(q s:ℂ)*(Complex.sin (w*((T-s:ℝ):ℂ))/w)*y s‖ ≤ Q*B*ax77HighEnvelope w Q T/‖w‖ := by
+    rw [norm_mul,norm_mul,norm_div]
+    calc
+      _ = (‖(q s:ℂ)‖*‖Complex.sin (w*((T-s:ℝ):ℂ))‖*‖y s‖)/‖w‖ := by ring
+      _ ≤ _ := div_le_div_of_nonneg_right (hb s hs).1 hn.le
+  have hc (s : ℝ) (hs : s ∈ Set.uIoc 0 T) :
+      ‖(q s:ℂ)*Complex.cos (w*((T-s:ℝ):ℂ))*y s‖ ≤ Q*B*ax77HighEnvelope w Q T := by
+    simpa only [norm_mul] using (hb s hs).2
+  constructor
+  · calc
+      _ ≤ (Q*B*ax77HighEnvelope w Q T/‖w‖) * |T-0| := intervalIntegral.norm_integral_le_of_norm_le_const hs
+      _ = _ := by rw [sub_zero,abs_of_nonneg hT]; ring
+  · calc
+      _ ≤ Q*B*ax77HighEnvelope w Q T * |T-0| := intervalIntegral.norm_integral_le_of_norm_le_const hc
+      _ = _ := by rw [sub_zero,abs_of_nonneg hT]; ring
+
+
+theorem ax77_high_frame_comparison {q : ℝ → ℝ} {w : ℂ}
+    (F : AX77ComplexEnergyFrame q (w^2)) (hw : w ≠ 0) (hq : Continuous q)
+    (Q T : ℝ) (hQ : 0 ≤ Q) (hT : 0 ≤ T) (hb : ∀ s, |q s| ≤ Q) :
+    let M := ax77HighEnvelope w Q T
+    ‖F.y T-Complex.cos (w*(T:ℂ))‖ ≤ Q*T*M/‖w‖ ∧
+    ‖F.p T+w*Complex.sin (w*(T:ℂ))‖ ≤ Q*T*M ∧
+    ‖F.z T-Complex.sin (w*(T:ℂ))/w‖ ≤ Q*T*M/‖w‖^2 ∧
+    ‖F.r T-Complex.cos (w*(T:ℂ))‖ ≤ Q*T*M/‖w‖ := by
+  have hn : 0 < ‖w‖ := norm_pos_iff.mpr hw
+  have hy (s : ℝ) (hs : 0 ≤ s) (_ : s ≤ T) : ‖F.y s‖ ≤ 1*ax77HighEnvelope w Q s := by
+    simpa [abs_of_nonneg hs] using (ax77_high_frame_norms F hw Q hQ hb s).1
+  have hz (s : ℝ) (hs : 0 ≤ s) (_ : s ≤ T) : ‖F.z s‖ ≤ (1/‖w‖)*ax77HighEnvelope w Q s := by
+    have hh := (ax77_high_frame_norms F hw Q hQ hb s).2.2.1
+    rw [abs_of_nonneg hs] at hh
+    rw [div_mul_eq_mul_div,one_mul,le_div_iff₀ hn]
+    simpa only [mul_comm ‖w‖] using hh
+  obtain ⟨h1,h2⟩ := ax77_high_volterra_integral hw Q 1 T hQ (by norm_num) hT hb hy
+  obtain ⟨h3,h4⟩ := ax77_high_volterra_integral hw Q (1/‖w‖) T hQ (by positivity) hT hb hz
+  have e1 := ax77_high_volterra_position F.first hw hq T
+  have e2 := ax77_high_volterra_velocity F.first hq T
+  have e3 := ax77_high_volterra_position F.second hw hq T
+  have e4 := ax77_high_volterra_velocity F.second hq T
+  simp only [F.y0,F.p0,F.z0,F.r0,one_mul,mul_one,zero_mul,mul_zero,add_zero,zero_add] at e1 e2 e3 e4
+  dsimp
+  constructor
+  · rw [e1,sub_sub_cancel_left,norm_neg]
+    simpa only [mul_one] using h1
+  constructor
+  · rw [e2]
+    rw [show -w*Complex.sin (w*(T:ℂ))-(∫ s in 0..T,(q s:ℂ)*Complex.cos (w*((T-s:ℝ):ℂ))*F.y s)+w*Complex.sin (w*(T:ℂ)) = -(∫ s in 0..T,(q s:ℂ)*Complex.cos (w*((T-s:ℝ):ℂ))*F.y s) by ring,norm_neg]
+    simpa only [mul_one] using h2
+  constructor
+  · rw [e3,sub_sub_cancel_left,norm_neg]
+    convert h3 using 1; field_simp
+  · rw [e4,sub_sub_cancel_left,norm_neg]
+    convert h4 using 1; field_simp
+
+
+theorem ax77_high_trace_comparison {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0 < L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (w : ℂ) (hw : w ≠ 0) (Q : ℝ) (hQ : 0 ≤ Q) (hb : ∀ s, |q s| ≤ Q) :
+    ‖ax77ComplexEnergyTrace hL hq hp (w^2)-2*Complex.cos (w*(L:ℂ))‖ ≤
+      2*Q*L*ax77HighEnvelope w Q L/‖w‖ := by
+  let F := ax77ComplexEnergyFrame q L hL hq hp (w^2)
+  have h := ax77_high_frame_comparison F hw hq Q L hQ hL.le hb
+  change ‖F.y L+F.r L-2*Complex.cos (w*(L:ℂ))‖ ≤ _
+  rw [show F.y L+F.r L-2*Complex.cos (w*(L:ℂ)) =
+    (F.y L-Complex.cos (w*(L:ℂ)))+(F.r L-Complex.cos (w*(L:ℂ))) by ring]
+  have hsum := add_le_add h.1 h.2.2.2
+  exact (norm_add_le _ _).trans (hsum.trans_eq (by ring))
+
+
+theorem ax77_high_moving_dirichlet_comparison {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0 < L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (w : ℂ) (hw : w ≠ 0) (Q : ℝ) (hQ : 0 ≤ Q) (hb : ∀ s, |q s| ≤ Q) (t : ℝ) :
+    ‖ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp (w^2)) L t-
+      Complex.sin (w*(L:ℂ))/w‖ ≤ Q*L*ax77HighEnvelope w Q L/‖w‖^2 := by
+  let F := ax77ComplexEnergyFrame q L hL hq hp (w^2)
+  have hc : Continuous (fun s => q (s+t)) := hq.comp (continuous_id.add continuous_const)
+  have h := ax77_high_frame_comparison (ax77ComplexRebasedFrame F t) hw hc Q L hQ hL.le (fun s => hb (s+t))
+  have hz := h.2.2.1
+  rw [ax77_complex_rebased_dirichlet] at hz
+  exact hz
+
+
+theorem ax77_high_scaled_dirichlet_comparison {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0 < L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (w : ℂ) (hw : w ≠ 0) (Q : ℝ) (hQ : 0 ≤ Q) (hb : ∀ s, |q s| ≤ Q) (t : ℝ) :
+    ‖w*ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp (w^2)) L t-
+      Complex.sin (w*(L:ℂ))‖ ≤ Q*L*ax77HighEnvelope w Q L/‖w‖ := by
+  let D := ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp (w^2)) L t
+  have h := ax77_high_moving_dirichlet_comparison hL hq hp w hw Q hQ hb t
+  change ‖w*D-Complex.sin (w*(L:ℂ))‖ ≤ _
+  rw [show w*D-Complex.sin (w*(L:ℂ)) = w*(D-Complex.sin (w*(L:ℂ))/w) by field_simp]
+  rw [norm_mul]
+  calc
+    _ ≤ ‖w‖*(Q*L*ax77HighEnvelope w Q L/‖w‖^2) := mul_le_mul_of_nonneg_left h (norm_nonneg _)
+    _ = _ := by field_simp
+
+
+theorem ax77_high_discriminant_comparison {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0 < L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (w : ℂ) (hw : w ≠ 0) (Q : ℝ) (hQ : 0 ≤ Q) (hb : ∀ s, |q s| ≤ Q) :
+    let M := ax77HighEnvelope w Q L
+    let B := Q*L*M/‖w‖
+    ‖ax77ComplexDiscriminant hL hq hp (w^2)-(Complex.sin (w*(L:ℂ)))^2‖ ≤
+      B*(2*Real.exp (|w.im| * L)+B) := by
+  let c := Complex.cos (w*(L:ℂ))
+  let s := Complex.sin (w*(L:ℂ))
+  let d := ax77ComplexEnergyTrace hL hq hp (w^2)/2
+  let B := Q*L*ax77HighEnvelope w Q L/‖w‖
+  have hd := ax77_high_trace_comparison hL hq hp w hw Q hQ hb
+  have he : ‖d-c‖ ≤ B := by
+    have hh : ‖2*(d-c)‖ ≤ 2*B := by
+      change ‖2*(ax77ComplexEnergyTrace hL hq hp (w^2)/2-c)‖ ≤ _
+      rw [show 2*(ax77ComplexEnergyTrace hL hq hp (w^2)/2-c) = ax77ComplexEnergyTrace hL hq hp (w^2)-2*c by ring]
+      convert hd using 1; ring
+    rw [norm_mul,show ‖(2:ℂ)‖=2 by norm_num] at hh
+    linarith
+  have hc : ‖c‖ ≤ Real.exp (|w.im| * L) := by
+    simpa [c,abs_of_nonneg hL.le] using (ax77_high_free_trig w hw L).2
+  have hsum : ‖d+c‖ ≤ 2*Real.exp (|w.im| * L)+B := by
+    rw [show d+c=(d-c)+2*c by ring]
+    have hh := norm_add_le (d-c) (2*c)
+    rw [norm_mul,show ‖(2:ℂ)‖=2 by norm_num] at hh
+    linarith
+  have hid : ax77ComplexDiscriminant hL hq hp (w^2)-s^2 = -(d-c)*(d+c) := by
+    have h := Complex.sin_sq_add_cos_sq (w*(L:ℂ))
+    change s^2+c^2=1 at h
+    change 1-d^2-s^2 = _
+    linear_combination -h
+  change ‖ax77ComplexDiscriminant hL hq hp (w^2)-s^2‖ ≤ _
+  rw [hid,norm_mul,norm_neg]
+  have hB : 0 ≤ B := div_nonneg (mul_nonneg (mul_nonneg hQ hL.le)
+    (ax77_high_envelope_pos w Q L).le) (norm_nonneg _)
+  exact mul_le_mul he hsum (norm_nonneg _) hB
+
+
+theorem ax77_high_discriminant_lower {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0 < L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (w : ℂ) (hw : w ≠ 0) (Q : ℝ) (hQ : 0 ≤ Q) (hb : ∀ s, |q s| ≤ Q) :
+    let B := Q*L*ax77HighEnvelope w Q L/‖w‖
+    ‖Complex.sin (w*(L:ℂ))‖^2-B*(2*Real.exp (|w.im| * L)+B) ≤
+      ‖ax77ComplexDiscriminant hL hq hp (w^2)‖ := by
+  have h := ax77_high_discriminant_comparison hL hq hp w hw Q hQ hb
+  let D := ax77ComplexDiscriminant hL hq hp (w^2)
+  let s := Complex.sin (w*(L:ℂ))
+  have ht := norm_add_le (s^2-D) D
+  rw [sub_add_cancel,norm_pow, norm_sub_rev] at ht
+  change ‖D-s^2‖ ≤ Q*L*ax77HighEnvelope w Q L/‖w‖*(2*Real.exp (|w.im| * L)+Q*L*ax77HighEnvelope w Q L/‖w‖) at h
+  change ‖s‖^2-Q*L*ax77HighEnvelope w Q L/‖w‖*(2*Real.exp (|w.im| * L)+Q*L*ax77HighEnvelope w Q L/‖w‖) ≤ ‖D‖
+  linarith
+
+
+theorem ax77_contour_error_envelope (w : ℂ) (Q L : ℝ) (hQ : 0≤Q) (hL : 0≤L)
+    (hw : 1≤‖w‖) :
+    Q*L*ax77HighEnvelope w Q L/‖w‖ ≤
+      (Q*L*Real.exp (Q*L/2)/‖w‖)*Real.exp (|w.im| * L) := by
+  have hr : 0<‖w‖ := by linarith
+  have hq : Q*L/(2*‖w‖)≤Q*L/2 := by
+    apply (div_le_iff₀ (by positivity : 0<2*‖w‖)).2
+    nlinarith [mul_nonneg (mul_nonneg hQ hL) (sub_nonneg.mpr hw)]
+  have he : ax77HighEnvelope w Q L ≤ Real.exp (|w.im| * L)*Real.exp (Q*L/2) := by
+    unfold ax77HighEnvelope
+    rw [← Real.exp_add]
+    apply Real.exp_le_exp.mpr
+    have hh : (|w.im| + Q/(2*‖w‖))*L=|w.im| * L+Q*L/(2*‖w‖) := by ring
+    rw [hh]
+    linarith
+  calc
+    _ ≤ Q*L*(Real.exp (|w.im| * L)*Real.exp (Q*L/2))/‖w‖ :=
+      div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left he (mul_nonneg hQ hL)) hr.le
+    _ = _ := by ring
+
+
+theorem ax77_contour_actual_separation {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (Q : ℝ) (hQ : 0≤Q) (hb : ∀ s, |q s|≤Q)
+    (c : ℝ) (hc : 0<c) (a : ℝ) (ha : 0≤a) (ha1 : a≤1) (ha2 : 6*a≤c^2)
+    (w : ℂ) (hw : 1≤‖w‖)
+    (hsmall : Q*L*Real.exp (Q*L/2)/‖w‖≤a)
+    (hs : c*Real.exp (|w.im| * L)≤‖Complex.sin (w*(L:ℂ))‖) (t : ℝ) :
+    c^2/2*(Real.exp (|w.im| * L))^2 ≤ ‖ax77ComplexDiscriminant hL hq hp (w^2)‖ ∧
+    ‖w*ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp (w^2)) L t‖≤
+      2*Real.exp (|w.im| * L) := by
+  let e := Real.exp (|w.im| * L)
+  let B := Q*L*ax77HighEnvelope w Q L/‖w‖
+  have he : 0<e := Real.exp_pos _
+  have hw0 : w≠0 := by intro h; rw [h,norm_zero] at hw; norm_num at hw
+  have hB : 0≤B := div_nonneg (mul_nonneg (mul_nonneg hQ hL.le)
+    (ax77_high_envelope_pos w Q L).le) (norm_nonneg _)
+  have hBe : B≤a*e := (ax77_contour_error_envelope w Q L hQ hL.le hw).trans
+    (mul_le_mul_of_nonneg_right hsmall he.le)
+  have hsin : c^2*e^2≤‖Complex.sin (w*(L:ℂ))‖^2 := by
+    have h := mul_le_mul hs hs (mul_nonneg hc.le he.le) (norm_nonneg _)
+    nlinarith
+  have herr : B*(2*e+B)≤c^2/2*e^2 := by
+    have h1 : 2*e+B≤3*e := by
+      have hh := mul_le_mul_of_nonneg_right ha1 he.le
+      linarith
+    calc
+      _ ≤ (a*e)*(3*e) := mul_le_mul hBe h1 (add_nonneg (by positivity) hB) (mul_nonneg ha he.le)
+      _ = (3*a)*e^2 := by ring
+      _ ≤ _ := mul_le_mul_of_nonneg_right (by linarith) (sq_nonneg e)
+  constructor
+  · have hh := ax77_high_discriminant_lower hL hq hp w hw0 Q hQ hb
+    change ‖Complex.sin (w*(L:ℂ))‖^2-B*(2*e+B)≤_ at hh
+    change c^2/2*e^2≤_
+    nlinarith only [hh,hsin,herr]
+  · let D := ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp (w^2)) L t
+    let s := Complex.sin (w*(L:ℂ))
+    have hh := ax77_high_scaled_dirichlet_comparison hL hq hp w hw0 Q hQ hb t
+    change ‖w*D-s‖≤B at hh
+    have ht : ‖s‖≤e := by
+      simpa [s,e,abs_of_nonneg hL.le] using (ax77_high_free_trig w hw0 L).1
+    have h := norm_add_le (w*D-s) s
+    rw [sub_add_cancel] at h
+    have h1 := mul_le_mul_of_nonneg_right ha1 he.le
+    change ‖w*D‖≤2*e
+    nlinarith only [h,hh,ht,hBe,h1]
+
+
+theorem ax77_contour_reduced_bound {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (A : Finset ℝ) (U : ℂ → ℂ) (t : ℝ)
+    (hU : ∀ z, ax77ComplexDiscriminant hL hq hp z*U z=AX76.ax76ComplexEndpointProduct A z*
+      (ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp z) L t)^2)
+    (w : ℂ) (hw : 1≤‖w‖) (c e : ℝ) (hc : 0<c) (he : 0<e)
+    (hd : c^2/2*e^2≤‖ax77ComplexDiscriminant hL hq hp (w^2)‖)
+    (hm : ‖w*ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp (w^2)) L t‖≤2*e) :
+    ‖U (w^2)‖≤(8/c^2)*‖AX76.ax76ComplexEndpointProduct A (w^2)‖/‖w‖^2 := by
+  let D := ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp (w^2)) L t
+  let R := AX76.ax76ComplexEndpointProduct A (w^2)
+  have hr : 0<‖w‖ := by linarith
+  have hh := congrArg norm (hU (w^2))
+  simp only [norm_mul,norm_pow] at hh
+  change ‖ax77ComplexDiscriminant hL hq hp (w^2)‖*‖U (w^2)‖=‖R‖*‖D‖^2 at hh
+  change ‖w*D‖≤2*e at hm
+  rw [norm_mul] at hm
+  have hs : ‖w‖^2*‖D‖^2≤4*e^2 := by
+    have h := mul_le_mul hm hm (mul_nonneg (norm_nonneg _) (norm_nonneg _)) (by positivity)
+    nlinarith
+  have h1 := mul_le_mul_of_nonneg_right hd (norm_nonneg (U (w^2)))
+  rw [hh] at h1
+  have h2 := mul_le_mul_of_nonneg_left h1 (sq_nonneg ‖w‖)
+  have h3 := mul_le_mul_of_nonneg_left hs (norm_nonneg R)
+  have h4 : (c^2/2*e^2*‖w‖^2)*‖U (w^2)‖≤‖R‖*(4*e^2) := by
+    calc
+      _ = ‖w‖^2*(c^2/2*e^2*‖U (w^2)‖) := by ring
+      _ ≤ ‖w‖^2*(‖R‖*‖D‖^2) := h2
+      _ = ‖R‖*(‖w‖^2*‖D‖^2) := by ring
+      _ ≤ _ := h3
+  apply (le_div_iff₀ (sq_pos_of_pos hr)).2
+  apply (le_of_mul_le_mul_left _ (show 0<c^2/2*e^2 by positivity))
+  calc
+    _ = (c^2/2*e^2*‖w‖^2)*‖U (w^2)‖ := by ring
+    _ ≤ ‖R‖*(4*e^2) := h4
+    _ = _ := by field_simp; ring
+
+
+theorem ax77_reduced_square_polynomial {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (A : Finset ℝ) (U : ℂ → ℂ) (t : ℝ)
+    (haU : ∀ z, AnalyticAt ℂ U z)
+    (hU : ∀ z, ax77ComplexDiscriminant hL hq hp z*U z=AX76.ax76ComplexEndpointProduct A z*
+      (ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp z) L t)^2) :
+    ∃ P : Polynomial ℂ, ∀ z, U z=P.eval z := by
+  obtain ⟨Q,hQ,hb⟩ := ax77_periodic_potential_bound q L hL.ne' hq hp
+  obtain ⟨c,hc,R,_,hsep⟩ := AX76.ax76_contour_uniform_sine
+  obtain ⟨C,hC,hprod⟩ := AX76.ax76_contour_endpoint_growth A
+  let a := min 1 (c^2/6)
+  have ha : 0<a := lt_min zero_lt_one (by positivity)
+  have ha1 : a≤1 := min_le_left _ _
+  have ha2 : 6*a≤c^2 := by have h : a≤c^2/6 := min_le_right _ _; linarith
+  let K := Q*L*Real.exp (Q*L/2)
+  apply AX76.ax76_entire_polynomial_of_circle_growth A.card U haU (8/c^2*C) (by positivity)
+  intro M
+  let N := max 1 (max (max 1 M) (K/a))
+  obtain ⟨n,hn⟩ := AX76.ax76_contour_radius_cofinal (max R (L*N))
+  let r := AX76.ax76ContourRadius n/L
+  have hrN : N≤r := (le_div_iff₀ hL).2 (by
+    have h := (le_max_right R (L*N)).trans hn
+    simpa [mul_comm] using h)
+  have hr1 : 1≤r := (le_max_left _ _).trans hrN
+  have hrM : max 1 M≤r := (le_max_left (max 1 M) (K/a)).trans ((le_max_right 1 _).trans hrN)
+  have hrK : K/a≤r := (le_max_right (max 1 M) (K/a)).trans ((le_max_right 1 _).trans hrN)
+  have hr0 : 0<r := by linarith
+  have hsqr : r≤r^2 := by nlinarith
+  refine ⟨r^2,hrM.trans hsqr,?_⟩
+  intro z hz
+  obtain ⟨w,hwz⟩ := Complex.isSquare z
+  have hwz' : w^2=z := by simpa [pow_two] using hwz.symm
+  have hwn : ‖w‖=r := by
+    have h := congrArg norm hwz'
+    rw [norm_pow,hz] at h
+    exact le_antisymm (le_of_sq_le_sq h.le hr0.le) (le_of_sq_le_sq h.ge (norm_nonneg _))
+  have hwr : 1≤‖w‖ := by rwa [hwn]
+  have hnorm : ‖w*(L:ℂ)‖=AX76.ax76ContourRadius n := by
+    rw [norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hL,hwn]
+    dsimp [r]
+    field_simp
+  have him : (w*(L:ℂ)).im=w.im*L := by simp [Complex.mul_im]
+  have hsin := hsep n ((le_max_left R (L*N)).trans hn) (w*(L:ℂ)) hnorm
+  rw [him,abs_mul,abs_of_pos hL] at hsin
+  have hsmall : Q*L*Real.exp (Q*L/2)/‖w‖≤a := by
+    rw [hwn]
+    exact (div_le_iff₀ hr0).2 (by
+      have h := (div_le_iff₀ ha).1 hrK
+      simpa [K,mul_comm] using h)
+  have h := ax77_contour_actual_separation hL hq hp Q hQ hb c hc a ha.le ha1 ha2 w hwr hsmall hsin t
+  have hu := ax77_contour_reduced_bound hL hq hp A U t hU w hwr c _ hc (Real.exp_pos _) h.1 h.2
+  rw [hwz',hwn] at hu
+  have hR := hprod z (by rw [hz]; nlinarith)
+  have hR0 : 0≤8/c^2*‖AX76.ax76ComplexEndpointProduct A z‖ := by positivity
+  calc
+    _ ≤ (8/c^2)*‖AX76.ax76ComplexEndpointProduct A z‖/r^2 := hu
+    _ ≤ (8/c^2)*‖AX76.ax76ComplexEndpointProduct A z‖ := (div_le_iff₀ (by positivity : 0<r^2)).2 (by
+      nlinarith [mul_nonneg hR0 (show 0≤r^2-1 by nlinarith)])
+    _ ≤ (8/c^2)*(C*‖z‖^A.card) := mul_le_mul_of_nonneg_left hR (by positivity)
+    _ = _ := by rw [hz]; ring
+
+
+noncomputable def ax77RealContourRoot (L : ℝ) (n : ℕ) : ℝ := AX76.ax76ContourRadius n/L
+
+
+noncomputable def ax77RealContourEnergy (L : ℝ) (n : ℕ) : ℝ := (ax77RealContourRoot L n)^2
+
+
+theorem ax77_real_contour_radius_monotone : Monotone AX76.ax76ContourRadius := by
+  intro m n h
+  have hc : (m:ℝ)≤(n:ℝ) := by exact_mod_cast h
+  unfold AX76.ax76ContourRadius
+  linarith only [mul_le_mul_of_nonneg_right hc (show 0≤2*Real.pi by positivity)]
+
+
+theorem ax77_real_contour_root_pos (L : ℝ) (hL : 0<L) (n : ℕ) : 0<ax77RealContourRoot L n := by
+  unfold ax77RealContourRoot AX76.ax76ContourRadius
+  positivity
+
+
+theorem ax77_real_contour_root_tendsto (L : ℝ) (hL : 0<L) :
+    Tendsto (ax77RealContourRoot L) atTop atTop := by
+  apply tendsto_atTop.2
+  intro M
+  obtain ⟨N,hN⟩ := AX76.ax76_contour_radius_cofinal (L*M)
+  filter_upwards [eventually_ge_atTop N] with n hn
+  unfold ax77RealContourRoot
+  apply (le_div_iff₀ hL).2
+  rw [mul_comm M L]
+  exact hN.trans (ax77_real_contour_radius_monotone hn)
+
+
+theorem ax77_real_contour_energy_tendsto (L : ℝ) (hL : 0<L) :
+    Tendsto (ax77RealContourEnergy L) atTop atTop := by
+  apply tendsto_atTop.2
+  intro M
+  have hr : ∀ᶠ n : ℕ in atTop, max 1 M≤ax77RealContourRoot L n :=
+    (ax77_real_contour_root_tendsto L hL) (eventually_ge_atTop (max 1 M))
+  filter_upwards [hr] with n hn
+  have h1 := (le_max_left 1 M).trans hn
+  have h2 := (le_max_right 1 M).trans hn
+  unfold ax77RealContourEnergy
+  nlinarith only [h1,h2,mul_nonneg (show 0≤ax77RealContourRoot L n by linarith) (sub_nonneg.mpr h1)]
+
+
+theorem ax77_real_contour_sine_one (L : ℝ) (hL : 0<L) (n : ℕ) :
+    Complex.sin ((ax77RealContourRoot L n:ℂ)*(L:ℂ))=1 := by
+  have hr : ax77RealContourRoot L n*L=AX76.ax76ContourRadius n := by
+    unfold ax77RealContourRoot
+    exact div_mul_cancel₀ _ hL.ne'
+  rw [← Complex.ofReal_mul,hr,← Complex.ofReal_sin]
+  have hs : Real.sin (AX76.ax76ContourRadius n)=1 := by
+    simpa using AX76.ax76_contour_radius_sine n 0
+  rw [hs,Complex.ofReal_one]
+
+
+theorem ax77_real_contour_estimates {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) :
+    ∃ K : ℝ, 0≤K ∧ ∀ n : ℕ, 1≤ax77RealContourRoot L n → ∀ t : ℝ,
+      ‖(ax77RealContourRoot L n:ℂ)*ax77ComplexMovingDirichlet
+        (ax77ComplexEnergyFrame q L hL hq hp (ax77RealContourEnergy L n:ℂ)) L t-1‖≤K/ax77RealContourRoot L n ∧
+      ‖ax77ComplexDiscriminant hL hq hp (ax77RealContourEnergy L n:ℂ)-1‖≤
+        (K/ax77RealContourRoot L n)*(2+K/ax77RealContourRoot L n) := by
+  obtain ⟨Q,hQ,hb⟩ := ax77_periodic_potential_bound q L hL.ne' hq hp
+  let K := Q*L*Real.exp (Q*L/2)
+  refine ⟨K,by dsimp [K]; positivity,?_⟩
+  intro n hn t
+  let r := ax77RealContourRoot L n
+  let w : ℂ := (r:ℂ)
+  let B := Q*L*ax77HighEnvelope w Q L/‖w‖
+  have hr : 0<r := ax77_real_contour_root_pos L hL n
+  have hw : w≠0 := by dsimp [w]; exact_mod_cast hr.ne'
+  have hnorm : ‖w‖=r := by simp [w,Complex.norm_real,abs_of_pos hr]
+  have him : w.im=0 := Complex.ofReal_im r
+  have he : (ax77RealContourEnergy L n:ℂ)=w^2 := by
+    simp only [ax77RealContourEnergy,Complex.ofReal_pow,w,r]
+  have hsin : Complex.sin (w*(L:ℂ))=1 := ax77_real_contour_sine_one L hL n
+  have hwr : 1≤‖w‖ := by rwa [hnorm]
+  have hB : B≤K/r := by
+    have h := ax77_contour_error_envelope w Q L hQ hL.le hwr
+    change B≤(K/‖w‖)*Real.exp (|w.im| * L) at h
+    simpa only [hnorm,him,abs_zero,zero_mul,Real.exp_zero,mul_one] using h
+  have hB0 : 0≤B := div_nonneg (mul_nonneg (mul_nonneg hQ hL.le)
+    (ax77_high_envelope_pos w Q L).le) (norm_nonneg _)
+  rw [he]
+  constructor
+  · have h := ax77_high_scaled_dirichlet_comparison hL hq hp w hw Q hQ hb t
+    change ‖w*ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp (w^2)) L t-
+      Complex.sin (w*(L:ℂ))‖≤B at h
+    rw [hsin] at h
+    exact h.trans hB
+  · have h := ax77_high_discriminant_comparison hL hq hp w hw Q hQ hb
+    change ‖ax77ComplexDiscriminant hL hq hp (w^2)-(Complex.sin (w*(L:ℂ)))^2‖≤
+      B*(2*Real.exp (|w.im| * L)+B) at h
+    rw [hsin,one_pow,him,abs_zero,zero_mul,Real.exp_zero,mul_one] at h
+    exact h.trans (mul_le_mul hB (by linarith only [hB]) (by linarith only [hB0]) (hB0.trans hB))
+
+
+theorem ax77_real_contour_normalized_limits {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (t : ℝ) :
+    Tendsto (fun n : ℕ => (ax77RealContourRoot L n:ℂ)*ax77ComplexMovingDirichlet
+        (ax77ComplexEnergyFrame q L hL hq hp (ax77RealContourEnergy L n:ℂ)) L t) atTop (𝓝 1) ∧
+    Tendsto (fun n : ℕ => ax77ComplexDiscriminant hL hq hp (ax77RealContourEnergy L n:ℂ)) atTop (𝓝 1) := by
+  obtain ⟨K,_,hest⟩ := ax77_real_contour_estimates hL hq hp
+  have hr := ax77_real_contour_root_tendsto L hL
+  have hlarge : ∀ᶠ n : ℕ in atTop, 1≤ax77RealContourRoot L n := hr (eventually_ge_atTop 1)
+  have hk : Tendsto (fun n : ℕ => K/ax77RealContourRoot L n) atTop (𝓝 0) := by
+    simpa [div_eq_mul_inv] using (tendsto_const_nhds (x:=K)).mul (tendsto_inv_atTop_zero.comp hr)
+  have hk2 : Tendsto (fun n : ℕ => (K/ax77RealContourRoot L n)*(2+K/ax77RealContourRoot L n)) atTop (𝓝 0) := by
+    simpa using hk.mul ((tendsto_const_nhds (x:=(2:ℝ))).add hk)
+  constructor
+  · apply tendsto_iff_dist_tendsto_zero.mpr
+    apply squeeze_zero' (Filter.Eventually.of_forall (fun _ => dist_nonneg)) _ hk
+    filter_upwards [hlarge] with n hn
+    simpa only [dist_eq_norm] using (hest n hn t).1
+  · apply tendsto_iff_dist_tendsto_zero.mpr
+    apply squeeze_zero' (Filter.Eventually.of_forall (fun _ => dist_nonneg)) _ hk2
+    filter_upwards [hlarge] with n hn
+    simpa only [dist_eq_norm] using (hest n hn t).2
+
+
+theorem ax77_real_contour_energy_pos (L : ℝ) (hL : 0<L) (n : ℕ) :
+    0<ax77RealContourEnergy L n := sq_pos_of_pos (ax77_real_contour_root_pos L hL n)
+
+
+/-- A smooth real EBP potential induces exactly the same normalized ODE frame.
+The SAP sign convention is q=-V. -/
+theorem ax77_frame_actual (q : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ)
+    (hV : atSmooth (fun t => -(q t:ℂ))) :
+    let F := ax77ComplexEnergyFrame q L hL hq hp E
+    atSmooth F.y ∧ atSmooth F.z ∧
+      (∀ t, deriv F.y t=F.p t) ∧ (∀ t, deriv F.z t=F.r t) ∧
+      (∀ t, atL (fun s => -(q s:ℂ)) F.y t=E*F.y t) ∧
+      (∀ t, atL (fun s => -(q s:ℂ)) F.z t=E*F.z t) := by
+  dsimp only
+  let F := ax77ComplexEnergyFrame q L hL hq hp E
+  have hs (y p : ℝ → ℂ) (h : AX77ComplexODESolution q E y p) :
+      atSmooth y ∧ (∀ t, deriv y t=p t) ∧
+      ∀ t, atL (fun s => -(q s:ℂ)) y t=E*y t := by
+    have hh (t : ℝ) : HasDerivAt p ((-(q t:ℂ)-E)*y t) t :=
+      (h.2 t).congr_deriv (by ring)
+    obtain ⟨hy,_⟩ := ax59_smooth_system (fun s => -(q s:ℂ)) y p E hV h.1 hh
+    have he : deriv y=p := funext fun t => (h.1 t).deriv
+    refine ⟨hy,fun t => congrFun he t,fun t => ?_⟩
+    change -deriv (deriv y) t+(-(q t:ℂ))*y t=E*y t
+    rw [he,(hh t).deriv]
+    ring
+  obtain ⟨hy,hdy,hey⟩ := hs F.y F.p F.first
+  obtain ⟨hz,hdz,hez⟩ := hs F.z F.r F.second
+  exact ⟨hy,hz,hdy,hdz,hey,hez⟩
+
+/-- Actual reduced-square polynomiality, with no assumed polynomial-growth bound.
+The remaining premise is the local zero-order classification of the actual discriminant. -/
+theorem ax77_actual_reduced_polynomial (q : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (hq : Continuous q) (hp : Function.Periodic q L) (A : Finset ℝ) (t : ℝ)
+    (hc : ∀ a : ℂ, ax77ComplexDiscriminant hL hq hp a=0 →
+      (∃ K V : ℂ → ℂ, (∀ z, AnalyticAt ℂ K z) ∧ (∀ z, AnalyticAt ℂ V z) ∧
+        K a≠0 ∧ (∀ z, ax77ComplexDiscriminant hL hq hp z=(z-a)*K z) ∧
+        (∀ z, AX76.ax76ComplexEndpointProduct A z=(z-a)*V z)) ∨
+      (∃ K V : ℂ → ℂ, (∀ z, AnalyticAt ℂ K z) ∧ (∀ z, AnalyticAt ℂ V z) ∧
+        K a≠0 ∧ (∀ z, ax77ComplexDiscriminant hL hq hp z=(z-a)^2*K z) ∧
+        (∀ z, ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp z) L t=(z-a)*V z))) :
+    ∃ P : Polynomial ℂ, ∀ z,
+      ax77ComplexDiscriminant hL hq hp z*P.eval z=AX76.ax76ComplexEndpointProduct A z*
+        (ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp z) L t)^2 := by
+  obtain ⟨U,hU,he⟩ := AX76.ax76_reduced_entire_of_zero_classification
+    (ax77ComplexDiscriminant hL hq hp)
+    (fun z => ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp z) L t)
+    (AX76.ax76ComplexEndpointProduct A)
+    (ax77_complex_discriminant_entire hL hq hp)
+    (fun z => ax77_complex_moving_dirichlet_entire hL hq hp z t)
+    (AX76.ax76_complex_endpoint_product_entire A) hc
+  obtain ⟨P,hP⟩ := ax77_reduced_square_polynomial hL hq hp A U t hU he
+  exact ⟨P,fun z => by rw [← hP z]; exact he z⟩
+
+end AX77
+end EBP
+
+#print axioms EBP.AX77.ax77_cross_bound
+#print axioms EBP.AX77.ax77_periodic_potential_bound
+#print axioms EBP.AX77.ax77_characteristic_eigenvector
+#print axioms EBP.AX77.ax77_energy_gronwall
+#print axioms EBP.AX77.ax77_complex_energy_frame_exists
+#print axioms EBP.AX77.ax77_complex_ode_wronskian
+#print axioms EBP.AX77.ax77_complex_ode_frame_det
+#print axioms EBP.AX77.ax77_complex_ode_coordinates
+#print axioms EBP.AX77.ax77_complex_ode_linear_solution
+#print axioms EBP.AX77.ax77_complex_solution_components
+#print axioms EBP.AX77.ax77_complex_flux_derivative
+#print axioms EBP.AX77.ax77_complex_mass_integral_positive
+#print axioms EBP.AX77.ax77_complex_boundary_energy_real
+#print axioms EBP.AX77.ax77_complex_dirichlet_zero_real
+#print axioms EBP.AX77.ax77_complex_boundary_multiplier_real
+#print axioms EBP.AX77.ax77_complex_trace_edge_real
+#print axioms EBP.AX77.ax77_complex_mixed_wronskian_integral
+#print axioms EBP.AX77.ax77_complex_mixed_frame_transfer
+#print axioms EBP.AX77.ax77_complex_mixed_trace_difference
+#print axioms EBP.AX77.ax77_complex_rebased_dirichlet
+#print axioms EBP.AX77.ax77_complex_moving_dirichlet_zero_real
+#print axioms EBP.AX77.ax77_complex_weighted_energy_derivative
+#print axioms EBP.AX77.ax77_complex_weighted_cross_bound
+#print axioms EBP.AX77.ax77_complex_weighted_energy_bound
+#print axioms EBP.AX77.ax77_complex_dirichlet_growth
+#print axioms EBP.AX77.ax77_complex_moving_dirichlet_growth
+#print axioms EBP.AX77.ax77_complex_normalized_bound
+#print axioms EBP.AX77.ax77_complex_frame_uniform_bound
+#print axioms EBP.AX77.ax77_complex_pair_bound_continuous
+#print axioms EBP.AX77.ax77_complex_pair_weight_ge_one
+#print axioms EBP.AX77.ax77_complex_pair_frame_bound
+#print axioms EBP.AX77.ax77_complex_interval_abs_le
+#print axioms EBP.AX77.ax77_complex_mixed_integral_bound
+#print axioms EBP.AX77.ax77_complex_frame_difference
+#print axioms EBP.AX77.ax77_complex_difference_majorant
+#print axioms EBP.AX77.ax77_complex_joint_of_majorant
+#print axioms EBP.AX77.ax77_complex_frame_joint
+#print axioms EBP.AX77.ax77_complex_actual_frame_joint
+#print axioms EBP.AX77.ax77_complex_mixed_integral_continuous
+#print axioms EBP.AX77.ax77_complex_derivative_from_factor
+#print axioms EBP.AX77.ax77_complex_frame_y_energy_derivative
+#print axioms EBP.AX77.ax77_complex_frame_p_energy_derivative
+#print axioms EBP.AX77.ax77_complex_frame_z_energy_derivative
+#print axioms EBP.AX77.ax77_complex_frame_r_energy_derivative
+#print axioms EBP.AX77.ax77_complex_frame_entire
+#print axioms EBP.AX77.ax77_complex_trace_entire
+#print axioms EBP.AX77.ax77_complex_discriminant_entire
+#print axioms EBP.AX77.ax77_complex_moving_dirichlet_entire
+#print axioms EBP.AX77.ax77_complex_discriminant_zero_real
+#print axioms EBP.AX77.ax77_complex_scalar_edge_trace_exact
+#print axioms EBP.AX77.ax77_complex_mixed_gram_continuous
+#print axioms EBP.AX77.ax77_complex_real_energy_of_im_zero
+#print axioms EBP.AX77.ax77_complex_square_energy_defect
+#print axioms EBP.AX77.ax77_complex_perturbed_energy_defect
+#print axioms EBP.AX77.ax77_complex_weighted_cross_norm
+#print axioms EBP.AX77.ax77_complex_weighted_energy_norm
+#print axioms EBP.AX77.ax77_complex_weighted_energy_derivative_product
+#print axioms EBP.AX77.ax77_complex_weighted_energy_sharp_derivative
+#print axioms EBP.AX77.ax77_complex_weighted_energy_sharp_bound
+#print axioms EBP.AX77.ax77_complex_frame_sharp_bound
+#print axioms EBP.AX77.ax77_complex_moving_dirichlet_sharp_bound
+#print axioms EBP.AX77.ax77_complex_cos_real_derivative
+#print axioms EBP.AX77.ax77_complex_sin_real_derivative
+#print axioms EBP.AX77.ax77_complex_mixed_potential_wronskian
+#print axioms EBP.AX77.ax77_complex_free_transfer
+#print axioms EBP.AX77.ax77_complex_free_frame_difference
+#print axioms EBP.AX77.ax77_high_envelope_square
+#print axioms EBP.AX77.ax77_high_envelope_pos
+#print axioms EBP.AX77.ax77_high_frame_norms
+#print axioms EBP.AX77.ax77_high_free_trig
+#print axioms EBP.AX77.ax77_high_backward_sine
+#print axioms EBP.AX77.ax77_high_backward_cosine
+#print axioms EBP.AX77.ax77_high_volterra_position
+#print axioms EBP.AX77.ax77_high_volterra_velocity
+#print axioms EBP.AX77.ax77_high_envelope_split
+#print axioms EBP.AX77.ax77_high_volterra_integral
+#print axioms EBP.AX77.ax77_high_frame_comparison
+#print axioms EBP.AX77.ax77_high_trace_comparison
+#print axioms EBP.AX77.ax77_high_moving_dirichlet_comparison
+#print axioms EBP.AX77.ax77_high_scaled_dirichlet_comparison
+#print axioms EBP.AX77.ax77_high_discriminant_comparison
+#print axioms EBP.AX77.ax77_high_discriminant_lower
+#print axioms EBP.AX77.ax77_contour_error_envelope
+#print axioms EBP.AX77.ax77_contour_actual_separation
+#print axioms EBP.AX77.ax77_contour_reduced_bound
+#print axioms EBP.AX77.ax77_reduced_square_polynomial
+#print axioms EBP.AX77.ax77_real_contour_radius_monotone
+#print axioms EBP.AX77.ax77_real_contour_root_pos
+#print axioms EBP.AX77.ax77_real_contour_root_tendsto
+#print axioms EBP.AX77.ax77_real_contour_energy_tendsto
+#print axioms EBP.AX77.ax77_real_contour_sine_one
+#print axioms EBP.AX77.ax77_real_contour_estimates
+#print axioms EBP.AX77.ax77_real_contour_normalized_limits
+#print axioms EBP.AX77.ax77_real_contour_energy_pos
+#print axioms EBP.AX77.ax77_frame_actual
+#print axioms EBP.AX77.ax77_actual_reduced_polynomial
