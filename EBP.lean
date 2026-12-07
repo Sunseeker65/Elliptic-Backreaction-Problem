@@ -24666,6 +24666,7 @@ theorem ax85_difference_integrable (e t : ℝ) (he : 0<e) (y : avSpatial) :
         abs_of_nonneg (av_shell_weight_nonnegative 0 p)]
       simp [Complex.mul_re, ax81_laplace_real])
 
+set_option linter.unnecessarySimpa false in
 theorem ax85_unit_norm (u : UnitSphere) : ‖(u:avSpatial)‖ = 1 := by
   have h := u.property
   simpa [Metric.mem_sphere, dist_zero_right] using h
@@ -24685,6 +24686,7 @@ theorem ax85_polar_phase (e t : ℝ) (he : 0<e) (y : avSpatial) :
   rw [ax85_difference_integral e t y, ax84_polar_iterated _ (ax85_difference_integrable e t he y)]
   apply integral_congr_ae
   exact Eventually.of_forall (fun r => by
+    dsimp only
     rw [← integral_const_mul]
     apply integral_congr_ae
     exact Eventually.of_forall (fun u => by
@@ -24705,6 +24707,7 @@ theorem ax85_polar_angle_reduced (h : ScalarAngularMarginal) (e t : ℝ)
   rw [ax85_polar_phase e t he y]
   apply integral_congr_ae
   exact Eventually.of_forall (fun r => by
+    dsimp only
     have hh := h (r:ℝ) y
     unfold angularAverage at hh
     rw [← hh]
@@ -24715,7 +24718,7 @@ theorem ax85_polar_angle_reduced (h : ScalarAngularMarginal) (e t : ℝ)
 -- at zero spatial separation; no differentiability of the norm is assumed.
 noncomputable def minkowskiSquare (z : avSpaceTime) : ℝ := ‖z.ofLp.2‖^2-z.ofLp.1^2
 noncomputable def geometricDenominator (z : avSpaceTime) : ℂ :=
-  (↑(4*Real.pi^2*minkowskiSquare z):ℂ)
+  ((4*Real.pi^2*minkowskiSquare z : ℝ):ℂ)
 
 theorem ax85_geometric_denominator (z : avSpaceTime) :
     geometricDenominator z = nullDenominator z.ofLp.1 ‖z.ofLp.2‖ := by
@@ -24885,7 +24888,6 @@ theorem ax85b_radial_density_cancel (e t R r : ℝ) (hr : r ≠ 0) :
   push_cast
   have hc : (r:ℂ) ≠ 0 := by exact_mod_cast hr
   field_simp [hc]
-  all_goals ring
 
 theorem ax85b_radial_density_integral (e t R : ℝ) :
     (∫ r : PositiveRadius, scalarRadialDensity e t R (r:ℝ) ∂radiusMeasure) =
@@ -24918,7 +24920,7 @@ theorem ax85b_exact_pairing (h : ScalarAngularMarginal) (e : ℝ) (he : 0<e)
     ax81ExpPairing 0 (e/2) f = ∫ x : avPairSpace, pairPole e x * f x := by
   rw [ax84_pairing_configuration e he]
   apply integral_congr_ae
-  exact Eventually.of_forall (fun x => by rw [ax85b_exact_pair_kernel h e he x])
+  exact Eventually.of_forall (fun x => by dsimp only; rw [ax85b_exact_pair_kernel h e he x])
 
 theorem ax85b_pole_distribution_boundary (h : ScalarAngularMarginal) (f : SchwartzMap avPairSpace ℂ)
     (e : ℕ → ℝ) (hp : ∀ n, 0<e n) (he : Tendsto e atTop (𝓝 0)) :
@@ -24929,7 +24931,7 @@ theorem ax85b_pole_distribution_boundary (h : ScalarAngularMarginal) (f : Schwar
       fun n => ∫ x : avPairSpace, pairPole (e n) x * f x := by
     funext n
     apply integral_congr_ae
-    exact Eventually.of_forall (fun x => by rw [ax85b_exact_pair_kernel h (e n) (hp n) x])
+    exact Eventually.of_forall (fun x => by dsimp only; rw [ax85b_exact_pair_kernel h (e n) (hp n) x])
   rwa [hfun] at hh
 
 theorem ax85b_conformal_pole_boundary (h : ScalarAngularMarginal) (g : avSpaceTime → ℂ)
@@ -24942,7 +24944,7 @@ theorem ax85b_conformal_pole_boundary (h : ScalarAngularMarginal) (g : avSpaceTi
       fun n => ∫ x : avPairSpace, (avPairWeight g x*pairPole (e n) x)*f x := by
     funext n
     apply integral_congr_ae
-    exact Eventually.of_forall (fun x => by rw [ax85b_exact_pair_kernel h (e n) (hp n) x])
+    exact Eventually.of_forall (fun x => by dsimp only; rw [ax85b_exact_pair_kernel h (e n) (hp n) x])
   rwa [hfun] at hh
 
 -- Uniform estimates for the genuine rational expression, independent of
@@ -25157,7 +25159,10 @@ theorem ax85c_cut_product_eval (f : SchwartzMap avPairSpace ℂ)
 -- A concrete positive regulator sequence, rather than an extra existence
 -- assumption in the microlocal statement.
 theorem ax85c_regulator_sequence : Tendsto (fun n : ℕ => ((n:ℝ)+1)⁻¹) atTop (𝓝 0) := by
-  exact tendsto_inv_atTop_zero.comp (tendsto_natCast_atTop_atTop.atTop_add_const_right 1)
+  have hn : Tendsto (fun n : ℕ => (n:ℝ)) atTop atTop := tendsto_natCast_atTop_atTop
+  have ha : Tendsto (fun n : ℕ => (n:ℝ)+1) atTop atTop :=
+    tendsto_atTop_add_const_right _ _ hn
+  exact tendsto_inv_atTop_zero.comp ha
 
 theorem ax85c_offcone_localized_fourier (h : ScalarAngularMarginal)
     (f : SchwartzMap avPairSpace ℂ) (hf : HasCompactSupport (f : avPairSpace → ℂ))
