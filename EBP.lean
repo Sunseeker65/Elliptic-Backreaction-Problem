@@ -23417,8 +23417,11 @@ theorem ax82_shell_pullback (m : ℝ) (F : avPairSpace → ℂ) (hF : Continuous
       ∫ p : avSpatial, (avShellWeight m p : ℂ) * F (avPairEmbed (avShellPoint m p)) := by
   unfold avPairShell avPhysicalShell
   rw [integral_map av_pair_embed_continuous.measurable.aemeasurable hF.aestronglyMeasurable]
+  change (∫ x, (F ∘ avPairEmbed) x ∂(Measure.map (avShellPoint m)
+    (volume.withDensity fun p => ENNReal.ofReal (avShellWeight m p)))) = _
   rw [integral_map (av_shell_point_continuous m).measurable.aemeasurable
     (hF.comp av_pair_embed_continuous).aestronglyMeasurable]
+  simp only [Function.comp_apply]
   rw [integral_withDensity_eq_integral_toReal_smul (av_shell_weight_measurable m).ennreal_ofReal
     (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
   apply integral_congr_ae
@@ -23642,7 +23645,7 @@ theorem ax82b_reduced_integrand (e t r p : ℝ) (hr : r≠0) :
 
 theorem ax82b_reduced_continuous (e t r : ℝ) (hr : r≠0) :
     Continuous (reducedAngular e t r) := by
-  have h : reducedAngular e t r = fun p =>
+  have h : reducedAngular e t r = fun p : ℝ =>
       (Complex.exp (-laplaceParameter e (t-r)*(p:ℂ)) -
        Complex.exp (-laplaceParameter e (t+r)*(p:ℂ))) /
         (4*(Real.pi:ℂ)*Complex.I*(r:ℂ)) :=
@@ -23655,7 +23658,7 @@ theorem ax82b_reduced_integral (e t r R : ℝ) (hr : r≠0) :
       ((∫ p in (0:ℝ)..R, Complex.exp (-laplaceParameter e (t-r)*(p:ℂ))) -
        (∫ p in (0:ℝ)..R, Complex.exp (-laplaceParameter e (t+r)*(p:ℂ)))) /
         (4*(Real.pi:ℂ)*Complex.I*(r:ℂ)) := by
-  have h : reducedAngular e t r = fun p =>
+  have h : reducedAngular e t r = fun p : ℝ =>
       (Complex.exp (-laplaceParameter e (t-r)*(p:ℂ)) -
        Complex.exp (-laplaceParameter e (t+r)*(p:ℂ))) /
         (4*(Real.pi:ℂ)*Complex.I*(r:ℂ)) :=
@@ -23754,8 +23757,15 @@ theorem ax82b_offcone_smooth_at (t r : ℝ) (h : r^2≠t^2) :
       (fun q : ℝ × ℝ => (nullDenominator q.1 q.2)⁻¹) (t,r) := by
   have hf : ContDiff ℝ ((⊤ : ENat) : WithTop ENat)
       (fun q : ℝ × ℝ => nullDenominator q.1 q.2) := by
-    unfold nullDenominator laplaceParameter
-    fun_prop
+    have hpoly : ContDiff ℝ ((⊤ : ENat) : WithTop ENat)
+        (fun q : ℝ × ℝ => 4*Real.pi^2*(q.2^2-q.1^2)) := by fun_prop
+    have hc := Complex.ofRealCLM.contDiff.comp hpoly
+    have heq : (fun q : ℝ × ℝ => nullDenominator q.1 q.2) =
+        Complex.ofRealCLM ∘ (fun q : ℝ × ℝ => 4*Real.pi^2*(q.2^2-q.1^2)) := by
+      funext q
+      exact ax82_null_denominator q.1 q.2
+    rw [heq]
+    exact hc
   exact hf.contDiffAt.inv (fun hz => h ((ax82_null_denominator_zero t r).mp hz))
 
 -- The regulated null poles cannot converge to any finite complex value.
@@ -23765,7 +23775,7 @@ theorem ax82b_null_no_finite_limit (t : ℝ) (ht : t≠0) (e : ℕ → ℝ)
   intro h
   have hec := Complex.continuous_ofReal.continuousAt.tendsto.comp he
   have hz : Tendsto (fun n => (e n:ℂ)*radialPole (e n) t t) atTop (𝓝 0) := by
-    simpa only [Complex.ofReal_zero,zero_mul] using hec.mul h
+    simpa only [Function.comp_apply, Complex.ofReal_zero, zero_mul] using hec.mul h
   exact ax82b_null_residue_ne t ht (tendsto_nhds_unique (ax82b_null_scaled_limit t ht e hp he) hz)
 
 theorem ax82b_origin_no_finite_limit (e : ℕ → ℝ) (hp : ∀ n, 0<e n)
