@@ -16825,7 +16825,7 @@ theorem ax67_green_smooth (V p q F : ℝ → ℂ) (E W : ℂ) (a b : ℝ)
       ((at_smooth_all_jets p hp 0 x).hasDerivAt.mul (hj x))).neg.div_const W)
     simp only [agActual] at h
     change HasDerivAt U _ x at h
-    convert h using 1 <;> dsimp [Z] <;> ring
+    convert h using 1; dsimp [Z]; ring
   have hd : deriv U=Z := funext (fun x => (hu x).deriv)
   have hz (x : ℝ) : HasDerivAt Z ((V x-E)*U x-F x) x := by
     have h := ((((at_smooth_all_jets (deriv q) (at_smooth_deriv q hq) 0 x).hasDerivAt.mul (hi x)).add
@@ -16857,6 +16857,7 @@ theorem ax67_green_tails (p q F : ℝ → ℂ) (W : ℂ) (a b : ℝ) (_hab : a�
         apply intervalIntegral.integral_congr
         intro y hy
         rw [Set.uIcc_of_le ht] at hy
+        change u y * F y = 0
         rw [hs y (Or.inl hy.2),mul_zero]
       _ = 0 := by simp
   have zeroRight (u : ℝ → ℂ) (t : ℝ) (ht : b≤t) : (∫ y in b..t, u y*F y)=0 := by
@@ -16865,22 +16866,29 @@ theorem ax67_green_tails (p q F : ℝ → ℂ) (W : ℂ) (a b : ℝ) (_hab : a�
         apply intervalIntegral.integral_congr
         intro y hy
         rw [Set.uIcc_of_le ht] at hy
+        change u y * F y = 0
         rw [hs y (Or.inr hy.1),mul_zero]
       _ = 0 := by simp
   constructor
   · intro t ht
     have h1 : (∫ y in a..t, p y*F y)=0 := by
-      rw [intervalIntegral.integral_symm a t,zeroLeft p t ht.le,neg_zero]
+      calc
+        _ = -(∫ y in t..a, p y*F y) := intervalIntegral.integral_symm _ _
+        _ = 0 := by rw [zeroLeft p t ht.le,neg_zero]
     have h2 := intervalIntegral.integral_add_adjacent_intervals
       (hQ.intervalIntegrable (μ := volume) t a) (hQ.intervalIntegrable (μ := volume) a b)
+    change (∫ y in t..a, q y*F y)+(∫ y in a..b, q y*F y)=(∫ y in t..b, q y*F y) at h2
     rw [zeroLeft q t ht.le,zero_add] at h2
     rw [ax54GreenTrial,h1,← h2]
     ring
   · intro t ht
     have h1 : (∫ y in t..b, q y*F y)=0 := by
-      rw [intervalIntegral.integral_symm t b,zeroRight q t ht.le,neg_zero]
+      calc
+        _ = -(∫ y in b..t, q y*F y) := intervalIntegral.integral_symm _ _
+        _ = 0 := by rw [zeroRight q t ht.le,neg_zero]
     have h2 := intervalIntegral.integral_add_adjacent_intervals
       (hP.intervalIntegrable (μ := volume) a b) (hP.intervalIntegrable (μ := volume) b t)
+    change (∫ y in a..b, p y*F y)+(∫ y in b..t, p y*F y)=(∫ y in a..t, p y*F y) at h2
     rw [zeroRight p t ht.le,add_zero] at h2
     rw [ax54GreenTrial,h1,← h2]
     ring
@@ -16892,7 +16900,7 @@ theorem ax67_green_jet_tails (p q F : ℝ → ℂ) (W l : ℂ) (T α R : ℝ)
     (hpT : ∀ t, p (t+T)=l⁻¹*p t) (hqT : ∀ t, q (t+T)=l*q t)
     (hep : Real.exp (-α*T)*‖l⁻¹‖=1) (heq : Real.exp (α*T)*‖l‖=1)
     (hs : ∀ t, t≤ -R ∨ R≤t → F t=0) (n : ℕ) :
-    ∃ C : ℝ, 0≤C ∧ ∀ t, R<|t| →
+    ∃ C : ℝ, 0≤C ∧ ∀ t, R < |t| →
       ‖agActual (ax54GreenTrial p q F W (-R) R) n t‖ ≤ C*Real.exp (-α*|t|) := by
   obtain ⟨hl,hr⟩ := ax67_green_tails p q F W (-R) R (by linarith) hp.continuous hq.continuous hF hs
   obtain ⟨A,hA,hAb⟩ := ax54_bloch_exp_bound (agActual p n) T (-α) l⁻¹ hT
@@ -16926,7 +16934,7 @@ theorem ax67_exp_weight (α : ℝ) (hα : 0<α) (k : ℕ) (r : ℝ) (hr : 0≤r)
     r^k * Real.exp (-α*r) ≤ (k.factorial : ℝ)/α^k := by
   have hf : 0 < (k.factorial : ℝ) := by exact_mod_cast Nat.factorial_pos k
   have ha : 0 < α^k := pow_pos hα _
-  have h := Real.pow_div_factorial_le_exp (mul_nonneg hα.le hr) k
+  have h := Real.pow_div_factorial_le_exp (α*r) (mul_nonneg hα.le hr) k
   have h1 := (div_le_iff₀ hf).mp h
   rw [mul_pow] at h1
   have h2 := mul_le_mul_of_nonneg_right h1 (Real.exp (-α*r)).le
@@ -16940,7 +16948,7 @@ theorem ax67_exp_weight (α : ℝ) (hα : 0<α) (k : ℕ) (r : ℝ) (hr : 0≤r)
 /-- A smooth function with exponential tails of all actual jets is Schwartz. -/
 theorem ax67_schwartz_of_jet_tails (u : ℝ → ℂ) (hu : atSmooth u) (α R : ℝ)
     (hα : 0<α) (hR : 0<R)
-    (ht : ∀ n : ℕ, ∃ C : ℝ, 0≤C ∧ ∀ t, R<|t| →
+    (ht : ∀ n : ℕ, ∃ C : ℝ, 0≤C ∧ ∀ t, R < |t| →
       ‖agActual u n t‖≤C*Real.exp (-α*|t|)) :
     ∃ U : SchwartzMap ℝ ℂ, (U : ℝ → ℂ)=u := by
   have hj (n : ℕ) : iteratedDeriv n u=agActual u n := by
@@ -16957,7 +16965,7 @@ theorem ax67_schwartz_of_jet_tails (u : ℝ → ℂ) (hu : atSmooth u) (α R : �
   refine ⟨max (w z) (C*((k.factorial : ℝ)/α^k)),?_⟩
   intro t
   rw [norm_iteratedFDeriv_eq_norm_iteratedDeriv,hj]
-  by_cases h : R<|t|
+  by_cases h : R < |t|
   · apply le_trans _ (le_max_right _ _)
     rw [Real.norm_eq_abs]
     calc
@@ -17031,7 +17039,7 @@ open scoped Topology LinearPMap InnerProductSpace SchwartzMap ENNReal
 /-- The compact source space is a dense complex subspace of the actual L². -/
 noncomputable def ax68Source : Submodule ℂ ax40L2 where
   carrier := {f | ∃ F : ℝ → ℂ, (fun t => f t) =ᵐ[volume] F ∧ HasCompactSupport F ∧ atSmooth F}
-  zero_mem' := ⟨0, Lp.coeFn_zero ℂ 2 volume, by simp, contDiff_const⟩
+  zero_mem' := ⟨0, Lp.coeFn_zero ℂ 2 volume, by exact HasCompactSupport.zero, contDiff_const⟩
   add_mem' := by
     rintro x y ⟨F,hF,hFc,hFs⟩ ⟨G,hG,hGc,hGs⟩
     refine ⟨F+G,?_,hFc.add hGc,hFs.add hGs⟩
@@ -17042,7 +17050,8 @@ noncomputable def ax68Source : Submodule ℂ ax40L2 where
     refine ⟨c • F,?_,?_,?_⟩
     · filter_upwards [Lp.coeFn_smul c x,hF] with t h₁ h₂
       simpa only [Pi.smul_apply,h₂] using h₁
-    · first | exact hFc.smul_left c | exact hFc.const_smul c | exact?
+    · change HasCompactSupport ((fun _ : ℝ => c) * F)
+      exact hFc.mul_left
     · exact hFs.const_smul c
 
 theorem ax68_source_dense : Dense (ax68Source : Set ax40L2) := by
@@ -17056,7 +17065,7 @@ theorem ax68_source_rep (x : ax68Source) : ∃ (F : SchwartzMap ℝ ℂ) (R : �
   obtain ⟨f,hf,hc,hs⟩ := x.property
   let F := hc.toSchwartzMap hs
   obtain ⟨r,hr⟩ : ∃ r : ℝ, tsupport f ⊆ Metric.ball (0:ℝ) r := by
-    first | exact hc.isBounded.subset_ball 0 | exact?
+    exact hc.isBounded.subset_ball 0
   let R := max 1 (r+1)
   have hR : 0 < R := lt_of_lt_of_le (by norm_num) (le_max_left _ _)
   refine ⟨F,R,hR,?_,?_⟩
@@ -17096,11 +17105,9 @@ theorem ax68_exp_integral (a : ℝ) (ha : 0<a) (x : ℝ) :
   have iL : IntegrableOn k (Iic x) := by
     apply ((integrableOn_exp_mul_Iic ha x).const_mul (Real.exp (-a*x))).congr_fun
     · exact hL.symm
-    · exact measurableSet_Iic
   have iR : IntegrableOn k (Ioi x) := by
     apply ((integrableOn_exp_mul_Ioi (neg_lt_zero.mpr ha) x).const_mul (Real.exp (a*x))).congr_fun
     · exact hR.symm
-    · exact measurableSet_Ioi
   have hi : Integrable k := by
     have h := iL.union iR
     rw [Iic_union_Ioi, integrableOn_univ] at h
@@ -17116,7 +17123,8 @@ theorem ax68_exp_integral (a : ℝ) (ha : 0<a) (x : ℝ) :
     integral_exp_mul_Iic ha,integral_exp_mul_Ioi (neg_lt_zero.mpr ha)]
   have h₁ : Real.exp (-a*x)*Real.exp (a*x)=1 := by rw [← Real.exp_add,show -a*x+a*x=0 by ring,Real.exp_zero]
   have h₂ : Real.exp (a*x)*Real.exp (-a*x)=1 := by rw [mul_comm,h₁]
-  field_simp [ne_of_gt ha] <;> nlinarith
+  try rw [show -(a*x) = -a*x by ring]
+  field_simp [ne_of_gt ha] <;> nlinarith [h₁,h₂]
 
 /-- The true Green kernel is jointly continuous. -/
 theorem ax68_green_continuous (p q : ℝ → ℂ) (W : ℂ) (hp : Continuous p) (hq : Continuous q) :
@@ -17141,8 +17149,9 @@ theorem ax68_green_marginals (p q : ℝ → ℂ) (W : ℂ) (a C : ℝ) (ha : 0<a
       _ ≤ ∫⁻ y, ENNReal.ofReal (C*Real.exp (-a*|x-y|)) := by
         apply lintegral_mono
         intro y
-        rw [← ofReal_norm]
-        exact ENNReal.ofReal_le_ofReal (h x y)
+        calc
+          ‖ax54Green p q W x y‖ₑ = ENNReal.ofReal ‖ax54Green p q W x y‖ := (ofReal_norm _).symm
+          _ ≤ _ := ENNReal.ofReal_le_ofReal (h x y)
       _ = ENNReal.ofReal (C*(2/a)) := by
         rw [← ofReal_integral_eq_lintegral_ofReal hj (Eventually.of_forall (fun y => mul_nonneg hC (Real.exp_pos _).le)),integral_const_mul,he]
   · intro y
@@ -17153,8 +17162,9 @@ theorem ax68_green_marginals (p q : ℝ → ℂ) (W : ℂ) (a C : ℝ) (ha : 0<a
         _ ≤ ∫⁻ x, ENNReal.ofReal (C*Real.exp (-a*|y-x|)) := by
           apply lintegral_mono
           intro x
-          rw [← ofReal_norm]
-          exact ENNReal.ofReal_le_ofReal (h y x)
+          calc
+            ‖ax54Green p q W y x‖ₑ = ENNReal.ofReal ‖ax54Green p q W y x‖ := (ofReal_norm _).symm
+            _ ≤ _ := ENNReal.ofReal_le_ofReal (h y x)
         _ = _ := by rw [← ofReal_integral_eq_lintegral_ofReal hj (Eventually.of_forall (fun x => mul_nonneg hC (Real.exp_pos _).le)),integral_const_mul,he]
     simpa only [ax68_green_symm p q W y] using hrow
 
@@ -17169,7 +17179,7 @@ theorem ax68_half_integrals (f : ℝ → ℂ) (a b : ℝ) (hc : Continuous f)
       apply integral_congr_ae
       exact Eventually.of_forall (fun y => by
         by_cases hy : y≤a
-        · simp [hs y (Or.inl hy)]
+        · simp [Set.indicator,hs y (Or.inl hy)]
         · by_cases hx : y≤x <;> simp [Set.indicator,hy,hx,lt_of_not_ge hy])
     · have hxa := le_of_not_ge h
       rw [intervalIntegral.integral_of_ge hxa]
@@ -17187,8 +17197,8 @@ theorem ax68_half_integrals (f : ℝ → ℂ) (a b : ℝ) (hc : Continuous f)
       apply integral_congr_ae
       exact Eventually.of_forall (fun y => by
         by_cases hy : b≤y
-        · simp [hs y (Or.inr hy)]
-        · by_cases hx : x<y <;> simp [Set.indicator,hy,hx,le_of_lt (lt_of_not_ge hy)])
+        · simp [Set.indicator,hs y (Or.inr hy)]
+        · by_cases hx : x<y <;> simp [Set.indicator,hy,hx,lt_of_not_ge hy])
     · have hbx := le_of_not_ge h
       rw [intervalIntegral.integral_of_ge hbx]
       have hz₁ : (∫ y in Ioc b x,f y)=0 := by
@@ -17216,8 +17226,9 @@ theorem ax68_trial_integral (p q F : ℝ → ℂ) (W : ℂ) (R : ℝ) (hR : 0<R)
   have hK : Continuous (fun y => ax54Green p q W x y*F y) := by
     exact ((ax68_green_continuous p q W hp hq).comp (continuous_const.prodMk continuous_id)).mul hF
   have hcs : HasCompactSupport (fun y => ax54Green p q W x y*F y) := by
-    first | exact hc.mul_left | exact?
-  have hi := hK.integrable_of_hasCompactSupport hcs
+    change HasCompactSupport ((fun y => ax54Green p q W x y) * F)
+    exact hc.mul_left
+  have hi : Integrable (fun y : ℝ => ax54Green p q W x y*F y) volume := hK.integrable_of_hasCompactSupport hcs
   have hL := (ax68_half_integrals (fun y => p y*F y) (-R) R (hp.mul hF)
     (fun y hy => by rw [hs y hy,mul_zero]) x).1
   have hU := (ax68_half_integrals (fun y => q y*F y) (-R) R (hq.mul hF)
@@ -17250,9 +17261,12 @@ theorem ax68_L2_square (u : ax40L2) :
     rw [Lp.enorm_def]
     exact h
   have hh := congrArg (fun z : ℝ≥0∞ => z^2) he
-  rw [← ENNReal.rpow_natCast,← ENNReal.rpow_mul] at hh
-  norm_num at hh
-  rw [← ofReal_norm,← ENNReal.ofReal_pow (norm_nonneg _)] at hh
+  have hr (z : ℝ≥0∞) : (z ^ (1/2:ℝ))^ (2:ℕ) = z := by
+    rw [← ENNReal.rpow_natCast,← ENNReal.rpow_mul]
+    norm_num
+  rw [hr] at hh
+  have hn : ‖u‖ₑ = ENNReal.ofReal ‖u‖ := (ofReal_norm _).symm
+  rw [hn,← ENNReal.ofReal_pow (norm_nonneg _)] at hh
   exact hh.symm
 
 /-- Actual compact source solutions obey the uniform Schur bound. -/
