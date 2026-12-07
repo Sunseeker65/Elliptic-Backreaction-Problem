@@ -14771,7 +14771,6 @@ theorem ax54_bloch_trial_estimates (v : Lp ℂ ⊤ (volume : Measure ℝ)) (V u 
       rw [hlen,Real.sqrt_sq (by linarith : 0 ≤ 2*s)]
       dsimp [r]
       field_simp [ne_of_gt hs0]
-      <;> ring
     rw [← hnorm]
     apply Lp.norm_le_norm_of_ae_le
     filter_upwards [ax54_schwartz_residual v V hv E f,
@@ -14779,7 +14778,6 @@ theorem ax54_bloch_trial_estimates (v : Lp ℂ ⊤ (volume : Measure ℝ)) (V u 
         (hs := measurableSet_Icc) (hμs := hfinit) (c := ((K/r:ℝ):ℂ))] with t hf hj
     change ‖(ax40Schrodinger v x-E • x.val) t‖≤‖j t‖
     rw [hj]
-    change ‖(ax40Schrodinger v x-E • x.val) t‖≤_
     have heq : (ax40Schrodinger v x-E • x.val) t =
         -(deriv (deriv (ax54ScaledChi c r)) t*u t+2*deriv (ax54ScaledChi c r) t*deriv u t) := by
       calc
@@ -15078,6 +15076,372 @@ theorem ax54_green_trial_equation (V p q F : ℝ → ℂ) (E W : ℂ) (a b : ℝ
   linear_combination F t*hw
 
 end AX54GreenEquation
+
+/-! AX59. Global continuation of the linear Schrödinger initial-value
+problem and the L² estimate for the whole-line Green kernel. -/
+section AX59GlobalFundamental
+open Set Filter
+open scoped Topology NNReal
+
+/-- A uniformly Lipschitz field vanishing at zero has a local solution on a
+fixed time interval, independently of the magnitude of its initial value. -/
+theorem ax59_uniform_local {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+    [CompleteSpace X] (F : ℝ → X → X) (K : ℝ≥0)
+    (hK : ∀ t, LipschitzWith K (F t)) (h0 : ∀ t, F t 0 = 0)
+    (hc : ∀ z, Continuous (fun t => F t z)) (c : ℝ) (z : X) :
+    ∃ u : ℝ → X, u c = z ∧
+      ∀ t ∈ Ioo (c-(2*(K:ℝ)+1)⁻¹) (c+(2*(K:ℝ)+1)⁻¹),
+        HasDerivAt u (F t (u t)) t := by
+  let d : ℝ := (2*(K:ℝ)+1)⁻¹
+  have hd : 0 < d := inv_pos.mpr (by positivity)
+  let a : ℝ≥0 := ⟨‖z‖+1, by positivity⟩
+  let L : ℝ≥0 := 2*K*a
+  let c₀ : Icc (c-d) (c+d) := ⟨c, by constructor <;> linarith⟩
+  have hPL : IsPicardLindelof F c₀ z a 0 L K := by
+    constructor
+    · intro t _
+      exact (hK t).lipschitzOnWith
+    · intro x _
+      exact (hc x).continuousOn
+    · intro t _ x hx
+      have hb : ‖x-z‖ ≤ (a:ℝ) := by simpa [Metric.mem_closedBall, dist_eq_norm] using hx
+      have hx' : ‖x‖ ≤ 2*(a:ℝ) := by
+        calc
+          ‖x‖ = ‖x-z+z‖ := by congr 1; abel
+          _ ≤ ‖x-z‖+‖z‖ := norm_add_le _ _
+          _ ≤ _ := by dsimp [a]; linarith
+      have ht := (hK t).dist_le_mul x 0
+      rw [h0 t,dist_zero_right,dist_zero_right] at ht
+      calc
+        ‖F t x‖ ≤ (K:ℝ)*‖x‖ := ht
+        _ ≤ (K:ℝ)*(2*(a:ℝ)) := mul_le_mul_of_nonneg_left hx' K.coe_nonneg
+        _ = (L:ℝ) := by simp [L]; ring
+    · change (L:ℝ)*max (c+d-c) (c-(c-d)) ≤ (a:ℝ)-0
+      rw [show c+d-c=d by ring,show c-(c-d)=d by ring,max_self,sub_zero]
+      change 2*(K:ℝ)*(a:ℝ)*d ≤ (a:ℝ)
+      dsimp [d]
+      rw [← div_eq_mul_inv]
+      apply (div_le_iff₀ (by positivity : 0 < 2*(K:ℝ)+1)).2
+      nlinarith [a.coe_nonneg]
+  obtain ⟨u,hu,hdu⟩ := hPL.exists_eq_forall_mem_Icc_hasDerivWithinAt₀
+  refine ⟨u,hu,fun t ht => ?_⟩
+  exact (hdu t ⟨ht.1.le,ht.2.le⟩).hasDerivAt
+    (Filter.mem_of_superset (isOpen_Ioo.mem_nhds ht) (fun _ hs => ⟨hs.1.le,hs.2.le⟩))
+
+/-- Glue two solutions at an interior common initial time. Local uniqueness
+makes the pasted function differentiable also at the joining point. -/
+theorem ax59_paste {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+    (F : ℝ → X → X) (K : ℝ≥0) (hK : ∀ t, LipschitzWith K (F t))
+    (u w : ℝ → X) (a b c d e : ℝ) (hac : a<c) (hcb : c<b)
+    (hdc : d<c) (hce : c<e)
+    (hu : ∀ t ∈ Ioo a b, HasDerivAt u (F t (u t)) t)
+    (hw : ∀ t ∈ Ioo d e, HasDerivAt w (F t (w t)) t) (he : u c=w c) :
+    ∀ t ∈ Ioo a e, HasDerivAt (fun s => if s≤c then u s else w s)
+      (F t (if t≤c then u t else w t)) t := by
+  have heq : u =ᶠ[𝓝 c] w := by
+    apply ODE_solution_unique_of_eventually (v := F) (s := fun _ => (univ : Set X)) (K := K)
+    · exact Filter.Eventually.of_forall (fun t => (hK t).lipschitzOnWith)
+    · filter_upwards [isOpen_Ioo.mem_nhds (show c ∈ Ioo a b from ⟨hac,hcb⟩)] with t ht
+      exact ⟨hu t ht,mem_univ _⟩
+    · filter_upwards [isOpen_Ioo.mem_nhds (show c ∈ Ioo d e from ⟨hdc,hce⟩)] with t ht
+      exact ⟨hw t ht,mem_univ _⟩
+    · exact he
+  intro t ht
+  rcases lt_trichotomy t c with h | h | h
+  · rw [if_pos h.le]
+    apply (hu t ⟨ht.1,h.trans hcb⟩).congr_of_eventuallyEq
+    filter_upwards [isOpen_Iio.mem_nhds h] with s hs
+    exact if_pos (le_of_lt hs)
+  · subst t
+    rw [if_pos le_rfl]
+    apply (hu c ⟨hac,hcb⟩).congr_of_eventuallyEq
+    filter_upwards [heq] with s hs
+    by_cases h : s≤c
+    · simp [h]
+    · simp [h,hs]
+  · rw [if_neg (not_le.mpr h)]
+    apply (hw t ⟨hdc.trans h,ht.2⟩).congr_of_eventuallyEq
+    filter_upwards [isOpen_Ioi.mem_nhds h] with s hs
+    exact if_neg (not_le.mpr hs)
+
+/-- Uniform local existence is iterated in both time directions. This
+constructs solutions on arbitrarily large intervals with the same initial data. -/
+theorem ax59_large_intervals {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+    (F : ℝ → X → X) (K : ℝ≥0) (hK : ∀ t, LipschitzWith K (F t))
+    (r : ℝ) (hr : 0<r)
+    (hloc : ∀ c z, ∃ u : ℝ → X, u c=z ∧
+      ∀ t ∈ Ioo (c-4*r) (c+4*r), HasDerivAt u (F t (u t)) t)
+    (z : X) (n : ℕ) : ∃ u : ℝ → X, u 0=z ∧
+      ∀ t ∈ Ioo (-((n:ℝ)+1)*r) (((n:ℝ)+1)*r), HasDerivAt u (F t (u t)) t := by
+  induction n with
+  | zero =>
+      obtain ⟨u,hu,hdu⟩ := hloc 0 z
+      refine ⟨u,hu,fun t ht => hdu t ⟨?_,?_⟩⟩
+      · have h := ht.1; norm_num at h; linarith
+      · have h := ht.2; norm_num at h; linarith
+  | succ n ih =>
+      obtain ⟨u,hu,hdu⟩ := ih
+      let R : ℝ := ((n:ℝ)+1)*r
+      have hR : r≤R := by dsimp [R]; nlinarith [Nat.cast_nonneg (α := ℝ) n]
+      have hdu' : ∀ t ∈ Ioo (-R) R, HasDerivAt u (F t (u t)) t := by
+        simpa [R,neg_mul] using hdu
+      let c := R-r/2
+      obtain ⟨w,hw,hdw⟩ := hloc c (u c)
+      let v : ℝ → X := fun t => if t≤c then u t else w t
+      have hvc : ∀ t ∈ Ioo (-R) (c+4*r), HasDerivAt v (F t (v t)) t :=
+        ax59_paste F K hK u w (-R) R c (c-4*r) (c+4*r)
+          (by dsimp [c]; linarith) (by dsimp [c]; linarith) (by linarith) (by linarith) hdu' hdw hw.symm
+      let d := -R+r/2
+      obtain ⟨w',hw',hdw'⟩ := hloc d (v d)
+      let v' : ℝ → X := fun t => if t≤d then w' t else v t
+      have hv' : ∀ t ∈ Ioo (d-4*r) (c+4*r), HasDerivAt v' (F t (v' t)) t :=
+        ax59_paste F K hK w' v (d-4*r) (d+4*r) d (-R) (c+4*r)
+          (by linarith) (by linarith) (by dsimp [d]; linarith)
+          (by dsimp [c,d]; linarith) hdw' hvc hw'
+      refine ⟨v', ?_,fun t ht => hv' t ⟨?_,?_⟩⟩
+      · have hc0 : 0≤c := by dsimp [c]; linarith
+        have hd0 : ¬ 0≤d := by dsimp [d]; linarith
+        simp [v',v,hc0,hd0,hu]
+      · have h := ht.1
+        push_cast at h
+        dsimp [d,R]
+        linarith
+      · have h := ht.2
+        push_cast at h
+        dsimp [c,R]
+        linarith
+
+/-- Solutions on a common open interval agree if they have the same value
+at zero. The forward and backward uniqueness lemmas cover both time directions. -/
+theorem ax59_interval_unique {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+    (F : ℝ → X → X) (K : ℝ≥0) (hK : ∀ t, LipschitzWith K (F t))
+    (u w : ℝ → X) (a b t : ℝ) (h0 : (0:ℝ) ∈ Ioo a b) (ht : t∈Ioo a b)
+    (hu : ∀ s∈Ioo a b, HasDerivAt u (F s (u s)) s)
+    (hw : ∀ s∈Ioo a b, HasDerivAt w (F s (w s)) s) (he : u 0=w 0) : u t=w t := by
+  rcases le_total 0 t with h | h
+  · have hsub : Icc (0:ℝ) t ⊆ Ioo a b := fun s hs => ⟨h0.1.trans_le hs.1,hs.2.trans_lt ht.2⟩
+    exact ODE_solution_unique hK
+      (fun s hs => (hu s (hsub hs)).continuousAt.continuousWithinAt)
+      (fun s hs => (hu s (hsub ⟨hs.1,hs.2.le⟩)).hasDerivWithinAt)
+      (fun s hs => (hw s (hsub hs)).continuousAt.continuousWithinAt)
+      (fun s hs => (hw s (hsub ⟨hs.1,hs.2.le⟩)).hasDerivWithinAt) he ⟨h,le_rfl⟩
+  · have hsub : Icc t (0:ℝ) ⊆ Ioo a b := fun s hs => ⟨ht.1.trans_le hs.1,hs.2.trans_lt h0.2⟩
+    have hh := ODE_solution_unique_of_mem_Icc_left (v := F) (s := fun _ => (univ : Set X)) (K := K)
+      (fun s _ => (hK s).lipschitzOnWith)
+      (fun s hs => (hu s (hsub hs)).continuousAt.continuousWithinAt)
+      (fun s hs => (hu s (hsub ⟨hs.1.le,hs.2⟩)).hasDerivWithinAt)
+      (fun _ _ => mem_univ _)
+      (fun s hs => (hw s (hsub hs)).continuousAt.continuousWithinAt)
+      (fun s hs => (hw s (hsub ⟨hs.1.le,hs.2⟩)).hasDerivWithinAt)
+      (fun _ _ => mem_univ _) he
+    exact hh ⟨le_rfl,h⟩
+
+/-- Global existence, obtained by compatible continuation, not assumed. -/
+theorem ax59_global_linear_ode {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+    [CompleteSpace X] (F : ℝ → X → X) (K : ℝ≥0)
+    (hK : ∀ t, LipschitzWith K (F t)) (h0 : ∀ t, F t 0=0)
+    (hc : ∀ z, Continuous (fun t => F t z)) (z : X) :
+    ∃ u : ℝ → X, u 0=z ∧ ∀ t, HasDerivAt u (F t (u t)) t := by
+  classical
+  let r : ℝ := (2*(K:ℝ)+1)⁻¹/4
+  have hr : 0<r := by dsimp [r]; positivity
+  have hloc : ∀ c z, ∃ u : ℝ → X, u c=z ∧
+      ∀ t ∈ Ioo (c-4*r) (c+4*r), HasDerivAt u (F t (u t)) t := by
+    intro c z
+    have he : 4*r=(2*(K:ℝ)+1)⁻¹ := by dsimp [r]; ring
+    rw [he]
+    exact ax59_uniform_local F K hK h0 hc c z
+  let R : ℕ → ℝ := fun n => ((n:ℝ)+1)*r
+  have hR (n : ℕ) : 0<R n := by dsimp [R]; positivity
+  have hex (n : ℕ) : ∃ u : ℝ → X, u 0=z ∧
+      ∀ t ∈ Ioo (-(R n)) (R n), HasDerivAt u (F t (u t)) t := by
+    simpa [R,neg_mul] using ax59_large_intervals F K hK r hr hloc z n
+  choose U hU0 hU using hex
+  have hcover (t : ℝ) : ∃ n : ℕ, t∈Ioo (-(R n)) (R n) := by
+    obtain ⟨n,hn⟩ := exists_nat_gt (|t|/r)
+    have h := (div_lt_iff₀ hr).1 hn
+    have h' : |t|<R n := by dsimp [R]; nlinarith
+    exact ⟨n, (abs_lt.mp h')⟩
+  let N : ℝ → ℕ := fun t => Classical.choose (hcover t)
+  let u : ℝ → X := fun t => U (N t) t
+  have heq (n : ℕ) (t : ℝ) (ht : t∈Ioo (-(R n)) (R n)) : u t=U n t := by
+    have hNt : t∈Ioo (-(R (N t))) (R (N t)) := Classical.choose_spec (hcover t)
+    let a := max (-(R n)) (-(R (N t)))
+    let b := min (R n) (R (N t))
+    have hz : (0:ℝ)∈Ioo a b := by
+      dsimp [a,b]; exact ⟨max_lt (by linarith [hR n]) (by linarith [hR (N t)]),lt_min (hR n) (hR (N t))⟩
+    have hmem : t∈Ioo a b := ⟨max_lt ht.1 hNt.1,lt_min ht.2 hNt.2⟩
+    exact ax59_interval_unique F K hK (U (N t)) (U n) a b t hz hmem
+      (fun s hs => hU (N t) s ⟨(le_max_right _ _).trans_lt hs.1,hs.2.trans_le (min_le_right _ _)⟩)
+      (fun s hs => hU n s ⟨(le_max_left _ _).trans_lt hs.1,hs.2.trans_le (min_le_left _ _)⟩)
+      ((hU0 _).trans (hU0 _).symm)
+  refine ⟨u,hU0 _,fun t => ?_⟩
+  obtain ⟨n,hn⟩ := hcover t
+  rw [heq n t hn]
+  apply (hU n t hn).congr_of_eventuallyEq
+  filter_upwards [isOpen_Ioo.mem_nhds hn] with s hs
+  exact heq n s hs
+
+noncomputable def ax59Field (V : ℝ → ℂ) (E : ℂ) (t : ℝ) (z : ℂ×ℂ) : ℂ×ℂ :=
+  (z.2,(V t-E)*z.1)
+
+/-- Uniform Lipschitz bound for the actual Schrödinger system. -/
+theorem ax59_field_lipschitz (V : ℝ → ℂ) (E : ℂ) (M : ℝ≥0)
+    (hM : ∀ t, ‖V t-E‖≤(M:ℝ)) (t : ℝ) :
+    LipschitzWith (1+M) (ax59Field V E t) := by
+  apply LipschitzWith.of_dist_le_mul
+  intro x y
+  rw [dist_eq_norm,dist_eq_norm]
+  change max ‖x.2-y.2‖ ‖(V t-E)*x.1-(V t-E)*y.1‖ ≤
+    ((1+M:ℝ≥0):ℝ)*max ‖x.1-y.1‖ ‖x.2-y.2‖
+  rw [← mul_sub,norm_mul]
+  push_cast
+  apply max_le
+  · calc
+      _ ≤ max ‖x.1-y.1‖ ‖x.2-y.2‖ := le_max_right _ _
+      _ ≤ _ := by nlinarith [M.coe_nonneg, norm_nonneg (x.1-y.1), le_max_left ‖x.1-y.1‖ ‖x.2-y.2‖]
+  · calc
+      _ ≤ (M:ℝ)*max ‖x.1-y.1‖ ‖x.2-y.2‖ :=
+        mul_le_mul (hM t) (le_max_left _ _) (norm_nonneg _) M.coe_nonneg
+      _ ≤ _ := by nlinarith [norm_nonneg (x.1-y.1), le_max_left ‖x.1-y.1‖ ‖x.2-y.2‖]
+
+/-- Bootstrap the two first-order equations to smoothness at all orders. -/
+theorem ax59_smooth_system (V u w : ℝ → ℂ) (E : ℂ) (hV : atSmooth V)
+    (hu : ∀ t, HasDerivAt u (w t) t)
+    (hw : ∀ t, HasDerivAt w ((V t-E)*u t) t) : atSmooth u ∧ atSmooth w := by
+  have hd1 : deriv u=w := funext (fun t => (hu t).deriv)
+  have hd2 : deriv w=fun t => (V t-E)*u t := funext (fun t => (hw t).deriv)
+  have hn (n : ℕ) : ContDiff ℝ n u ∧ ContDiff ℝ n w := by
+    induction n with
+    | zero => exact ⟨contDiff_zero.mpr (continuous_iff_continuousAt.mpr (fun t => (hu t).continuousAt)),
+        contDiff_zero.mpr (continuous_iff_continuousAt.mpr (fun t => (hw t).continuousAt))⟩
+    | succ n ih =>
+        have hVn : ContDiff ℝ n V := hV.of_le (by simp)
+        push_cast
+        constructor
+        · apply contDiff_succ_iff_deriv.mpr
+          refine ⟨fun t => (hu t).differentiableAt,by simp,?_⟩
+          rw [hd1]; exact ih.2
+        · apply contDiff_succ_iff_deriv.mpr
+          refine ⟨fun t => (hw t).differentiableAt,by simp,?_⟩
+          rw [hd2]; exact (hVn.sub contDiff_const).mul ih.1
+  exact ⟨contDiff_infty.mpr (fun n => (hn n).1),contDiff_infty.mpr (fun n => (hn n).2)⟩
+
+/-- Arbitrary initial data have a genuine smooth whole-line solution. -/
+theorem ax59_schrodinger_ivp (V : ℝ → ℂ) (E a b : ℂ) (hV : atSmooth V)
+    (M : ℝ≥0) (hM : ∀ t, ‖V t-E‖≤(M:ℝ)) :
+    ∃ u : ℝ → ℂ, atSmooth u ∧ u 0=a ∧ deriv u 0=b ∧
+      ∀ t, atL V u t=E*u t := by
+  obtain ⟨z,hz,hdz⟩ := ax59_global_linear_ode (ax59Field V E) (1+M)
+    (ax59_field_lipschitz V E M hM) (fun t => by simp [ax59Field])
+    (fun x => by unfold ax59Field; fun_prop) (a,b)
+  let u : ℝ → ℂ := fun t => (z t).1
+  let w : ℝ → ℂ := fun t => (z t).2
+  have hu (t : ℝ) : HasDerivAt u (w t) t := by
+    simpa [u,w,ax59Field] using (ContinuousLinearMap.fst ℝ ℂ ℂ).hasFDerivAt.comp_hasDerivAt t (hdz t)
+  have hw (t : ℝ) : HasDerivAt w ((V t-E)*u t) t := by
+    simpa [u,w,ax59Field] using (ContinuousLinearMap.snd ℝ ℂ ℂ).hasFDerivAt.comp_hasDerivAt t (hdz t)
+  obtain ⟨huS,_⟩ := ax59_smooth_system V u w E hV hu hw
+  have hdu : deriv u=w := funext (fun t => (hu t).deriv)
+  refine ⟨u,huS,congrArg Prod.fst hz,?_,fun t => ?_⟩
+  · rw [hdu]; exact congrArg Prod.snd hz
+  · change -deriv (deriv u) t+V t*u t=E*u t
+    rw [hdu,(hw t).deriv]; ring
+
+/-- A normalized fundamental system exists for every smooth periodic
+potential. No hypothesis asserting fundamental-system existence remains. -/
+theorem ax59_fundamental_exists (V : ℝ → ℂ) (E : ℂ) (T : ℝ) (hT : T≠0)
+    (hV : atSmooth V) (hp : Function.Periodic V T) :
+    ∃ f g : ℝ → ℂ, atSmooth f ∧ atSmooth g ∧
+      f 0=1 ∧ deriv f 0=0 ∧ g 0=0 ∧ deriv g 0=1 ∧
+      (∀ t, atL V f t=E*f t) ∧ (∀ t, atL V g t=E*g t) := by
+  have hper : Function.Periodic (fun t => ‖V t-E‖) T := by intro t; rw [hp t]
+  obtain ⟨M,hM,hb⟩ := ax54_periodic_real_bound _ T hT (hV.continuous.sub continuous_const).norm hper
+  let M' : ℝ≥0 := ⟨M,hM⟩
+  obtain ⟨f,hf,hf0,hf1,hfe⟩ := ax59_schrodinger_ivp V E 1 0 hV M' hb
+  obtain ⟨g,hg,hg0,hg1,hge⟩ := ax59_schrodinger_ivp V E 0 1 hV M' hb
+  exact ⟨f,g,hf,hg,hf0,hf1,hg0,hg1,hfe,hge⟩
+
+end AX59GlobalFundamental
+
+section AX59Schur
+open MeasureTheory
+open scoped ENNReal LinearPMap InnerProductSpace
+
+/-- Weighted Cauchy-Schwarz, in the extended nonnegative reals. -/
+theorem ax59_weighted_cauchy (k f : ℝ → ℝ≥0∞) (hk : Measurable k) (hf : Measurable f) :
+    (∫⁻ y, k y*f y)^2 ≤ (∫⁻ y, k y)*(∫⁻ y, k y*(f y)^2) := by
+  have hh := ENNReal.lintegral_mul_norm_pow_le hk.aemeasurable
+    (hk.mul (hf.pow_const 2)).aemeasurable
+    (p := (1/2:ℝ)) (q := (1/2:ℝ)) (by norm_num) (by norm_num) (by norm_num)
+  have hs (a b : ℝ≥0∞) : a^(1/2:ℝ)*(a*b^2)^(1/2:ℝ)=a*b := by
+    rw [ENNReal.mul_rpow_of_nonneg _ _ (by norm_num : 0 ≤ (1/2:ℝ))]
+    rw [← ENNReal.rpow_two, ← ENNReal.rpow_mul]
+    norm_num
+    rw [← mul_assoc, ← ENNReal.rpow_add_of_nonneg (by norm_num : 0 ≤ (1/2:ℝ)) (by norm_num : 0 ≤ (1/2:ℝ))]
+    norm_num
+  have he : (fun y => k y^(1/2:ℝ)*(k y*(f y)^2)^(1/2:ℝ)) = fun y => k y*f y := funext (fun y => hs (k y) (f y))
+  rw [he] at hh
+  have h := ENNReal.rpow_le_rpow hh (by norm_num : 0 ≤ (2:ℝ))
+  rw [ENNReal.mul_rpow_of_nonneg _ _ (by norm_num : 0 ≤ (2:ℝ)), ← ENNReal.rpow_mul, ← ENNReal.rpow_mul] at h
+  norm_num [ENNReal.rpow_two] at h ⊢
+  exact h
+
+/-- Integrated Schur estimate. Row and column bounds are the ordinary
+Schur hypotheses, not a hypothesis asserting the desired L² estimate. -/
+theorem ax59_schur_integrated (k : ℝ → ℝ → ℝ≥0∞) (f : ℝ → ℝ≥0∞)
+    (hk : Measurable (Function.uncurry k)) (hf : Measurable f) (A B : ℝ≥0∞)
+    (hr : ∀ x, (∫⁻ y, k x y) ≤ A) (hc : ∀ y, (∫⁻ x, k x y) ≤ B) :
+    (∫⁻ x, (∫⁻ y, k x y*f y)^2) ≤ A*B*(∫⁻ y, (f y)^2) := by
+  have hrow (x : ℝ) : Measurable (k x) := hk.comp (measurable_const.prodMk measurable_id)
+  have hj : Measurable (fun z : ℝ×ℝ => k z.1 z.2*(f z.2)^2) :=
+    hk.mul ((hf.comp measurable_snd).pow_const 2)
+  have hinner : Measurable (fun x : ℝ => ∫⁻ y, k x y*(f y)^2) :=
+    hj.lintegral_prod_right
+  calc
+    _ ≤ ∫⁻ x, A*(∫⁻ y, k x y*(f y)^2) := lintegral_mono (fun x =>
+      (ax59_weighted_cauchy (k x) f (hrow x) hf).trans (mul_le_mul_right' (hr x) _))
+    _ = A*(∫⁻ x, ∫⁻ y, k x y*(f y)^2) := lintegral_const_mul A hinner
+    _ = A*(∫⁻ y, ∫⁻ x, k x y*(f y)^2) := by
+      rw [lintegral_lintegral_swap (f := fun x y : ℝ => k x y*(f y)^2) hj.aemeasurable]
+    _ ≤ A*(∫⁻ y, B*(f y)^2) := by
+      apply mul_le_mul_left'
+      apply lintegral_mono
+      intro y
+      have hm : Measurable (fun x => k x y) := hk.comp (measurable_id.prodMk measurable_const)
+      rw [lintegral_mul_const _ hm]
+      exact mul_le_mul_right' (hc y) _
+    _ = _ := by rw [lintegral_const_mul B (hf.pow_const 2),mul_assoc]
+
+/-- A genuine right inverse on the full domain of a symmetric operator at a
+real energy is automatically a left inverse. This does not assert existence
+of that right inverse. -/
+theorem ax59_right_inverse_implies_left (v : Lp ℂ ⊤ (volume : Measure ℝ)) (E : ℝ)
+    (hs : (ax40Schrodinger v).IsFormalAdjoint (ax40Schrodinger v))
+    (R : ax40L2 →L[ℂ] ax40L2) (hD : ∀ y, R y ∈ (ax40Schrodinger v).domain)
+    (hr : ∀ y, ax40Schrodinger v ⟨R y,hD y⟩ - (E:ℂ) • R y = y) :
+    ax54Resolvent v (E:ℂ) := by
+  refine ⟨R,hD,hr,fun x => ?_⟩
+  let y := ax40Schrodinger v x - (E:ℂ) • x.val
+  let z : (ax40Schrodinger v).domain := ⟨R y,hD y⟩ - x
+  have hz : ax40Schrodinger v z - (E:ℂ) • z.val = 0 := by
+    change ax40Schrodinger v (⟨R y,hD y⟩-x) - (E:ℂ) • (R y-x.val)=0
+    rw [map_sub,smul_sub]
+    have h := hr y
+    dsimp [y] at h
+    rw [show ax40Schrodinger v ⟨R y,hD y⟩ - ax40Schrodinger v x - ((E:ℂ) • R y-(E:ℂ) • x.val) = (ax40Schrodinger v ⟨R y,hD y⟩-(E:ℂ) • R y) - (ax40Schrodinger v x-(E:ℂ) • x.val) by abel,h,sub_self]
+  let w : (ax40Schrodinger v).domain := ⟨R z.val,hD z.val⟩
+  have hw := hr z.val
+  have hsym := hs z w
+  have hzero : inner ℂ z.val z.val = 0 := by
+    rw [← hw,inner_sub_right, ← hsym,inner_smul_right]
+    have he := sub_eq_zero.mp hz
+    rw [he,inner_smul_left]
+    simp
+  have hval : z.val=0 := inner_self_eq_zero.mp hzero
+  exact sub_eq_zero.mp hval
+
+end AX59Schur
 
 end EBP
 
@@ -16237,3 +16601,16 @@ end EBP
 #print axioms EBP.ax54_green_exp_bound
 #print axioms EBP.ax54_green_jump
 #print axioms EBP.ax54_green_trial_equation
+
+#print axioms EBP.ax59_uniform_local
+#print axioms EBP.ax59_paste
+#print axioms EBP.ax59_large_intervals
+#print axioms EBP.ax59_interval_unique
+#print axioms EBP.ax59_global_linear_ode
+#print axioms EBP.ax59_field_lipschitz
+#print axioms EBP.ax59_smooth_system
+#print axioms EBP.ax59_schrodinger_ivp
+#print axioms EBP.ax59_fundamental_exists
+#print axioms EBP.ax59_weighted_cauchy
+#print axioms EBP.ax59_schur_integrated
+#print axioms EBP.ax59_right_inverse_implies_left
