@@ -74,7 +74,7 @@ jobs:
           set -euo pipefail
           mkdir -p .ebp-cache
           lake env lean -o .ebp-cache/EBPCore.olean ebp-generated/EBPCore.lean 2>&1 | tee ebp-generated/core-build.log
-          if grep -Eq '(^|: )(error|warning):' ebp-generated/core-build.log; then exit 1; fi
+          if grep -Eq '(^|: )(error|warning)(\([^)]*\))?:' ebp-generated/core-build.log; then exit 1; fi
       - name: Audit core
         shell: bash
         run: |
@@ -91,7 +91,7 @@ jobs:
           allowed={'propext','Classical.choice','Quot.sound'}
           bad=[(n,a) for n,a in reports if set(re.findall(r'[^,\s]+',a))-allowed]
           print(f'Core reports: {len(reports)} / {len(expected)}')
-          assert len(reports)==len(expected) and expected=={n for n,a in reports} and not bad and not re.search(r'(^|: )(error|warning):',log,re.M), bad
+          assert len(reports)==len(expected) and expected=={n for n,a in reports} and not bad and not re.search(r'(^|: )(error|warning)(\([^)]*\))?:',log,re.M), bad
           PY
       - name: Save verified core
         if: steps.core.outputs.cache-hit != 'true'
@@ -126,8 +126,8 @@ jobs:
           names={n for n,a in reports}
           allowed={'propext','Classical.choice','Quot.sound'}
           bad=[(n,a) for n,a in reports if set(re.findall(r'[^,\s]+',a))-allowed]
-          errors=re.findall(r'^.*(?:^|: )error:.*$',log,re.M)
-          warnings=re.findall(r'^.*(?:^|: )warning:.*$',log,re.M)
+          errors=re.findall(r'^.*(?:^|: )error(?:\([^)]*\))?:.*$',log,re.M)
+          warnings=re.findall(r'^.*(?:^|: )warning(?:\([^)]*\))?:.*$',log,re.M)
           print(f'Reports: {len(expected & names)} / {len(expected)}')
           print('Missing reports:',sorted(expected-names))
           print('Error locations:',errors)
