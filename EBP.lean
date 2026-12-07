@@ -20748,9 +20748,9 @@ theorem ax78_gram_quadratic_pos {q : ℝ → ℝ} {E L : ℝ}
     (fun t => (ax77_complex_solution_components F.first t).1.continuousAt)
   have hZ : Continuous (fun t => (F.z t).re) := continuous_iff_continuousAt.mpr
     (fun t => (ax77_complex_solution_components F.second t).1.continuousAt)
-  have h1 := (continuous_const.mul (hY.mul hY) : Continuous (fun t => x^2*((F.y t).re*(F.y t).re))).intervalIntegrable 0 L
-  have h2 := (continuous_const.mul (hY.mul hZ) : Continuous (fun t => 2*x*y*((F.y t).re*(F.z t).re))).intervalIntegrable 0 L
-  have h3 := (continuous_const.mul (hZ.mul hZ) : Continuous (fun t => y^2*((F.z t).re*(F.z t).re))).intervalIntegrable 0 L
+  have h1 := (continuous_const.mul (hY.mul hY) : Continuous (fun t => x^2*((F.y t).re*(F.y t).re))).intervalIntegrable (μ := volume) 0 L
+  have h2 := (continuous_const.mul (hY.mul hZ) : Continuous (fun t => 2*x*y*((F.y t).re*(F.z t).re))).intervalIntegrable (μ := volume) 0 L
+  have h3 := (continuous_const.mul (hZ.mul hZ) : Continuous (fun t => y^2*((F.z t).re*(F.z t).re))).intervalIntegrable (μ := volume) 0 L
   rw [hmass,intervalIntegral.integral_add (h1.add h2) h3,
     intervalIntegral.integral_add h1 h2,intervalIntegral.integral_const_mul,
     intervalIntegral.integral_const_mul,intervalIntegral.integral_const_mul] at hpos
@@ -20781,11 +20781,12 @@ theorem ax78_gram_positive {q : ℝ → ℝ} {E L : ℝ}
 /-- Actual complex interval products are the real Gram entries lifted to ℂ. -/
 theorem ax78_real_integral_product (f g : ℝ → ℂ) (L : ℝ)
     (hf : ∀ t, ((f t).re:ℂ)=f t) (hg : ∀ t, ((g t).re:ℂ)=g t) :
-    (∫ t in 0..L,f t*g t)=((∫ t in 0..L,(f t).re*(g t).re):ℂ) := by
+    (∫ t in 0..L,f t*g t)=Complex.ofReal (∫ t in 0..L,(f t).re*(g t).re) := by
   have he : (fun t => f t*g t) = fun t => (((f t).re*(g t).re:ℝ):ℂ) := by
     funext t
     rw [Complex.ofReal_mul,hf t,hg t]
-  rw [he,intervalIntegral.integral_ofReal]
+  rw [he]
+  exact intervalIntegral.integral_ofReal (f := fun t => (f t).re * (g t).re)
 
 theorem ax78_gram_complex_ne {q : ℝ → ℝ} {E L : ℝ}
     (F : AX77ComplexEnergyFrame q (E:ℂ)) (hL : 0<L) :
@@ -20803,9 +20804,10 @@ theorem ax78_gram_complex_ne {q : ℝ → ℝ} {E L : ℝ}
     funext t
     ring
   rw [hsym,← Complex.ofReal_mul,← Complex.ofReal_mul,← Complex.ofReal_sub]
-  exact_mod_cast (by simpa only [pow_two] using (ax78_gram_positive F hL).2.2.ne' :
-    (∫ t in 0..L,(F.y t).re*(F.y t).re)*(∫ t in 0..L,(F.z t).re*(F.z t).re)-
-      (∫ t in 0..L,(F.y t).re*(F.z t).re)*(∫ t in 0..L,(F.y t).re*(F.z t).re)≠0)
+  intro hzero
+  have hh := congrArg Complex.re hzero
+  exact (ax78_gram_positive F hL).2.2.ne' (by
+    simpa only [Complex.ofReal_re,Complex.zero_re,pow_two] using hh)
 
 /-- A real unimodular Jordan edge has nonzero energy derivative of the trace. -/
 theorem ax78_jordan_trace_algebra (a b c d A B C : ℝ)
@@ -20815,7 +20817,7 @@ theorem ax78_jordan_trace_algebra (a b c d A B C : ℝ)
   have hh : (a-d)^2+4*b*c=0 := by linear_combination htr-4*hdet
   intro hz
   by_cases hb : b=0
-  · rw [hb,zero_mul,mul_zero,add_zero] at hh
+  · rw [hb,mul_zero,zero_mul,add_zero] at hh
     have had : a-d=0 := (mul_eq_zero.mp (by simpa only [pow_two] using hh)).elim id id
     rw [had,hb,zero_mul,sub_zero,zero_add] at hz
     exact (mul_ne_zero (hj.resolve_left hb) hC.ne') hz
@@ -20847,7 +20849,7 @@ theorem ax78_edge_dichotomy {q : ℝ → ℝ} {L E : ℝ} (hL : 0<L) (hq : Conti
   let F := ax77ComplexEnergyFrame q L hL hq hp (E:ℂ)
   by_cases hj : F.z L≠0 ∨ F.p L≠0
   · exact Or.inl ⟨he,hj⟩
-  · push_neg at hj
+  · push Not at hj
     have hd := ax77_complex_ode_frame_det F L
     rw [hj.1,hj.2,zero_mul,sub_zero] at hd
     have ht := ax78_edge_trace_square hL hq hp (E:ℂ) he
@@ -20897,7 +20899,7 @@ theorem ax78_simple_trace_derivative {q : ℝ → ℝ} {L E : ℝ} (hL : 0<L) (h
   rw [hsym,ax78_real_integral_product F.y F.z L hy hz,
     ax78_real_integral_product F.y F.y L hy hy,
     ax78_real_integral_product F.z F.z L hz hz]
-  change F.y L*(B:ℂ)-F.z L*(A:ℂ)+(F.p L*(C:ℂ)-F.r L*(B:ℂ))≠0
+  change F.y L*Complex.ofReal B-F.z L*Complex.ofReal A+(F.p L*Complex.ofReal C-F.r L*Complex.ofReal B)≠0
   rw [← hFr.1,← hFr.2.1,← hFr.2.2.1,← hFr.2.2.2]
   have hdet := ax77_complex_ode_frame_det F L
   rw [← hFr.1,← hFr.2.1,← hFr.2.2.1,← hFr.2.2.2] at hdet
@@ -20993,7 +20995,12 @@ theorem ax78_resonance_dirichlet_zero {q : ℝ → ℝ} {L E : ℝ} (hL : 0<L) (
       simpa only [Function.comp_def,one_smul,hp x] using (h.2 (x+L)).scomp x hs
   have hy := (ax77_complex_ode_coordinates F (shift F.y F.p F.first) t).1
   have hz := (ax77_complex_ode_coordinates F (shift F.z F.r F.second) t).1
-  simp only [zero_add,ha,hb,hc,hd,zero_mul,add_zero,zero_add] at hy hz
+  change F.y L=s at ha
+  change F.z L=0 at hb
+  change F.p L=0 at hc
+  change F.r L=s at hd
+  rw [ha,hc,zero_mul,add_zero] at hy
+  rw [hb,hd,zero_mul,zero_add] at hz
   change F.y t*F.z (t+L)-F.z t*F.y (t+L)=0
   rw [hy,hz]
   ring
@@ -21042,7 +21049,8 @@ theorem ax78_dirichlet_simple_zero {q : ℝ → ℝ} {L : ℝ} (hL : 0<L) (hq : 
     let F := G (E.re:ℂ)
     have hF (s : ℝ) := (ax78_frame_real F s).2.2.1
     rw [ax78_real_integral_product F.z F.z L hF hF]
-    exact_mod_cast (ax78_gram_positive F hL).2.1.ne'
+    intro hzero
+    exact (ax78_gram_positive F hL).2.1.ne' (by simpa only [Complex.ofReal_re,Complex.zero_re] using congrArg Complex.re hzero)
   have hd := ax77_complex_frame_z_energy_derivative hL hq' hp' E L
   change HasDerivAt (fun B => (G B).z L)
     ((G E).y L*(∫ s in 0..L,(G E).z s*(G E).z s)-(G E).z L*(∫ s in 0..L,(G E).y s*(G E).z s)) E at hd
@@ -21142,7 +21150,7 @@ theorem ax78_real_zeros_finite (D : ℂ → ℂ) (_hD : ∀ z, AnalyticAt ℂ D 
         Complex.continuous_ofReal.continuousAt
       filter_upwards [ht (hi (z:ℂ))] with x hx
       rcases hx with hx|hx
-      · exact Or.inl (by exact_mod_cast hx)
+      · exact Or.inl (by simpa only [Complex.ofReal_re] using congrArg Complex.re hx)
       · exact Or.inr hx
     let U := {x : ℝ | x=z ∨ D (x:ℂ)≠0}
     have hU : U∈𝓝 z := hh
@@ -21153,7 +21161,7 @@ theorem ax78_real_zeros_finite (D : ℂ → ℂ) (_hD : ∀ z, AnalyticAt ℂ D 
   have hf := (isCompact_Icc : IsCompact K).finite_sdiff_of_mem_codiscreteWithin hs
   convert hf using 1
   ext x
-  simp [K,S]
+  simp [S]
 
 /-- The spectrum of the actual Fourier-domain Schrödinger realization is
 identified with the particular analytic frame, not with an unrelated trace. -/
@@ -21485,7 +21493,7 @@ theorem ax78_monic_ratio_normalization (P R : Polynomial ℝ) (hP : P.Monic) (hR
     P.natDegree=R.natDegree ∧ c=1 := by
   have hdeg : P.degree=R.degree := by
     rcases lt_trichotomy P.degree R.degree with hlt|heq|hgt
-    · have h0 := (Polynomial.div_tendsto_atTop_zero_of_degree_lt hlt).comp hE
+    · have h0 := (Polynomial.div_tendsto_atTop_zero_of_degree_lt P R hlt).comp hE
       have h0c : Tendsto (fun n => ((P.eval (E n)/R.eval (E n):ℝ):ℂ)) atTop (𝓝 0) := by
         simpa only [Function.comp_def,Complex.ofReal_zero] using
           (Complex.continuous_ofReal.continuousAt (x:=0)).tendsto.comp h0
@@ -21493,7 +21501,7 @@ theorem ax78_monic_ratio_normalization (P R : Polynomial ℝ) (hP : P.Monic) (hR
         simpa using (tendsto_const_nhds (x:=c)).mul h0c
       exact (one_ne_zero (tendsto_nhds_unique h hh)).elim
     · exact heq
-    · have h0 := (Polynomial.div_tendsto_atTop_zero_of_degree_lt hgt).comp hE
+    · have h0 := (Polynomial.div_tendsto_atTop_zero_of_degree_lt R P hgt).comp hE
       have h0c : Tendsto (fun n => ((R.eval (E n)/P.eval (E n):ℝ):ℂ)) atTop (𝓝 0) := by
         simpa only [Function.comp_def,Complex.ofReal_zero] using
           (Complex.continuous_ofReal.continuousAt (x:=0)).tendsto.comp h0
@@ -21508,7 +21516,7 @@ theorem ax78_monic_ratio_normalization (P R : Polynomial ℝ) (hP : P.Monic) (hR
         push_cast
         field_simp
       exact (hc (tendsto_nhds_unique hconst tendsto_const_nhds).symm).elim
-  have hratio := (Polynomial.div_tendsto_atTop_leadingCoeff_div_of_degree_eq hdeg).comp hE
+  have hratio := (Polynomial.div_tendsto_atTop_leadingCoeff_div_of_degree_eq P R hdeg).comp hE
   have hpr : P.leadingCoeff=1 := hP
   have hrr : R.leadingCoeff=1 := hR
   rw [hpr,hrr,div_one] at hratio
