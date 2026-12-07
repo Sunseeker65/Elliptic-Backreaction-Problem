@@ -16933,19 +16933,21 @@ theorem ax67_green_jet_tails (p q F : ℝ → ℂ) (W l : ℂ) (T α R : ℝ)
 theorem ax67_exp_weight (α : ℝ) (hα : 0<α) (k : ℕ) (r : ℝ) (hr : 0≤r) :
     r^k * Real.exp (-α*r) ≤ (k.factorial : ℝ)/α^k := by
   have hf : 0 < (k.factorial : ℝ) := by exact_mod_cast Nat.factorial_pos k
-  have ha : 0 < α^k := pow_pos hα _
-  have h := Real.pow_div_factorial_le_exp (α*r) (mul_nonneg hα.le hr) k
-  have h1 := (div_le_iff₀ hf).mp h
-  rw [mul_pow] at h1
-  have h2 := mul_le_mul_of_nonneg_right h1 (Real.exp (-α*r)).le
-  rw [show -α*r= -(α*r) by ring,Real.exp_neg] at h2 ⊢
-  apply (le_div_iff₀ ha).mpr
-  calc
-    r^k* (Real.exp (α*r))⁻¹ * α^k = (α^k*r^k)*(Real.exp (α*r))⁻¹ := by ring
-    _ ≤ Real.exp (α*r)*(k.factorial : ℝ)*(Real.exp (α*r))⁻¹ := h2
-    _ = (k.factorial : ℝ) := by
-      rw [mul_comm (Real.exp (α*r)) (k.factorial : ℝ), mul_assoc,
-        mul_inv_cancel₀ (ne_of_gt (Real.exp_pos (α*r))), mul_one]
+  have ha : 0 < α^k := pow_pos hα k
+  have h : (α*r)^k / (k.factorial : ℝ) ≤ Real.exp (α*r) :=
+    Real.pow_div_factorial_le_exp (α*r) (mul_nonneg hα.le hr) k
+  have h1 : α^k*r^k ≤ Real.exp (α*r)*(k.factorial : ℝ) := by
+    simpa only [mul_pow] using (div_le_iff₀ hf).mp h
+  have hx : Real.exp (α*r)*Real.exp (-α*r)=1 := by
+    rw [← Real.exp_add, show α*r + -α*r = 0 by ring, Real.exp_zero]
+  have hb : r^k * Real.exp (-α*r) * α^k ≤ (k.factorial : ℝ) := by
+    calc
+      _ = (α^k*r^k)*Real.exp (-α*r) := by ring
+      _ ≤ (Real.exp (α*r)*(k.factorial : ℝ))*Real.exp (-α*r) :=
+        mul_le_mul_of_nonneg_right h1 (Real.exp_pos _).le
+      _ = (k.factorial : ℝ)*(Real.exp (α*r)*Real.exp (-α*r)) := by ring
+      _ = (k.factorial : ℝ) := by rw [hx,mul_one]
+  exact (le_div_iff₀ ha).mpr hb
 
 /-- A smooth function with exponential tails of all actual jets is Schwartz. -/
 theorem ax67_schwartz_of_jet_tails (u : ℝ → ℂ) (hu : atSmooth u) (α R : ℝ)
@@ -17170,7 +17172,7 @@ theorem ax68_green_marginals (p q : ℝ → ℂ) (W : ℂ) (a C : ℝ) (ha : 0<a
     simpa only [ax68_green_symm p q W y] using hrow
 
 /-- Oriented finite integrals of a compact source equal the full half-line integrals. -/
-theorem ax68_half_integrals (f : ℝ → ℂ) (a b : ℝ) (hc : Continuous f)
+theorem ax68_half_integrals (f : ℝ → ℂ) (a b : ℝ) (_hc : Continuous f)
     (hs : ∀ t, t≤a ∨ b≤t → f t=0) (x : ℝ) :
     (∫ y in a..x,f y)=(∫ y in Iic x,f y) ∧
     (∫ y in x..b,f y)=(∫ y in Ioi x,f y) := by
@@ -17215,7 +17217,7 @@ theorem ax68_half_integrals (f : ℝ → ℂ) (a b : ℝ) (hc : Continuous f)
       rw [hz₁,hz₂,neg_zero]
 
 /-- The finite variation-of-constants expression is exactly the full integral kernel. -/
-theorem ax68_trial_integral (p q F : ℝ → ℂ) (W : ℂ) (R : ℝ) (hR : 0<R)
+theorem ax68_trial_integral (p q F : ℝ → ℂ) (W : ℂ) (R : ℝ) (_hR : 0<R)
     (hp : Continuous p) (hq : Continuous q) (hF : Continuous F)
     (hs : ∀ t, t≤ -R ∨ R≤t → F t=0) (x : ℝ) :
     ax54GreenTrial p q F W (-R) R x=∫ y, ax54Green p q W x y*F y := by
@@ -17238,7 +17240,7 @@ theorem ax68_trial_integral (p q F : ℝ → ℂ) (W : ℂ) (R : ℝ) (hR : 0<R)
     (fun y hy => by rw [hs y hy,mul_zero]) x).2
   have hsum : (∫ y in Iic x, ax54Green p q W x y*F y)+
       (∫ y in Ioi x, ax54Green p q W x y*F y)=∫ y, ax54Green p q W x y*F y := by
-    first | simpa [compl_Iic] using integral_add_compl measurableSet_Iic hi | exact?
+    simpa [compl_Iic] using integral_add_compl measurableSet_Iic hi
   rw [ax54GreenTrial,hL,hU,← hsum]
   have h₁ : EqOn (fun y => ax54Green p q W x y*F y)
       (fun y => (-q x/W)*(p y*F y)) (Iic x) := by
