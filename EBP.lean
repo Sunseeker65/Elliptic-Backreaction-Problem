@@ -16943,7 +16943,9 @@ theorem ax67_exp_weight (α : ℝ) (hα : 0<α) (k : ℕ) (r : ℝ) (hr : 0≤r)
   calc
     r^k* (Real.exp (α*r))⁻¹ * α^k = (α^k*r^k)*(Real.exp (α*r))⁻¹ := by ring
     _ ≤ Real.exp (α*r)*(k.factorial : ℝ)*(Real.exp (α*r))⁻¹ := h2
-    _ = _ := by field_simp [ne_of_gt (Real.exp_pos (α*r))]
+    _ = (k.factorial : ℝ) := by
+      rw [mul_comm (Real.exp (α*r)) (k.factorial : ℝ), mul_assoc,
+        mul_inv_cancel₀ (ne_of_gt (Real.exp_pos (α*r))), mul_one]
 
 /-- A smooth function with exponential tails of all actual jets is Schwartz. -/
 theorem ax67_schwartz_of_jet_tails (u : ℝ → ℂ) (hu : atSmooth u) (α R : ℝ)
@@ -16996,7 +16998,6 @@ theorem ax67_gap_schwartz_solution (V f g F : ℝ → ℂ) (T E D R : ℝ)
   obtain ⟨U,hU⟩ := ax67_schwartz_of_jet_tails u hu α R hα hR
     (ax67_green_jet_tails p q F W l T α R hT.ne' hα hR hpS hqS hF.continuous hpT hqT hep heq hs)
   refine ⟨U,fun t => ?_⟩
-  change atL V (U : ℝ → ℂ) t-(E:ℂ)*(U : ℝ → ℂ) t=F t
   rw [hU]
   exact ax54_green_trial_equation V p q F (E:ℂ) W (-R) R hpS hqS hF.continuous hpE hqE hWc hW t
 
@@ -17104,10 +17105,8 @@ theorem ax68_exp_integral (a : ℝ) (ha : 0<a) (x : ℝ) :
     congr 1 <;> ring
   have iL : IntegrableOn k (Iic x) := by
     apply ((integrableOn_exp_mul_Iic ha x).const_mul (Real.exp (-a*x))).congr_fun
-    · exact hL.symm
   have iR : IntegrableOn k (Ioi x) := by
     apply ((integrableOn_exp_mul_Ioi (neg_lt_zero.mpr ha) x).const_mul (Real.exp (a*x))).congr_fun
-    · exact hR.symm
   have hi : Integrable k := by
     have h := iL.union iR
     rw [Iic_union_Ioi, integrableOn_univ] at h
@@ -17123,8 +17122,10 @@ theorem ax68_exp_integral (a : ℝ) (ha : 0<a) (x : ℝ) :
     integral_exp_mul_Iic ha,integral_exp_mul_Ioi (neg_lt_zero.mpr ha)]
   have h₁ : Real.exp (-a*x)*Real.exp (a*x)=1 := by rw [← Real.exp_add,show -a*x+a*x=0 by ring,Real.exp_zero]
   have h₂ : Real.exp (a*x)*Real.exp (-a*x)=1 := by rw [mul_comm,h₁]
-  try rw [show -(a*x) = -a*x by ring]
-  field_simp [ne_of_gt ha] <;> nlinarith [h₁,h₂]
+  calc
+    _ = (Real.exp (-a*x)*Real.exp (a*x))/a +
+        (Real.exp (a*x)*Real.exp (-a*x))/a := by ring
+    _ = _ := by rw [h₁,h₂]; ring
 
 /-- The true Green kernel is jointly continuous. -/
 theorem ax68_green_continuous (p q : ℝ → ℂ) (W : ℂ) (hp : Continuous p) (hq : Continuous q) :
@@ -17180,7 +17181,7 @@ theorem ax68_half_integrals (f : ℝ → ℂ) (a b : ℝ) (hc : Continuous f)
       exact Eventually.of_forall (fun y => by
         by_cases hy : y≤a
         · simp [Set.indicator,hs y (Or.inl hy)]
-        · by_cases hx : y≤x <;> simp [Set.indicator,hy,hx,lt_of_not_ge hy])
+        · by_cases hx : y≤x <;> simp [Set.indicator,hx,lt_of_not_ge hy])
     · have hxa := le_of_not_ge h
       rw [intervalIntegral.integral_of_ge hxa]
       have hz₁ : (∫ y in Ioc x a,f y)=0 := by
@@ -17198,7 +17199,9 @@ theorem ax68_half_integrals (f : ℝ → ℂ) (a b : ℝ) (hc : Continuous f)
       exact Eventually.of_forall (fun y => by
         by_cases hy : b≤y
         · simp [Set.indicator,hs y (Or.inr hy)]
-        · by_cases hx : x<y <;> simp [Set.indicator,hy,hx,lt_of_not_ge hy])
+        · by_cases hx : x<y
+          · simp only [Set.indicator, mem_Ioc, mem_Ioi, hx, (lt_of_not_ge hy).le, and_self, if_true]
+          · simp only [Set.indicator, mem_Ioc, mem_Ioi, hx, false_and, if_false])
     · have hbx := le_of_not_ge h
       rw [intervalIntegral.integral_of_ge hbx]
       have hz₁ : (∫ y in Ioc b x,f y)=0 := by
@@ -17240,12 +17243,14 @@ theorem ax68_trial_integral (p q F : ℝ → ℂ) (W : ℂ) (R : ℝ) (hR : 0<R)
   have h₁ : EqOn (fun y => ax54Green p q W x y*F y)
       (fun y => (-q x/W)*(p y*F y)) (Iic x) := by
     intro y hy
-    rw [ax54Green,min_eq_right hy,max_eq_left hy]
+    change (-(p (min x y)*q (max x y))/W)*F y = _
+    rw [min_eq_right hy,max_eq_left hy]
     ring
   have h₂ : EqOn (fun y => ax54Green p q W x y*F y)
       (fun y => (-p x/W)*(q y*F y)) (Ioi x) := by
     intro y hy
-    rw [ax54Green,min_eq_left hy.le,max_eq_right hy.le]
+    change (-(p (min x y)*q (max x y))/W)*F y = _
+    rw [min_eq_left hy.le,max_eq_right hy.le]
     ring
   rw [setIntegral_congr_fun measurableSet_Iic h₁,setIntegral_congr_fun measurableSet_Ioi h₂,
     integral_const_mul,integral_const_mul]
@@ -17318,11 +17323,9 @@ theorem ax68_gap_bounded_source (v : Lp ℂ ⊤ (volume : Measure ℝ))
   obtain ⟨U,hU⟩ := ax67_schwartz_of_jet_tails u hu a R ha hR
     (ax67_green_jet_tails p q F W l T a R hT.ne' ha hR hpS hqS F.continuous hpT hqT hep heq hs)
   have he (t : ℝ) : atL V U t-(E:ℂ)*U t=F t := by
-    change atL V (U : ℝ → ℂ) t-(E:ℂ)*(U : ℝ → ℂ) t=F t
     rw [hU]
     exact ax54_green_trial_equation V p q F (E:ℂ) W (-R) R hpS hqS F.continuous hpE hqE hWc hW t
   have hK (t : ℝ) : U t=∫ y, ax54Green p q W t y*F y := by
-    change (U : ℝ → ℂ) t=_
     rw [hU]
     exact ax68_trial_integral p q F W R hR hpS.continuous hqS.continuous F.continuous hs t
   refine ⟨⟨U.toLp 2 (volume : Measure ℝ),ax40_schwartz_domain U⟩,?_,?_⟩
