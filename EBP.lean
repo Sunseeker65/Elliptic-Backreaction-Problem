@@ -21933,3 +21933,542 @@ end EBP
 #print axioms EBP.AX78.ax78_finite_gap_stationary
 #print axioms EBP.AX78.ax78_ebot_actual_infinite_gap
 #print axioms EBP.AX78.ax78_ebot_unbounded_spectral_gaps
+
+
+/-! AX79: local smooth subtraction on the actual distribution, without
+    a global growth condition on the smooth difference; conformal field
+    equation and finite relative point splitting. This is not yet a proof
+    of the position-dependent vacuum wavefront equality or the geometric
+    Hadamard parametrix coefficient. -/
+namespace EBP
+namespace AX79
+open MeasureTheory Filter Topology
+open scoped SchwartzMap InnerProductSpace
+
+/-- Local equality against every compactly supported Schwartz test. -/
+def SmoothDifference (W V : TemperedDistribution avPairSpace ℂ)
+    (K : avPairSpace → ℂ) : Prop :=
+  ∀ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace → ℂ) →
+    W f - V f = ∫ x, f x * K x
+
+theorem ax79_localized_compact (q : avPairSpace) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace → ℂ)) :
+    HasCompactSupport (avLocalizedTest q f : avPairSpace → ℂ) := by
+  have he : (avLocalizedTest q f : avPairSpace → ℂ) = avLocalPhase q * (f : avPairSpace → ℂ) := by
+    funext x
+    exact av_localized_test_eval q x f
+  rw [he]
+  exact hf.mul_left
+
+/-- FHT localized-Fourier method adapted to EBP's positive modulation sign. -/
+noncomputable def ax79CutProduct (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace → ℂ)) (K : avPairSpace → ℂ)
+    (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K) : SchwartzMap avPairSpace ℂ :=
+  (hf.mul_right (f' := K)).toSchwartzMap (f.smooth'.mul hK)
+
+theorem ax79_cut_product_eval (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace → ℂ)) (K : avPairSpace → ℂ)
+    (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K) (x : avPairSpace) :
+    ax79CutProduct f hf K hK x = f x * K x := rfl
+
+theorem ax79_localized_difference_fourier (W V : TemperedDistribution avPairSpace ℂ)
+    (K : avPairSpace → ℂ) (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K)
+    (h : SmoothDifference W V K) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace → ℂ)) (q : avPairSpace) :
+    W (avLocalizedTest q f) - V (avLocalizedTest q f) =
+      FourierTransform.fourier (ax79CutProduct f hf K hK) (-q) := by
+  rw [h _ (ax79_localized_compact q f hf)]
+  change (∫ x, avLocalizedTest q f x * K x) =
+    FourierTransform.fourier (ax79CutProduct f hf K hK : avPairSpace → ℂ) (-q)
+  rw [Real.fourier_eq']
+  apply integral_congr_ae
+  apply Filter.Eventually.of_forall
+  intro x
+  dsimp only
+  rw [av_localized_test_eval, ax79_cut_product_eval]
+  have hphase : -2 * Real.pi * inner ℝ x (-q) = 2 * Real.pi * inner ℝ x q := by
+    rw [inner_neg_right]
+    ring
+  rw [hphase]
+  simp only [avLocalPhase, smul_eq_mul]
+  ring
+
+theorem ax79_localized_difference_bound (W V : TemperedDistribution avPairSpace ℂ)
+    (K : avPairSpace → ℂ) (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K)
+    (h : SmoothDifference W V K) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace → ℂ)) (N : ℕ) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ q : avPairSpace,
+      ‖W (avLocalizedTest q f) - V (avLocalizedTest q f)‖ ≤ C * avDecay N q := by
+  obtain ⟨C,hC,hb⟩ := av_schwartz_decay_uniform
+    (FourierTransform.fourier (ax79CutProduct f hf K hK)) N
+  refine ⟨C,hC,fun q => ?_⟩
+  rw [ax79_localized_difference_fourier W V K hK h f hf q]
+  simpa [avDecay] using hb (-q)
+
+theorem ax79_smooth_difference_rapid (W V : TemperedDistribution avPairSpace ℂ)
+    (K : avPairSpace → ℂ) (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K)
+    (h : SmoothDifference W V K) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace → ℂ)) (S : Set avPairSpace) :
+    ax46Rapid (W-V) f S := by
+  intro N
+  obtain ⟨C,hC,hb⟩ := ax79_localized_difference_bound W V K hK h f hf N
+  exact ⟨C,hC,fun q _ => hb q⟩
+
+theorem ax79_local_rapid_transfer (W V : TemperedDistribution avPairSpace ℂ)
+    (K : avPairSpace → ℂ) (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K)
+    (h : SmoothDifference W V K) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace → ℂ)) (S : Set avPairSpace) :
+    ax46Rapid W f S ↔ ax46Rapid V f S := by
+  have hd := ax79_smooth_difference_rapid W V K hK h f hf S
+  constructor
+  · intro hw
+    have he : W - (W-V) = V := by abel
+    rw [← he]
+    exact ax46_rapid_sub W (W-V) f S hw hd
+  · intro hv
+    have he : V + (W-V) = W := by abel
+    rw [← he]
+    exact ax46_rapid_add V (W-V) f S hv hd
+
+theorem ax79_regular_direction_transfer (W V : TemperedDistribution avPairSpace ℂ)
+    (K : avPairSpace → ℂ) (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K)
+    (h : SmoothDifference W V K) (x k : avPairSpace) :
+    ax47RegularDirection W x k ↔ ax47RegularDirection V x k := by
+  constructor
+  · rintro ⟨f,hf,hx,S,ho,hk,hz,hs,hr⟩
+    exact ⟨f,hf,hx,S,ho,hk,hz,hs,(ax79_local_rapid_transfer W V K hK h f hf S).mp hr⟩
+  · rintro ⟨f,hf,hx,S,ho,hk,hz,hs,hr⟩
+    exact ⟨f,hf,hx,S,ho,hk,hz,hs,(ax79_local_rapid_transfer W V K hK h f hf S).mpr hr⟩
+
+theorem ax79_wavefront_local_smooth_transfer (W V : TemperedDistribution avPairSpace ℂ)
+    (K : avPairSpace → ℂ) (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K)
+    (h : SmoothDifference W V K) : ax47Wavefront W = ax47Wavefront V := by
+  ext p
+  change (p.2 ≠ 0 ∧ ¬ ax47RegularDirection W p.1 p.2) ↔
+    (p.2 ≠ 0 ∧ ¬ ax47RegularDirection V p.1 p.2)
+  rw [ax79_regular_direction_transfer W V K hK h]
+
+theorem ax79_schwartz_difference (H : TemperedDistribution avPairSpace ℂ)
+    (R : SchwartzMap avPairSpace ℂ) : SmoothDifference (ax46RelativeState H R) H R := by
+  intro f _
+  change (ax46RelativeState H R - H) f = _
+  rw [ax46_subtraction, ax46_regular_eval]
+
+theorem ax79_relative_wavefront (H : TemperedDistribution avPairSpace ℂ)
+    (R : SchwartzMap avPairSpace ℂ) : ax47Wavefront (ax46RelativeState H R) = ax47Wavefront H :=
+  ax79_wavefront_local_smooth_transfer _ _ R R.smooth' (ax79_schwartz_difference H R)
+
+theorem ax79_conformal_smooth_difference (g : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (W V : TemperedDistribution avPairSpace ℂ)
+    (K : avPairSpace → ℂ) (h : SmoothDifference W V K) :
+    SmoothDifference (avPairConformal g W) (avPairConformal g V)
+      (fun x => avPairWeight g x * K x) := by
+  intro f hf
+  let F := SchwartzMap.smulLeftCLM ℂ (avPairWeight g) f
+  have he : (F : avPairSpace → ℂ) = avPairWeight g * (f : avPairSpace → ℂ) := by
+    funext x
+    exact SchwartzMap.smulLeftCLM_apply_apply (av_pair_weight_temperate g hg) f x
+  have hF : HasCompactSupport (F : avPairSpace → ℂ) := by
+    rw [he]
+    exact hf.mul_left
+  rw [av_pair_conformal_eval,av_pair_conformal_eval]
+  change W F - V F = _
+  rw [h F hF]
+  apply integral_congr_ae
+  apply Filter.Eventually.of_forall
+  intro x
+  change (F : avPairSpace → ℂ) x * K x = _
+  rw [he]
+  change (avPairWeight g x * f x) * K x = f x * (avPairWeight g x * K x)
+  ring
+
+theorem ax79_conformal_relative_wavefront (g : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (W V : TemperedDistribution avPairSpace ℂ)
+    (K : avPairSpace → ℂ) (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K)
+    (h : SmoothDifference W V K) :
+    ax47Wavefront (avPairConformal g W) = ax47Wavefront (avPairConformal g V) :=
+  ax79_wavefront_local_smooth_transfer _ _ _ ((av_pair_weight_temperate g hg).1.mul hK)
+    (ax79_conformal_smooth_difference g hg W V K h)
+
+/-- The previously verified momentum-space exclusion now applies to any
+    actual locally smooth perturbation, without a growth bound on K. -/
+theorem ax79_relative_future_null (g : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (W : TemperedDistribution avPairSpace ℂ)
+    (K : avPairSpace → ℂ) (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K)
+    (h : SmoothDifference W (avPairConformal g (avPairVacuum 0)) K)
+    (p : avPairSpace × avPairSpace) (hp : p ∈ ax47Wavefront W) :
+    avPairFirst p.2 + avPairSecond p.2 = 0 ∧
+      (avPairFirst p.2).ofLp.1 = ‖(avPairFirst p.2).ofLp.2‖ := by
+  rw [ax79_wavefront_local_smooth_transfer W _ K hK h] at hp
+  exact ax49_wavefront_future_null g hg p hp
+
+/-- Actual conformal conjugation of the Fourier-defined field operator.
+    Identifying it with the covariant geometric operator is separate. -/
+noncomputable def ax79ConjugateField (g h : avSpaceTime → ℂ)
+    (P : avPairSpace →L[ℝ] avSpaceTime) (W : TemperedDistribution avPairSpace ℂ) :=
+  avPairConformal g (avPairFieldOp 0 P (avPairConformal h W))
+
+theorem ax79_conformal_zero (g : avSpaceTime → ℂ) :
+    avPairConformal g (0 : TemperedDistribution avPairSpace ℂ) = 0 := by
+  unfold avPairConformal
+  exact map_zero _
+
+theorem ax79_conjugate_field_transport (g h : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (hh : Function.HasTemperateGrowth h)
+    (hi : ∀ x, g x * h x = 1) (P : avPairSpace →L[ℝ] avSpaceTime)
+    (W : TemperedDistribution avPairSpace ℂ) :
+    ax79ConjugateField g h P (avPairConformal g W) = avPairConformal g (avPairFieldOp 0 P W) := by
+  unfold ax79ConjugateField
+  rw [av_pair_conformal_reversible g h hg hh hi]
+
+theorem ax79_conjugate_field_iff (g h : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (hh : Function.HasTemperateGrowth h)
+    (hi : ∀ x, g x * h x = 1) (P : avPairSpace →L[ℝ] avSpaceTime)
+    (W : TemperedDistribution avPairSpace ℂ) :
+    ax79ConjugateField g h P (avPairConformal g W) = 0 ↔ avPairFieldOp 0 P W = 0 := by
+  rw [ax79_conjugate_field_transport g h hg hh hi P W]
+  constructor
+  · intro he
+    apply av_pair_conformal_injective g h hg hh hi
+    rw [he,ax79_conformal_zero]
+  · intro he
+    rw [he,ax79_conformal_zero]
+
+theorem ax79_conformal_vacuum_bisolution (g h : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (hh : Function.HasTemperateGrowth h)
+    (hi : ∀ x, g x * h x = 1) :
+    ax79ConjugateField g h avPairFirst (avPairConformal g (avPairVacuum 0)) = 0 ∧
+    ax79ConjugateField g h avPairSecond (avPairConformal g (avPairVacuum 0)) = 0 :=
+  ⟨(ax79_conjugate_field_iff g h hg hh hi avPairFirst _).mpr (av_pair_first_field_equation 0),
+   (ax79_conjugate_field_iff g h hg hh hi avPairSecond _).mpr (av_pair_second_field_equation 0)⟩
+
+/-- Smooth finite point splitting, with no global temperate growth condition.
+    Each directional derivative is the actual Frechet derivative applied
+    to the chosen tangent direction. -/
+noncomputable def ax79SmoothJet : List avPairSpace → (avPairSpace → ℂ) → (avPairSpace → ℂ)
+  | [], K => K
+  | v::vs, K => fun x => fderiv ℝ (ax79SmoothJet vs K) x v
+
+theorem ax79_smooth_jet (vs : List avPairSpace) (K : avPairSpace → ℂ)
+    (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K) :
+    ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (ax79SmoothJet vs K) := by
+  induction vs with
+  | nil => exact hK
+  | cons v vs ih =>
+    change ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun x => fderiv ℝ (ax79SmoothJet vs K) x v)
+    have hd : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fderiv ℝ (ax79SmoothJet vs K)) :=
+      by
+        apply contDiff_iff_forall_nat_le.mpr
+        intro n _
+        have hn : ContDiff ℝ ((n + 1 : ℕ) : WithTop ENat) (ax79SmoothJet vs K) :=
+          contDiff_iff_forall_nat_le.mp ih (n + 1) (by simp)
+        rw [Nat.cast_succ, contDiff_succ_iff_hasFDerivAt] at hn
+        obtain ⟨G,hG,hder⟩ := hn
+        have he : fderiv ℝ (ax79SmoothJet vs K) = G := by
+          funext x
+          exact (hder x).fderiv
+        rw [he]
+        exact hG
+    exact hd.clm_apply contDiff_const
+
+noncomputable def ax79LocalSplit (N : ℕ) (c : ℕ → avSpaceTime → ℂ)
+    (vs : ℕ → List avPairSpace) (K : avPairSpace → ℂ) (x : avSpaceTime) : ℂ :=
+  ∑ i ∈ Finset.range N, c i x * ax79SmoothJet (vs i) K (ax46Diagonal x)
+
+theorem ax79_local_split_limit (N : ℕ) (c : ℕ → avSpaceTime → ℂ)
+    (vs : ℕ → List avPairSpace) (K : avPairSpace → ℂ)
+    (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K) (x : avSpaceTime) :
+    Tendsto (fun q : avPairSpace => ∑ i ∈ Finset.range N, c i x * ax79SmoothJet (vs i) K q)
+      (𝓝 (ax46Diagonal x)) (𝓝 (ax79LocalSplit N c vs K x)) := by
+  have hc : Continuous (fun q : avPairSpace => ∑ i ∈ Finset.range N, c i x * ax79SmoothJet (vs i) K q) :=
+    continuous_finsetSum _ (fun i _ => continuous_const.mul (ax79_smooth_jet (vs i) K hK).continuous)
+  exact hc.continuousAt
+
+theorem ax79_local_split_path (N : ℕ) (c : ℕ → avSpaceTime → ℂ)
+    (vs : ℕ → List avPairSpace) (K : avPairSpace → ℂ)
+    (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K) (x : avSpaceTime)
+    (p : ℝ → avPairSpace) (t : ℝ) (hp : Tendsto p (𝓝 t) (𝓝 (ax46Diagonal x))) :
+    Tendsto (fun s => ∑ i ∈ Finset.range N, c i x * ax79SmoothJet (vs i) K (p s))
+      (𝓝 t) (𝓝 (ax79LocalSplit N c vs K x)) :=
+  (ax79_local_split_limit N c vs K hK x).comp hp
+
+theorem ax79_local_split_continuous (N : ℕ) (c : ℕ → avSpaceTime → ℂ)
+    (vs : ℕ → List avPairSpace) (K : avPairSpace → ℂ)
+    (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K) (hc : ∀ i, Continuous (c i)) :
+    Continuous (ax79LocalSplit N c vs K) :=
+  continuous_finsetSum _ (fun i _ => (hc i).mul
+    ((ax79_smooth_jet (vs i) K hK).continuous.comp ax46_diagonal_continuous))
+
+/-- Combine actual distributional local subtraction with existence of the
+    finite point-split limit and the reference wavefront. -/
+theorem ax79_relative_renormalization (W H : TemperedDistribution avPairSpace ℂ)
+    (K : avPairSpace → ℂ) (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K)
+    (h : SmoothDifference W H K) (N : ℕ) (c : ℕ → avSpaceTime → ℂ)
+    (vs : ℕ → List avPairSpace) (x : avSpaceTime) :
+    ax47Wavefront W = ax47Wavefront H ∧
+    Tendsto (fun q : avPairSpace => ∑ i ∈ Finset.range N, c i x * ax79SmoothJet (vs i) K q)
+      (𝓝 (ax46Diagonal x)) (𝓝 (ax79LocalSplit N c vs K x)) :=
+  ⟨ax79_wavefront_local_smooth_transfer W H K hK h, ax79_local_split_limit N c vs K hK x⟩
+
+/-- The regular remainder is additive at the level of actual smooth jets. -/
+theorem ax79_jet_add (vs : List avPairSpace) (K J : avPairSpace → ℂ)
+    (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K)
+    (hJ : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) J) :
+    ax79SmoothJet vs (K+J) = ax79SmoothJet vs K + ax79SmoothJet vs J := by
+  induction vs with
+  | nil => rfl
+  | cons v vs ih =>
+    funext x
+    change fderiv ℝ (ax79SmoothJet vs (K+J)) x v =
+      fderiv ℝ (ax79SmoothJet vs K) x v + fderiv ℝ (ax79SmoothJet vs J) x v
+    rw [ih]
+    have h₁ := ((ax79_smooth_jet vs K hK).differentiable (by simp) x).hasFDerivAt
+    have h₂ := ((ax79_smooth_jet vs J hJ).differentiable (by simp) x).hasFDerivAt
+    exact congrArg (fun A : avPairSpace →L[ℝ] ℂ => A v) (h₁.add h₂).fderiv
+
+theorem ax79_jet_neg (vs : List avPairSpace) (K : avPairSpace → ℂ)
+    (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K) :
+    ax79SmoothJet vs (-K) = -ax79SmoothJet vs K := by
+  induction vs with
+  | nil => rfl
+  | cons v vs ih =>
+    funext x
+    change fderiv ℝ (ax79SmoothJet vs (-K)) x v = -(fderiv ℝ (ax79SmoothJet vs K) x v)
+    rw [ih]
+    have h₁ := ((ax79_smooth_jet vs K hK).differentiable (by simp) x).hasFDerivAt
+    exact congrArg (fun A : avPairSpace →L[ℝ] ℂ => A v) h₁.neg.fderiv
+
+theorem ax79_jet_sub (vs : List avPairSpace) (K J : avPairSpace → ℂ)
+    (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K)
+    (hJ : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) J) :
+    ax79SmoothJet vs (K-J) = ax79SmoothJet vs K - ax79SmoothJet vs J := by
+  rw [sub_eq_add_neg,ax79_jet_add vs K (-J) hK hJ.neg,ax79_jet_neg vs J hJ,sub_eq_add_neg]
+
+theorem ax79_split_add (N : ℕ) (c : ℕ → avSpaceTime → ℂ)
+    (vs : ℕ → List avPairSpace) (K J : avPairSpace → ℂ)
+    (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K)
+    (hJ : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) J) (x : avSpaceTime) :
+    ax79LocalSplit N c vs (K+J) x = ax79LocalSplit N c vs K x + ax79LocalSplit N c vs J x := by
+  unfold ax79LocalSplit
+  rw [← Finset.sum_add_distrib]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [ax79_jet_add (vs i) K J hK hJ]
+  change c i x * (ax79SmoothJet (vs i) K (ax46Diagonal x) + ax79SmoothJet (vs i) J (ax46Diagonal x)) = _
+  ring
+
+theorem ax79_split_sub (N : ℕ) (c : ℕ → avSpaceTime → ℂ)
+    (vs : ℕ → List avPairSpace) (K J : avPairSpace → ℂ)
+    (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K)
+    (hJ : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) J) (x : avSpaceTime) :
+    ax79LocalSplit N c vs (K-J) x = ax79LocalSplit N c vs K x - ax79LocalSplit N c vs J x := by
+  unfold ax79LocalSplit
+  rw [← Finset.sum_sub_distrib]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [ax79_jet_sub (vs i) K J hK hJ]
+  change c i x * (ax79SmoothJet (vs i) K (ax46Diagonal x) - ax79SmoothJet (vs i) J (ax46Diagonal x)) = _
+  ring
+
+/-- The zero distribution is regular at every nonzero direction, using a
+    genuine compact cutoff, rather than assuming existence of a witness. -/
+theorem ax79_zero_regular (x k : avPairSpace) (hk : k ≠ 0) :
+    ax47RegularDirection 0 x k := by
+  obtain ⟨f,hf,hx,_⟩ := ax49_cutoff_exists x 1 (by norm_num)
+  refine ⟨f,hf,by rw [hx]; exact one_ne_zero, {q | q ≠ 0},?_,hk,?_,?_,?_⟩
+  · exact isOpen_ne_fun continuous_id continuous_const
+  · simp
+  · intro q hq t ht
+    exact smul_ne_zero (ne_of_gt ht) hq
+  · intro N
+    refine ⟨0,le_rfl,fun q _ => ?_⟩
+    simp
+
+theorem ax79_zero_wavefront : ax47Wavefront (0 : TemperedDistribution avPairSpace ℂ) = ∅ := by
+  ext p
+  constructor
+  · intro hp
+    exact (hp.2 (ax79_zero_regular p.1 p.2 hp.1)).elim
+  · intro hp
+    simp at hp
+
+theorem ax79_smooth_wavefront_empty (W : TemperedDistribution avPairSpace ℂ)
+    (K : avPairSpace → ℂ) (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K)
+    (h : SmoothDifference W 0 K) : ax47Wavefront W = ∅ := by
+  rw [ax79_wavefront_local_smooth_transfer W 0 K hK h,ax79_zero_wavefront]
+
+/-- Subtract two states with the same reference: their relative point-split
+    values are the finite prescription applied to the difference of remainders. -/
+theorem ax79_relative_state_split_difference (H : TemperedDistribution avPairSpace ℂ)
+    (R S : SchwartzMap avPairSpace ℂ) (N : ℕ) (c : ℕ → avSpaceTime → ℂ)
+    (vs : ℕ → List avPairSpace) (x : avSpaceTime) :
+    SmoothDifference (ax46RelativeState H R) (ax46RelativeState H S)
+      ((R : avPairSpace → ℂ) - (S : avPairSpace → ℂ)) ∧
+    ax79LocalSplit N c vs ((R : avPairSpace → ℂ) - (S : avPairSpace → ℂ)) x =
+      ax79LocalSplit N c vs R x - ax79LocalSplit N c vs S x := by
+  constructor
+  · intro f _
+    change (ax46RelativeState H R - ax46RelativeState H S) f = _
+    rw [ax46_state_difference,ax46_regular_eval]
+  · exact ax79_split_sub N c vs R S R.smooth' S.smooth' x
+
+
+/-- All Schwartz tests are integrable against the actual uncut two-event
+    spectral measure. The proof uses its verified temperate growth. -/
+theorem ax79_pair_schwartz_integrable (m : ℝ) (f : SchwartzMap avPairSpace ℂ) :
+    Integrable (f : avPairSpace → ℂ) (avPairShell m) := by
+  let μ := avPairShell m
+  letI : μ.HasTemperateGrowth := av_pair_shell_temperate m
+  let n := μ.integrablePower
+  obtain ⟨C,hC,hb⟩ := av_schwartz_decay_uniform f n
+  have hd : Integrable (avDecay (E:=avPairSpace) n) μ := by
+    have he : avDecay (E:=avPairSpace) n = (fun x : avPairSpace => (1+‖x‖)^(-(n:ℝ))) :=
+      funext (av_decay_eq_rpow n)
+    rw [he]
+    exact μ.integrable_pow_neg_integrablePower
+  apply (hd.const_mul C).mono'
+  · exact f.continuous.aestronglyMeasurable
+  · exact Filter.Eventually.of_forall hb
+
+/-- Gaussian ultraviolet cutoff applied to the actual spectral pairing. -/
+noncomputable def ax79UVWeight (e : ℝ) (p : avPairSpace) : ℝ :=
+  Real.exp (-e * ‖p‖^2)
+
+theorem ax79_uv_weight_continuous (e : ℝ) : Continuous (ax79UVWeight e) := by
+  unfold ax79UVWeight
+  fun_prop
+
+theorem ax79_uv_weight_le_one (e : ℝ) (he : 0 ≤ e) (p : avPairSpace) :
+    0 < ax79UVWeight e p ∧ ax79UVWeight e p ≤ 1 := by
+  unfold ax79UVWeight
+  exact ⟨Real.exp_pos _, Real.exp_le_one_iff.mpr (mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr he) (sq_nonneg _))⟩
+
+theorem ax79_uv_weight_tendsto (e : ℕ → ℝ) (he : Tendsto e atTop (𝓝 0))
+    (p : avPairSpace) : Tendsto (fun n => ax79UVWeight (e n) p) atTop (𝓝 1) := by
+  have h : Continuous (fun r : ℝ => Real.exp (-r * ‖p‖^2)) := by fun_prop
+  have ht := (h.continuousAt (x:= (0:ℝ))).tendsto.comp he
+  simpa [ax79UVWeight,Function.comp_def] using ht
+
+noncomputable def ax79UVPairing (m e : ℝ) (f : SchwartzMap avPairSpace ℂ) : ℂ :=
+  ∫ p, (ax79UVWeight e p : ℂ) * FourierTransform.fourier f p ∂(avPairShell m)
+
+theorem ax79_uv_pairing_integrable (m e : ℝ) (he : 0 ≤ e) (f : SchwartzMap avPairSpace ℂ) :
+    Integrable (fun p => (ax79UVWeight e p : ℂ) * FourierTransform.fourier f p) (avPairShell m) := by
+  apply (ax79_pair_schwartz_integrable m (FourierTransform.fourier f)).norm.mono'
+  · exact ((Complex.continuous_ofReal.comp (ax79_uv_weight_continuous e)).mul
+      (FourierTransform.fourier f).continuous).aestronglyMeasurable
+  · apply Filter.Eventually.of_forall
+    intro p
+    obtain ⟨hp,hb⟩ := ax79_uv_weight_le_one e he p
+    rw [norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hp]
+    simpa only [one_mul] using mul_le_mul_of_nonneg_right hb (norm_nonneg (FourierTransform.fourier f p))
+
+theorem ax79_uv_pairing_zero (m : ℝ) (f : SchwartzMap avPairSpace ℂ) :
+    ax79UVPairing m 0 f = avPairVacuum m f := by
+  rw [av_pair_vacuum_eval]
+  unfold ax79UVPairing ax79UVWeight
+  simp
+
+/-- Removal of the ultraviolet cutoff on every Schwartz test, for any
+    nonnegative regulator sequence converging to zero. No finite momentum
+    support or limiting exchange is assumed. -/
+theorem ax79_uv_pairing_tendsto (m : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (e : ℕ → ℝ) (hn : ∀ n, 0 ≤ e n) (he : Tendsto e atTop (𝓝 0)) :
+    Tendsto (fun n => ax79UVPairing m (e n) f) atTop (𝓝 (avPairVacuum m f)) := by
+  rw [av_pair_vacuum_eval]
+  unfold ax79UVPairing
+  let F := FourierTransform.fourier f
+  change Tendsto (fun n => ∫ p, (ax79UVWeight (e n) p : ℂ) * F p ∂(avPairShell m))
+    atTop (𝓝 (∫ p, F p ∂(avPairShell m)))
+  apply tendsto_integral_of_dominated_convergence (fun p => ‖F p‖)
+  · intro n
+    exact (ax79_uv_pairing_integrable m (e n) (hn n) f).aestronglyMeasurable
+  · exact (ax79_pair_schwartz_integrable m F).norm
+  · intro n
+    apply Filter.Eventually.of_forall
+    intro p
+    obtain ⟨hp,hb⟩ := ax79_uv_weight_le_one (e n) (hn n) p
+    rw [norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hp]
+    simpa only [one_mul] using mul_le_mul_of_nonneg_right hb (norm_nonneg (F p))
+  · apply Filter.Eventually.of_forall
+    intro p
+    have h := (Complex.continuous_ofReal.continuousAt.tendsto.comp (ax79_uv_weight_tendsto e he p)).mul_const (F p)
+    simpa [Function.comp_def] using h
+
+/-- The same UV limit holds after the genuine conformal multiplication. -/
+theorem ax79_conformal_uv_tendsto (m : ℝ) (g : avSpaceTime → ℂ) (f : SchwartzMap avPairSpace ℂ)
+    (e : ℕ → ℝ) (hn : ∀ n, 0 ≤ e n) (he : Tendsto e atTop (𝓝 0)) :
+    Tendsto (fun n => ax79UVPairing m (e n) (SchwartzMap.smulLeftCLM ℂ (avPairWeight g) f))
+      atTop (𝓝 (avPairConformal g (avPairVacuum m) f)) := by
+  rw [av_pair_conformal_eval]
+  exact ax79_uv_pairing_tendsto m _ e hn he
+
+/-- Every globally smooth density has a temperate representative on a
+    prescribed compact ball, with no global growth assumption on it. -/
+theorem ax79_local_temperate_extension (K : avPairSpace → ℂ)
+    (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K) (x : avPairSpace) (r : ℝ) (hr : 0 < r) :
+    ∃ J : avPairSpace → ℂ, Function.HasTemperateGrowth J ∧
+      ∀ y ∈ Metric.closedBall x r, J y = K y := by
+  let b : ContDiffBump x := ⟨r,2*r,hr,by linarith⟩
+  have hc : HasCompactSupport (fun y => (b y : ℂ)) := by
+    apply HasCompactSupport.of_support_subset_isCompact (K := Metric.closedBall x (2*r)) (isCompact_closedBall x (2*r))
+    intro y hy
+    have hb : y ∈ Function.support (b : avPairSpace → ℝ) := by
+      intro hz
+      exact hy (by change (b y : ℂ)=0; rw [hz]; norm_num)
+    rw [b.support_eq] at hb
+    exact Metric.ball_subset_closedBall hb
+  let J := fun y : avPairSpace => (b y : ℂ) * K y
+  have hJ : HasCompactSupport J := hc.mul_right
+  have hs : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) J :=
+    (Complex.ofRealCLM.contDiff.comp b.contDiff).mul hK
+  refine ⟨J,hJ.hasTemperateGrowth hs,?_⟩
+  intro y hy
+  change (b y : ℂ) * K y = K y
+  rw [b.one_of_mem_closedBall hy]
+  simp
+
+
+end AX79
+end EBP
+
+#print axioms EBP.AX79.ax79_localized_compact
+#print axioms EBP.AX79.ax79_cut_product_eval
+#print axioms EBP.AX79.ax79_localized_difference_fourier
+#print axioms EBP.AX79.ax79_localized_difference_bound
+#print axioms EBP.AX79.ax79_smooth_difference_rapid
+#print axioms EBP.AX79.ax79_local_rapid_transfer
+#print axioms EBP.AX79.ax79_regular_direction_transfer
+#print axioms EBP.AX79.ax79_wavefront_local_smooth_transfer
+#print axioms EBP.AX79.ax79_schwartz_difference
+#print axioms EBP.AX79.ax79_relative_wavefront
+#print axioms EBP.AX79.ax79_conformal_smooth_difference
+#print axioms EBP.AX79.ax79_conformal_relative_wavefront
+#print axioms EBP.AX79.ax79_relative_future_null
+#print axioms EBP.AX79.ax79_conformal_zero
+#print axioms EBP.AX79.ax79_conjugate_field_transport
+#print axioms EBP.AX79.ax79_conjugate_field_iff
+#print axioms EBP.AX79.ax79_conformal_vacuum_bisolution
+#print axioms EBP.AX79.ax79_smooth_jet
+#print axioms EBP.AX79.ax79_local_split_limit
+#print axioms EBP.AX79.ax79_local_split_path
+#print axioms EBP.AX79.ax79_local_split_continuous
+#print axioms EBP.AX79.ax79_relative_renormalization
+#print axioms EBP.AX79.ax79_jet_add
+#print axioms EBP.AX79.ax79_jet_neg
+#print axioms EBP.AX79.ax79_jet_sub
+#print axioms EBP.AX79.ax79_split_add
+#print axioms EBP.AX79.ax79_split_sub
+#print axioms EBP.AX79.ax79_zero_regular
+#print axioms EBP.AX79.ax79_zero_wavefront
+#print axioms EBP.AX79.ax79_smooth_wavefront_empty
+#print axioms EBP.AX79.ax79_relative_state_split_difference
+#print axioms EBP.AX79.ax79_pair_schwartz_integrable
+#print axioms EBP.AX79.ax79_uv_weight_continuous
+#print axioms EBP.AX79.ax79_uv_weight_le_one
+#print axioms EBP.AX79.ax79_uv_weight_tendsto
+#print axioms EBP.AX79.ax79_uv_pairing_integrable
+#print axioms EBP.AX79.ax79_uv_pairing_zero
+#print axioms EBP.AX79.ax79_uv_pairing_tendsto
+#print axioms EBP.AX79.ax79_conformal_uv_tendsto
+#print axioms EBP.AX79.ax79_local_temperate_extension
