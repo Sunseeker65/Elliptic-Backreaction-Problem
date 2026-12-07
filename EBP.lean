@@ -23960,14 +23960,16 @@ theorem ax83_null_branches (t r : ℝ) : nullDenominator t r = 0 ↔ r=t ∨ r= 
 theorem ax83_null_jet_time (t r : ℝ) :
     HasDerivAt (fun s : ℝ => 4*Real.pi^2*(r^2-s^2)) (-8*Real.pi^2*t) t := by
   have hs : HasDerivAt (fun s : ℝ => s^2) (2*t) t := by
-    simpa [id] using (hasDerivAt_id t).pow 2
+    apply (hasDerivAt_pow 2 t).congr_deriv
+    norm_num
   have hd := ((hasDerivAt_const t (r^2)).sub hs).const_mul (4*Real.pi^2)
   exact hd.congr_deriv (by ring)
 
 theorem ax83_null_jet_space (t r : ℝ) :
     HasDerivAt (fun s : ℝ => 4*Real.pi^2*(s^2-t^2)) (8*Real.pi^2*r) r := by
   have hs : HasDerivAt (fun s : ℝ => s^2) (2*r) r := by
-    simpa [id] using (hasDerivAt_id r).pow 2
+    apply (hasDerivAt_pow 2 r).congr_deriv
+    norm_num
   have hd := (hs.sub (hasDerivAt_const r (t^2))).const_mul (4*Real.pi^2)
   exact hd.congr_deriv (by ring)
 
