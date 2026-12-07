@@ -23959,17 +23959,17 @@ theorem ax83_null_branches (t r : ℝ) : nullDenominator t r = 0 ↔ r=t ∨ r= 
 
 theorem ax83_null_jet_time (t r : ℝ) :
     HasDerivAt (fun s : ℝ => 4*Real.pi^2*(r^2-s^2)) (-8*Real.pi^2*t) t := by
-  convert ((hasDerivAt_const t (4*Real.pi^2)).mul
-    ((hasDerivAt_const t (r^2)).sub ((hasDerivAt_id t).pow 2))) using 1
-  all_goals (try simp only [id_eq, Nat.reduceSub, pow_one, Nat.cast_ofNat, zero_mul, mul_one, sub_zero, zero_sub, zero_add])
-  all_goals ring
+  have hs : HasDerivAt (fun s : ℝ => s^2) (2*t) t := by
+    simpa [id] using (hasDerivAt_id t).pow 2
+  have hd := ((hasDerivAt_const t (r^2)).sub hs).const_mul (4*Real.pi^2)
+  exact hd.congr_deriv (by ring)
 
 theorem ax83_null_jet_space (t r : ℝ) :
     HasDerivAt (fun s : ℝ => 4*Real.pi^2*(s^2-t^2)) (8*Real.pi^2*r) r := by
-  convert ((hasDerivAt_const r (4*Real.pi^2)).mul
-    (((hasDerivAt_id r).pow 2).sub (hasDerivAt_const r (t^2)))) using 1
-  all_goals (try simp only [id_eq, Nat.reduceSub, pow_one, Nat.cast_ofNat, zero_mul, mul_one, sub_zero, zero_sub, zero_add])
-  all_goals ring
+  have hs : HasDerivAt (fun s : ℝ => s^2) (2*r) r := by
+    simpa [id] using (hasDerivAt_id r).pow 2
+  have hd := (hs.sub (hasDerivAt_const r (t^2))).const_mul (4*Real.pi^2)
+  exact hd.congr_deriv (by ring)
 
 theorem ax83_jet_degenerate (t r : ℝ) :
     (-8*Real.pi^2*t=0 ∧ 8*Real.pi^2*r=0) ↔ t=0 ∧ r=0 := by
