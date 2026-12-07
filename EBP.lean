@@ -18790,12 +18790,18 @@ theorem ax77_energy_gronwall (D d : ℝ → ℝ) (k : ℝ)
     D t≤Real.exp (k*|t|)*D 0 := by
   have hplus (s : ℝ) : HasDerivAt (fun x => Real.exp (k*x)*D x)
       (Real.exp (k*s)*(k*D s+d s)) s := by
-    have h := (((hasDerivAt_id s).const_mul k).exp.mul (hd s))
-    exact h.congr_deriv (by ring)
+    have hk : HasDerivAt (fun x : ℝ => k*x) k s := by
+      simpa using (hasDerivAt_id s).const_mul k
+    have he : HasDerivAt (fun x : ℝ => Real.exp (k*x))
+        (Real.exp (k*s)*k) s := hk.exp
+    exact (he.mul (hd s)).congr_deriv (by ring)
   have hminus (s : ℝ) : HasDerivAt (fun x => Real.exp (-k*x)*D x)
       (Real.exp (-k*s)*(d s-k*D s)) s := by
-    have h := (((hasDerivAt_id s).const_mul (-k)).exp.mul (hd s))
-    exact h.congr_deriv (by ring)
+    have hk : HasDerivAt (fun x : ℝ => -k*x) (-k) s := by
+      simpa using (hasDerivAt_id s).const_mul (-k)
+    have he : HasDerivAt (fun x : ℝ => Real.exp (-k*x))
+        (Real.exp (-k*s)*(-k)) s := hk.exp
+    exact (he.mul (hd s)).congr_deriv (by ring)
   have hm : Monotone (fun x => Real.exp (k*x)*D x) := by
     apply monotone_of_deriv_nonneg (fun s => (hplus s).differentiableAt)
     intro s
