@@ -17106,9 +17106,17 @@ theorem ax73_exp_right_value (a : ℝ) (ha : 0<a) (x : ℝ) :
 /-- Reflection supplies the other half-line without complex exponential integrals. -/
 theorem ax73_exp_left_integrable (a : ℝ) (ha : 0<a) (x : ℝ) :
     IntegrableOn (fun y : ℝ => Real.exp (a*y)) (Iic x) := by
-  apply integrableOn_Iic_iff_integrableOn_Iio.mpr
-  simpa only [Function.comp_def, mul_neg, neg_neg] using
-    (ax73_exp_right_integrable a ha (-x)).comp_neg_Iio
+  have hi : IntegrableOn (fun y : ℝ => Real.exp (a*y)) (Iio x) := by
+    simpa only [Function.comp_def, mul_neg, neg_neg] using
+      (ax73_exp_right_integrable a ha (-x)).comp_neg_Iio
+  have hs : IntegrableOn (fun y : ℝ => Real.exp (a*y)) ({x} : Set ℝ) := by
+    exact integrableOn_singleton
+  have hset : Iio x ∪ ({x} : Set ℝ) = Iic x := by
+    ext y
+    simp only [mem_union, mem_Iio, mem_singleton_iff, mem_Iic]
+    exact lt_or_eq_iff_le
+  rw [← hset]
+  exact hi.union hs
 
 theorem ax73_exp_left_value (a : ℝ) (ha : 0<a) (x : ℝ) :
     (∫ y in Iic x, Real.exp (a*y)) = Real.exp (a*x)/a := by
@@ -17132,10 +17140,10 @@ theorem ax68_exp_integral (a : ℝ) (ha : 0<a) (x : ℝ) :
     rw [abs_of_nonpos (sub_nonpos.mpr hy.le), ← Real.exp_add]
     rw [show -a* -(x-y) = a*x + -(a*y) by ring]
   have iL : IntegrableOn k (Iic x) :=
-    ((ax73_exp_left_integrable a ha x).const_mul (Real.exp (-a*x))).congr_fun
+    IntegrableOn.congr_fun ((ax73_exp_left_integrable a ha x).const_mul (Real.exp (-a*x)))
       hL.symm measurableSet_Iic
   have iR : IntegrableOn k (Ioi x) :=
-    ((ax73_exp_right_integrable a ha x).const_mul (Real.exp (a*x))).congr_fun
+    IntegrableOn.congr_fun ((ax73_exp_right_integrable a ha x).const_mul (Real.exp (a*x)))
       hR.symm measurableSet_Ioi
   have hi : Integrable k := by
     have h := iL.union iR
@@ -17391,7 +17399,9 @@ theorem ax68_dense_shift_injective (v : Lp ℂ ⊤ (volume : Measure ℝ)) (E : 
     exact ho w
   have hself : inner ℂ z.val z.val=0 := closure_minimal hsub hc (hd z.val)
   have hval := inner_self_eq_zero.mp hself
-  exact Submodule.mem_bot.mpr (Subtype.ext hval)
+  have hz0 : z = 0 := Subtype.ext hval
+  subst z
+  exact Submodule.zero_mem _
 
 /-- The uniform bounded right solutions construct a linear inverse on the dense source space.
 The verified closed-graph extension and symmetry then give the two-sided resolvent. -/
