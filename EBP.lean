@@ -24592,3 +24592,664 @@ end EBP
 #print axioms EBP.AX84.ax84_polar_full_integrable
 #print axioms EBP.AX84.ax84_polar_iterated
 #print axioms EBP.AX84.ax84_kernel_polar
+
+/-! AX85: angular phase factorization and the exact remaining angular-marginal
+interface. Conditional conclusions are explicitly distinguished from proofs of
+that marginal and from the geometric Hadamard wavefront equality. -/
+namespace EBP
+namespace AX85
+open MeasureTheory Filter Topology AX81 AX82 AX82B AX83 AX84
+open scoped SchwartzMap InnerProductSpace
+
+noncomputable def spatialPhase (p y : avSpatial) : ℂ :=
+  Complex.exp (-(↑(2*Real.pi*inner ℝ y p):ℂ)*Complex.I)
+
+theorem ax85_phase_factor (t : ℝ) (y p : avSpatial) :
+    avLocalPhase (-(avShellPoint 0 p)) (WithLp.toLp 2 (t,y)) =
+      Complex.exp (-(angularFrequency ‖p‖ t)) * spatialPhase p y := by
+  unfold avLocalPhase spatialPhase
+  rw [inner_neg_right, WithLp.prod_inner_apply]
+  change Complex.exp ((↑(2*Real.pi * -(inner ℝ t (avEnergy 0 p) + inner ℝ y p)):ℂ)*Complex.I) = _
+  rw [Real.inner_apply, av_massless_energy, ← Complex.exp_add]
+  congr 1
+  unfold angularFrequency
+  push_cast
+  ring
+
+theorem ax85_spatial_phase_norm (p y : avSpatial) : ‖spatialPhase p y‖ = 1 := by
+  unfold spatialPhase
+  rw [Complex.norm_exp]
+  simp [Complex.mul_re]
+
+theorem ax85_spatial_phase_zero (p : avSpatial) : spatialPhase p 0 = 1 := by
+  simp [spatialPhase]
+
+theorem ax85_spatial_phase_continuous (y : avSpatial) : Continuous (fun p => spatialPhase p y) := by
+  unfold spatialPhase
+  fun_prop
+
+theorem ax85_spatial_phase_smul (r : ℝ) (p y : avSpatial) :
+    spatialPhase (r • p) y = Complex.exp (-angularFrequency r (inner ℝ y p)) := by
+  unfold spatialPhase angularFrequency
+  rw [inner_smul_right]
+  congr 1
+  push_cast
+  ring
+
+theorem ax85_difference_integrand (e t : ℝ) (y p : avSpatial) :
+    dampedWeight e p * avLocalPhase (-(avShellPoint 0 p)) (WithLp.toLp 2 (t,y)) =
+    ((avShellWeight 0 p:ℂ)*Complex.exp (-laplaceParameter e t*(‖p‖:ℂ))) * spatialPhase p y := by
+  rw [ax85_phase_factor, dampedWeight, ← mul_assoc]
+  congr 1
+  rw [mul_assoc, Complex.ofReal_exp, ← Complex.exp_add]
+  congr 1
+  unfold laplaceParameter angularFrequency
+  push_cast
+  ring
+
+theorem ax85_difference_integral (e t : ℝ) (y : avSpatial) :
+    differenceKernel e (WithLp.toLp 2 (t,y)) =
+      ∫ p : avSpatial, ((avShellWeight 0 p:ℂ)*Complex.exp (-laplaceParameter e t*(‖p‖:ℂ))) * spatialPhase p y := by
+  unfold differenceKernel
+  apply integral_congr_ae
+  exact Eventually.of_forall (ax85_difference_integrand e t y)
+
+theorem ax85_difference_integrable (e t : ℝ) (he : 0<e) (y : avSpatial) :
+    Integrable (fun p : avSpatial => ((avShellWeight 0 p:ℂ)*Complex.exp (-laplaceParameter e t*(‖p‖:ℂ))) * spatialPhase p y) := by
+  apply (ax84_damped_integrable e he).norm.mono'
+  · exact (((Complex.continuous_ofReal.measurable.comp (av_shell_weight_measurable 0)).mul
+      (show Continuous (fun p : avSpatial => Complex.exp (-laplaceParameter e t*(‖p‖:ℂ))) by fun_prop).measurable).mul
+      (ax85_spatial_phase_continuous y).measurable).aestronglyMeasurable
+  · exact Eventually.of_forall (fun p => by
+      rw [norm_mul, ax85_spatial_phase_norm, mul_one, norm_mul, Complex.norm_exp,
+        ax84_damped_norm, Complex.norm_real, Real.norm_eq_abs,
+        abs_of_nonneg (av_shell_weight_nonnegative 0 p)]
+      simp [Complex.mul_re, ax81_laplace_real])
+
+theorem ax85_unit_norm (u : UnitSphere) : ‖(u:avSpatial)‖ = 1 := by
+  have h := u.property
+  simpa [Metric.mem_sphere, dist_zero_right] using h
+
+theorem ax85_sphere_radial_norm (r : PositiveRadius) (u : UnitSphere) :
+    ‖(r:ℝ) • (u:avSpatial)‖ = (r:ℝ) := by
+  have hr : 0 < (r:ℝ) := r.property
+  rw [norm_smul, Real.norm_eq_abs, abs_of_pos hr, ax85_unit_norm, mul_one]
+
+noncomputable def angularAverage (r : ℝ) (y : avSpatial) : ℂ :=
+  (4*(Real.pi:ℂ))⁻¹ * ∫ u : UnitSphere, spatialPhase (r • (u:avSpatial)) y ∂sphereMeasure
+
+theorem ax85_polar_phase (e t : ℝ) (he : 0<e) (y : avSpatial) :
+    differenceKernel e (WithLp.toLp 2 (t,y)) =
+      ∫ r : PositiveRadius, (((1/(4*Real.pi*(r:ℝ)):ℝ):ℂ)*Complex.exp (-laplaceParameter e t*(r:ℂ))) *
+        (∫ u : UnitSphere, spatialPhase ((r:ℝ) • (u:avSpatial)) y ∂sphereMeasure) ∂radiusMeasure := by
+  rw [ax85_difference_integral e t y, ax84_polar_iterated _ (ax85_difference_integrable e t he y)]
+  apply integral_congr_ae
+  exact Eventually.of_forall (fun r => by
+    rw [← integral_const_mul]
+    apply integral_congr_ae
+    exact Eventually.of_forall (fun u => by
+      dsimp only
+      rw [ax83_massless_weight, ax85_sphere_radial_norm]))
+
+-- Algebraic and analytic closure downstream of the explicit scalar angular
+-- marginal. This hypothesis is NOT asserted to have been proved in AX85.
+def ScalarAngularMarginal : Prop :=
+  ∀ (r : ℝ) (y : avSpatial), angularAverage r y =
+    (1:ℂ)/2 * ∫ u in (-1:ℝ)..1, Complex.exp (-angularFrequency r ‖y‖*(u:ℂ))
+
+theorem ax85_polar_angle_reduced (h : ScalarAngularMarginal) (e t : ℝ)
+    (he : 0<e) (y : avSpatial) :
+    differenceKernel e (WithLp.toLp 2 (t,y)) =
+      ∫ r : PositiveRadius, ((r:ℂ)⁻¹ * Complex.exp (-laplaceParameter e t*(r:ℂ))) *
+        ((1:ℂ)/2 * ∫ u in (-1:ℝ)..1, Complex.exp (-angularFrequency (r:ℝ) ‖y‖*(u:ℂ))) ∂radiusMeasure := by
+  rw [ax85_polar_phase e t he y]
+  apply integral_congr_ae
+  exact Eventually.of_forall (fun r => by
+    have hh := h (r:ℝ) y
+    unfold angularAverage at hh
+    rw [← hh]
+    push_cast
+    ring)
+
+-- The actual off-cone denominator is a smooth quadratic expression, even
+-- at zero spatial separation; no differentiability of the norm is assumed.
+noncomputable def minkowskiSquare (z : avSpaceTime) : ℝ := ‖z.ofLp.2‖^2-z.ofLp.1^2
+noncomputable def geometricDenominator (z : avSpaceTime) : ℂ :=
+  (↑(4*Real.pi^2*minkowskiSquare z):ℂ)
+
+theorem ax85_geometric_denominator (z : avSpaceTime) :
+    geometricDenominator z = nullDenominator z.ofLp.1 ‖z.ofLp.2‖ := by
+  rw [ax82_null_denominator]
+  rfl
+
+theorem ax85_geometric_denominator_zero (z : avSpaceTime) :
+    geometricDenominator z = 0 ↔ minkowskiSquare z = 0 := by
+  unfold geometricDenominator
+  rw [Complex.ofReal_eq_zero]
+  have hp : 4*Real.pi^2 ≠ 0 := by positivity
+  constructor
+  · intro h
+    exact (mul_eq_zero.mp h).resolve_left hp
+  · intro h
+    rw [h, mul_zero]
+
+theorem ax85_minkowski_square_smul (c : ℝ) (z : avSpaceTime) :
+    minkowskiSquare (c • z) = c^2*minkowskiSquare z := by
+  unfold minkowskiSquare
+  change ‖c • z.ofLp.2‖^2-(c*z.ofLp.1)^2 = _
+  rw [norm_smul, Real.norm_eq_abs, mul_pow, sq_abs]
+  ring
+
+theorem ax85_geometric_denominator_smul (c : ℝ) (z : avSpaceTime) :
+    geometricDenominator (c • z) = (c:ℂ)^2*geometricDenominator z := by
+  unfold geometricDenominator
+  rw [ax85_minkowski_square_smul]
+  push_cast
+  ring
+
+theorem ax85_geometric_inverse_smul (c : ℝ) (z : avSpaceTime) :
+    (geometricDenominator (c • z))⁻¹ = ((c:ℂ)^2)⁻¹*(geometricDenominator z)⁻¹ := by
+  rw [ax85_geometric_denominator_smul, mul_inv_rev, mul_comm]
+
+theorem ax85_geometric_pole_limit (z : avSpaceTime) (h : minkowskiSquare z ≠ 0) :
+    Tendsto (fun e : ℝ => radialPole e z.ofLp.1 ‖z.ofLp.2‖) (𝓝 0)
+      (𝓝 (geometricDenominator z)⁻¹) := by
+  rw [ax85_geometric_denominator]
+  exact ax82_offcone_pole_limit _ _ (fun he => h (sub_eq_zero.mpr he))
+
+end AX85
+end EBP
+
+#print axioms EBP.AX85.ax85_phase_factor
+#print axioms EBP.AX85.ax85_spatial_phase_norm
+#print axioms EBP.AX85.ax85_spatial_phase_zero
+#print axioms EBP.AX85.ax85_spatial_phase_continuous
+#print axioms EBP.AX85.ax85_spatial_phase_smul
+#print axioms EBP.AX85.ax85_difference_integrand
+#print axioms EBP.AX85.ax85_difference_integral
+#print axioms EBP.AX85.ax85_difference_integrable
+#print axioms EBP.AX85.ax85_unit_norm
+#print axioms EBP.AX85.ax85_sphere_radial_norm
+#print axioms EBP.AX85.ax85_polar_phase
+#print axioms EBP.AX85.ax85_polar_angle_reduced
+#print axioms EBP.AX85.ax85_geometric_denominator
+#print axioms EBP.AX85.ax85_geometric_denominator_zero
+#print axioms EBP.AX85.ax85_minkowski_square_smul
+#print axioms EBP.AX85.ax85_geometric_denominator_smul
+#print axioms EBP.AX85.ax85_geometric_inverse_smul
+#print axioms EBP.AX85.ax85_geometric_pole_limit
+
+/-! AX85B: exact radial density conversion, rotation invariance, and local
+    distributional identification downstream of the explicitly open angular
+    marginal. No wavefront equality or curved parametrix is assumed. -/
+namespace EBP
+namespace AX85B
+open MeasureTheory Filter Topology AX81 AX82 AX82B AX83 AX84 AX85
+open scoped SchwartzMap InnerProductSpace ENNReal
+
+-- The full three-dimensional integral is invariant under actual spatial
+-- linear isometries, independently of the scalar angular marginal.
+theorem ax85b_spatial_phase_rotation (L : avSpatial ≃ₗᵢ[ℝ] avSpatial) (p y : avSpatial) :
+    spatialPhase (L p) (L y) = spatialPhase p y := by
+  unfold spatialPhase
+  rw [L.inner_map_map]
+
+theorem ax85b_spatial_phase_rotation_flip (L : avSpatial ≃ₗᵢ[ℝ] avSpatial) (p y : avSpatial) :
+    spatialPhase (L p) y = spatialPhase p (L.symm y) := by
+  simpa only [L.apply_symm_apply] using ax85b_spatial_phase_rotation L p (L.symm y)
+
+theorem ax85b_shell_weight_rotation (L : avSpatial ≃ₗᵢ[ℝ] avSpatial) (p : avSpatial) :
+    avShellWeight 0 (L p) = avShellWeight 0 p := by
+  rw [ax83_massless_weight, ax83_massless_weight, L.norm_map]
+
+theorem ax85b_difference_rotation (L : avSpatial ≃ₗᵢ[ℝ] avSpatial) (e t : ℝ) (y : avSpatial) :
+    differenceKernel e (WithLp.toLp 2 (t,L y)) = differenceKernel e (WithLp.toLp 2 (t,y)) := by
+  rw [ax85_difference_integral e t (L y), ax85_difference_integral e t y]
+  let F : avSpatial → ℂ := fun p =>
+    ((avShellWeight 0 p:ℂ)*Complex.exp (-laplaceParameter e t*(‖p‖:ℂ))) * spatialPhase p (L y)
+  have h := L.measurePreserving.integral_comp L.toMeasurableEquiv.measurableEmbedding F
+  have hfun : (fun p : avSpatial => F (L p)) = fun p : avSpatial =>
+      ((avShellWeight 0 p:ℂ)*Complex.exp (-laplaceParameter e t*(‖p‖:ℂ))) * spatialPhase p y := by
+    funext p
+    dsimp [F]
+    rw [ax85b_shell_weight_rotation, L.norm_map, ax85b_spatial_phase_rotation]
+  change (∫ p : avSpatial, F (L p)) = ∫ p : avSpatial, F p at h
+  rw [hfun] at h
+  exact h.symm
+
+-- Normalized angular integral, including its degenerate cases, uses the
+-- existing sphere measure, not a postulated uniform measure on a sphere.
+theorem ax85b_sphere_mass_real : sphereMeasure.real Set.univ = 4*Real.pi :=
+  ax83_sphere_area
+
+theorem ax85b_sphere_mass_complex : (∫ _u : UnitSphere, (1:ℂ) ∂sphereMeasure) = 4*(Real.pi:ℂ) := by
+  rw [integral_const]
+  change (sphereMeasure.real Set.univ : ℝ) • (1:ℂ) = _
+  rw [ax85b_sphere_mass_real, Complex.real_smul]
+  push_cast
+  ring
+
+theorem ax85b_angular_zero_space (r : ℝ) : angularAverage r (0:avSpatial) = 1 := by
+  unfold angularAverage
+  simp only [ax85_spatial_phase_zero, ax85b_sphere_mass_complex]
+  have hp : 4*(Real.pi:ℂ) ≠ 0 := by exact_mod_cast (ne_of_gt (show 0<4*Real.pi by positivity))
+  exact inv_mul_cancel₀ hp
+
+theorem ax85b_angular_zero_radius (y : avSpatial) : angularAverage 0 y = 1 := by
+  unfold angularAverage
+  have h : (fun u : UnitSphere => spatialPhase ((0:ℝ) • (u:avSpatial)) y) = fun _ => (1:ℂ) := by
+    funext u
+    simp [spatialPhase]
+  rw [h, ax85b_sphere_mass_complex]
+  have hp : 4*(Real.pi:ℂ) ≠ 0 := by exact_mod_cast (ne_of_gt (show 0<4*Real.pi by positivity))
+  exact inv_mul_cancel₀ hp
+
+theorem ax85b_angular_scalar_zero_space (r : ℝ) :
+    angularAverage r (0:avSpatial) =
+      (1:ℂ)/2 * ∫ u in (-1:ℝ)..1, Complex.exp (-angularFrequency r ‖(0:avSpatial)‖*(u:ℂ)) := by
+  rw [ax85b_angular_zero_space]
+  simp [angularFrequency]
+  all_goals norm_num
+
+theorem ax85b_angular_scalar_zero_radius (y : avSpatial) :
+    angularAverage 0 y =
+      (1:ℂ)/2 * ∫ u in (-1:ℝ)..1, Complex.exp (-angularFrequency 0 ‖y‖*(u:ℂ)) := by
+  rw [ax85b_angular_zero_radius]
+  simp [angularFrequency]
+  all_goals norm_num
+
+-- Exact conversion of the already constructed positive-radius measure.
+-- This is the missing radial Jacobian in the conditional spherical formula.
+theorem ax85b_radius_density (F : ℝ → ℂ) :
+    (∫ r : PositiveRadius, F (r:ℝ) ∂radiusMeasure) =
+      ∫ r in Set.Ioi (0:ℝ), r^2 • F r := by
+  unfold radiusMeasure Measure.volumeIoiPow
+  rw [integral_withDensity_eq_integral_toReal_smul
+    ((measurable_subtype_coe.pow_const 2).ennreal_ofReal)
+    (Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
+  have hh : (fun r : PositiveRadius => (ENNReal.ofReal ((r:ℝ)^2)).toReal • F (r:ℝ)) =
+      fun r : PositiveRadius => (r:ℝ)^2 • F (r:ℝ) := by
+    funext r
+    rw [ENNReal.toReal_ofReal (sq_nonneg (r:ℝ))]
+  rw [hh]
+  exact integral_subtype_comap measurableSet_Ioi (fun r : ℝ => r^2 • F r)
+
+noncomputable def scalarRadialDensity (e t R r : ℝ) : ℂ :=
+  (r:ℂ)⁻¹ * Complex.exp (-laplaceParameter e t*(r:ℂ)) *
+    ((1:ℂ)/2 * ∫ u in (-1:ℝ)..1, Complex.exp (-angularFrequency r R*(u:ℂ)))
+
+theorem ax85b_radial_density_cancel (e t R r : ℝ) (hr : r ≠ 0) :
+    r^2 • scalarRadialDensity e t R r = reducedAngular e t R r := by
+  unfold scalarRadialDensity reducedAngular
+  rw [Complex.real_smul]
+  push_cast
+  have hc : (r:ℂ) ≠ 0 := by exact_mod_cast hr
+  field_simp [hc]
+  all_goals ring
+
+theorem ax85b_radial_density_integral (e t R : ℝ) :
+    (∫ r : PositiveRadius, scalarRadialDensity e t R (r:ℝ) ∂radiusMeasure) =
+      ∫ r in Set.Ioi (0:ℝ), reducedAngular e t R r := by
+  rw [ax85b_radius_density]
+  apply setIntegral_congr_fun measurableSet_Ioi
+  intro r hr
+  exact ax85b_radial_density_cancel e t R r (ne_of_gt (show 0<r from hr))
+
+-- The following exact formula is conditional ONLY on the same angular
+-- marginal as AX85. That marginal is not a theorem of this file.
+theorem ax85b_exact_difference (h : ScalarAngularMarginal) (e t : ℝ) (he : 0<e) (y : avSpatial) :
+    differenceKernel e (WithLp.toLp 2 (t,y)) = radialPole e t ‖y‖ := by
+  rw [ax85_polar_angle_reduced h e t he y]
+  change (∫ r : PositiveRadius, scalarRadialDensity e t ‖y‖ (r:ℝ) ∂radiusMeasure) = _
+  rw [ax85b_radial_density_integral, ax84_reduced_improper_all e t ‖y‖ he]
+
+noncomputable def pairPole (e : ℝ) (x : avPairSpace) : ℂ :=
+  radialPole e (separation x).ofLp.1 ‖(separation x).ofLp.2‖
+
+theorem ax85b_exact_pair_kernel (h : ScalarAngularMarginal) (e : ℝ) (he : 0<e) (x : avPairSpace) :
+    regulatedKernel e x = pairPole e x := by
+  rw [ax84_kernel_difference]
+  unfold pairPole
+  have hh := ax85b_exact_difference h e (separation x).ofLp.1 he (separation x).ofLp.2
+  exact hh
+
+theorem ax85b_exact_pairing (h : ScalarAngularMarginal) (e : ℝ) (he : 0<e)
+    (f : SchwartzMap avPairSpace ℂ) :
+    ax81ExpPairing 0 (e/2) f = ∫ x : avPairSpace, pairPole e x * f x := by
+  rw [ax84_pairing_configuration e he]
+  apply integral_congr_ae
+  exact Eventually.of_forall (fun x => by rw [ax85b_exact_pair_kernel h e he x])
+
+theorem ax85b_pole_distribution_boundary (h : ScalarAngularMarginal) (f : SchwartzMap avPairSpace ℂ)
+    (e : ℕ → ℝ) (hp : ∀ n, 0<e n) (he : Tendsto e atTop (𝓝 0)) :
+    Tendsto (fun n => ∫ x : avPairSpace, pairPole (e n) x * f x) atTop
+      (𝓝 (avPairVacuum 0 f)) := by
+  have hh := ax84_configuration_boundary f e hp he
+  have hfun : (fun n => ∫ x : avPairSpace, regulatedKernel (e n) x * f x) =
+      fun n => ∫ x : avPairSpace, pairPole (e n) x * f x := by
+    funext n
+    apply integral_congr_ae
+    exact Eventually.of_forall (fun x => by rw [ax85b_exact_pair_kernel h (e n) (hp n) x])
+  rwa [hfun] at hh
+
+theorem ax85b_conformal_pole_boundary (h : ScalarAngularMarginal) (g : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (f : SchwartzMap avPairSpace ℂ)
+    (e : ℕ → ℝ) (hp : ∀ n, 0<e n) (he : Tendsto e atTop (𝓝 0)) :
+    Tendsto (fun n => ∫ x : avPairSpace, (avPairWeight g x*pairPole (e n) x)*f x)
+      atTop (𝓝 (avPairConformal g (avPairVacuum 0) f)) := by
+  have hh := ax84_conformal_boundary g hg f e hp he
+  have hfun : (fun n => ∫ x : avPairSpace, (avPairWeight g x*regulatedKernel (e n) x)*f x) =
+      fun n => ∫ x : avPairSpace, (avPairWeight g x*pairPole (e n) x)*f x := by
+    funext n
+    apply integral_congr_ae
+    exact Eventually.of_forall (fun x => by rw [ax85b_exact_pair_kernel h (e n) (hp n) x])
+  rwa [hfun] at hh
+
+-- Uniform estimates for the genuine rational expression, independent of
+-- any spherical integration hypothesis. These estimates are valid for
+-- every positive regulator, not just sufficiently small ones.
+theorem ax85b_laplace_norm_lower (e t : ℝ) :
+    |2*Real.pi*t| ≤ ‖laplaceParameter e t‖ := by
+  simpa only [ax81_laplace_imag] using Complex.abs_im_le_norm (laplaceParameter e t)
+
+theorem ax85b_pole_factor_lower (e t r : ℝ) :
+    |4*Real.pi^2*(r^2-t^2)| ≤ ‖laplaceParameter e (t-r)*laplaceParameter e (t+r)‖ := by
+  have h1 := ax85b_laplace_norm_lower e (t-r)
+  have h2 := ax85b_laplace_norm_lower e (t+r)
+  have hh := mul_le_mul h1 h2 (abs_nonneg _) (norm_nonneg _)
+  rw [← abs_mul, ← norm_mul] at hh
+  have heq : (2*Real.pi*(t-r))*(2*Real.pi*(t+r)) = -(4*Real.pi^2*(r^2-t^2)) := by ring
+  rw [heq, abs_neg] at hh
+  exact hh
+
+theorem ax85b_pole_uniform_bound (e t r δ : ℝ) (he : 0<e) (hδ : 0<δ)
+    (hgap : δ ≤ |4*Real.pi^2*(r^2-t^2)|) : ‖radialPole e t r‖ ≤ δ⁻¹ := by
+  rw [ax81_radial_pole_factor e t r he, norm_inv]
+  have hh := hgap.trans (ax85b_pole_factor_lower e t r)
+  exact (inv_le_inv₀ (lt_of_lt_of_le hδ hh) hδ).2 hh
+
+noncomputable def pairDenominator (x : avPairSpace) : ℂ := geometricDenominator (separation x)
+noncomputable def offConeKernel (x : avPairSpace) : ℂ := (pairDenominator x)⁻¹
+
+theorem ax85b_pair_pole_limit (x : avPairSpace) (hx : pairDenominator x ≠ 0) :
+    Tendsto (fun e : ℝ => pairPole e x) (𝓝 0) (𝓝 (offConeKernel x)) := by
+  apply ax85_geometric_pole_limit
+  intro hh
+  apply hx
+  exact (ax85_geometric_denominator_zero (separation x)).2 hh
+
+theorem ax85b_pair_pole_bound (x : avPairSpace) (e δ : ℝ) (he : 0<e) (hδ : 0<δ)
+    (hx : δ ≤ ‖pairDenominator x‖) : ‖pairPole e x‖ ≤ δ⁻¹ := by
+  apply ax85b_pole_uniform_bound _ _ _ _ he hδ
+  unfold pairDenominator geometricDenominator minkowskiSquare at hx
+  rwa [Complex.norm_real, Real.norm_eq_abs] at hx
+
+-- Equality of the off-cone vacuum restriction with its rational density.
+-- The explicit positive gap is a property of the support of the test;
+-- it is not an extra hypothesis on the vacuum distribution. The remaining
+-- angular marginal is still an explicit hypothesis here.
+theorem ax85b_offcone_distribution (h : ScalarAngularMarginal) (f : SchwartzMap avPairSpace ℂ)
+    (δ : ℝ) (hδ : 0<δ) (hf : ∀ x, f x ≠ 0 → δ ≤ ‖pairDenominator x‖)
+    (e : ℕ → ℝ) (hp : ∀ n, 0<e n) (he : Tendsto e atTop (𝓝 0)) :
+    avPairVacuum 0 f = ∫ x : avPairSpace, offConeKernel x * f x := by
+  have hlim := ax85b_pole_distribution_boundary h f e hp he
+  have hlim2 : Tendsto (fun n => ∫ x : avPairSpace, pairPole (e n) x * f x) atTop
+      (𝓝 (∫ x : avPairSpace, offConeKernel x * f x)) := by
+    apply tendsto_integral_of_dominated_convergence (fun x : avPairSpace => δ⁻¹ * ‖f x‖)
+    · intro n
+      have hc : Continuous (regulatedKernel (e n)) := ax84_kernel_continuous (e n) (hp n)
+      have hfun : (fun x : avPairSpace => pairPole (e n) x * f x) =
+          fun x : avPairSpace => regulatedKernel (e n) x * f x := by
+        funext x
+        rw [ax85b_exact_pair_kernel h (e n) (hp n) x]
+      rw [hfun]
+      exact (hc.mul f.continuous).aestronglyMeasurable
+    · exact ((f.integrable (μ:=volume)).norm).const_mul δ⁻¹
+    · intro n
+      apply Eventually.of_forall
+      intro x
+      by_cases hx : f x = 0
+      · simp [hx]
+      · rw [norm_mul]
+        exact mul_le_mul_of_nonneg_right (ax85b_pair_pole_bound x (e n) δ (hp n) hδ (hf x hx)) (norm_nonneg _)
+    · apply Eventually.of_forall
+      intro x
+      by_cases hx : f x = 0
+      · simp [hx]
+      · have hn : pairDenominator x ≠ 0 := by
+          intro hz
+          have hh := hf x hx
+          rw [hz, norm_zero] at hh
+          exact (not_le_of_gt hδ) hh
+        exact ((ax85b_pair_pole_limit x hn).comp he).mul_const (f x)
+  exact tendsto_nhds_unique hlim hlim2
+
+end AX85B
+end EBP
+
+#print axioms EBP.AX85B.ax85b_spatial_phase_rotation
+#print axioms EBP.AX85B.ax85b_spatial_phase_rotation_flip
+#print axioms EBP.AX85B.ax85b_shell_weight_rotation
+#print axioms EBP.AX85B.ax85b_difference_rotation
+#print axioms EBP.AX85B.ax85b_sphere_mass_real
+#print axioms EBP.AX85B.ax85b_sphere_mass_complex
+#print axioms EBP.AX85B.ax85b_angular_zero_space
+#print axioms EBP.AX85B.ax85b_angular_zero_radius
+#print axioms EBP.AX85B.ax85b_angular_scalar_zero_space
+#print axioms EBP.AX85B.ax85b_angular_scalar_zero_radius
+#print axioms EBP.AX85B.ax85b_radius_density
+#print axioms EBP.AX85B.ax85b_radial_density_cancel
+#print axioms EBP.AX85B.ax85b_radial_density_integral
+#print axioms EBP.AX85B.ax85b_exact_difference
+#print axioms EBP.AX85B.ax85b_exact_pair_kernel
+#print axioms EBP.AX85B.ax85b_exact_pairing
+#print axioms EBP.AX85B.ax85b_pole_distribution_boundary
+#print axioms EBP.AX85B.ax85b_conformal_pole_boundary
+#print axioms EBP.AX85B.ax85b_laplace_norm_lower
+#print axioms EBP.AX85B.ax85b_pole_factor_lower
+#print axioms EBP.AX85B.ax85b_pole_uniform_bound
+#print axioms EBP.AX85B.ax85b_pair_pole_limit
+#print axioms EBP.AX85B.ax85b_pair_pole_bound
+#print axioms EBP.AX85B.ax85b_offcone_distribution
+
+/-! AX85C: support-sensitive localization of the rational boundary. The
+    off-cone wavefront exclusion is conditional on the unresolved scalar
+    angular marginal, not on a wavefront assumption. -/
+namespace EBP
+namespace AX85C
+open MeasureTheory Filter Topology AX81 AX82 AX82B AX83 AX84 AX85 AX85B AX79
+open scoped SchwartzMap InnerProductSpace
+
+noncomputable def timeProjection : avSpaceTime →L[ℝ] ℝ :=
+  (ContinuousLinearMap.fst ℝ ℝ avSpatial).comp
+    (WithLp.prodContinuousLinearEquiv 2 ℝ ℝ avSpatial).toContinuousLinearMap
+
+noncomputable def spaceProjection : avSpaceTime →L[ℝ] avSpatial :=
+  (ContinuousLinearMap.snd ℝ ℝ avSpatial).comp
+    (WithLp.prodContinuousLinearEquiv 2 ℝ ℝ avSpatial).toContinuousLinearMap
+
+theorem ax85c_separation_smooth : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) separation :=
+  avPairFirst.contDiff.sub avPairSecond.contDiff
+
+theorem ax85c_minkowski_smooth : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) minkowskiSquare := by
+  change ContDiff ℝ ((⊤ : ENat) : WithTop ENat)
+    (fun z : avSpaceTime => ‖spaceProjection z‖^2-(timeProjection z)^2)
+  exact (spaceProjection.contDiff.norm_sq ℝ).sub (timeProjection.contDiff.pow 2)
+
+theorem ax85c_pair_denominator_smooth : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) pairDenominator := by
+  have h : ContDiff ℝ ((⊤ : ENat) : WithTop ENat)
+      (fun x : avPairSpace => 4*Real.pi^2*minkowskiSquare (separation x)) :=
+    contDiff_const.mul (ax85c_minkowski_smooth.comp ax85c_separation_smooth)
+  exact Complex.ofRealCLM.contDiff.comp h
+
+theorem ax85c_pair_denominator_continuous : Continuous pairDenominator :=
+  ax85c_pair_denominator_smooth.continuous
+
+theorem ax85c_offcone_open : IsOpen {x : avPairSpace | pairDenominator x ≠ 0} :=
+  isOpen_ne_fun ax85c_pair_denominator_continuous continuous_const
+
+theorem ax85c_offcone_smooth_at (x : avPairSpace) (hx : pairDenominator x ≠ 0) :
+    ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat) offConeKernel x :=
+  ax85c_pair_denominator_smooth.contDiffAt.inv hx
+
+-- A genuine compactly supported Schwartz cutoff, with a strictly positive
+-- lower bound on the denominator throughout its topological support.
+theorem ax85c_cutoff_gap (x : avPairSpace) (hx : pairDenominator x ≠ 0) :
+    ∃ (f : SchwartzMap avPairSpace ℂ) (δ : ℝ),
+      HasCompactSupport (f : avPairSpace → ℂ) ∧ f x = 1 ∧ 0<δ ∧
+      ∀ y ∈ tsupport (f : avPairSpace → ℂ), δ ≤ ‖pairDenominator y‖ := by
+  let δ := ‖pairDenominator x‖/2
+  have hn : 0 < ‖pairDenominator x‖ := norm_pos_iff.mpr hx
+  have hδ : 0 < δ := by dsimp [δ]; positivity
+  have hU : IsOpen {y : avPairSpace | δ < ‖pairDenominator y‖} :=
+    isOpen_lt continuous_const ax85c_pair_denominator_continuous.norm
+  have hxU : x ∈ {y : avPairSpace | δ < ‖pairDenominator y‖} := by
+    change δ < ‖pairDenominator x‖
+    dsimp [δ]
+    linarith
+  obtain ⟨R,hR,hRU⟩ := Metric.isOpen_iff.mp hU x hxU
+  obtain ⟨f,hf,hfx,hfs⟩ := ax49_cutoff_exists x (R/2) (by positivity)
+  refine ⟨f,δ,hf,hfx,hδ,?_⟩
+  have hts : tsupport (f : avPairSpace → ℂ) ⊆ Metric.closedBall x (R/2) :=
+    closure_minimal (hfs.trans Metric.ball_subset_closedBall) Metric.isClosed_closedBall
+  intro y hy
+  have hyR : y ∈ Metric.ball x R := by
+    have hb := hts hy
+    rw [Metric.mem_closedBall] at hb
+    rw [Metric.mem_ball]
+    linarith
+  exact le_of_lt (hRU hyR)
+
+-- Smoothness of the cutoff times the pole is global, including at all
+-- points of the cone: there the cutoff is identically zero locally.
+theorem ax85c_cut_product_smooth (f : SchwartzMap avPairSpace ℂ) (δ : ℝ) (hδ : 0<δ)
+    (hg : ∀ y ∈ tsupport (f : avPairSpace → ℂ), δ ≤ ‖pairDenominator y‖) :
+    ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun y : avPairSpace => f y * offConeKernel y) := by
+  rw [contDiff_iff_contDiffAt]
+  intro y
+  by_cases hy : y ∈ tsupport (f : avPairSpace → ℂ)
+  · have hn : pairDenominator y ≠ 0 := by
+      intro hz
+      have hh := hg y hy
+      rw [hz,norm_zero] at hh
+      exact (not_le_of_gt hδ) hh
+    exact f.smooth'.contDiffAt.mul (ax85c_offcone_smooth_at y hn)
+  · have hU : (tsupport (f : avPairSpace → ℂ))ᶜ ∈ 𝓝 y :=
+      isClosed_closure.isOpen_compl.mem_nhds hy
+    have hc : ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat) (fun _ : avPairSpace => (0:ℂ)) y :=
+      contDiff_const.contDiffAt
+    apply hc.congr_of_eventuallyEq
+    filter_upwards [hU] with z hz
+    have hfz : f z = 0 := image_eq_zero_of_notMem_tsupport hz
+    simp [hfz]
+
+noncomputable def cutOffCone (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace → ℂ)) (δ : ℝ) (hδ : 0<δ)
+    (hg : ∀ y ∈ tsupport (f : avPairSpace → ℂ), δ ≤ ‖pairDenominator y‖) :
+    SchwartzMap avPairSpace ℂ :=
+  (hf.mul_right (f' := offConeKernel)).toSchwartzMap (ax85c_cut_product_smooth f δ hδ hg)
+
+theorem ax85c_cut_product_eval (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace → ℂ)) (δ : ℝ) (hδ : 0<δ)
+    (hg : ∀ y ∈ tsupport (f : avPairSpace → ℂ), δ ≤ ‖pairDenominator y‖) (x : avPairSpace) :
+    cutOffCone f hf δ hδ hg x = f x * offConeKernel x := rfl
+
+-- A concrete positive regulator sequence, rather than an extra existence
+-- assumption in the microlocal statement.
+theorem ax85c_regulator_sequence : Tendsto (fun n : ℕ => ((n:ℝ)+1)⁻¹) atTop (𝓝 0) := by
+  exact tendsto_inv_atTop_zero.comp (tendsto_natCast_atTop_atTop.atTop_add_const_right 1)
+
+theorem ax85c_offcone_localized_fourier (h : ScalarAngularMarginal)
+    (f : SchwartzMap avPairSpace ℂ) (hf : HasCompactSupport (f : avPairSpace → ℂ))
+    (δ : ℝ) (hδ : 0<δ)
+    (hg : ∀ y ∈ tsupport (f : avPairSpace → ℂ), δ ≤ ‖pairDenominator y‖) (q : avPairSpace) :
+    avPairVacuum 0 (avLocalizedTest q f) = FourierTransform.fourier (cutOffCone f hf δ hδ hg) (-q) := by
+  have hgap : ∀ x, avLocalizedTest q f x ≠ 0 → δ ≤ ‖pairDenominator x‖ := by
+    intro x hx
+    apply hg x
+    apply subset_closure
+    change f x ≠ 0
+    intro hz
+    apply hx
+    rw [av_localized_test_eval, hz, mul_zero]
+  rw [ax85b_offcone_distribution h (avLocalizedTest q f) δ hδ hgap
+    (fun n : ℕ => ((n:ℝ)+1)⁻¹) (fun n => by positivity) ax85c_regulator_sequence]
+  rw [ax84_fourier_phase]
+  apply integral_congr_ae
+  exact Eventually.of_forall (fun x => by
+    dsimp only
+    rw [av_localized_test_eval, ax85c_cut_product_eval, neg_neg]
+    ring)
+
+theorem ax85c_offcone_rapid (h : ScalarAngularMarginal)
+    (f : SchwartzMap avPairSpace ℂ) (hf : HasCompactSupport (f : avPairSpace → ℂ))
+    (δ : ℝ) (hδ : 0<δ)
+    (hg : ∀ y ∈ tsupport (f : avPairSpace → ℂ), δ ≤ ‖pairDenominator y‖)
+    (S : Set avPairSpace) : ax46Rapid (avPairVacuum 0) f S := by
+  intro N
+  obtain ⟨C,hC,hb⟩ := av_schwartz_decay_uniform
+    (FourierTransform.fourier (cutOffCone f hf δ hδ hg)) N
+  refine ⟨C,hC,fun q _ => ?_⟩
+  rw [ax85c_offcone_localized_fourier h f hf δ hδ hg q]
+  simpa [avDecay] using hb (-q)
+
+theorem ax85c_offcone_regular (h : ScalarAngularMarginal) (x k : avPairSpace)
+    (hx : pairDenominator x ≠ 0) (hk : k ≠ 0) :
+    ax47RegularDirection (avPairVacuum 0) x k := by
+  obtain ⟨f,δ,hf,hfx,hδ,hg⟩ := ax85c_cutoff_gap x hx
+  refine ⟨f,hf,by rw [hfx]; exact one_ne_zero,{0}ᶜ,?_,?_,?_,?_,?_⟩
+  · exact (isClosed_singleton : IsClosed ({0}:Set avPairSpace)).isOpen_compl
+  · exact hk
+  · simp
+  · intro q hq t ht
+    change t • q ≠ 0
+    exact smul_ne_zero (ne_of_gt ht) (show q ≠ 0 from hq)
+  · exact ax85c_offcone_rapid h f hf δ hδ hg _
+
+theorem ax85c_wavefront_base_null (h : ScalarAngularMarginal) (x k : avPairSpace)
+    (hk : (x,k) ∈ ax47Wavefront (avPairVacuum 0)) : minkowskiSquare (separation x) = 0 := by
+  change k ≠ 0 ∧ ¬ ax47RegularDirection (avPairVacuum 0) x k at hk
+  by_contra hx
+  have hd : pairDenominator x ≠ 0 := fun hz => hx ((ax85_geometric_denominator_zero _).mp hz)
+  exact hk.2 (ax85c_offcone_regular h x k hd hk.1)
+
+theorem ax85c_conformal_wavefront_base_null (h : ScalarAngularMarginal)
+    (g gi : avSpaceTime → ℂ) (hg : Function.HasTemperateGrowth g)
+    (hgi : Function.HasTemperateGrowth gi) (hinv : ∀ z, g z*gi z=1)
+    (x k : avPairSpace) (hk : (x,k) ∈ ax47Wavefront (avPairConformal g (avPairVacuum 0))) :
+    minkowskiSquare (separation x) = 0 := by
+  rw [ax49_conformal_wavefront g gi hg hgi hinv] at hk
+  exact ax85c_wavefront_base_null h x k hk
+
+-- The base-point condition is new. It complements the previously verified
+-- future-null antidiagonal frequency condition, but is NOT the complete
+-- Hadamard relation, which also aligns the null covector with the null ray.
+theorem ax85c_conformal_candidate_upper (h : ScalarAngularMarginal)
+    (g gi : avSpaceTime → ℂ) (hg : Function.HasTemperateGrowth g)
+    (hgi : Function.HasTemperateGrowth gi) (hinv : ∀ z, g z*gi z=1)
+    (x k : avPairSpace) (hk : (x,k) ∈ ax47Wavefront (avPairConformal g (avPairVacuum 0))) :
+    minkowskiSquare (separation x) = 0 ∧
+      avPairFirst k+avPairSecond k=0 ∧
+      (avPairFirst k).ofLp.1=‖(avPairFirst k).ofLp.2‖ := by
+  exact ⟨ax85c_conformal_wavefront_base_null h g gi hg hgi hinv x k hk,
+    ax49_wavefront_future_null g hg (x,k) hk⟩
+
+end AX85C
+end EBP
+
+#print axioms EBP.AX85C.ax85c_separation_smooth
+#print axioms EBP.AX85C.ax85c_minkowski_smooth
+#print axioms EBP.AX85C.ax85c_pair_denominator_smooth
+#print axioms EBP.AX85C.ax85c_pair_denominator_continuous
+#print axioms EBP.AX85C.ax85c_offcone_open
+#print axioms EBP.AX85C.ax85c_offcone_smooth_at
+#print axioms EBP.AX85C.ax85c_cutoff_gap
+#print axioms EBP.AX85C.ax85c_cut_product_smooth
+#print axioms EBP.AX85C.ax85c_cut_product_eval
+#print axioms EBP.AX85C.ax85c_regulator_sequence
+#print axioms EBP.AX85C.ax85c_offcone_localized_fourier
+#print axioms EBP.AX85C.ax85c_offcone_rapid
+#print axioms EBP.AX85C.ax85c_offcone_regular
+#print axioms EBP.AX85C.ax85c_wavefront_base_null
+#print axioms EBP.AX85C.ax85c_conformal_wavefront_base_null
+#print axioms EBP.AX85C.ax85c_conformal_candidate_upper
