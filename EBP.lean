@@ -22996,8 +22996,8 @@ namespace AX81
 open MeasureTheory Filter Topology Set
 open scoped SchwartzMap
 
-noncomputable def curvatureDensity (b H Y R dR : ℝ) : ℝ :=
-  avVacDensity (H^2) - b/6 * oR2Energy H (H^2) R dR
+noncomputable def curvatureDensity (b H _Y R dR : ℝ) : ℝ :=
+  avVacDensity (H^2) + b/6 * oR2Energy H (H^2) R dR
 noncomputable def curvatureTrace (b H Y dR ddR : ℝ) : ℝ :=
   -asB*H^2*Y + b*(-ddR-3*H*dR)
 noncomputable def curvaturePressure (b H Y R dR ddR : ℝ) : ℝ :=
@@ -23011,11 +23011,10 @@ theorem ax81_R2_actual_derivative (H Y R dR : ℝ → ℝ) (t : ℝ)
     HasDerivAt (fun s => oR2Energy (H s) (H s^2) (R s) (dR s))
       (6*dR t*H t^2+6*R t*(2*H t*(Y t-H t^2))-R t*dR t+
        6*(Y t-H t^2)*dR t+6*H t*deriv dR t) t := by
-  unfold oR2Energy
-  have h := (((hR.mul (hH.pow 2)).const_mul 6).sub ((hR.pow 2).div_const 2)).add
-    ((hH.mul hdR.hasDerivAt).const_mul 6)
-  apply h.congr_deriv
-  ring
+  have hx : HasDerivAt (fun s => H s ^ 2) (2*H t*(Y t-H t^2)) t := by
+    apply (hH.pow 2).congr_deriv
+    norm_num
+  exact p_R2_energy_derivative H (fun s => H s ^ 2) R dR t _ _ _ hH hx hR hdR.hasDerivAt
 
 theorem ax81_R2_actual_conservation (H Y R dR : ℝ → ℝ) (t : ℝ)
     (hH : HasDerivAt H (Y t-H t^2) t)
@@ -23030,19 +23029,22 @@ theorem ax81_euler_actual_derivative (H Y : ℝ → ℝ) (t : ℝ)
     (hH : HasDerivAt H (Y t-H t^2) t) :
     HasDerivAt (fun s => avVacDensity (H s^2))
       (asB*H t^3*(Y t-H t^2)) t := by
-  unfold avVacDensity
-  have h := (((hH.pow 2).pow 2).const_mul (asB/4))
-  apply h.congr_deriv
-  ring
+  have h := ((hH.pow 2).pow 2).const_mul (asB/4)
+  have hh : HasDerivAt (fun s => asB/4*((H s)^2)^2)
+      (asB*H t^3*(Y t-H t^2)) t := by
+    apply h.congr_deriv
+    norm_num [Pi.pow_apply] <;> ring
+  apply hh.congr_of_eventuallyEq
+  exact Filter.Eventually.of_forall (fun s => by unfold avVacDensity; ring)
 
 theorem ax81_curvature_actual_derivative (b : ℝ) (H Y R dR : ℝ → ℝ) (t : ℝ)
     (hH : HasDerivAt H (Y t-H t^2) t)
     (hR : HasDerivAt R (dR t) t) (hdR : DifferentiableAt ℝ dR t) :
     HasDerivAt (fun s => curvatureDensity b (H s) (Y s) (R s) (dR s))
-      (asB*H t^3*(Y t-H t^2) - b/6 *
+      (asB*H t^3*(Y t-H t^2) + b/6 *
        (6*dR t*H t^2+6*R t*(2*H t*(Y t-H t^2))-R t*dR t+
        6*(Y t-H t^2)*dR t+6*H t*deriv dR t)) t := by
-  exact (ax81_euler_actual_derivative H Y t hH).sub
+  exact (ax81_euler_actual_derivative H Y t hH).add
     ((ax81_R2_actual_derivative H Y R dR t hH hR hdR).const_mul (b/6))
 
 theorem ax81_curvature_trace_geometric (b H Y dR ddR : ℝ) :
@@ -23089,7 +23091,7 @@ theorem ax81_total_trace (b C : ℝ) (a H Y R dR : ℝ → ℝ) (t : ℝ) (ha : 
       curvatureTrace b (H t) (Y t) (dR t) (deriv dR t) := by
   unfold totalDensity totalPressure curvaturePressure
   field_simp [ha]
-  <;> ring
+  ring
 
 theorem ax81_total_conservation (b C : ℝ) (a H Y R dR : ℝ → ℝ) (t : ℝ)
     (ha : a t≠0) (hA : HasDerivAt a (a t*H t) t)
@@ -23108,14 +23110,15 @@ theorem ax81_total_conservation (b C : ℝ) (a H Y R dR : ℝ → ℝ) (t : ℝ)
   have h := ax81_pressure_conservation b H Y R dR t hH hR hdR hgeom
   rw [hc.deriv] at h
   unfold totalDensity totalPressure
-  rw [ht.deriv]
+  have ht' : HasDerivAt (fun s => curvatureDensity b (H s) (Y s) (R s) (dR s) + C / a s ^ 4) _ t := ht
+  rw [ht'.deriv]
   have hradzero : -4*H t*(C/(a t)^4)+3*H t*(C/(a t)^4+C/(3*(a t)^4))=0 := by
     ring
   linear_combination h+hradzero
 
 theorem ax81_scheme_density (b c H Y R dR : ℝ) :
     curvatureDensity b H Y R dR-curvatureDensity c H Y R dR=
-      -(b-c)/6*oR2Energy H (H^2) R dR := by
+      (b-c)/6*oR2Energy H (H^2) R dR := by
   unfold curvatureDensity
   ring
 
@@ -23173,19 +23176,13 @@ theorem ax81_laplace_ne (e t : ℝ) (he : 0<e) : laplaceParameter e t ≠ 0 := b
 
 theorem ax81_pole_denominator_ne (e t r : ℝ) (he : 0<e) :
     laplaceParameter e t ^ 2+(2*(Real.pi:ℂ)*(r:ℂ))^2≠0 := by
-  intro hz
-  have hi := congrArg Complex.im hz
-  simp only [pow_two,Complex.add_im,Complex.mul_im,Complex.mul_re,
-    Complex.ofReal_re,Complex.ofReal_im,Complex.zero_im,ax81_laplace_real,ax81_laplace_imag] at hi
-  have hp := Real.pi_pos
-  have ht : t=0 := by
-    have hh : e*(2*Real.pi*t)=0 := by linarith only [hi]
-    exact (mul_eq_zero.mp ((mul_eq_zero.mp hh).resolve_left (ne_of_gt he))).resolve_left (by positivity)
-  subst t
-  have hr := congrArg Complex.re hz
-  simp only [pow_two,Complex.add_re,Complex.mul_re,Complex.mul_im,Complex.ofReal_re,
-    Complex.ofReal_im,Complex.zero_re,ax81_laplace_real,ax81_laplace_imag] at hr
-  nlinarith [sq_nonneg (2*Real.pi*r),mul_pos he he]
+  have hfac : laplaceParameter e t ^ 2+(2*(Real.pi:ℂ)*(r:ℂ))^2 =
+      laplaceParameter e (t-r)*laplaceParameter e (t+r) := by
+    unfold laplaceParameter
+    push_cast
+    linear_combination ((2*(Real.pi:ℂ)*(r:ℂ))^2)*Complex.I_sq
+  rw [hfac]
+  exact mul_ne_zero (ax81_laplace_ne e (t-r) he) (ax81_laplace_ne e (t+r) he)
 
 theorem ax81_radial_pole_factor (e t r : ℝ) (_he : 0<e) :
     radialPole e t r = ((laplaceParameter e (t-r))*(laplaceParameter e (t+r)))⁻¹ := by
@@ -23201,7 +23198,6 @@ theorem ax81_radial_exp_primitive (z : ℂ) (hz : z≠0) (p : ℝ) :
   apply h.congr_deriv
   simp only [id_eq,Complex.ofReal_one,mul_one]
   field_simp [hz]
-  <;> ring
 
 theorem ax81_radial_exp_integral (z : ℂ) (hz : z≠0) (R : ℝ) :
     (∫ p in (0:ℝ)..R, Complex.exp (-z*(p:ℂ))) =
@@ -23219,7 +23215,7 @@ theorem ax81_radial_moment_primitive (z : ℂ) (hz : z≠0) (p : ℝ) :
   have h2 := (((hasDerivAt_id p).ofReal_comp).const_mul (-z)).cexp
   have h := (h1.neg.mul h2).div_const (z^2)
   apply h.congr_deriv
-  simp only [id_eq,Complex.ofReal_one,mul_one]
+  simp only [id_eq,Complex.ofReal_one,mul_one,Pi.neg_apply]
   field_simp [hz]
   <;> ring
 
@@ -23250,7 +23246,6 @@ theorem ax81_hubble_derivative (a v w : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     HasDerivAt (fun s => v s/a s) (w t/a t-(v t/a t)^2) t := by
   apply (hV.div hA ha).congr_deriv
   field_simp [ha]
-  <;> ring
 
 /-- Radial primitive converges at infinity for positive real Laplace part. -/
 theorem ax81_radial_exp_decay (z : ℂ) (hz : 0<z.re) :
@@ -23270,7 +23265,8 @@ theorem ax81_radial_exp_limit (z : ℂ) (hz : 0<z.re) :
     intro h
     rw [h,Complex.zero_re] at hz
     exact (lt_irrefl 0) hz
-  have h := (tendsto_const_nhds.sub (ax81_radial_exp_decay z hz)).div_const z
+  have hc : Tendsto (fun _ : ℝ => (1:ℂ)) atTop (𝓝 1) := tendsto_const_nhds
+  have h := (hc.sub (ax81_radial_exp_decay z hz)).div_const z
   simpa only [ax81_radial_exp_integral z hn,sub_zero] using h
 
 /-- Radial sine-exponential integral in the difference-of-exponentials
