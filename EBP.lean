@@ -20665,3 +20665,1245 @@ end EBP
 #print axioms EBP.AX77.ax77_real_contour_energy_pos
 #print axioms EBP.AX77.ax77_frame_actual
 #print axioms EBP.AX77.ax77_actual_reduced_polynomial
+
+/-! AX78: direct zero classification for the AX77 actual complex frame.
+Finite-gap means an upper half-line of spectrum (finitely many bounded gaps
+for a real smooth periodic one-dimensional Schrödinger operator).
+No spectral factorization or stationary equation is assumed. -/
+namespace EBP
+namespace AX78
+open AX77 AX76
+open Set Filter MeasureTheory Polynomial
+open scoped Topology MeasureTheory Polynomial NNReal ENNReal
+
+/-- Real projection in the ODE realization does not require a smooth potential. -/
+theorem ax78_real_ode_projection {q : ℝ → ℝ} {E : ℝ} {y p : ℝ → ℂ}
+    (h : AX77ComplexODESolution q (E:ℂ) y p) :
+    AX77ComplexODESolution q (E:ℂ) (fun t => ((y t).re:ℂ)) (fun t => ((p t).re:ℂ)) := by
+  constructor
+  · intro t
+    exact Complex.ofRealCLM.hasFDerivAt.comp_hasDerivAt t
+      (ax77_complex_solution_components h t).1
+  · intro t
+    have hd := Complex.ofRealCLM.hasFDerivAt.comp_hasDerivAt t
+      (ax77_complex_solution_components h t).2.2.1
+    apply hd.congr_deriv
+    apply Complex.ext
+    · simp [Complex.mul_re,Complex.add_re,Complex.add_im,Complex.neg_re,Complex.neg_im]
+    · simp [Complex.mul_im,Complex.add_re,Complex.add_im,Complex.neg_re,Complex.neg_im]
+
+/-- Every normalized frame at a real energy has real entries, not merely a real trace. -/
+theorem ax78_frame_real {q : ℝ → ℝ} {E : ℝ}
+    (F : AX77ComplexEnergyFrame q (E:ℂ)) (t : ℝ) :
+    ((F.y t).re:ℂ)=F.y t ∧ ((F.p t).re:ℂ)=F.p t ∧
+    ((F.z t).re:ℂ)=F.z t ∧ ((F.r t).re:ℂ)=F.r t := by
+  have h1 := ax77_complex_ode_coordinates F (ax78_real_ode_projection F.first) t
+  have h2 := ax77_complex_ode_coordinates F (ax78_real_ode_projection F.second) t
+  have h1' : ((F.y t).re:ℂ)=F.y t ∧ ((F.p t).re:ℂ)=F.p t := by
+    simpa [F.y0,F.p0] using h1
+  have h2' : ((F.z t).re:ℂ)=F.z t ∧ ((F.r t).re:ℂ)=F.r t := by
+    simpa [F.z0,F.r0] using h2
+  exact ⟨h1'.1,h1'.2,h2'.1,h2'.2⟩
+
+/-- Uniqueness of the actual normalized ODE frame. -/
+theorem ax78_frames_agree {q : ℝ → ℝ} {E : ℂ}
+    (F G : AX77ComplexEnergyFrame q E) (t : ℝ) :
+    G.y t=F.y t ∧ G.p t=F.p t ∧ G.z t=F.z t ∧ G.r t=F.r t := by
+  have h1 := ax77_complex_ode_coordinates F G.first t
+  have h2 := ax77_complex_ode_coordinates F G.second t
+  simp only [G.y0,G.p0,G.z0,G.r0,one_mul,zero_mul,add_zero,zero_add] at h1 h2
+  exact ⟨h1.1,h1.2,h2.1,h2.2⟩
+
+/-- The Gram matrix is strictly positive on every nonzero real initial vector. -/
+theorem ax78_gram_quadratic_pos {q : ℝ → ℝ} {E L : ℝ}
+    (F : AX77ComplexEnergyFrame q (E:ℂ)) (hL : 0<L) (x y : ℝ)
+    (hxy : x≠0 ∨ y≠0) :
+    0 < x^2*(∫ t in 0..L,(F.y t).re*(F.y t).re)+
+      2*x*y*(∫ t in 0..L,(F.y t).re*(F.z t).re)+
+      y^2*(∫ t in 0..L,(F.z t).re*(F.z t).re) := by
+  let u : ℝ → ℂ := fun t => (x:ℂ)*F.y t+(y:ℂ)*F.z t
+  let p : ℝ → ℂ := fun t => (x:ℂ)*F.p t+(y:ℂ)*F.r t
+  have hs : AX77ComplexODESolution q (E:ℂ) u p :=
+    ax77_complex_ode_linear_solution F.first F.second (x:ℂ) (y:ℂ)
+  have hu0 : u 0=(x:ℂ) := by simp [u,F.y0,F.z0]
+  have hp0 : p 0=(y:ℂ) := by simp [p,F.p0,F.r0]
+  have hn : u 0≠0 ∨ p 0≠0 := by
+    rw [hu0,hp0]
+    rcases hxy with hx|hy
+    · exact Or.inl (by exact_mod_cast hx)
+    · exact Or.inr (by exact_mod_cast hy)
+  have hpos := ax77_complex_mass_integral_positive hs hL hn
+  have hmass : ax77ComplexMass u = fun t =>
+      x^2*((F.y t).re*(F.y t).re)+
+      2*x*y*((F.y t).re*(F.z t).re)+y^2*((F.z t).re*(F.z t).re) := by
+    funext t
+    have hy := (ax78_frame_real F t).1
+    have hz := (ax78_frame_real F t).2.2.1
+    unfold ax77ComplexMass u
+    conv_lhs => rw [← hy,← hz]
+    simp only [← Complex.ofReal_mul,← Complex.ofReal_add,Complex.ofReal_re,
+      Complex.ofReal_im,zero_pow (by decide : (2:ℕ)≠0),add_zero]
+    ring
+  have hY : Continuous (fun t => (F.y t).re) := continuous_iff_continuousAt.mpr
+    (fun t => (ax77_complex_solution_components F.first t).1.continuousAt)
+  have hZ : Continuous (fun t => (F.z t).re) := continuous_iff_continuousAt.mpr
+    (fun t => (ax77_complex_solution_components F.second t).1.continuousAt)
+  have h1 := (continuous_const.mul (hY.mul hY) : Continuous (fun t => x^2*((F.y t).re*(F.y t).re))).intervalIntegrable 0 L
+  have h2 := (continuous_const.mul (hY.mul hZ) : Continuous (fun t => 2*x*y*((F.y t).re*(F.z t).re))).intervalIntegrable 0 L
+  have h3 := (continuous_const.mul (hZ.mul hZ) : Continuous (fun t => y^2*((F.z t).re*(F.z t).re))).intervalIntegrable 0 L
+  rw [hmass,intervalIntegral.integral_add (h1.add h2) h3,
+    intervalIntegral.integral_add h1 h2,intervalIntegral.integral_const_mul,
+    intervalIntegral.integral_const_mul,intervalIntegral.integral_const_mul] at hpos
+  exact hpos
+
+/-- Positivity of both diagonal entries and the Gram determinant. -/
+theorem ax78_gram_positive {q : ℝ → ℝ} {E L : ℝ}
+    (F : AX77ComplexEnergyFrame q (E:ℂ)) (hL : 0<L) :
+    let A := ∫ t in 0..L,(F.y t).re*(F.y t).re
+    let B := ∫ t in 0..L,(F.y t).re*(F.z t).re
+    let C := ∫ t in 0..L,(F.z t).re*(F.z t).re
+    0<A ∧ 0<C ∧ 0<A*C-B^2 := by
+  dsimp only
+  let A := ∫ t in 0..L,(F.y t).re*(F.y t).re
+  let B := ∫ t in 0..L,(F.y t).re*(F.z t).re
+  let C := ∫ t in 0..L,(F.z t).re*(F.z t).re
+  have hA : 0<A := by
+    simpa [A] using ax78_gram_quadratic_pos F hL 1 0 (Or.inl one_ne_zero)
+  have hC : 0<C := by
+    simpa [C] using ax78_gram_quadratic_pos F hL 0 1 (Or.inr one_ne_zero)
+  have h := ax78_gram_quadratic_pos F hL (-B) A (Or.inr hA.ne')
+  change 0<(-B)^2*A+2*(-B)*A*B+A^2*C at h
+  have hh : 0<A*(A*C-B^2) := by nlinarith only [h]
+  refine ⟨hA,hC,?_⟩
+  by_contra! hn
+  exact (not_lt_of_ge (mul_nonpos_of_nonneg_of_nonpos hA.le hn)) hh
+
+/-- Actual complex interval products are the real Gram entries lifted to ℂ. -/
+theorem ax78_real_integral_product (f g : ℝ → ℂ) (L : ℝ)
+    (hf : ∀ t, ((f t).re:ℂ)=f t) (hg : ∀ t, ((g t).re:ℂ)=g t) :
+    (∫ t in 0..L,f t*g t)=((∫ t in 0..L,(f t).re*(g t).re):ℂ) := by
+  have he : (fun t => f t*g t) = fun t => (((f t).re*(g t).re:ℝ):ℂ) := by
+    funext t
+    rw [Complex.ofReal_mul,hf t,hg t]
+  rw [he,intervalIntegral.integral_ofReal]
+
+theorem ax78_gram_complex_ne {q : ℝ → ℝ} {E L : ℝ}
+    (F : AX77ComplexEnergyFrame q (E:ℂ)) (hL : 0<L) :
+    ax77ComplexMixedGram F F L≠0 := by
+  have hy (t : ℝ) := (ax78_frame_real F t).1
+  have hz (t : ℝ) := (ax78_frame_real F t).2.2.1
+  unfold ax77ComplexMixedGram
+  rw [ax78_real_integral_product F.y F.y L hy hy,
+    ax78_real_integral_product F.z F.z L hz hz,
+    ax78_real_integral_product F.z F.y L hz hy,
+    ax78_real_integral_product F.y F.z L hy hz]
+  have hsym : (∫ t in 0..L,(F.z t).re*(F.y t).re) =
+      ∫ t in 0..L,(F.y t).re*(F.z t).re := by
+    congr 1
+    funext t
+    ring
+  rw [hsym,← Complex.ofReal_mul,← Complex.ofReal_mul,← Complex.ofReal_sub]
+  exact_mod_cast (by simpa only [pow_two] using (ax78_gram_positive F hL).2.2.ne' :
+    (∫ t in 0..L,(F.y t).re*(F.y t).re)*(∫ t in 0..L,(F.z t).re*(F.z t).re)-
+      (∫ t in 0..L,(F.y t).re*(F.z t).re)*(∫ t in 0..L,(F.y t).re*(F.z t).re)≠0)
+
+/-- A real unimodular Jordan edge has nonzero energy derivative of the trace. -/
+theorem ax78_jordan_trace_algebra (a b c d A B C : ℝ)
+    (hdet : a*d-b*c=1) (htr : (a+d)^2=4) (hj : b≠0 ∨ c≠0)
+    (hC : 0<C) (hpos : ∀ x y : ℝ, x≠0 ∨ y≠0 → 0<x^2*A+2*x*y*B+y^2*C) :
+    (a-d)*B-b*A+c*C≠0 := by
+  have hh : (a-d)^2+4*b*c=0 := by linear_combination htr-4*hdet
+  intro hz
+  by_cases hb : b=0
+  · rw [hb,zero_mul,mul_zero,add_zero] at hh
+    have had : a-d=0 := (mul_eq_zero.mp (by simpa only [pow_two] using hh)).elim id id
+    rw [had,hb,zero_mul,sub_zero,zero_add] at hz
+    exact (mul_ne_zero (hj.resolve_left hb) hC.ne') hz
+  · have h := hpos (2*b) (-(a-d)) (Or.inl (mul_ne_zero (by norm_num) hb))
+    have hzero : (2*b)^2*A+2*(2*b)*(-(a-d))*B+(-(a-d))^2*C=0 := by
+      linear_combination C*hh-4*b*hz
+    exact (ne_of_gt h) hzero
+
+/-- Simple means an actual non-scalar parabolic monodromy, not a stipulated order. -/
+def AX78SimpleEdge {q : ℝ → ℝ} {L : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (E : ℝ) : Prop :=
+    let F := ax77ComplexEnergyFrame q L hL hq hp (E:ℂ)
+    ax77ComplexDiscriminant hL hq hp (E:ℂ)=0 ∧ (F.z L≠0 ∨ F.p L≠0)
+
+def AX78ClosedResonance {q : ℝ → ℝ} {L : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (E : ℝ) : Prop :=
+    let F := ax77ComplexEnergyFrame q L hL hq hp (E:ℂ)
+    ∃ s : ℂ, s^2=1 ∧ F.y L=s ∧ F.z L=0 ∧ F.p L=0 ∧ F.r L=s
+
+theorem ax78_edge_trace_square {q : ℝ → ℝ} {L : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (E : ℂ) (he : ax77ComplexDiscriminant hL hq hp E=0) :
+    (ax77ComplexEnergyTrace hL hq hp E)^2=4 := by
+  unfold ax77ComplexDiscriminant at he
+  linear_combination -4*he
+
+theorem ax78_edge_dichotomy {q : ℝ → ℝ} {L E : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (he : ax77ComplexDiscriminant hL hq hp (E:ℂ)=0) :
+    AX78SimpleEdge hL hq hp E ∨ AX78ClosedResonance hL hq hp E := by
+  let F := ax77ComplexEnergyFrame q L hL hq hp (E:ℂ)
+  by_cases hj : F.z L≠0 ∨ F.p L≠0
+  · exact Or.inl ⟨he,hj⟩
+  · push_neg at hj
+    have hd := ax77_complex_ode_frame_det F L
+    rw [hj.1,hj.2,zero_mul,sub_zero] at hd
+    have ht := ax78_edge_trace_square hL hq hp (E:ℂ) he
+    change (F.y L+F.r L)^2=4 at ht
+    have hh : (F.y L-F.r L)^2=0 := by linear_combination ht-4*hd
+    have heq : F.y L=F.r L := sub_eq_zero.mp ((mul_eq_zero.mp (by simpa only [pow_two] using hh)).elim id id)
+    refine Or.inr ⟨F.y L,?_,rfl,hj.1,hj.2,heq.symm⟩
+    rw [← heq] at hd
+    simpa only [pow_two] using hd
+
+theorem ax78_resonance_not_simple {q : ℝ → ℝ} {L E : ℝ} {hL : 0<L} {hq : Continuous q}
+    {hp : Function.Periodic q L} (hr : AX78ClosedResonance hL hq hp E) :
+    ¬ AX78SimpleEdge hL hq hp E := by
+  obtain ⟨_,_,_,hb,hc,_⟩ := hr
+  intro hs
+  exact hs.2.elim (fun h => h hb) (fun h => h hc)
+
+theorem ax78_resonance_discriminant_zero {q : ℝ → ℝ} {L E : ℝ} {hL : 0<L} {hq : Continuous q}
+    {hp : Function.Periodic q L} (hr : AX78ClosedResonance hL hq hp E) :
+    ax77ComplexDiscriminant hL hq hp (E:ℂ)=0 := by
+  obtain ⟨s,hs,ha,_,_,hd⟩ := hr
+  unfold ax77ComplexDiscriminant ax77ComplexEnergyTrace
+  rw [ha,hd]
+  linear_combination -hs
+
+/-- Genuine simple edges: differentiate the actual analytic monodromy. -/
+theorem ax78_simple_trace_derivative {q : ℝ → ℝ} {L E : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (he : AX78SimpleEdge hL hq hp E) :
+    deriv (ax77ComplexEnergyTrace hL hq hp) (E:ℂ)≠0 := by
+  let F := ax77ComplexEnergyFrame q L hL hq hp (E:ℂ)
+  let A := ∫ t in 0..L,(F.y t).re*(F.y t).re
+  let B := ∫ t in 0..L,(F.y t).re*(F.z t).re
+  let C := ∫ t in 0..L,(F.z t).re*(F.z t).re
+  have hy (t : ℝ) := (ax78_frame_real F t).1
+  have hz (t : ℝ) := (ax78_frame_real F t).2.2.1
+  have hFr := ax78_frame_real F L
+  have hd := (ax77_complex_frame_y_energy_derivative hL hq hp (E:ℂ) L).add
+    (ax77_complex_frame_r_energy_derivative hL hq hp (E:ℂ) L)
+  change HasDerivAt (ax77ComplexEnergyTrace hL hq hp)
+    (F.y L*(∫ t in 0..L,F.z t*F.y t)-F.z L*(∫ t in 0..L,F.y t*F.y t)+
+      (F.p L*(∫ t in 0..L,F.z t*F.z t)-F.r L*(∫ t in 0..L,F.y t*F.z t))) (E:ℂ) at hd
+  rw [hd.deriv]
+  have hsym : (∫ t in 0..L,F.z t*F.y t) = ∫ t in 0..L,F.y t*F.z t := by
+    congr 1
+    funext t
+    ring
+  rw [hsym,ax78_real_integral_product F.y F.z L hy hz,
+    ax78_real_integral_product F.y F.y L hy hy,
+    ax78_real_integral_product F.z F.z L hz hz]
+  change F.y L*(B:ℂ)-F.z L*(A:ℂ)+(F.p L*(C:ℂ)-F.r L*(B:ℂ))≠0
+  rw [← hFr.1,← hFr.2.1,← hFr.2.2.1,← hFr.2.2.2]
+  have hdet := ax77_complex_ode_frame_det F L
+  rw [← hFr.1,← hFr.2.1,← hFr.2.2.1,← hFr.2.2.2] at hdet
+  have hdet' : (F.y L).re*(F.r L).re-(F.z L).re*(F.p L).re=1 := by exact_mod_cast hdet
+  have htr := ax78_edge_trace_square hL hq hp (E:ℂ) he.1
+  change (F.y L+F.r L)^2=4 at htr
+  rw [← hFr.1,← hFr.2.2.2] at htr
+  have htr' : ((F.y L).re+(F.r L).re)^2=4 := by exact_mod_cast htr
+  have hj : (F.z L).re≠0 ∨ (F.p L).re≠0 := by
+    rcases he.2 with h|h
+    · exact Or.inl (fun h0 => h (by rw [← hFr.2.2.1,h0,Complex.ofReal_zero]))
+    · exact Or.inr (fun h0 => h (by rw [← hFr.2.1,h0,Complex.ofReal_zero]))
+  have h := ax78_jordan_trace_algebra (F.y L).re (F.z L).re (F.p L).re (F.r L).re
+    A B C hdet' htr' hj (ax78_gram_positive F hL).2.1
+    (fun x y hxy => ax78_gram_quadratic_pos F hL x y hxy)
+  intro hzero
+  apply h
+  have hh := congrArg Complex.re hzero
+  simp only [Complex.add_re,Complex.sub_re,Complex.mul_re,Complex.ofReal_re,Complex.ofReal_im,
+    zero_mul,mul_zero,sub_zero,Complex.zero_re] at hh
+  linarith only [hh]
+
+/-- Genuine simple edges have exact order one in the entire discriminant. -/
+theorem ax78_simple_edge_factor {q : ℝ → ℝ} {L E : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (he : AX78SimpleEdge hL hq hp E) :
+    ∃ K : ℂ → ℂ, (∀ z, AnalyticAt ℂ K z) ∧ K (E:ℂ)≠0 ∧
+      ∀ B, ax77ComplexDiscriminant hL hq hp B=(B-(E:ℂ))*K B := by
+  let D := ax77ComplexEnergyTrace hL hq hp
+  have hd : DifferentiableAt ℂ D (E:ℂ) := (ax77_complex_trace_entire hL hq hp (E:ℂ)).differentiableAt
+  have hD : D (E:ℂ)≠0 := by
+    intro hz
+    have hh := ax78_edge_trace_square hL hq hp (E:ℂ) he.1
+    change (D (E:ℂ))^2=4 at hh
+    rw [hz] at hh
+    norm_num at hh
+  have hder : HasDerivAt (ax77ComplexDiscriminant hL hq hp)
+      (-(D (E:ℂ)*deriv D (E:ℂ))/2) (E:ℂ) := by
+    unfold ax77ComplexDiscriminant
+    exact ((hasDerivAt_const (E:ℂ) (1:ℂ)).sub ((hd.hasDerivAt.div_const 2).pow 2)).congr_deriv (by ring)
+  exact ax76_entire_simple_zero_factor _ (ax77_complex_discriminant_entire hL hq hp) _ he.1 _
+    (div_ne_zero (neg_ne_zero.mpr (mul_ne_zero hD (ax78_simple_trace_derivative hL hq hp he))) (by norm_num)) hder
+
+/-- Scalar monodromy produces a nondegenerate quadratic factor. -/
+theorem ax78_resonance_factor {q : ℝ → ℝ} {L E : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (hr : AX78ClosedResonance hL hq hp E) :
+    ∃ K : ℂ → ℂ, (∀ z, AnalyticAt ℂ K z) ∧ K (E:ℂ)≠0 ∧
+      ∀ B, ax77ComplexDiscriminant hL hq hp B=(B-(E:ℂ))^2*K B := by
+  obtain ⟨s,hs,ha,hb,hc,hd⟩ := hr
+  let F := ax77ComplexEnergyFrame q L hL hq hp (E:ℂ)
+  let G := ax77ComplexEnergyFrame q L hL hq hp
+  let D := ax77ComplexEnergyTrace hL hq hp
+  let K := fun B => ax77ComplexMixedGram F (G B) L*(2+s*D B)/4
+  have hK : Continuous K := by
+    have hD : Continuous D := continuous_iff_continuousAt.mpr
+      (fun B => (ax77_complex_trace_entire hL hq hp B).continuousAt)
+    exact ((ax77_complex_mixed_gram_continuous hL hq hp F).mul
+      (continuous_const.add (continuous_const.mul hD))).div_const 4
+  have hn : K (E:ℂ)≠0 := by
+    have hDE : D (E:ℂ)=2*s := by
+      change F.y L+F.r L=_
+      rw [ha,hd]
+      ring
+    have hu : (2+s*D (E:ℂ))/4=1 := by
+      rw [hDE]
+      linear_combination hs/2
+    change ax77ComplexMixedGram F F L*(2+s*D (E:ℂ))/4≠0
+    rw [mul_div_assoc,hu,mul_one]
+    exact ax78_gram_complex_ne F hL
+  have he (B : ℂ) : ax77ComplexDiscriminant hL hq hp B=(B-(E:ℂ))^2*K B := by
+    have hh := ax77_complex_scalar_edge_trace_exact F (G B) hs ha hb hc hd
+    change 2-s*D B=(B-(E:ℂ))^2*ax77ComplexMixedGram F (G B) L at hh
+    change 1-(D B/2)^2=(B-(E:ℂ))^2*K B
+    dsimp [K]
+    linear_combination (2+s*D B)/4*hh+(D B)^2/4*hs
+  exact ⟨K,ax76_entire_quadratic_factor _ K _ (ax77_complex_discriminant_entire hL hq hp) hK he,hn,he⟩
+
+/-- A scalar monodromy forces the moving Dirichlet function to vanish at every base point. -/
+theorem ax78_resonance_dirichlet_zero {q : ℝ → ℝ} {L E : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (hr : AX78ClosedResonance hL hq hp E) (t : ℝ) :
+    ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp (E:ℂ)) L t=0 := by
+  obtain ⟨s,_,ha,hb,hc,hd⟩ := hr
+  let F := ax77ComplexEnergyFrame q L hL hq hp (E:ℂ)
+  have shift (u p : ℝ → ℂ) (h : AX77ComplexODESolution q (E:ℂ) u p) :
+      AX77ComplexODESolution q (E:ℂ) (fun x => u (x+L)) (fun x => p (x+L)) := by
+    constructor
+    · intro x
+      have hs : HasDerivAt (fun r : ℝ => r+L) 1 x := by
+        simpa only [id_eq] using (hasDerivAt_id x).add_const L
+      simpa only [Function.comp_def,one_smul] using (h.1 (x+L)).scomp x hs
+    · intro x
+      have hs : HasDerivAt (fun r : ℝ => r+L) 1 x := by
+        simpa only [id_eq] using (hasDerivAt_id x).add_const L
+      simpa only [Function.comp_def,one_smul,hp x] using (h.2 (x+L)).scomp x hs
+  have hy := (ax77_complex_ode_coordinates F (shift F.y F.p F.first) t).1
+  have hz := (ax77_complex_ode_coordinates F (shift F.z F.r F.second) t).1
+  simp only [zero_add,ha,hb,hc,hd,zero_mul,add_zero,zero_add] at hy hz
+  change F.y t*F.z (t+L)-F.z t*F.y (t+L)=0
+  rw [hy,hz]
+  ring
+
+/-- A moving Dirichlet zero is the zero of the normalized shifted frame. -/
+theorem ax78_rebased_actual_dirichlet {q : ℝ → ℝ} {L : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (t : ℝ) (E : ℂ) :
+    let hq' : Continuous (fun x => q (x+t)) := hq.comp (continuous_id.add continuous_const)
+    let hp' : Function.Periodic (fun x => q (x+t)) L := by
+      intro x
+      change q (x+L+t)=q (x+t)
+      rw [show x+L+t=x+t+L by ring,hp]
+    (ax77ComplexEnergyFrame (fun x => q (x+t)) L hL hq' hp' E).z L =
+      ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp E) L t := by
+  dsimp only
+  rw [← ax77_complex_rebased_dirichlet]
+  exact (ax78_frames_agree _ _ L).2.2.1
+
+/-- The derivative of a Dirichlet zero is nonzero, by the strictly positive
+norm integral of the normalized Dirichlet solution in the shifted frame. -/
+theorem ax78_dirichlet_simple_zero {q : ℝ → ℝ} {L : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (E : ℂ) (t : ℝ)
+    (hz : ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp E) L t=0) :
+    ∃ v : ℂ, v≠0 ∧ HasDerivAt
+      (fun B => ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp B) L t) v E := by
+  let q' := fun x => q (x+t)
+  have hq' : Continuous q' := hq.comp (continuous_id.add continuous_const)
+  have hp' : Function.Periodic q' L := by
+    intro x
+    change q (x+L+t)=q (x+t)
+    rw [show x+L+t=x+t+L by ring,hp]
+  let G := ax77ComplexEnergyFrame q' L hL hq' hp'
+  have hfun : (fun B => (G B).z L) =
+      fun B => ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp B) L t :=
+    funext (ax78_rebased_actual_dirichlet hL hq hp t)
+  have hGz : (G E).z L=0 := (congrFun hfun E).trans hz
+  have hGy : (G E).y L≠0 := by
+    intro hy
+    have hd := ax77_complex_ode_frame_det (G E) L
+    simp only [hy,hGz,zero_mul,sub_zero] at hd
+    exact zero_ne_one hd
+  have hreal := ax77_complex_real_energy_of_im_zero E
+    (ax77_complex_moving_dirichlet_zero_real (ax77ComplexEnergyFrame q L hL hq hp E) hL t hz)
+  have hInt : (∫ s in 0..L,(G E).z s*(G E).z s)≠0 := by
+    rw [← hreal]
+    let F := G (E.re:ℂ)
+    have hF (s : ℝ) := (ax78_frame_real F s).2.2.1
+    rw [ax78_real_integral_product F.z F.z L hF hF]
+    exact_mod_cast (ax78_gram_positive F hL).2.1.ne'
+  have hd := ax77_complex_frame_z_energy_derivative hL hq' hp' E L
+  change HasDerivAt (fun B => (G B).z L)
+    ((G E).y L*(∫ s in 0..L,(G E).z s*(G E).z s)-(G E).z L*(∫ s in 0..L,(G E).y s*(G E).z s)) E at hd
+  rw [hGz,zero_mul,sub_zero,hfun] at hd
+  exact ⟨_,mul_ne_zero hGy hInt,hd⟩
+
+/-- Classification of every complex zero of the actual discriminant. -/
+theorem ax78_zero_classification {q : ℝ → ℝ} {L : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (a : ℂ) (ha : ax77ComplexDiscriminant hL hq hp a=0) :
+    ∃ E : ℝ, (E:ℂ)=a ∧ (AX78SimpleEdge hL hq hp E ∨ AX78ClosedResonance hL hq hp E) := by
+  have hE := ax77_complex_real_energy_of_im_zero a (ax77_complex_discriminant_zero_real hL hq hp a ha)
+  exact ⟨a.re,hE,ax78_edge_dichotomy hL hq hp (by rwa [hE])⟩
+
+/-- No discriminant zero has order higher than two; all zeros are isolated. -/
+theorem ax78_discriminant_isolated {q : ℝ → ℝ} {L : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (a : ℂ) :
+    ∀ᶠ z in 𝓝 a, z=a ∨ ax77ComplexDiscriminant hL hq hp z≠0 := by
+  by_cases ha : ax77ComplexDiscriminant hL hq hp a=0
+  · obtain ⟨E,hE,he|hr⟩ := ax78_zero_classification hL hq hp a ha
+    · obtain ⟨K,hK,hn,hf⟩ := ax78_simple_edge_factor hL hq hp he
+      rw [← hE]
+      apply ax76_entire_factor_isolated _ K _ 1 (hK _).continuousAt hn
+      intro z
+      simpa only [pow_one] using hf z
+    · obtain ⟨K,hK,hn,hf⟩ := ax78_resonance_factor hL hq hp hr
+      rw [← hE]
+      exact ax76_entire_factor_isolated _ K _ 2 (hK _).continuousAt hn hf
+  · filter_upwards [(ax77_complex_discriminant_entire hL hq hp a).continuousAt (isOpen_ne.mem_nhds ha)] with z hz
+    exact Or.inr hz
+
+/-- Reality of the actual discriminant on the real axis. -/
+theorem ax78_discriminant_real {q : ℝ → ℝ} {L : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (E : ℝ) :
+    let F := ax77ComplexEnergyFrame q L hL hq hp (E:ℂ)
+    ax77ComplexDiscriminant hL hq hp (E:ℂ) =
+      ((1-(((F.y L).re+(F.r L).re)/2)^2:ℝ):ℂ) := by
+  let F := ax77ComplexEnergyFrame q L hL hq hp (E:ℂ)
+  have h := ax78_frame_real F L
+  change 1-((F.y L+F.r L)/2)^2=_
+  rw [← h.1,← h.2.2.2]
+  push_cast
+  rfl
+
+/-- A simple real edge changes sign. It cannot be in the interior of a band. -/
+theorem ax78_simple_edge_not_interior {q : ℝ → ℝ} {L E : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (he : AX78SimpleEdge hL hq hp E)
+    (hb : ∀ᶠ B : ℝ in 𝓝 E, 0≤(ax77ComplexDiscriminant hL hq hp (B:ℂ)).re) : False := by
+  let D := ax77ComplexDiscriminant hL hq hp
+  obtain ⟨K,hK,hn,hf⟩ := ax78_simple_edge_factor hL hq hp he
+  have hr : ∀ B : ℝ, (K (B:ℂ)).im=0 := by
+    have haway : ∀ B : ℝ, B≠E → (K (B:ℂ)).im=0 := by
+      intro B hB
+      have hh := congrArg Complex.im (hf (B:ℂ))
+      rw [ax78_discriminant_real hL hq hp B] at hh
+      simp only [Complex.ofReal_im,Complex.mul_im,Complex.sub_re,Complex.ofReal_re,
+        Complex.sub_im,sub_self,zero_mul,add_zero] at hh
+      exact (mul_eq_zero.mp hh.symm).resolve_left (sub_ne_zero.mpr hB)
+    intro B
+    by_cases hB : B=E
+    · subst B
+      have hc : ContinuousAt (fun x : ℝ => (K (x:ℂ)).im) E :=
+        Complex.continuous_im.continuousAt.comp ((hK (E:ℂ)).continuousAt.comp Complex.continuous_ofReal.continuousAt)
+      have hEq : (fun x : ℝ => (K (x:ℂ)).im) =ᶠ[𝓝[≠] E] (fun _ => (0:ℝ)) := by
+        filter_upwards [self_mem_nhdsWithin] with x hx
+        exact haway x hx
+      have ht : Tendsto (fun _ : ℝ => (0:ℝ)) (𝓝[≠] E) (𝓝 0) := tendsto_const_nhds
+      exact tendsto_nhds_unique (hc.mono_left nhdsWithin_le_nhds) (ht.congr' hEq.symm)
+    · exact haway B hB
+  have hd : HasDerivAt D (K (E:ℂ)) (E:ℂ) := by
+    apply ax77_complex_derivative_from_factor
+    · exact (hK _).continuousAt
+    · intro B
+      rw [show D (E:ℂ)=0 from he.1,sub_zero]
+      exact hf B
+  have hreal := hd.real_of_complex
+  have hmin : IsLocalMin (fun B : ℝ => (D (B:ℂ)).re) E := by
+    change ∀ᶠ B : ℝ in 𝓝 E, (D (E:ℂ)).re≤(D (B:ℂ)).re
+    rw [show D (E:ℂ)=0 from he.1,Complex.zero_re]
+    exact hb
+  have hz : (K (E:ℂ)).re=0 := by
+    have h := hmin.deriv_eq_zero
+    rwa [hreal.deriv] at h
+  exact hn (Complex.ext (by simpa using hz) (by simpa using hr E))
+
+/-- An isolated-zero entire function has only finitely many real zeros on a
+compact interval; this uses the verified codiscrete-compact theorem of Mathlib. -/
+theorem ax78_real_zeros_finite (D : ℂ → ℂ) (_hD : ∀ z, AnalyticAt ℂ D z)
+    (hi : ∀ a, ∀ᶠ z in 𝓝 a, z=a ∨ D z≠0) (a b : ℝ) :
+    {E∈Icc a b | D (E:ℂ)=0}.Finite := by
+  let K := Icc a b
+  let S := {E : ℝ | D (E:ℂ)≠0}
+  have hs : S∈Filter.codiscreteWithin K := by
+    apply codiscreteWithin_iff_locallyFiniteComplementWithin.mpr
+    intro z _
+    have hh : ∀ᶠ x : ℝ in 𝓝 z, x=z ∨ D (x:ℂ)≠0 := by
+      have ht : Tendsto (fun x : ℝ => (x:ℂ)) (𝓝 z) (𝓝 (z:ℂ)) :=
+        Complex.continuous_ofReal.continuousAt
+      filter_upwards [ht (hi (z:ℂ))] with x hx
+      rcases hx with hx|hx
+      · exact Or.inl (by exact_mod_cast hx)
+      · exact Or.inr hx
+    let U := {x : ℝ | x=z ∨ D (x:ℂ)≠0}
+    have hU : U∈𝓝 z := hh
+    refine ⟨U,hU,(Set.finite_singleton z).subset ?_⟩
+    intro x hx
+    have hh' : x=z ∨ D (x:ℂ)≠0 := hx.1
+    exact hh'.resolve_right hx.2.2
+  have hf := (isCompact_Icc : IsCompact K).finite_sdiff_of_mem_codiscreteWithin hs
+  convert hf using 1
+  ext x
+  simp [K,S]
+
+/-- The spectrum of the actual Fourier-domain Schrödinger realization is
+identified with the particular analytic frame, not with an unrelated trace. -/
+theorem ax78_actual_band_iff (v : Lp ℂ ⊤ (volume : Measure ℝ)) (q : ℝ → ℝ)
+    (L : ℝ) (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hv : (fun t => v t) =ᵐ[volume] (fun t => -(q t:ℂ)))
+    (hV : atSmooth (fun t => -(q t:ℂ))) (E : ℝ) :
+    (E:ℂ) ∈ ax54Spectrum v ↔ 0≤(ax77ComplexDiscriminant hL hq hp (E:ℂ)).re := by
+  let V : ℝ → ℂ := fun t => -(q t:ℂ)
+  let F := ax77ComplexEnergyFrame q L hL hq hp (E:ℂ)
+  let D : ℝ := (F.y L).re+(F.r L).re
+  have hpV : Function.Periodic V L := by
+    intro t
+    change -(q (t+L):ℂ)=-(q t:ℂ)
+    rw [hp t]
+  have hreal : ∀ᵐ x ∂(volume : Measure ℝ), (starRingEnd ℂ) (v x)=v x := by
+    filter_upwards [hv] with x hx
+    change v x=V x at hx
+    rw [hx]
+    simp [V]
+  obtain ⟨hy,hz,hdy,hdz,hey,hez⟩ := ax77_frame_actual q L hL hq hp (E:ℂ) hV
+  have hD : F.y L+deriv F.z L=(D:ℂ) := by
+    change F.y L+deriv F.z L=(((F.y L).re+(F.r L).re:ℝ):ℂ)
+    rw [hdz L,Complex.ofReal_add,(ax78_frame_real F L).1,(ax78_frame_real F L).2.2.2]
+  rw [ax68_real_floquet v V F.y F.z L E D hv hreal hL hV hpV hy hz hey hez
+    F.y0 (by rw [hdy 0,F.p0]) F.z0 (by rw [hdz 0,F.r0]) hD,
+    ax78_discriminant_real hL hq hp E,Complex.ofReal_re]
+  change |D|≤2 ↔ 0≤1-(D/2)^2
+  constructor
+  · intro h
+    obtain ⟨ha,hb⟩ := abs_le.mp h
+    nlinarith [mul_nonneg (show 0≤2-D by linarith) (show 0≤2+D by linarith)]
+  · intro h
+    apply abs_le.mpr
+    constructor <;> nlinarith
+
+/-- The actual spectrum is bounded below by the norm of the bounded perturbation. -/
+theorem ax78_actual_spectrum_lower (v : Lp ℂ ⊤ (volume : Measure ℝ)) (E : ℝ)
+    (hs : (E:ℂ)∈ax54Spectrum v) : -‖atL2Multiply volume v‖≤E := by
+  by_contra! hn
+  have hc : 0< -E := by linarith [norm_nonneg (atL2Multiply volume v)]
+  have hB : ‖atL2Multiply volume v‖ < -E := by linarith
+  have h := ax51_negative_schrodinger_resolvent v (-E) hc hB
+  apply hs
+  unfold ax54Resolvent
+  simpa only [Complex.ofReal_neg,neg_smul,sub_eq_add_neg] using h
+
+/-- Finite-gap in the spectral sense: an upper half-line is contained in the
+actual spectrum. The genuine branch points then form a finite real set. -/
+def AX78FiniteGap (v : Lp ℂ ⊤ (volume : Measure ℝ)) : Prop :=
+  ∃ M : ℝ, ∀ E : ℝ, M≤E → (E:ℂ)∈ax54Spectrum v
+
+theorem ax78_simple_edges_finite (v : Lp ℂ ⊤ (volume : Measure ℝ)) (q : ℝ → ℝ)
+    (L : ℝ) (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hv : (fun t => v t) =ᵐ[volume] (fun t => -(q t:ℂ)))
+    (hV : atSmooth (fun t => -(q t:ℂ))) (hfg : AX78FiniteGap v) :
+    {E : ℝ | AX78SimpleEdge hL hq hp E}.Finite := by
+  obtain ⟨M,hM⟩ := hfg
+  apply (ax78_real_zeros_finite (ax77ComplexDiscriminant hL hq hp)
+    (ax77_complex_discriminant_entire hL hq hp) (ax78_discriminant_isolated hL hq hp)
+    (-‖atL2Multiply volume v‖) M).subset
+  intro E hE
+  have he : AX78SimpleEdge hL hq hp E := hE
+  have hs : (E:ℂ) ∈ ax54Spectrum v :=
+    (ax78_actual_band_iff v q L hL hq hp hv hV E).2 (by rw [he.1,Complex.zero_re])
+  have hlow := ax78_actual_spectrum_lower v E hs
+  have hhi : E≤M := by
+    by_contra! hn
+    apply ax78_simple_edge_not_interior hL hq hp he
+    filter_upwards [Ioi_mem_nhds hn] with B hB
+    exact (ax78_actual_band_iff v q L hL hq hp hv hV B).1 (hM B hB.le)
+  exact ⟨⟨hlow,hhi⟩,he.1⟩
+
+/-- The actual branch set supplies all required local analytic cancellations. -/
+theorem ax78_actual_entire_reduced_square {q : ℝ → ℝ} {L : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (A : Finset ℝ) (hA : ∀ E, E∈A ↔ AX78SimpleEdge hL hq hp E)
+    (t : ℝ) :
+    ∃ U : ℂ → ℂ, (∀ z, AnalyticAt ℂ U z) ∧ ∀ z,
+      ax77ComplexDiscriminant hL hq hp z*U z=ax76ComplexEndpointProduct A z*
+        (ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp z) L t)^2 := by
+  let D := ax77ComplexDiscriminant hL hq hp
+  let Q := fun z => ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp z) L t
+  let R := ax76ComplexEndpointProduct A
+  have hD : ∀ z, AnalyticAt ℂ D z := ax77_complex_discriminant_entire hL hq hp
+  have hQ : ∀ z, AnalyticAt ℂ Q z := fun z => ax77_complex_moving_dirichlet_entire hL hq hp z t
+  apply ax76_reduced_entire_of_zero_classification D Q R hD hQ (ax76_complex_endpoint_product_entire A)
+  intro a ha
+  obtain ⟨E,hE,he|hr⟩ := ax78_zero_classification hL hq hp a ha
+  · obtain ⟨K,hK,hn,hf⟩ := ax78_simple_edge_factor hL hq hp he
+    obtain ⟨V,hV,_,hv⟩ := ax76_complex_endpoint_product_simple_factor A E ((hA E).2 he)
+    rw [← hE]
+    exact Or.inl ⟨K,V,hK,hV,hn,hf,hv⟩
+  · obtain ⟨K,hK,hn,hf⟩ := ax78_resonance_factor hL hq hp hr
+    have hz : Q (E:ℂ)=0 := ax78_resonance_dirichlet_zero hL hq hp hr t
+    obtain ⟨V,hV,_,hv⟩ := ax76_entire_linear_factor Q hQ (E:ℂ) hz
+    rw [← hE]
+    exact Or.inr ⟨K,V,hK,hV,hn,hf,hv⟩
+
+/-- At a closed resonance, the cancelled square has a nonzero value. -/
+theorem ax78_reduced_resonance_nonzero {q : ℝ → ℝ} {L E : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (A : Finset ℝ) (hA : ∀ E, E∈A ↔ AX78SimpleEdge hL hq hp E)
+    (hr : AX78ClosedResonance hL hq hp E) (t : ℝ) (U : ℂ → ℂ)
+    (hU : ∀ z, AnalyticAt ℂ U z)
+    (he : ∀ z, ax77ComplexDiscriminant hL hq hp z*U z=ax76ComplexEndpointProduct A z*
+      (ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp z) L t)^2) : U (E:ℂ)≠0 := by
+  let D := ax77ComplexDiscriminant hL hq hp
+  let R := ax76ComplexEndpointProduct A
+  let Q := fun z => ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp z) L t
+  obtain ⟨K,hK,_,hD⟩ := ax78_resonance_factor hL hq hp hr
+  have hz : Q (E:ℂ)=0 := ax78_resonance_dirichlet_zero hL hq hp hr t
+  obtain ⟨v,hv,hd⟩ := ax78_dirichlet_simple_zero hL hq hp (E:ℂ) t hz
+  obtain ⟨V,hV,hvn,hQ⟩ := ax76_entire_simple_zero_factor Q
+    (fun z => ax77_complex_moving_dirichlet_entire hL hq hp z t) (E:ℂ) hz v hv hd
+  have hRn : R (E:ℂ)≠0 := by
+    intro hzero
+    obtain ⟨e,hm,hEq⟩ := (ax76_complex_endpoint_product_zero_iff A (E:ℂ)).1 hzero
+    have her : E=e := by exact_mod_cast hEq
+    subst e
+    exact (ax78_resonance_not_simple hr) ((hA E).1 hm)
+  have hc := ax76_reduced_square_cancel_centre D R Q U K V (E:ℂ)
+    ((hK _).continuousAt) ((hV _).continuousAt) ((ax76_complex_endpoint_product_entire A _).continuousAt)
+    ((hU _).continuousAt) hD hQ he
+  intro hu
+  rw [hu,mul_zero] at hc
+  exact (mul_ne_zero hRn (pow_ne_zero 2 hvn)) hc.symm
+
+/-- Every surviving zero of the reduced square is a real Dirichlet zero of
+exact order two, including the simultaneous simple-edge case. -/
+theorem ax78_reduced_zero_order {q : ℝ → ℝ} {L : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (A : Finset ℝ) (hA : ∀ E, E∈A ↔ AX78SimpleEdge hL hq hp E)
+    (t : ℝ) (U : ℂ → ℂ) (hU : ∀ z, AnalyticAt ℂ U z)
+    (he : ∀ z, ax77ComplexDiscriminant hL hq hp z*U z=ax76ComplexEndpointProduct A z*
+      (ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp z) L t)^2)
+    (a : ℂ) (ha : U a=0) :
+    a.im=0 ∧ ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp a) L t=0 ∧
+      AX76ExactDoubleZero U a := by
+  let D := ax77ComplexDiscriminant hL hq hp
+  let R := ax76ComplexEndpointProduct A
+  let Q := fun z => ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp z) L t
+  have hD : ∀ z, AnalyticAt ℂ D z := ax77_complex_discriminant_entire hL hq hp
+  have hR : ∀ z, AnalyticAt ℂ R z := ax76_complex_endpoint_product_entire A
+  have hQa : ∀ z, AnalyticAt ℂ Q z := fun z => ax77_complex_moving_dirichlet_entire hL hq hp z t
+  by_cases hd : D a=0
+  · obtain ⟨E,hE,hs|hr⟩ := ax78_zero_classification hL hq hp a hd
+    · subst a
+      obtain ⟨K,hK,hnK,hDK⟩ := ax78_simple_edge_factor hL hq hp hs
+      obtain ⟨V,hV,hnV,hRV⟩ := ax76_complex_endpoint_product_simple_factor A E ((hA E).2 hs)
+      have hc := ax76_reduced_square_simple_edge_centre D R Q U K V (E:ℂ)
+        (hK _).continuousAt (hV _).continuousAt (hQa _).continuousAt (hU _).continuousAt hDK hRV he
+      rw [ha,mul_zero] at hc
+      have hq0 : Q (E:ℂ)=0 := by
+        have hs' := (mul_eq_zero.mp hc.symm).resolve_left hnV
+        exact (mul_eq_zero.mp (by simpa only [pow_two] using hs')).elim id id
+      obtain ⟨w,hw,hder⟩ := ax78_dirichlet_simple_zero hL hq hp (E:ℂ) t hq0
+      obtain ⟨W,hW,hnW,hQW⟩ := ax76_entire_simple_zero_factor Q hQa (E:ℂ) hq0 w hw hder
+      exact ⟨Complex.ofReal_im E,hq0,ax76_exact_double_zero_at_simple_edge D R Q U K V W (E:ℂ)
+        (hK _).continuousAt (hV _).continuousAt (hQa _).continuousAt (hU _).continuousAt (hW _).continuousAt
+        hnK hnV hnW hDK hRV hQW he⟩
+    · subst a
+      exact (ax78_reduced_resonance_nonzero hL hq hp A hA hr t U hU he ha).elim
+  · have hr : R a≠0 := by
+      intro hz
+      obtain ⟨e,hm,hz'⟩ := (ax76_complex_endpoint_product_zero_iff A a).1 hz
+      apply hd
+      rw [hz']
+      exact ((hA e).1 hm).1
+    have hh := he a
+    change D a*U a=R a*(Q a)^2 at hh
+    rw [ha,mul_zero] at hh
+    have hq0 : Q a=0 := by
+      have hs := (mul_eq_zero.mp hh.symm).resolve_left hr
+      exact (mul_eq_zero.mp (by simpa only [pow_two] using hs)).elim id id
+    obtain ⟨w,hw,hder⟩ := ax78_dirichlet_simple_zero hL hq hp a t hq0
+    obtain ⟨W,hW,hnW,hQW⟩ := ax76_entire_simple_zero_factor Q hQa a hq0 w hw hder
+    exact ⟨ax77_complex_moving_dirichlet_zero_real (ax77ComplexEnergyFrame q L hL hq hp a) hL t hq0,
+      hq0,ax76_exact_double_zero_of_quotient D R Q U a (hD a).continuousAt (hR a).continuousAt
+        hd hr W (hW a).continuousAt hnW hQW he⟩
+
+/-- The finite divisor can be extracted from the roots of the actual polynomial.
+No finite set of moving Dirichlet roots is an additional hypothesis. -/
+theorem ax78_reduced_polynomial_square {q : ℝ → ℝ} {L : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (A : Finset ℝ) (hA : ∀ E, E∈A ↔ AX78SimpleEdge hL hq hp E)
+    (t : ℝ) : ∃ B : Finset ℝ, ∃ c : ℂ, c≠0 ∧
+      (∀ e∈B, ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp (e:ℂ)) L t=0) ∧
+      ∀ z, ax77ComplexDiscriminant hL hq hp z*c*(ax76ComplexEndpointProduct B z)^2=
+        ax76ComplexEndpointProduct A z*(ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp z) L t)^2 := by
+  classical
+  obtain ⟨U,hU,he⟩ := ax78_actual_entire_reduced_square hL hq hp A hA t
+  obtain ⟨P,hP⟩ := ax77_reduced_square_polynomial hL hq hp A U t hU he
+  have hne : P≠0 := by
+    intro hz
+    have hh := he Complex.I
+    rw [hP,hz,Polynomial.eval_zero,mul_zero] at hh
+    have hR := ax76_complex_endpoint_product_at_imaginary_ne_zero A
+    have hQ : ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp Complex.I) L t≠0 := by
+      intro hz'
+      have h := ax77_complex_moving_dirichlet_zero_real
+        (ax77ComplexEnergyFrame q L hL hq hp Complex.I) hL t hz'
+      norm_num at h
+    exact (mul_ne_zero hR (pow_ne_zero 2 hQ)) hh.symm
+  let B := P.roots.toFinset.image Complex.re
+  have hroot (z : ℂ) : P.eval z=0 ↔ ∃ e∈B, z=(e:ℂ) := by
+    constructor
+    · intro hz
+      have hu : U z=0 := by rw [hP,hz]
+      have h := ax78_reduced_zero_order hL hq hp A hA t U hU he z hu
+      refine ⟨z.re,Finset.mem_image.mpr ⟨z,Multiset.mem_toFinset.mpr ((Polynomial.mem_roots hne).2 hz),rfl⟩,?_⟩
+      exact (ax77_complex_real_energy_of_im_zero z h.1).symm
+    · rintro ⟨e,hm,rfl⟩
+      obtain ⟨w,hw,her⟩ := Finset.mem_image.mp hm
+      have hw0 : P.eval w=0 := (Polynomial.mem_roots hne).1 (Multiset.mem_toFinset.mp hw)
+      have hu : U w=0 := by rw [hP,hw0]
+      have hi := (ax78_reduced_zero_order hL hq hp A hA t U hU he w hu).1
+      rw [← her,ax77_complex_real_energy_of_im_zero w hi]
+      exact hw0
+  have hdouble (z : ℂ) (hz : P.eval z=0) : AX76ExactDoubleZero (fun w => P.eval w) z := by
+    have hu : U z=0 := by rw [hP,hz]
+    have h := (ax78_reduced_zero_order hL hq hp A hA t U hU he z hu).2.2
+    have heq : (fun w => P.eval w)=U := funext (fun w => (hP w).symm)
+    rw [heq]
+    exact h
+  obtain ⟨c,hc,hfac⟩ := ax76_polynomial_double_divisor_factorization B P hroot hdouble
+  refine ⟨B,c,hc,?_,?_⟩
+  · intro e hm
+    have hz := (hroot (e:ℂ)).2 ⟨e,hm,rfl⟩
+    have hu : U (e:ℂ)=0 := by rw [hP,hz]
+    exact (ax78_reduced_zero_order hL hq hp A hA t U hU he (e:ℂ) hu).2.1
+  · intro z
+    have hh := he z
+    rw [hP z,hfac] at hh
+    simp only [Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_pow,ax76_complex_divisor_polynomial_eval] at hh
+    simpa only [mul_assoc] using hh
+
+
+/-! High-energy monic normalization, ported from the independently audited SAP proof. -/
+noncomputable def ax78EndpointPolynomial (A : Finset ℝ) : Polynomial ℝ := ∏ e ∈ A, (Polynomial.X-C e)
+
+
+theorem ax78_endpoint_polynomial_monic (A : Finset ℝ) : (ax78EndpointPolynomial A).Monic := by
+  classical
+  unfold ax78EndpointPolynomial
+  induction A using Finset.induction_on with
+  | empty => simp
+  | @insert e A he ih =>
+    rw [Finset.prod_insert he]
+    exact (monic_X_sub_C e).mul ih
+
+
+theorem ax78_endpoint_polynomial_eval (A : Finset ℝ) (E : ℝ) :
+    (ax78EndpointPolynomial A).eval E=∏ e ∈ A,(E-e) := by
+  classical
+  unfold ax78EndpointPolynomial
+  induction A using Finset.induction_on with
+  | empty => simp
+  | @insert e A he ih => rw [Finset.prod_insert he,Finset.prod_insert he,eval_mul,ih]; simp
+
+
+theorem ax78_complex_endpoint_product_real (A : Finset ℝ) (E : ℝ) :
+    AX76.ax76ComplexEndpointProduct A (E:ℂ)=Complex.ofReal ((ax78EndpointPolynomial A).eval E) := by
+  classical
+  rw [ax78_endpoint_polynomial_eval]
+  induction A using Finset.induction_on with
+  | empty => simp [AX76.ax76ComplexEndpointProduct]
+  | @insert e A he ih =>
+    unfold AX76.ax76ComplexEndpointProduct at ih ⊢
+    rw [Finset.prod_insert he,Finset.prod_insert he,Complex.ofReal_mul,← ih,Complex.ofReal_sub]
+
+
+theorem ax78_real_endpoint_polynomial_natDegree (A : Finset ℝ) :
+    (ax78EndpointPolynomial A).natDegree=A.card := by
+  classical
+  induction A using Finset.induction_on with
+  | empty => simp [ax78EndpointPolynomial]
+  | @insert e A he ih =>
+    have hA := (ax78_endpoint_polynomial_monic A).ne_zero
+    rw [ax78EndpointPolynomial,Finset.prod_insert he,Finset.card_insert_of_notMem he]
+    change ((Polynomial.X-C e)*ax78EndpointPolynomial A).natDegree=A.card+1
+    rw [Polynomial.natDegree_mul (Polynomial.X_sub_C_ne_zero e) hA,
+      Polynomial.natDegree_X_sub_C,ih]
+    omega
+
+
+theorem ax78_real_endpoint_eventually_pos (A : Finset ℝ) :
+    ∀ᶠ E : ℝ in atTop, 0<(ax78EndpointPolynomial A).eval E := by
+  classical
+  induction A using Finset.induction_on with
+  | empty => exact Filter.Eventually.of_forall (fun E => by simp [ax78EndpointPolynomial])
+  | @insert e A he ih =>
+    filter_upwards [ih,eventually_gt_atTop e] with E hE heE
+    rw [ax78EndpointPolynomial,Finset.prod_insert he,Polynomial.eval_mul,Polynomial.eval_sub,
+      Polynomial.eval_X,Polynomial.eval_C]
+    change 0<(E-e)*(ax78EndpointPolynomial A).eval E
+    exact mul_pos (sub_pos.mpr heE) hE
+
+
+noncomputable def ax78EnergyTimesDivisorSquare (B : Finset ℝ) : Polynomial ℝ :=
+  Polynomial.X*(ax78EndpointPolynomial B)^2
+
+
+theorem ax78_energy_times_divisor_square_monic (B : Finset ℝ) :
+    (ax78EnergyTimesDivisorSquare B).Monic :=
+  Polynomial.monic_X.mul ((ax78_endpoint_polynomial_monic B).pow 2)
+
+
+theorem ax78_energy_times_divisor_square_eval (B : Finset ℝ) (E : ℝ) :
+    (ax78EnergyTimesDivisorSquare B).eval E=E*((ax78EndpointPolynomial B).eval E)^2 := by
+  simp [ax78EnergyTimesDivisorSquare]
+
+
+theorem ax78_energy_times_divisor_square_natDegree (B : Finset ℝ) :
+    (ax78EnergyTimesDivisorSquare B).natDegree=2*B.card+1 := by
+  unfold ax78EnergyTimesDivisorSquare
+  rw [Polynomial.natDegree_mul Polynomial.X_ne_zero (pow_ne_zero 2 (ax78_endpoint_polynomial_monic B).ne_zero),
+    Polynomial.natDegree_X,Polynomial.natDegree_pow,ax78_real_endpoint_polynomial_natDegree]
+  omega
+
+
+theorem ax78_energy_times_divisor_square_eventually_pos (B : Finset ℝ) :
+    ∀ᶠ E : ℝ in atTop, 0<(ax78EnergyTimesDivisorSquare B).eval E := by
+  filter_upwards [ax78_real_endpoint_eventually_pos B,eventually_gt_atTop (0:ℝ)] with E hE h0
+  rw [ax78_energy_times_divisor_square_eval]
+  positivity
+
+
+theorem ax78_monic_ratio_normalization (P R : Polynomial ℝ) (hP : P.Monic) (hR : R.Monic)
+    (E : ℕ → ℝ) (hE : Tendsto E atTop atTop) (c : ℂ) (hc : c≠0)
+    (hPn : ∀ᶠ n in atTop, P.eval (E n)≠0) (hRn : ∀ᶠ n in atTop, R.eval (E n)≠0)
+    (h : Tendsto (fun n => c*((P.eval (E n)/R.eval (E n):ℝ):ℂ)) atTop (𝓝 1)) :
+    P.natDegree=R.natDegree ∧ c=1 := by
+  have hdeg : P.degree=R.degree := by
+    rcases lt_trichotomy P.degree R.degree with hlt|heq|hgt
+    · have h0 := (Polynomial.div_tendsto_atTop_zero_of_degree_lt hlt).comp hE
+      have h0c : Tendsto (fun n => ((P.eval (E n)/R.eval (E n):ℝ):ℂ)) atTop (𝓝 0) := by
+        simpa only [Function.comp_def,Complex.ofReal_zero] using
+          (Complex.continuous_ofReal.continuousAt (x:=0)).tendsto.comp h0
+      have hh : Tendsto (fun n => c*((P.eval (E n)/R.eval (E n):ℝ):ℂ)) atTop (𝓝 0) := by
+        simpa using (tendsto_const_nhds (x:=c)).mul h0c
+      exact (one_ne_zero (tendsto_nhds_unique h hh)).elim
+    · exact heq
+    · have h0 := (Polynomial.div_tendsto_atTop_zero_of_degree_lt hgt).comp hE
+      have h0c : Tendsto (fun n => ((R.eval (E n)/P.eval (E n):ℝ):ℂ)) atTop (𝓝 0) := by
+        simpa only [Function.comp_def,Complex.ofReal_zero] using
+          (Complex.continuous_ofReal.continuousAt (x:=0)).tendsto.comp h0
+      have hh : Tendsto (fun n => (c*((P.eval (E n)/R.eval (E n):ℝ):ℂ))*
+        ((R.eval (E n)/P.eval (E n):ℝ):ℂ)) atTop (𝓝 0) := by
+        simpa using h.mul h0c
+      have hconst : Tendsto (fun _ : ℕ => c) atTop (𝓝 0) := by
+        apply hh.congr'
+        filter_upwards [hPn,hRn] with n hnP hnR
+        have ha : (Complex.ofReal (P.eval (E n)))≠0 := by exact_mod_cast hnP
+        have hb : (Complex.ofReal (R.eval (E n)))≠0 := by exact_mod_cast hnR
+        push_cast
+        field_simp
+      exact (hc (tendsto_nhds_unique hconst tendsto_const_nhds).symm).elim
+  have hratio := (Polynomial.div_tendsto_atTop_leadingCoeff_div_of_degree_eq hdeg).comp hE
+  have hpr : P.leadingCoeff=1 := hP
+  have hrr : R.leadingCoeff=1 := hR
+  rw [hpr,hrr,div_one] at hratio
+  have hratioc : Tendsto (fun n => ((P.eval (E n)/R.eval (E n):ℝ):ℂ)) atTop (𝓝 1) := by
+    simpa only [Function.comp_def,Complex.ofReal_one] using
+      (Complex.continuous_ofReal.continuousAt (x:=1)).tendsto.comp hratio
+  have hc' : Tendsto (fun n => c*((P.eval (E n)/R.eval (E n):ℝ):ℂ)) atTop (𝓝 c) := by
+    simpa using (tendsto_const_nhds (x:=c)).mul hratioc
+  refine ⟨?_,tendsto_nhds_unique hc' h⟩
+  rw [Polynomial.degree_eq_natDegree hP.ne_zero,Polynomial.degree_eq_natDegree hR.ne_zero] at hdeg
+  exact_mod_cast hdeg
+
+
+theorem ax78_actual_monic_normalization {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (A B : Finset ℝ) (c : ℂ) (hc : c≠0) (t : ℝ)
+    (he : ∀ z, AX77.ax77ComplexDiscriminant hL hq hp z*c*(AX76.ax76ComplexEndpointProduct B z)^2=
+      AX76.ax76ComplexEndpointProduct A z*(AX77.ax77ComplexMovingDirichlet
+        (AX77.ax77ComplexEnergyFrame q L hL hq hp z) L t)^2) :
+    A.card=2*B.card+1 ∧ c=1 := by
+  let E := AX77.ax77RealContourEnergy L
+  let P := ax78EnergyTimesDivisorSquare B
+  let R := ax78EndpointPolynomial A
+  let D := fun n : ℕ => AX77.ax77ComplexMovingDirichlet (AX77.ax77ComplexEnergyFrame q L hL hq hp (E n:ℂ)) L t
+  let d := fun n : ℕ => AX77.ax77ComplexDiscriminant hL hq hp (E n:ℂ)
+  let w := fun n : ℕ => (AX77.ax77RealContourRoot L n:ℂ)
+  have hE := AX77.ax77_real_contour_energy_tendsto L hL
+  have hlim := AX77.ax77_real_contour_normalized_limits hL hq hp t
+  have hD : Tendsto (fun n => w n*D n) atTop (𝓝 1) := hlim.1
+  have hd : Tendsto d atTop (𝓝 1) := hlim.2
+  have hPn : ∀ᶠ n in atTop, P.eval (E n)≠0 := by
+    have hh : ∀ᶠ n in atTop, 0<P.eval (E n) := hE (ax78_energy_times_divisor_square_eventually_pos B)
+    exact hh.mono (fun _ hx => ne_of_gt hx)
+  have hRn : ∀ᶠ n in atTop, R.eval (E n)≠0 := by
+    have hh : ∀ᶠ n in atTop, 0<R.eval (E n) := hE (ax78_real_endpoint_eventually_pos A)
+    exact hh.mono (fun _ hx => ne_of_gt hx)
+  have hdn : ∀ᶠ n in atTop, d n≠0 := hd (isOpen_ne.mem_nhds (one_ne_zero : (1:ℂ)≠0))
+  have hlim' : Tendsto (fun n => (w n*D n)^2/d n) atTop (𝓝 1) := by
+    have hh := (hD.pow 2).div hd (one_ne_zero : (1:ℂ)≠0)
+    change Tendsto (fun n => (w n*D n)^2/d n) atTop (𝓝 ((1:ℂ)^2/1)) at hh
+    simpa using hh
+  have hratio : Tendsto (fun n => c*((P.eval (E n)/R.eval (E n):ℝ):ℂ)) atTop (𝓝 1) := by
+    apply hlim'.congr'
+    filter_upwards [hRn,hdn] with n hnR hnd
+    have hr : (Complex.ofReal (R.eval (E n)))≠0 := by exact_mod_cast hnR
+    have hz : (E n:ℂ)=w n^2 := by simp [E,w,AX77.ax77RealContourEnergy,Complex.ofReal_pow]
+    have hh := he (E n:ℂ)
+    rw [ax78_complex_endpoint_product_real B,ax78_complex_endpoint_product_real A] at hh
+    change d n*c*(Complex.ofReal ((ax78EndpointPolynomial B).eval (E n)))^2=
+      (Complex.ofReal (R.eval (E n)))*(D n)^2 at hh
+    have hP : (Complex.ofReal (P.eval (E n)))=w n^2*(Complex.ofReal ((ax78EndpointPolynomial B).eval (E n)))^2 := by
+      change (Complex.ofReal ((ax78EnergyTimesDivisorSquare B).eval (E n)))=_
+      rw [ax78_energy_times_divisor_square_eval,Complex.ofReal_mul,Complex.ofReal_pow,hz]
+    have hh' : d n*c*(Complex.ofReal (P.eval (E n)))=(Complex.ofReal (R.eval (E n)))*(w n*D n)^2 := by
+      rw [hP]
+      linear_combination (w n)^2*hh
+    push_cast
+    calc
+      (w n*D n)^2/d n = (c*(Complex.ofReal (P.eval (E n))))/(Complex.ofReal (R.eval (E n))) :=
+        (div_eq_div_iff hnd hr).2 (by linear_combination -hh')
+      _ = c*((Complex.ofReal (P.eval (E n)))/(Complex.ofReal (R.eval (E n)))) := by ring
+  obtain ⟨hdeg,hc1⟩ := ax78_monic_ratio_normalization P R
+    (ax78_energy_times_divisor_square_monic B) (ax78_endpoint_polynomial_monic A) E hE c hc hPn hRn hratio
+  change (ax78EnergyTimesDivisorSquare B).natDegree=(ax78EndpointPolynomial A).natDegree at hdeg
+  rw [ax78_energy_times_divisor_square_natDegree,ax78_real_endpoint_polynomial_natDegree] at hdeg
+  exact ⟨hdeg.symm,hc1⟩
+
+
+/-- Uniform genus and exact scalar normalization of the actual reduced square. -/
+theorem ax78_normalized_square_family {q : ℝ → ℝ} {L : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (A : Finset ℝ) (hA : ∀ E, E∈A ↔ AX78SimpleEdge hL hq hp E) :
+    ∃ B : ℝ → Finset ℝ, (∀ t, A.card=2*(B t).card+1) ∧
+      (∀ t e, e∈B t → ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp (e:ℂ)) L t=0) ∧
+      ∀ t z, ax77ComplexDiscriminant hL hq hp z*(ax76ComplexEndpointProduct (B t) z)^2=
+        ax76ComplexEndpointProduct A z*(ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp z) L t)^2 := by
+  classical
+  choose B c hc hz he using (fun t : ℝ => ax78_reduced_polynomial_square hL hq hp A hA t)
+  have h (t : ℝ) := ax78_actual_monic_normalization hL hq hp A (B t) (c t) (hc t) t (he t)
+  refine ⟨B,fun t => (h t).1,hz,?_⟩
+  intro t z
+  have hh := he t z
+  rwa [(h t).2,mul_one] at hh
+
+/-- The normalized Dirichlet function is eventually positive on the real
+sine-maxima sequence. This does not assume a nonnegative energy threshold. -/
+theorem ax78_contour_dirichlet_eventually_positive {q : ℝ → ℝ} {L : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (t : ℝ) :
+    ∀ᶠ n : ℕ in atTop, 0<(ax77ComplexMovingDirichlet
+      (ax77ComplexEnergyFrame q L hL hq hp (ax77RealContourEnergy L n:ℂ)) L t).re := by
+  let Q := fun n : ℕ => ax77ComplexMovingDirichlet
+    (ax77ComplexEnergyFrame q L hL hq hp (ax77RealContourEnergy L n:ℂ)) L t
+  have h := (ax77_real_contour_normalized_limits hL hq hp t).1
+  have hlim : Tendsto (fun n : ℕ => ((ax77RealContourRoot L n:ℂ)*Q n).re) atTop (𝓝 (1:ℝ)) := by
+    simpa only [Function.comp_def,Complex.one_re] using (Complex.continuous_re.continuousAt (x:=(1:ℂ))).tendsto.comp h
+  filter_upwards [hlim (Ioi_mem_nhds (show (0:ℝ)<1 by norm_num))] with n hn
+  change 0<((ax77RealContourRoot L n:ℂ)*Q n).re at hn
+  rw [Complex.mul_re,Complex.ofReal_re,Complex.ofReal_im,zero_mul,sub_zero] at hn
+  exact (mul_pos_iff.mp hn).elim (fun h => h.2)
+    (fun h => ((not_lt_of_ge (ax77_real_contour_root_pos L hL n).le) h.1).elim)
+
+/-- Actual real divisor values are eventually positive along the same sequence. -/
+theorem ax78_contour_divisor_eventually_positive (A : Finset ℝ) (L : ℝ) (hL : 0<L) :
+    ∀ᶠ n : ℕ in atTop,
+      0<(ax76ComplexEndpointProduct A (ax77RealContourEnergy L n:ℂ)).re ∧
+      (ax76ComplexEndpointProduct A (ax77RealContourEnergy L n:ℂ)).im=0 := by
+  have h := ax77_real_contour_energy_tendsto L hL (ax78_real_endpoint_eventually_pos A)
+  filter_upwards [h] with n hn
+  rw [ax78_complex_endpoint_product_real A,Complex.ofReal_re,Complex.ofReal_im]
+  exact ⟨hn,rfl⟩
+
+/-- The common entire factor is independent of position. The sign is fixed by
+actual high-energy asymptotics separately at each position; no root regularity
+or prescribed interval containing the finite divisor is required. -/
+theorem ax78_common_entire_factor {q : ℝ → ℝ} {L : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (A : Finset ℝ) (hA : ∀ E, E∈A ↔ AX78SimpleEdge hL hq hp E) :
+    ∃ (N : ℕ) (B : ℝ → Finset ℝ) (H : ℂ → ℂ),
+      (∀ t, (B t).card=N) ∧ A.card=2*N+1 ∧ (∀ z, AnalyticAt ℂ H z) ∧
+      (∀ z, ax77ComplexDiscriminant hL hq hp z=ax76ComplexEndpointProduct A z*(H z)^2) ∧
+      ∀ t z, ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp z) L t=
+        H z*ax76ComplexEndpointProduct (B t) z := by
+  obtain ⟨B,hcard,hB,he⟩ := ax78_normalized_square_family hL hq hp A hA
+  let D := ax77ComplexDiscriminant hL hq hp
+  let R := ax76ComplexEndpointProduct A
+  let F := fun t : ℝ => ax76ComplexEndpointProduct (B t)
+  let Q := fun t : ℝ => fun z : ℂ => ax77ComplexMovingDirichlet (ax77ComplexEnergyFrame q L hL hq hp z) L t
+  have hQ (t : ℝ) (z : ℂ) : AnalyticAt ℂ (Q t) z := ax77_complex_moving_dirichlet_entire hL hq hp z t
+  have hF (t : ℝ) (z : ℂ) : AnalyticAt ℂ (F t) z := ax76_complex_endpoint_product_entire (B t) z
+  obtain ⟨H,hH,hH0⟩ := ax76_entire_divisor_quotient (B 0) (Q 0) (hQ 0) (hB 0)
+  have hD : D=fun z => R z*(H z)^2 := by
+    apply ax76_entire_cancel_nonzero (fun z => (F 0 z)^2) D (fun z => R z*(H z)^2) Complex.I
+      ((hF 0 _).pow 2).continuousAt (pow_ne_zero 2 (ax76_complex_endpoint_product_at_imaginary_ne_zero _))
+      (ax77_complex_discriminant_entire hL hq hp)
+      (fun z => (ax76_complex_endpoint_product_entire A z).mul ((hH z).pow 2))
+    intro z
+    have hh := he 0 z
+    change D z*(F 0 z)^2=R z*(Q 0 z)^2 at hh
+    have hH0' : F 0 z*H z=Q 0 z := hH0 z
+    rw [← hH0'] at hh
+    linear_combination hh
+  have hDs (z : ℂ) : D z=R z*(H z)^2 := congrFun hD z
+  have hfact (t : ℝ) : Q t=fun z => H z*F t z := by
+    have hgood : ∀ᶠ n : ℕ in atTop,
+        (0<(F 0 (ax77RealContourEnergy L n:ℂ)).re ∧ (F 0 (ax77RealContourEnergy L n:ℂ)).im=0) ∧
+        (0<(F t (ax77RealContourEnergy L n:ℂ)).re ∧ (F t (ax77RealContourEnergy L n:ℂ)).im=0) ∧
+        0<(Q 0 (ax77RealContourEnergy L n:ℂ)).re ∧ 0<(Q t (ax77RealContourEnergy L n:ℂ)).re := by
+      filter_upwards [ax78_contour_divisor_eventually_positive (B 0) L hL,
+        ax78_contour_divisor_eventually_positive (B t) L hL,
+        ax78_contour_dirichlet_eventually_positive hL hq hp 0,
+        ax78_contour_dirichlet_eventually_positive hL hq hp t] with n h0 ht hq0 hqt
+      exact ⟨h0,ht,hq0,hqt⟩
+    obtain ⟨n,h0,ht,hq0,hqt⟩ := hgood.exists
+    let a : ℂ := (ax77RealContourEnergy L n:ℂ)
+    have hHp : 0<(H a).re := by
+      have hh := congrArg Complex.re (hH0 a)
+      change (F 0 a*H a).re=(Q 0 a).re at hh
+      rw [Complex.mul_re,h0.2,zero_mul,sub_zero] at hh
+      by_contra! hn
+      have hneg := mul_nonpos_of_nonneg_of_nonpos h0.1.le hn
+      linarith only [hh,hneg,hq0]
+    apply ax76_entire_square_sign (Q t) (fun z => H z*F t z) a (hQ t) (fun z => (hH z).mul (hF t z))
+    · intro hz
+      have hh := congrArg Complex.re hz
+      rw [Complex.add_re,Complex.mul_re,ht.2,mul_zero,sub_zero,Complex.zero_re] at hh
+      linarith only [hh,hqt,mul_pos hHp ht.1]
+    · have heq : (fun z => (Q t z)^2) = fun z => (H z*F t z)^2 := by
+        apply ax76_entire_cancel_nonzero R (fun z => (Q t z)^2) (fun z => (H z*F t z)^2) Complex.I
+          (ax76_complex_endpoint_product_entire A _).continuousAt (ax76_complex_endpoint_product_at_imaginary_ne_zero A)
+          (fun z => (hQ t z).pow 2) (fun z => ((hH z).mul (hF t z)).pow 2)
+        intro z
+        have hh := he t z
+        change D z*(F t z)^2=R z*(Q t z)^2 at hh
+        rw [hDs z] at hh
+        linear_combination -hh
+      exact congrFun heq
+  refine ⟨(B 0).card,B,H,fun t => ?_,hcard 0,hH,hDs,fun t z => congrFun (hfact t) z⟩
+  have ht := hcard t
+  have h0 := hcard 0
+  omega
+
+/-- The common factor never vanishes at a nonreal energy. -/
+theorem ax78_common_factor_nonreal {q : ℝ → ℝ} {L : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (A : Finset ℝ) (H : ℂ → ℂ)
+    (hD : ∀ z, ax77ComplexDiscriminant hL hq hp z=ax76ComplexEndpointProduct A z*(H z)^2)
+    (z : ℂ) (hz : z.im≠0) : H z≠0 := by
+  intro h
+  have hh := hD z
+  rw [h,zero_pow (by decide : (2:ℕ)≠0),mul_zero] at hh
+  exact hz (ax77_complex_discriminant_zero_real hL hq hp z hh)
+
+/-- Convert from physical energy E to the EBP KdV parameter z=-4E. -/
+theorem ax78_scaled_divisor_eval (B : Finset ℝ) (z : ℂ) :
+    ax76ComplexEndpointProduct (B.image (fun e : ℝ => -4*e)) z=
+      (-4:ℂ)^B.card*ax76ComplexEndpointProduct B (-z/4) := by
+  classical
+  induction B using Finset.induction_on with
+  | empty => simp [ax76ComplexEndpointProduct]
+  | @insert e B he ih =>
+    have hn : -4*e∉B.image (fun r : ℝ => -4*r) := by
+      intro h
+      obtain ⟨r,hr,heq⟩ := Finset.mem_image.mp h
+      have hr' : r=e := by linarith
+      subst r
+      exact he hr
+    rw [Finset.image_insert,Finset.card_insert_of_notMem he]
+    simp only [ax76ComplexEndpointProduct,Finset.prod_insert hn,Finset.prod_insert he] at ih ⊢
+    rw [ih,pow_succ]
+    push_cast
+    ring
+
+theorem ax78_scaled_divisor_card (B : Finset ℝ) :
+    (B.image (fun e : ℝ => -4*e)).card=B.card := by
+  classical
+  apply Finset.card_image_of_injective
+  intro x y h
+  linarith
+
+theorem ax78_nonreal_energy (z : ℂ) (hz : z.im≠0) : (-z/4).im≠0 := by
+  have he : -z/4=((-1/4:ℝ):ℂ)*z := by push_cast; ring
+  rw [he,Complex.mul_im,Complex.ofReal_re,Complex.ofReal_im,zero_mul,add_zero]
+  exact mul_ne_zero (by norm_num) hz
+
+theorem ax78_nonreal_set_infinite : {z : ℂ | z.im≠0}.Infinite := by
+  have hi : Function.Injective (fun x : ℝ => (x:ℂ)+Complex.I) := by
+    intro x y h
+    have hh := congrArg Complex.re h
+    simpa using hh
+  apply ((Set.infinite_univ : (Set.univ : Set ℝ).Infinite).image hi.injOn).mono
+  rintro _ ⟨x,_,rfl⟩
+  change ((x:ℂ)+Complex.I).im≠0
+  norm_num [Complex.add_im]
+
+/-- Finite-gap inverse theorem for the smooth real periodic EBP operator.
+The hypothesis is the actual whole-line spectrum containing an upper
+half-line. Polynomial factorization, monic normalization, a common entire
+factor, and smooth coefficients are conclusions of the preceding chain. -/
+theorem ax78_finite_gap_stationary (v : Lp ℂ ⊤ (volume : Measure ℝ)) (q : ℝ → ℝ)
+    (L : ℝ) (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hv : (fun t => v t) =ᵐ[volume] (fun t => -(q t:ℂ)))
+    (hV : atSmooth (fun t => -(q t:ℂ))) (hfg : AX78FiniteGap v) :
+    ∃ n : ℕ, 0<n ∧ ∃ c : ℕ → ℂ,
+      ∀ t, ajValue (fun s => -(q s:ℂ)) (ajStationary n c) t=0 := by
+  classical
+  let V : ℝ → ℂ := fun t => -(q t:ℂ)
+  let hfin := ax78_simple_edges_finite v q L hL hq hp hv hV hfg
+  let A := hfin.toFinset
+  have hA (E : ℝ) : E∈A ↔ AX78SimpleEdge hL hq hp E := Set.Finite.mem_toFinset hfin
+  obtain ⟨N,B,H,hcard,_,_,hD,hfactor⟩ := ax78_common_entire_factor hL hq hp A hA
+  let P : ℝ → Polynomial ℂ := fun t => ax76ComplexDivisorPolynomial ((B t).image (fun e : ℝ => -4*e))
+  have hpV : Function.Periodic V L := by
+    intro t
+    change -(q (t+L):ℂ)=-(q t:ℂ)
+    rw [hp t]
+  have hdeg (t : ℝ) : (P t).natDegree=N := by
+    dsimp only [P]
+    rw [ax76_complex_divisor_polynomial_natDegree,ax78_scaled_divisor_card,hcard t]
+  have hmon (t : ℝ) : (P t).Monic := ax76_complex_divisor_polynomial_monic _
+  have hrep (z : ℂ) (hz : z.im≠0) :
+      ∃ (b : ℂ) (f g : ℝ → ℂ), atSmooth f ∧ atSmooth g ∧
+        (∀ t, atL V f t=(-z/4)*f t) ∧ (∀ t, atL V g t=(-z/4)*g t) ∧
+        ∀ t, (P t).eval z=b*ax39Dirichlet L f g t := by
+    let E := -z/4
+    let F := ax77ComplexEnergyFrame q L hL hq hp E
+    have hH : H E≠0 := ax78_common_factor_nonreal hL hq hp A H hD E (ax78_nonreal_energy z hz)
+    obtain ⟨hy,hz',_,_,he,he'⟩ := ax77_frame_actual q L hL hq hp E hV
+    refine ⟨(-4:ℂ)^N/H E,F.y,F.z,hy,hz',he,he',?_⟩
+    intro t
+    have hf := hfactor t E
+    change ax39Dirichlet L F.y F.z t=H E*ax76ComplexEndpointProduct (B t) E at hf
+    dsimp only [P]
+    rw [ax76_complex_divisor_polynomial_eval,ax78_scaled_divisor_eval,hcard t]
+    change (-4:ℂ)^N*ax76ComplexEndpointProduct (B t) E = _
+    rw [hf]
+    field_simp
+  let nodes : ℕ → ℂ := fun i => (i:ℂ)+Complex.I
+  have hvn : Set.InjOn nodes (↑(Finset.range (N+1)) : Set ℕ) := by
+    intro i _ j _ hij
+    have hh := congrArg Complex.re hij
+    change ((i:ℂ)+Complex.I).re=((j:ℂ)+Complex.I).re at hh
+    have hh' : (i:ℝ)=(j:ℝ) := by simpa using hh
+    exact_mod_cast hh'
+  have hs (i : ℕ) (_ : i∈Finset.range (N+1)) : atSmooth (fun t => (P t).eval (nodes i)) := by
+    have hn : (nodes i).im≠0 := by simp [nodes,Complex.add_im]
+    obtain ⟨b,f,g,hf,hg,_,_,he⟩ := hrep (nodes i) hn
+    rw [show (fun t => (P t).eval (nodes i))=fun t => b*ax39Dirichlet L f g t from funext he]
+    exact contDiff_const.mul (ax51_dirichlet_smooth L f g hf hg)
+  let coeff : ℕ → ℝ → ℂ := fun j t => (P t).coeff j
+  have hsm (j : ℕ) (_ : j≤N) : atSmooth (coeff j) :=
+    ax49_interpolation_smooth_coefficients P N nodes hvn (fun t => (hdeg t).le) hs j
+  have hm (t : ℝ) : coeff N t=1 := by
+    change (P t).coeff N=1
+    rw [← hdeg t]
+    exact hmon t
+  let S : Set ℂ := {z | z.im≠0}
+  have hr : ∀ t, ∀ z∈S, (ax33PolyResidual V coeff N t).eval z=0 := by
+    intro t z hz
+    obtain ⟨b,f,g,hf,hg,he,he',hrep'⟩ := hrep z hz
+    have heq : (fun r => (ax33PolyJet coeff N 0 r).eval z) = fun r => b*ax39Dirichlet L f g r := by
+      funext r
+      change (ax33PolyJet (fun j s => (P s).coeff j) N 0 r).eval z=_
+      rw [ax49_polynomial_jet_recovery P N (fun s => (hdeg s).le) r,hrep' r]
+    rw [ax33_poly_residual_eval,← ax33_poly_eval_jets coeff N 3 t z hsm,
+      ← ax33_poly_eval_jets coeff N 1 t z hsm,← ax33_poly_eval_jets coeff N 0 t z hsm,heq]
+    exact ax51_dirichlet_scaled_residual L V f g z b hpV hV hf hg he he' t
+  obtain ⟨c,hc⟩ := ax33_polynomial_stationary V coeff N hV hsm hm S ax78_nonreal_set_infinite hr
+  exact ⟨N+1,by omega,c,hc⟩
+
+/-- The finite-gap conclusion is stated for any real smooth periodic extension
+of the actual weak-backreaction tensor potential. Arbitrarily weak quantum
+backreaction excludes every such finite-gap extension. -/
+theorem ax78_ebot_actual_infinite_gap (κ η : ℝ) (hκ : 0<κ) (hη : 0<η) :
+    ∃ (u z : ℝ → ℝ) (δ : ℝ),0<δ ∧
+      (∀ t∈Set.Ioo (-δ) δ,0<u t ∧ 0<asG κ*z t^2/u t ∧ asG κ*z t^2/u t<η) ∧
+      ∀ (v : Lp ℂ ⊤ (volume : Measure ℝ)) (q : ℝ → ℝ) (L : ℝ),
+        ∀ (_hL : 0<L) (_hq : Continuous q) (_hp : Function.Periodic q L),
+        (fun t => v t) =ᵐ[volume] (fun t => -(q t:ℂ)) →
+        atSmooth (fun t => -(q t:ℂ)) →
+        (∀ t∈Set.Ioo (-δ) δ, ((deriv (deriv (fun r => Real.sqrt (u r))) t / Real.sqrt (u t):ℝ):ℂ)=-(q t:ℂ)) →
+        ¬ AX78FiniteGap v := by
+  obtain ⟨u,z,δ,hδ,hreg,hno⟩ := ax_actual_scale_stationary_exclusion κ η hκ hη
+  refine ⟨u,z,δ,hδ,hreg,?_⟩
+  intro v q L hL hq hp hv hV he hfg
+  obtain ⟨n,hn,c,hc⟩ := ax78_finite_gap_stationary v q L hL hq hp hv hV hfg
+  exact hno (fun t => -(q t:ℂ)) he n hn c hc
+
+/-- Explicit high-energy gap consequence, for the same weak-backreaction
+witness. This quantifies over the actual self-adjoint whole-line spectrum. -/
+theorem ax78_ebot_unbounded_spectral_gaps (κ η : ℝ) (hκ : 0<κ) (hη : 0<η) :
+    ∃ (u z : ℝ → ℝ) (δ : ℝ),0<δ ∧
+      (∀ t∈Set.Ioo (-δ) δ,0<u t ∧ 0<asG κ*z t^2/u t ∧ asG κ*z t^2/u t<η) ∧
+      ∀ (v : Lp ℂ ⊤ (volume : Measure ℝ)) (q : ℝ → ℝ) (L : ℝ),
+        0<L → Continuous q → Function.Periodic q L →
+        (fun t => v t) =ᵐ[volume] (fun t => -(q t:ℂ)) →
+        atSmooth (fun t => -(q t:ℂ)) →
+        (∀ t∈Set.Ioo (-δ) δ, ((deriv (deriv (fun r => Real.sqrt (u r))) t / Real.sqrt (u t):ℝ):ℂ)=-(q t:ℂ)) →
+        ∀ M : ℝ, ∃ E : ℝ, M≤E ∧ (E:ℂ)∉ax54Spectrum v := by
+  obtain ⟨u,z,δ,hδ,hreg,hno⟩ := ax78_ebot_actual_infinite_gap κ η hκ hη
+  refine ⟨u,z,δ,hδ,hreg,?_⟩
+  intro v q L hL hq hp hv hV he M
+  have hn := hno v q L hL hq hp hv hV he
+  by_contra! h
+  exact hn ⟨M,h⟩
+
+end AX78
+end EBP
+
+#print axioms EBP.AX78.ax78_real_ode_projection
+#print axioms EBP.AX78.ax78_frame_real
+#print axioms EBP.AX78.ax78_frames_agree
+#print axioms EBP.AX78.ax78_gram_quadratic_pos
+#print axioms EBP.AX78.ax78_gram_positive
+#print axioms EBP.AX78.ax78_real_integral_product
+#print axioms EBP.AX78.ax78_gram_complex_ne
+#print axioms EBP.AX78.ax78_jordan_trace_algebra
+#print axioms EBP.AX78.ax78_edge_trace_square
+#print axioms EBP.AX78.ax78_edge_dichotomy
+#print axioms EBP.AX78.ax78_resonance_not_simple
+#print axioms EBP.AX78.ax78_resonance_discriminant_zero
+#print axioms EBP.AX78.ax78_simple_trace_derivative
+#print axioms EBP.AX78.ax78_simple_edge_factor
+#print axioms EBP.AX78.ax78_resonance_factor
+#print axioms EBP.AX78.ax78_resonance_dirichlet_zero
+#print axioms EBP.AX78.ax78_rebased_actual_dirichlet
+#print axioms EBP.AX78.ax78_dirichlet_simple_zero
+#print axioms EBP.AX78.ax78_zero_classification
+#print axioms EBP.AX78.ax78_discriminant_isolated
+#print axioms EBP.AX78.ax78_discriminant_real
+#print axioms EBP.AX78.ax78_simple_edge_not_interior
+#print axioms EBP.AX78.ax78_real_zeros_finite
+#print axioms EBP.AX78.ax78_actual_band_iff
+#print axioms EBP.AX78.ax78_actual_spectrum_lower
+#print axioms EBP.AX78.ax78_simple_edges_finite
+#print axioms EBP.AX78.ax78_actual_entire_reduced_square
+#print axioms EBP.AX78.ax78_reduced_resonance_nonzero
+#print axioms EBP.AX78.ax78_reduced_zero_order
+#print axioms EBP.AX78.ax78_reduced_polynomial_square
+#print axioms EBP.AX78.ax78_endpoint_polynomial_monic
+#print axioms EBP.AX78.ax78_endpoint_polynomial_eval
+#print axioms EBP.AX78.ax78_complex_endpoint_product_real
+#print axioms EBP.AX78.ax78_real_endpoint_polynomial_natDegree
+#print axioms EBP.AX78.ax78_real_endpoint_eventually_pos
+#print axioms EBP.AX78.ax78_energy_times_divisor_square_monic
+#print axioms EBP.AX78.ax78_energy_times_divisor_square_eval
+#print axioms EBP.AX78.ax78_energy_times_divisor_square_natDegree
+#print axioms EBP.AX78.ax78_energy_times_divisor_square_eventually_pos
+#print axioms EBP.AX78.ax78_monic_ratio_normalization
+#print axioms EBP.AX78.ax78_actual_monic_normalization
+#print axioms EBP.AX78.ax78_normalized_square_family
+#print axioms EBP.AX78.ax78_contour_dirichlet_eventually_positive
+#print axioms EBP.AX78.ax78_contour_divisor_eventually_positive
+#print axioms EBP.AX78.ax78_common_entire_factor
+#print axioms EBP.AX78.ax78_common_factor_nonreal
+#print axioms EBP.AX78.ax78_scaled_divisor_eval
+#print axioms EBP.AX78.ax78_scaled_divisor_card
+#print axioms EBP.AX78.ax78_nonreal_energy
+#print axioms EBP.AX78.ax78_nonreal_set_infinite
+#print axioms EBP.AX78.ax78_finite_gap_stationary
+#print axioms EBP.AX78.ax78_ebot_actual_infinite_gap
+#print axioms EBP.AX78.ax78_ebot_unbounded_spectral_gaps
