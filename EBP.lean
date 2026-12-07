@@ -17106,9 +17106,11 @@ theorem ax68_exp_integral (a : ℝ) (ha : 0<a) (x : ℝ) :
     rw [abs_of_nonpos (sub_nonpos.mpr hy.le), ← Real.exp_add]
     congr 1 <;> ring
   have iL : IntegrableOn k (Iic x) := by
-    apply ((integrableOn_exp_mul_Iic ha x).const_mul (Real.exp (-a*x))).congr_fun
+    exact ((integrableOn_exp_mul_Iic ha x).const_mul (Real.exp (-a*x))).congr_fun
+      hL.symm measurableSet_Iic
   have iR : IntegrableOn k (Ioi x) := by
-    apply ((integrableOn_exp_mul_Ioi (neg_lt_zero.mpr ha) x).const_mul (Real.exp (a*x))).congr_fun
+    exact ((integrableOn_exp_mul_Ioi (neg_lt_zero.mpr ha) x).const_mul (Real.exp (a*x))).congr_fun
+      hR.symm measurableSet_Ioi
   have hi : Integrable k := by
     have h := iL.union iR
     rw [Iic_union_Ioi, integrableOn_univ] at h
