@@ -15109,7 +15109,10 @@ theorem ax59_uniform_local {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X
         calc
           ‖x‖ = ‖x-z+z‖ := by congr 1; abel
           _ ≤ ‖x-z‖+‖z‖ := norm_add_le _ _
-          _ ≤ _ := by dsimp [a]; linarith
+          _ ≤ _ := by
+            change ‖x-z‖ ≤ ‖z‖+1 at hb
+            change ‖x-z‖+‖z‖ ≤ 2*(‖z‖+1)
+            linarith
       have ht := (hK t).dist_le_mul x 0
       rw [h0 t,dist_zero_right,dist_zero_right] at ht
       calc
@@ -15184,7 +15187,12 @@ theorem ax59_large_intervals {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ
       let R : ℝ := ((n:ℝ)+1)*r
       have hR : r≤R := by dsimp [R]; nlinarith [Nat.cast_nonneg (α := ℝ) n]
       have hdu' : ∀ t ∈ Ioo (-R) R, HasDerivAt u (F t (u t)) t := by
-        simpa [R,neg_mul] using hdu
+        intro t ht
+        apply hdu t
+        exact ⟨by
+          have hh := ht.1
+          change -(((n:ℝ)+1)*r) < t at hh
+          linarith, ht.2⟩
       let c := R-r/2
       obtain ⟨w,hw,hdw⟩ := hloc c (u c)
       let v : ℝ → X := fun t => if t≤c then u t else w t
@@ -15255,7 +15263,11 @@ theorem ax59_global_linear_ode {X : Type*} [NormedAddCommGroup X] [NormedSpace �
   have hR (n : ℕ) : 0<R n := by dsimp [R]; positivity
   have hex (n : ℕ) : ∃ u : ℝ → X, u 0=z ∧
       ∀ t ∈ Ioo (-(R n)) (R n), HasDerivAt u (F t (u t)) t := by
-    simpa [R,neg_mul] using ax59_large_intervals F K hK r hr hloc z n
+    obtain ⟨u,hu,hd⟩ := ax59_large_intervals F K hK r hr hloc z n
+    refine ⟨u,hu,fun t ht => hd t ⟨?_,ht.2⟩⟩
+    have hh := ht.1
+    change -(((n:ℝ)+1)*r) < t at hh
+    linarith
   choose U hU0 hU using hex
   have hcover (t : ℝ) : ∃ n : ℕ, t∈Ioo (-(R n)) (R n) := by
     obtain ⟨n,hn⟩ := exists_nat_gt (|t|/r)
@@ -15282,7 +15294,7 @@ theorem ax59_global_linear_ode {X : Type*} [NormedAddCommGroup X] [NormedSpace �
   filter_upwards [isOpen_Ioo.mem_nhds hn] with s hs
   exact heq n s hs
 
-noncomputable def ax59Field (V : ℝ → ℂ) (E : ℂ) (t : ℝ) (z : ℂ×ℂ) : ℂ×ℂ :=
+noncomputable def ax59Field (V : ℝ → ℂ) (E : ℂ) (t : ℝ) (z : ℂ × ℂ) : ℂ × ℂ :=
   (z.2,(V t-E)*z.1)
 
 /-- Uniform Lipschitz bound for the actual Schrödinger system. -/
@@ -15316,7 +15328,7 @@ theorem ax59_smooth_system (V u w : ℝ → ℂ) (E : ℂ) (hV : atSmooth V)
     | zero => exact ⟨contDiff_zero.mpr (continuous_iff_continuousAt.mpr (fun t => (hu t).continuousAt)),
         contDiff_zero.mpr (continuous_iff_continuousAt.mpr (fun t => (hw t).continuousAt))⟩
     | succ n ih =>
-        have hVn : ContDiff ℝ n V := hV.of_le (by simp)
+        have hVn : ContDiff ℝ n V := hV.of_le (by change _ ≤ (⊤ : WithTop ENat); exact le_top)
         push_cast
         constructor
         · apply contDiff_succ_iff_deriv.mpr
@@ -15334,7 +15346,7 @@ theorem ax59_schrodinger_ivp (V : ℝ → ℂ) (E a b : ℂ) (hV : atSmooth V)
       ∀ t, atL V u t=E*u t := by
   obtain ⟨z,hz,hdz⟩ := ax59_global_linear_ode (ax59Field V E) (1+M)
     (ax59_field_lipschitz V E M hM) (fun t => by simp [ax59Field])
-    (fun x => by unfold ax59Field; fun_prop) (a,b)
+    (fun x => by unfold ax59Field; exact continuous_const.prodMk ((hV.continuous.sub continuous_const).mul continuous_const)) (a,b)
   let u : ℝ → ℂ := fun t => (z t).1
   let w : ℝ → ℂ := fun t => (z t).2
   have hu (t : ℝ) : HasDerivAt u (w t) t := by
@@ -15355,7 +15367,7 @@ theorem ax59_fundamental_exists (V : ℝ → ℂ) (E : ℂ) (T : ℝ) (hT : T≠
     ∃ f g : ℝ → ℂ, atSmooth f ∧ atSmooth g ∧
       f 0=1 ∧ deriv f 0=0 ∧ g 0=0 ∧ deriv g 0=1 ∧
       (∀ t, atL V f t=E*f t) ∧ (∀ t, atL V g t=E*g t) := by
-  have hper : Function.Periodic (fun t => ‖V t-E‖) T := by intro t; rw [hp t]
+  have hper : Function.Periodic (fun t => ‖V t-E‖) T := by intro t; change ‖V (t+T)-E‖ = ‖V t-E‖; rw [hp t]
   obtain ⟨M,hM,hb⟩ := ax54_periodic_real_bound _ T hT (hV.continuous.sub continuous_const).norm hper
   let M' : ℝ≥0 := ⟨M,hM⟩
   obtain ⟨f,hf,hf0,hf1,hfe⟩ := ax59_schrodinger_ivp V E 1 0 hV M' hb
@@ -15371,7 +15383,7 @@ open scoped ENNReal LinearPMap InnerProductSpace
 /-- Weighted Cauchy-Schwarz, in the extended nonnegative reals. -/
 theorem ax59_weighted_cauchy (k f : ℝ → ℝ≥0∞) (hk : Measurable k) (hf : Measurable f) :
     (∫⁻ y, k y*f y)^2 ≤ (∫⁻ y, k y)*(∫⁻ y, k y*(f y)^2) := by
-  have hh := ENNReal.lintegral_mul_norm_pow_le hk.aemeasurable
+  have hh := ENNReal.lintegral_mul_norm_pow_le (μ := volume) hk.aemeasurable
     (hk.mul (hf.pow_const 2)).aemeasurable
     (p := (1/2:ℝ)) (q := (1/2:ℝ)) (by norm_num) (by norm_num) (by norm_num)
   have hs (a b : ℝ≥0∞) : a^(1/2:ℝ)*(a*b^2)^(1/2:ℝ)=a*b := by
@@ -15394,23 +15406,24 @@ theorem ax59_schur_integrated (k : ℝ → ℝ → ℝ≥0∞) (f : ℝ → ℝ�
     (hr : ∀ x, (∫⁻ y, k x y) ≤ A) (hc : ∀ y, (∫⁻ x, k x y) ≤ B) :
     (∫⁻ x, (∫⁻ y, k x y*f y)^2) ≤ A*B*(∫⁻ y, (f y)^2) := by
   have hrow (x : ℝ) : Measurable (k x) := hk.comp (measurable_const.prodMk measurable_id)
-  have hj : Measurable (fun z : ℝ×ℝ => k z.1 z.2*(f z.2)^2) :=
+  have hj : Measurable (fun z : ℝ × ℝ => k z.1 z.2*(f z.2)^2) :=
     hk.mul ((hf.comp measurable_snd).pow_const 2)
   have hinner : Measurable (fun x : ℝ => ∫⁻ y, k x y*(f y)^2) :=
     hj.lintegral_prod_right
   calc
     _ ≤ ∫⁻ x, A*(∫⁻ y, k x y*(f y)^2) := lintegral_mono (fun x =>
-      (ax59_weighted_cauchy (k x) f (hrow x) hf).trans (mul_le_mul_right' (hr x) _))
+      (ax59_weighted_cauchy (k x) f (hrow x) hf).trans (mul_le_mul_left (hr x) _))
     _ = A*(∫⁻ x, ∫⁻ y, k x y*(f y)^2) := lintegral_const_mul A hinner
     _ = A*(∫⁻ y, ∫⁻ x, k x y*(f y)^2) := by
       rw [lintegral_lintegral_swap (f := fun x y : ℝ => k x y*(f y)^2) hj.aemeasurable]
     _ ≤ A*(∫⁻ y, B*(f y)^2) := by
-      apply mul_le_mul_left'
+      apply mul_le_mul_right
       apply lintegral_mono
       intro y
       have hm : Measurable (fun x => k x y) := hk.comp (measurable_id.prodMk measurable_const)
+      change (∫⁻ x, k x y * (f y)^2) ≤ B * (f y)^2
       rw [lintegral_mul_const _ hm]
-      exact mul_le_mul_right' (hc y) _
+      exact mul_le_mul_left (hc y) _
     _ = _ := by rw [lintegral_const_mul B (hf.pow_const 2),mul_assoc]
 
 /-- A genuine right inverse on the full domain of a symmetric operator at a
@@ -15429,15 +15442,18 @@ theorem ax59_right_inverse_implies_left (v : Lp ℂ ⊤ (volume : Measure ℝ)) 
     rw [map_sub,smul_sub]
     have h := hr y
     dsimp [y] at h
-    rw [show ax40Schrodinger v ⟨R y,hD y⟩ - ax40Schrodinger v x - ((E:ℂ) • R y-(E:ℂ) • x.val) = (ax40Schrodinger v ⟨R y,hD y⟩-(E:ℂ) • R y) - (ax40Schrodinger v x-(E:ℂ) • x.val) by abel,h,sub_self]
+    rw [show ax40Schrodinger v ⟨R y,hD y⟩ - ax40Schrodinger v x - ((E:ℂ) • R y-(E:ℂ) • x.val) = (ax40Schrodinger v ⟨R y,hD y⟩-(E:ℂ) • R y) - (ax40Schrodinger v x-(E:ℂ) • x.val) by abel]
+    exact sub_eq_zero.mpr h
   let w : (ax40Schrodinger v).domain := ⟨R z.val,hD z.val⟩
-  have hw := hr z.val
+  have hw : ax40Schrodinger v w - (E:ℂ) • w.val = z.val := hr z.val
   have hsym := hs z w
   have hzero : inner ℂ z.val z.val = 0 := by
-    rw [← hw,inner_sub_right, ← hsym,inner_smul_right]
-    have he := sub_eq_zero.mp hz
-    rw [he,inner_smul_left]
-    simp
+    calc
+      _ = inner ℂ z.val (ax40Schrodinger v w - (E:ℂ) • w.val) := congrArg (inner ℂ z.val) hw.symm
+      _ = inner ℂ (ax40Schrodinger v z) w.val - inner ℂ z.val ((E:ℂ) • w.val) := by rw [inner_sub_right, ← hsym]
+      _ = 0 := by
+        rw [sub_eq_zero.mp hz, inner_smul_left, inner_smul_right]
+        simp
   have hval : z.val=0 := inner_self_eq_zero.mp hzero
   exact sub_eq_zero.mp hval
 
