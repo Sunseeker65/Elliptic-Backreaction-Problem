@@ -15463,6 +15463,141 @@ theorem ax59_right_inverse_implies_left (v : Lp ℂ ⊤ (volume : Measure ℝ)) 
 
 end AX59Schur
 
+section AX64GreenCompletion
+open MeasureTheory
+open scoped LinearPMap InnerProductSpace ENNReal
+
+/-- Eliminate the fundamental-solution existence hypothesis in the band inclusion. -/
+theorem ax64_band_from_periodic_potential (v : Lp ℂ ⊤ (volume : Measure ℝ))
+    (V : ℝ → ℂ) (hv : (fun t => v t) =ᵐ[volume] V) (T : ℝ) (hT : T ≠ 0)
+    (E : ℝ) (hV : atSmooth V) (hp : Function.Periodic V T) :
+    ∃ f g : ℝ → ℂ, atSmooth f ∧ atSmooth g ∧ f 0=1 ∧ deriv f 0=0 ∧
+      g 0=0 ∧ deriv g 0=1 ∧ (∀ t, atL V f t=(E:ℂ)*f t) ∧
+      (∀ t, atL V g t=(E:ℂ)*g t) ∧
+      (∀ D : ℝ, f T+deriv g T=(D:ℂ) → |D| ≤ 2 → (E:ℂ) ∈ ax54Spectrum v) := by
+  obtain ⟨f,g,hf,hg,hf0,hf1,hg0,hg1,hfe,hge⟩ := ax59_fundamental_exists V (E:ℂ) T hT hV hp
+  exact ⟨f,g,hf,hg,hf0,hf1,hg0,hg1,hfe,hge,fun D hD hb =>
+    ax54_band_subset_spectrum v V f g hv T hT E D hp hf hg hfe hge hf0 hf1 hg0 hg1 hD hb⟩
+
+/-- Construct the actual exponentially bounded Green kernel and its classical
+right-inverse equation from the monodromy gap, without assuming decay. -/
+theorem ax64_gap_green_construction (V f g : ℝ → ℂ) (T E D : ℝ) (hT : 0 < T)
+    (hp : Function.Periodic V T) (hf : atSmooth f) (hg : atSmooth g)
+    (hfe : ∀ t, atL V f t=(E:ℂ)*f t) (hge : ∀ t, atL V g t=(E:ℂ)*g t)
+    (hf0 : f 0=1) (hf1 : deriv f 0=0) (hg0 : g 0=0) (hg1 : deriv g 0=1)
+    (hD : f T+deriv g T=(D:ℂ)) (hgap : 2 < |D|) :
+    ∃ p q : ℝ → ℂ, ∃ W : ℂ, ∃ α C : ℝ, 0 < α ∧ 0 ≤ C ∧ W ≠ 0 ∧
+      atSmooth p ∧ atSmooth q ∧
+      (∀ x y, ‖ax54Green p q W x y‖ ≤ C*Real.exp (-α*|x-y|)) ∧
+      (∀ (F : ℝ → ℂ), Continuous F → ∀ a b t,
+        atL V (ax54GreenTrial p q F W a b) t-(E:ℂ)*ax54GreenTrial p q F W a b t=F t) := by
+  obtain ⟨l,p,q,hl0,hl1,hpS,hqS,hpE,hqE,hpT,hqT,hW⟩ :=
+    ax54_gap_bloch_pair V f g T E D hp hf hg hfe hge hf0 hf1 hg0 hg1 hD hgap
+  obtain ⟨α,hα,heq,hep⟩ := ax54_gap_decay_rate T hT l hl0 hl1
+  obtain ⟨A,hA,hAb⟩ := ax54_bloch_exp_bound p T (-α) l⁻¹ hT.ne' hpS.continuous hpT hep
+  obtain ⟨B,hB,hBb⟩ := ax54_bloch_exp_bound q T α l hT.ne' hqS.continuous hqT heq
+  let W := ax30Wronskian p q 0
+  have hWc (t : ℝ) : ax30Wronskian p q t=W :=
+    ax30_wronskian_constant V p q (E:ℂ) hpS hqS hpE hqE t 0
+  refine ⟨p,q,W,α,A*B/‖W‖,hα,div_nonneg (mul_nonneg hA hB) (norm_nonneg _),hW,hpS,hqS,?_,?_⟩
+  · exact ax54_green_exp_bound p q W α A B hA hB (fun t => by simpa only [neg_neg] using hAb t) hBb
+  · intro F hF a b t
+    exact ax54_green_trial_equation V p q F (E:ℂ) W a b hpS hqS hF hpE hqE hWc hW t
+
+/-- Schur estimate applied to a complex integral kernel, rather than merely
+an abstract nonnegative kernel. Row/column integrals and integrability are
+explicit hypotheses; their verification for the gap Green kernel is separate. -/
+theorem ax64_complex_kernel_schur (K : ℝ → ℝ → ℂ) (F : ℝ → ℂ)
+    (hK : Measurable (Function.uncurry K)) (hF : Measurable F) (A B : ℝ≥0∞)
+    (hr : ∀ x, (∫⁻ y, ‖K x y‖ₑ) ≤ A) (hc : ∀ y, (∫⁻ x, ‖K x y‖ₑ) ≤ B)
+    :
+    (∫⁻ x, ‖∫ y, K x y*F y‖ₑ^2) ≤ A*B*(∫⁻ y, ‖F y‖ₑ^2) := by
+  have hk : Measurable (Function.uncurry (fun x y => ‖K x y‖ₑ)) := hK.enorm
+  have hf : Measurable (fun y => ‖F y‖ₑ) := hF.enorm
+  apply le_trans _ (ax59_schur_integrated (fun x y => ‖K x y‖ₑ) (fun y => ‖F y‖ₑ) hk hf A B hr hc)
+  apply lintegral_mono
+  intro x
+  apply pow_le_pow_left'
+  calc
+    ‖∫ y, K x y*F y‖ₑ ≤ ∫⁻ y, ‖K x y*F y‖ₑ := enorm_integral_le_lintegral_enorm _
+    _ = ∫⁻ y, ‖K x y‖ₑ*‖F y‖ₑ := by simp only [enorm_mul]
+
+/-- Close the right inverse constructed on a dense source submodule.
+The concrete Green construction must supply the bounded linear core map and
+its domain identity; no full-space inverse is assumed. -/
+theorem ax64_extend_core_right_inverse (v : Lp ℂ ⊤ (volume : Measure ℝ)) (E : ℝ)
+    (hv : ∀ᵐ x ∂(volume : Measure ℝ), (starRingEnd ℂ) (v x)=v x)
+    (hs : (ax40Schrodinger v).IsFormalAdjoint (ax40Schrodinger v))
+    (D : Submodule ℂ ax40L2) (hd : Dense (D : Set ax40L2))
+    (R0 : D →L[ℂ] ax40L2)
+    (hD : ∀ y, R0 y ∈ (ax40Schrodinger v).domain)
+    (hr : ∀ y : D, ax40Schrodinger v ⟨R0 y,hD y⟩-(E:ℂ) • R0 y=y.val) :
+    ax54Resolvent v (E:ℂ) := by
+  let e : D →L[ℂ] ax40L2 := D.subtypeL
+  have hde : DenseRange e := by
+    intro x
+    exact (hd.mono (fun y hy => ⟨⟨y,hy⟩,rfl⟩)) x
+  have hie : IsUniformInducing e := by
+    apply Isometry.isUniformInducing
+    intro x y
+    rfl
+  let R : ax40L2 →L[ℂ] ax40L2 := R0.extend e
+  have hR (y : D) : R y.val=R0 y := R0.extend_eq hde hie y
+  let A := ax40Schrodinger v
+  have hclosed : IsClosed (A.graph : Set (ax40L2 × ax40L2)) := ax40_schrodinger_closed v hv
+  let J : ax40L2 → ax40L2 × ax40L2 := fun y => (R y,y+(E:ℂ) • R y)
+  have hJ : Continuous J := R.continuous.prodMk (continuous_id.add (continuous_const.smul R.continuous))
+  have hmem (y : ax40L2) : J y ∈ A.graph := by
+    apply closure_minimal (s := (D : Set ax40L2)) (t := J ⁻¹' (A.graph : Set (ax40L2 × ax40L2))) _ (hclosed.preimage hJ) (hd y)
+    intro z hz
+    let w : D := ⟨z,hz⟩
+    have h := hr w
+    change (R z,z+(E:ℂ) • R z) ∈ A.graph
+    rw [show R z=R0 w from hR w]
+    apply (A.image_iff (hD w)).mp
+    exact (eq_sub_iff_add_eq.mp h.symm)
+  have hdom (y : ax40L2) : R y ∈ A.domain := LinearPMap.mem_domain_of_mem_graph (hmem y)
+  have hright (y : ax40L2) : A ⟨R y,hdom y⟩-(E:ℂ) • R y=y := by
+    have he : y+(E:ℂ) • R y=A ⟨R y,hdom y⟩ := (A.image_iff (hdom y)).mpr (hmem y)
+    rw [← he,add_sub_cancel_right]
+  exact ax59_right_inverse_implies_left v E hs R hdom hright
+
+/-- Inhomogeneous smooth bootstrap, adapted from SAP's Green regularity proof. -/
+theorem ax64_forced_smooth_system (V F u w : ℝ → ℂ) (E : ℂ)
+    (hV : atSmooth V) (hF : atSmooth F)
+    (hu : ∀ t, HasDerivAt u (w t) t)
+    (hw : ∀ t, HasDerivAt w ((V t-E)*u t-F t) t) : atSmooth u ∧ atSmooth w := by
+  have hd1 : deriv u=w := funext (fun t => (hu t).deriv)
+  have hd2 : deriv w=fun t => (V t-E)*u t-F t := funext (fun t => (hw t).deriv)
+  have hn (n : ℕ) : ContDiff ℝ n u ∧ ContDiff ℝ n w := by
+    induction n with
+    | zero => exact ⟨contDiff_zero.mpr (continuous_iff_continuousAt.mpr (fun t => (hu t).continuousAt)),
+        contDiff_zero.mpr (continuous_iff_continuousAt.mpr (fun t => (hw t).continuousAt))⟩
+    | succ n ih =>
+        have hVn : ContDiff ℝ n V := contDiff_infty.mp hV n
+        have hFn : ContDiff ℝ n F := contDiff_infty.mp hF n
+        push_cast
+        constructor
+        · apply contDiff_succ_iff_deriv.mpr
+          refine ⟨fun t => (hu t).differentiableAt,by simp,?_⟩
+          rw [hd1]; exact ih.2
+        · apply contDiff_succ_iff_deriv.mpr
+          refine ⟨fun t => (hw t).differentiableAt,by simp,?_⟩
+          rw [hd2]; exact ((hVn.sub contDiff_const).mul ih.1).sub hFn
+  exact ⟨contDiff_infty.mpr (fun n => (hn n).1),contDiff_infty.mpr (fun n => (hn n).2)⟩
+
+/-- Exact Hilbert-space right-inverse identity for a Schwartz Green solution. -/
+theorem ax64_schwartz_forced_identity (v : Lp ℂ ⊤ (volume : Measure ℝ))
+    (V : ℝ → ℂ) (hv : (fun t => v t) =ᵐ[volume] V) (E : ℂ)
+    (u F : SchwartzMap ℝ ℂ) (he : ∀ t, atL V u t-E*u t=F t) :
+    ax40Schrodinger v ⟨u.toLp 2 (volume : Measure ℝ),ax40_schwartz_domain u⟩ -
+      E • u.toLp 2 (volume : Measure ℝ) = F.toLp 2 (volume : Measure ℝ) := by
+  apply Lp.ext
+  filter_upwards [ax54_schwartz_residual v V hv E u,ax41_schwartz_coe F] with t ht hF
+  exact ht.trans ((he t).trans hF.symm)
+
+end AX64GreenCompletion
+
 end EBP
 
 #print axioms EBP.background_X
@@ -16634,3 +16769,10 @@ end EBP
 #print axioms EBP.ax59_weighted_cauchy
 #print axioms EBP.ax59_schur_integrated
 #print axioms EBP.ax59_right_inverse_implies_left
+
+#print axioms EBP.ax64_band_from_periodic_potential
+#print axioms EBP.ax64_gap_green_construction
+#print axioms EBP.ax64_complex_kernel_schur
+#print axioms EBP.ax64_extend_core_right_inverse
+#print axioms EBP.ax64_forced_smooth_system
+#print axioms EBP.ax64_schwartz_forced_identity
