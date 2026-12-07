@@ -15536,7 +15536,10 @@ theorem ax64_extend_core_right_inverse (v : Lp ℂ ⊤ (volume : Measure ℝ)) (
   let e : D →L[ℂ] ax40L2 := D.subtypeL
   have hde : DenseRange e := by
     intro x
-    exact (hd.mono (fun y hy => ⟨⟨y,hy⟩,rfl⟩)) x
+    have hsub : (D : Set ax40L2) ⊆ Set.range e := by
+      intro y hy
+      exact ⟨(⟨y,hy⟩ : D), rfl⟩
+    exact (hd.mono hsub) x
   have hie : IsUniformInducing e := by
     apply Isometry.isUniformInducing
     intro x y
@@ -15546,7 +15549,9 @@ theorem ax64_extend_core_right_inverse (v : Lp ℂ ⊤ (volume : Measure ℝ)) (
   let A := ax40Schrodinger v
   have hclosed : IsClosed (A.graph : Set (ax40L2 × ax40L2)) := ax40_schrodinger_closed v hv
   let J : ax40L2 → ax40L2 × ax40L2 := fun y => (R y,y+(E:ℂ) • R y)
-  have hJ : Continuous J := R.continuous.prodMk (continuous_id.add (continuous_const.smul R.continuous))
+  have hsm : Continuous (fun y : ax40L2 => (E:ℂ) • R y) :=
+    R.continuous.const_smul (E:ℂ)
+  have hJ : Continuous J := R.continuous.prodMk (continuous_id.add hsm)
   have hmem (y : ax40L2) : J y ∈ A.graph := by
     apply closure_minimal (s := (D : Set ax40L2)) (t := J ⁻¹' (A.graph : Set (ax40L2 × ax40L2))) _ (hclosed.preimage hJ) (hd y)
     intro z hz
