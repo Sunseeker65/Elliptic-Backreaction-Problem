@@ -2017,8 +2017,7 @@ theorem p_static_linear_acceleration (g C K u x A dx dy : ℝ)
       have hh := congrArg (fun z : ℝ => z*u^2) hdy
       have he : (8*C*A/u^2)*u^2=8*C*A := div_mul_cancel₀ _ (pow_ne_zero 2 hn)
       change ((1-2*g*x)*(dy-dx)+2*g*x*dx)*u^2=(8*C*A/u^2)*u^2 at hh
-      change (∫⁻ y, k y^(1/2:ℝ)*(k y*(f y)^2)^(1/2:ℝ)) ≤ (∫⁻ y, k y)^(1/2:ℝ)*(∫⁻ y, k y*(f y)^2)^(1/2:ℝ) at hh
-  rw [he] at hh
+      rw [he] at hh
       linear_combination hh
     linear_combination h2+(u-4*g*K)*hdx-4*A*hb+(-4*g*u*dx-2*u*A)*hk
   have h3 : u^2*((1-2*g*x)*dy-2*x*A)=0 := by linear_combination h1
@@ -2229,7 +2228,6 @@ theorem q_conic_derivative_on_open (g L C K : ℝ) (u z : ℝ → ℝ)
       (fun s => conic g L C (u s) (z s^2+K)) := by
     funext s
     simp only [conic,v,Pi.mul_apply,Pi.sub_apply,Pi.add_apply,Pi.pow_apply]
-  change (∫⁻ y, k y^(1/2:ℝ)*(k y*(f y)^2)^(1/2:ℝ)) ≤ (∫⁻ y, k y)^(1/2:ℝ)*(∫⁻ y, k y*(f y)^2)^(1/2:ℝ) at hh
   rw [he] at hh
   have he' : (fun _ : ℝ => (0:ℝ)) =ᶠ[𝓝 t] (fun s => conic g L C (u s) (z s^2+K)) := by
     filter_upwards [hU.mem_nhds ht] with s hs
@@ -3884,8 +3882,7 @@ theorem ad_ward_path_derivative {ι : Type*} [Fintype ι]
         (fun e => G e i i l * T e l j - G e l i j * T e i l) := by
       funext e
       rfl
-    change (∫⁻ y, k y^(1/2:ℝ)*(k y*(f y)^2)^(1/2:ℝ)) ≤ (∫⁻ y, k y)^(1/2:ℝ)*(∫⁻ y, k y*(f y)^2)^(1/2:ℝ) at hh
-  rw [he] at hh
+    rw [he] at hh
     simpa only [add_comm, mul_comm] using hh
 
 /-- Conservation of the exact family implies the linearized Ward equation. -/
@@ -4267,7 +4264,6 @@ theorem ag_pair_path_derivative (M H S R : Polynomial ℂ) (F : agPair)
   have hh := hp.add (hw.mul hq)
   have he : (fun x => F.1.eval (t x))+w*(fun x => F.2.eval (t x)) =
       (fun x => agEval F (t x) (w x)) := by funext x; rfl
-  change (∫⁻ y, k y^(1/2:ℝ)*(k y*(f y)^2)^(1/2:ℝ)) ≤ (∫⁻ y, k y)^(1/2:ℝ)*(∫⁻ y, k y*(f y)^2)^(1/2:ℝ) at hh
   rw [he] at hh
   apply hh.congr_deriv
   simp [agEval,agDelta,Polynomial.eval_add,Polynomial.eval_mul]
@@ -4471,7 +4467,6 @@ theorem ag_conic_path_derivative (g L C K : ℂ) (u z : ℝ → ℂ)
       (fun x => g*((z x)^2+K)^2-u x*((z x)^2+K)+L*(u x)^2+C) := by
     funext x
     rfl
-  change (∫⁻ y, k y^(1/2:ℝ)*(k y*(f y)^2)^(1/2:ℝ)) ≤ (∫⁻ y, k y)^(1/2:ℝ)*(∫⁻ y, k y*(f y)^2)^(1/2:ℝ) at hh
   rw [he] at hh
   have he' : (fun _ : ℝ => (0:ℂ)) =ᶠ[𝓝 r]
       (fun x => g*((z x)^2+K)^2-u x*((z x)^2+K)+L*(u x)^2+C) := by
@@ -4542,8 +4537,7 @@ theorem ag_cover_path_derivative (M : Polynomial ℂ) (t w : ℝ → ℂ)
   have h1 : HasDerivAt (fun x => (w x)^2) (2*w r*dw) r := by
     have hh := hw.pow 2
     have he : w^2=(fun x => (w x)^2) := by funext x; rfl
-    change (∫⁻ y, k y^(1/2:ℝ)*(k y*(f y)^2)^(1/2:ℝ)) ≤ (∫⁻ y, k y)^(1/2:ℝ)*(∫⁻ y, k y*(f y)^2)^(1/2:ℝ) at hh
-  rw [he] at hh
+    rw [he] at hh
     simpa using hh
   have h2 : HasDerivAt (fun x => M.eval (t x)) (M.derivative.eval (t r)*dt) r :=
     (M.hasDerivAt (t r)).comp r ht
@@ -13497,8 +13491,7 @@ theorem ax49_conic_exclusion (W : TemperedDistribution avPairSpace ℂ)
     have hh := mul_le_mul_of_nonneg_right (min_le_right 1 (G k/(2*‖k‖))) hkn.le
     have he : G k/(2*‖k‖)*‖k‖=G k/2 := by field_simp [ne_of_gt hkn]
     change d*‖k‖≤G k/(2*‖k‖)*‖k‖ at hh
-    change (∫⁻ y, k y^(1/2:ℝ)*(k y*(f y)^2)^(1/2:ℝ)) ≤ (∫⁻ y, k y)^(1/2:ℝ)*(∫⁻ y, k y*(f y)^2)^(1/2:ℝ) at hh
-  rw [he] at hh
+    rw [he] at hh
     linarith
   let S : Set avPairSpace := {q | d*‖q‖<G q}
   have ho : IsOpen S := isOpen_lt (continuous_const.mul continuous_norm) hG
@@ -15346,8 +15339,8 @@ theorem ax59_smooth_system (V u w : ℝ → ℂ) (E : ℂ) (hV : atSmooth V)
           rw [hd2]; exact (hVn.sub contDiff_const).mul ih.1
   exact ⟨contDiff_infty.mpr (fun n => (hn n).1),contDiff_infty.mpr (fun n => (hn n).2)⟩
 
-/-- Arbitrary initial data have a genuine smooth whole-line solution. -/
 set_option backward.isDefEq.respectTransparency false in
+/-- Arbitrary initial data have a genuine smooth whole-line solution. -/
 theorem ax59_schrodinger_ivp (V : ℝ → ℂ) (E a b : ℂ) (hV : atSmooth V)
     (M : ℝ≥0) (hM : ∀ t, ‖V t-E‖≤(M:ℝ)) :
     ∃ u : ℝ → ℂ, atSmooth u ∧ u 0=a ∧ deriv u 0=b ∧
@@ -15358,9 +15351,9 @@ theorem ax59_schrodinger_ivp (V : ℝ → ℂ) (E a b : ℂ) (hV : atSmooth V)
   let u : ℝ → ℂ := fun t => (z t).1
   let w : ℝ → ℂ := fun t => (z t).2
   have hu (t : ℝ) : HasDerivAt u (w t) t := by
-    simpa only [u,w,ax59Field, Function.comp_def, ContinuousLinearMap.fst_apply] using (ContinuousLinearMap.fst ℝ ℂ ℂ).hasFDerivAt.comp_hasDerivAt t (hdz t)
+    exact (ContinuousLinearMap.fst ℝ ℂ ℂ).hasFDerivAt.comp_hasDerivAt t (hdz t)
   have hw (t : ℝ) : HasDerivAt w ((V t-E)*u t) t := by
-    simpa only [u,w,ax59Field, Function.comp_def, ContinuousLinearMap.snd_apply] using (ContinuousLinearMap.snd ℝ ℂ ℂ).hasFDerivAt.comp_hasDerivAt t (hdz t)
+    exact (ContinuousLinearMap.snd ℝ ℂ ℂ).hasFDerivAt.comp_hasDerivAt t (hdz t)
   obtain ⟨huS,_⟩ := ax59_smooth_system V u w E hV hu hw
   have hdu : deriv u=w := funext (fun t => (hu t).deriv)
   refine ⟨u,huS,congrArg Prod.fst hz,?_,fun t => ?_⟩
@@ -15448,7 +15441,7 @@ theorem ax59_right_inverse_implies_left (v : Lp ℂ ⊤ (volume : Measure ℝ)) 
   let z : (ax40Schrodinger v).domain := ⟨R y,hD y⟩ - x
   have hz : ax40Schrodinger v z - (E:ℂ) • z.val = 0 := by
     change ax40Schrodinger v (⟨R y,hD y⟩-x) - (E:ℂ) • (R y-x.val)=0
-    rw [map_sub,smul_sub]
+    simp only [map_sub,smul_sub]
     calc
       _ = (ax40Schrodinger v ⟨R y,hD y⟩-(E:ℂ) • R y) - (ax40Schrodinger v x-(E:ℂ) • x.val) := by abel
       _ = y - y := congrArg (fun q : ax40L2 => q-y) (hr y)
