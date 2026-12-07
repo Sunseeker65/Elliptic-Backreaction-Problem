@@ -20748,13 +20748,30 @@ theorem ax78_gram_quadratic_pos {q : ℝ → ℝ} {E L : ℝ}
     (fun t => (ax77_complex_solution_components F.first t).1.continuousAt)
   have hZ : Continuous (fun t => (F.z t).re) := continuous_iff_continuousAt.mpr
     (fun t => (ax77_complex_solution_components F.second t).1.continuousAt)
-  have h1 := (continuous_const.mul (hY.mul hY) : Continuous (fun t => x^2*((F.y t).re*(F.y t).re))).intervalIntegrable (μ := volume) 0 L
-  have h2 := (continuous_const.mul (hY.mul hZ) : Continuous (fun t => 2*x*y*((F.y t).re*(F.z t).re))).intervalIntegrable (μ := volume) 0 L
-  have h3 := (continuous_const.mul (hZ.mul hZ) : Continuous (fun t => y^2*((F.z t).re*(F.z t).re))).intervalIntegrable (μ := volume) 0 L
-  rw [hmass,intervalIntegral.integral_add (h1.add h2) h3,
-    intervalIntegral.integral_add h1 h2,intervalIntegral.integral_const_mul,
-    intervalIntegral.integral_const_mul,intervalIntegral.integral_const_mul] at hpos
-  exact hpos
+  have h1 : IntervalIntegrable (fun t : ℝ => x^2*((F.y t).re*(F.y t).re)) volume 0 L :=
+    (continuous_const.mul (hY.mul hY)).intervalIntegrable 0 L
+  have h2 : IntervalIntegrable (fun t : ℝ => 2*x*y*((F.y t).re*(F.z t).re)) volume 0 L :=
+    (continuous_const.mul (hY.mul hZ)).intervalIntegrable 0 L
+  have h3 : IntervalIntegrable (fun t : ℝ => y^2*((F.z t).re*(F.z t).re)) volume 0 L :=
+    (continuous_const.mul (hZ.mul hZ)).intervalIntegrable 0 L
+  have h12 : IntervalIntegrable (fun t : ℝ => x^2*((F.y t).re*(F.y t).re)+
+      2*x*y*((F.y t).re*(F.z t).re)) volume 0 L := h1.add h2
+  rw [hmass] at hpos
+  have heq : (∫ t in 0..L, x^2*((F.y t).re*(F.y t).re)+
+      2*x*y*((F.y t).re*(F.z t).re)+y^2*((F.z t).re*(F.z t).re)) =
+      x^2*(∫ t in 0..L,(F.y t).re*(F.y t).re)+
+      2*x*y*(∫ t in 0..L,(F.y t).re*(F.z t).re)+
+      y^2*(∫ t in 0..L,(F.z t).re*(F.z t).re) := by
+    calc
+      _ = (∫ t in 0..L, x^2*((F.y t).re*(F.y t).re)+2*x*y*((F.y t).re*(F.z t).re))+
+          (∫ t in 0..L, y^2*((F.z t).re*(F.z t).re)) := intervalIntegral.integral_add h12 h3
+      _ = ((∫ t in 0..L, x^2*((F.y t).re*(F.y t).re))+
+          (∫ t in 0..L, 2*x*y*((F.y t).re*(F.z t).re)))+
+          (∫ t in 0..L, y^2*((F.z t).re*(F.z t).re)) := by
+            exact congrArg (fun a : ℝ => a + (∫ t in 0..L, y^2*((F.z t).re*(F.z t).re)))
+              (intervalIntegral.integral_add h1 h2)
+      _ = _ := by simp only [intervalIntegral.integral_const_mul]
+  exact heq ▸ hpos
 
 /-- Positivity of both diagonal entries and the Gram determinant. -/
 theorem ax78_gram_positive {q : ℝ → ℝ} {E L : ℝ}
@@ -20819,7 +20836,7 @@ theorem ax78_jordan_trace_algebra (a b c d A B C : ℝ)
   by_cases hb : b=0
   · rw [hb,mul_zero,zero_mul,add_zero] at hh
     have had : a-d=0 := (mul_eq_zero.mp (by simpa only [pow_two] using hh)).elim id id
-    rw [had,hb,zero_mul,sub_zero,zero_add] at hz
+    simp only [had,hb,zero_mul,sub_zero,zero_add] at hz
     exact (mul_ne_zero (hj.resolve_left hb) hC.ne') hz
   · have h := hpos (2*b) (-(a-d)) (Or.inl (mul_ne_zero (by norm_num) hb))
     have hzero : (2*b)^2*A+2*(2*b)*(-(a-d))*B+(-(a-d))^2*C=0 := by
@@ -20919,7 +20936,7 @@ theorem ax78_simple_trace_derivative {q : ℝ → ℝ} {L E : ℝ} (hL : 0<L) (h
   apply h
   have hh := congrArg Complex.re hzero
   simp only [Complex.add_re,Complex.sub_re,Complex.mul_re,Complex.ofReal_re,Complex.ofReal_im,
-    zero_mul,mul_zero,sub_zero,Complex.zero_re] at hh
+    mul_zero,sub_zero,Complex.zero_re] at hh
   linarith only [hh]
 
 /-- Genuine simple edges have exact order one in the entire discriminant. -/
@@ -20999,6 +21016,7 @@ theorem ax78_resonance_dirichlet_zero {q : ℝ → ℝ} {L E : ℝ} (hL : 0<L) (
   change F.z L=0 at hb
   change F.p L=0 at hc
   change F.r L=s at hd
+  simp only [zero_add] at hy hz
   rw [ha,hc,zero_mul,add_zero] at hy
   rw [hb,hd,zero_mul,zero_add] at hz
   change F.y t*F.z (t+L)-F.z t*F.y (t+L)=0
