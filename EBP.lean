@@ -23033,7 +23033,7 @@ theorem ax81_euler_actual_derivative (H Y : ℝ → ℝ) (t : ℝ)
   have hh : HasDerivAt (fun s => asB/4*((H s)^2)^2)
       (asB*H t^3*(Y t-H t^2)) t := by
     apply h.congr_deriv
-    norm_num [Pi.pow_apply] <;> ring
+    norm_num [Pi.pow_apply]; ring
   apply hh.congr_of_eventuallyEq
   exact Filter.Eventually.of_forall (fun s => by unfold avVacDensity; ring)
 
@@ -23217,7 +23217,7 @@ theorem ax81_radial_moment_primitive (z : ℂ) (hz : z≠0) (p : ℝ) :
   apply h.congr_deriv
   simp only [id_eq,Complex.ofReal_one,mul_one,Pi.neg_apply]
   field_simp [hz]
-  <;> ring
+  ring
 
 theorem ax81_radial_moment_integral (z : ℂ) (hz : z≠0) (R : ℝ) :
     (∫ p in (0:ℝ)..R, (p:ℂ)*Complex.exp (-z*(p:ℂ))) =
