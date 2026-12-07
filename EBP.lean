@@ -23811,3 +23811,202 @@ end EBP
 #print axioms EBP.AX82B.ax82b_offcone_smooth_at
 #print axioms EBP.AX82B.ax82b_null_no_finite_limit
 #print axioms EBP.AX82B.ax82b_origin_no_finite_limit
+
+/-! AX83: actual three-dimensional Haar polar coordinates and normalization
+of the existing pair-shell regulator. The remaining angular marginal and
+microlocal lower inclusion are NOT assumed or declared proved. -/
+namespace EBP
+namespace AX83
+open MeasureTheory Filter Topology AX81 AX82 AX82B
+open scoped SchwartzMap InnerProductSpace
+
+theorem ax83_dim : Module.finrank ℝ avSpatial = 3 := by
+  simp [avSpatial]
+
+theorem ax83_polar_measure :
+    MeasurePreserving (homeomorphUnitSphereProd avSpatial)
+      (Measure.comap Subtype.val (volume : Measure avSpatial))
+      ((volume : Measure avSpatial).toSphere.prod (Measure.volumeIoiPow 2)) := by
+  simpa only [ax83_dim, Nat.reduceSub] using
+    (Measure.measurePreserving_homeomorphUnitSphereProd (volume : Measure avSpatial))
+
+theorem ax83_unit_ball : (volume : Measure avSpatial) (Metric.ball 0 1) =
+    ENNReal.ofReal (Real.pi*4/3) := by
+  simpa using (EuclideanSpace.volume_ball_fin_three (0 : avSpatial) 1)
+
+theorem ax83_unit_ball_real : (volume : Measure avSpatial).real (Metric.ball 0 1) =
+    Real.pi*4/3 := by
+  unfold Measure.real
+  rw [ax83_unit_ball, ENNReal.toReal_ofReal (by positivity)]
+
+theorem ax83_sphere_area : (volume : Measure avSpatial).toSphere.real Set.univ = 4*Real.pi := by
+  rw [Measure.toSphere_real_apply_univ, ax83_dim, ax83_unit_ball_real]
+  norm_num [nsmul_eq_mul]
+  <;> ring
+
+theorem ax83_radial_integrable (f : ℝ → ℂ) :
+    Integrable (fun p : avSpatial => f ‖p‖) ↔
+      IntegrableOn (fun r : ℝ => r^2 • f r) (Set.Ioi 0) := by
+  simpa only [ax83_dim, Nat.reduceSub] using
+    (integrable_fun_norm_addHaar (volume : Measure avSpatial) (f := f))
+
+theorem ax83_radial_volume (f : ℝ → ℂ) :
+    (∫ p : avSpatial, f ‖p‖) = (4*Real.pi : ℝ) •
+      (∫ r in Set.Ioi (0:ℝ), r^2 • f r) := by
+  rw [integral_fun_norm_addHaar (volume : Measure avSpatial) f,
+    ax83_dim, ax83_unit_ball_real]
+  rw [← Nat.cast_smul_eq_nsmul ℝ, smul_smul]
+  congr 1
+  <;> norm_num
+  <;> ring
+
+-- The pair norm contains two factors sqrt(2); the massless regulator is
+-- exp(-2 e |p|), not exp(-e |p|).
+theorem ax83_shell_norm_sq (m : ℝ) (p : avSpatial) :
+    ‖avShellPoint m p‖^2 = 2*‖p‖^2+m^2 := by
+  rw [WithLp.prod_norm_sq_eq_of_L2]
+  change ‖avEnergy m p‖^2+‖p‖^2 = _
+  rw [Real.norm_eq_abs, abs_of_nonneg (av_energy_nonnegative m p), av_energy_square]
+  ring
+
+theorem ax83_pair_norm_sq (q : avSpaceTime) : ‖avPairEmbed q‖^2 = 2*‖q‖^2 := by
+  rw [WithLp.prod_norm_sq_eq_of_L2]
+  change ‖q‖^2+‖-q‖^2 = _
+  rw [norm_neg]
+  ring
+
+theorem ax83_pair_shell_norm_sq (m : ℝ) (p : avSpatial) :
+    ‖avPairEmbed (avShellPoint m p)‖^2 = 4*‖p‖^2+2*m^2 := by
+  rw [ax83_pair_norm_sq, ax83_shell_norm_sq]
+  ring
+
+theorem ax83_massless_pair_norm (p : avSpatial) :
+    ‖avPairEmbed (avShellPoint 0 p)‖ = 2*‖p‖ := by
+  have h := ax83_pair_shell_norm_sq 0 p
+  have h1 := norm_nonneg (avPairEmbed (avShellPoint 0 p))
+  have h2 := norm_nonneg p
+  have hs : (‖avPairEmbed (avShellPoint 0 p)‖ - 2*‖p‖) *
+      (‖avPairEmbed (avShellPoint 0 p)‖ + 2*‖p‖) = 0 := by nlinarith
+  rcases mul_eq_zero.mp hs with hs | hs <;> linarith
+
+theorem ax83_regulator_massless (e : ℝ) (p : avSpatial) :
+    ax81ExpWeight e (avPairEmbed (avShellPoint 0 p)) = Real.exp (-(2*e)*‖p‖) := by
+  unfold ax81ExpWeight
+  rw [ax83_massless_pair_norm]
+  congr 1
+  ring
+
+theorem ax83_regulator_half (e : ℝ) (p : avSpatial) :
+    ax81ExpWeight (e/2) (avPairEmbed (avShellPoint 0 p)) = Real.exp (-e*‖p‖) := by
+  rw [ax83_regulator_massless]
+  ring_nf
+
+theorem ax83_massless_weight (p : avSpatial) :
+    avShellWeight 0 p = 1/(4*Real.pi*‖p‖) := by
+  unfold avShellWeight
+  rw [av_massless_energy]
+
+theorem ax83_massless_pairing (e : ℝ) (f : SchwartzMap avPairSpace ℂ) :
+    ax81ExpPairing 0 (e/2) f = ∫ p : avSpatial, (avShellWeight 0 p : ℂ) *
+      ((Real.exp (-e*‖p‖) : ℂ) * FourierTransform.fourier f (avPairEmbed (avShellPoint 0 p))) := by
+  simp only [ax82_regulated_spatial_eval, ax83_regulator_half]
+
+theorem ax83_massless_pairing_limit (f : SchwartzMap avPairSpace ℂ)
+    (e : ℕ → ℝ) (hn : ∀ n, 0 ≤ e n) (he : Tendsto e atTop (𝓝 0)) :
+    Tendsto (fun n => ∫ p : avSpatial, (avShellWeight 0 p : ℂ) *
+      ((Real.exp (-e n*‖p‖) : ℂ) * FourierTransform.fourier f (avPairEmbed (avShellPoint 0 p))))
+      atTop (𝓝 (avPairVacuum 0 f)) := by
+  have hh : Tendsto (fun n => e n/2) atTop (𝓝 0) := by
+    simpa using he.div_const 2
+  simpa only [ax83_massless_pairing] using
+    ax81_exp_pairing_tendsto 0 f (fun n => e n/2) (fun n => div_nonneg (hn n) (by norm_num)) hh
+
+-- Actual spatial volume reduction for every radial mass-shell amplitude.
+theorem ax83_radial_shell (f : ℝ → ℂ) :
+    (∫ p : avSpatial, (avShellWeight 0 p : ℂ)*f ‖p‖) =
+      (∫ r in Set.Ioi (0:ℝ), (r:ℂ)*f r) := by
+  simp only [ax83_massless_weight]
+  change (∫ p : avSpatial, ((1/(4*Real.pi*‖p‖) : ℝ):ℂ)*f ‖p‖) = _
+  rw [ax83_radial_volume (fun r => ((1/(4*Real.pi*r) : ℝ):ℂ)*f r)]
+  rw [← integral_smul]
+  apply setIntegral_congr_fun measurableSet_Ioi
+  intro r hr
+  have hr0 : 0<r := hr
+  have hr' : (r:ℂ)≠0 := by exact_mod_cast ne_of_gt hr0
+  have hp : (Real.pi:ℂ)≠0 := by exact_mod_cast ne_of_gt Real.pi_pos
+  simp only [Complex.real_smul]
+  push_cast
+  field_simp [hr',hp]
+  <;> ring
+
+-- The geometric denominator and its first jet, in the unregulated
+-- radial coordinates. The vertex is the only degenerate point.
+theorem ax83_denominator_factor (t r : ℝ) :
+    nullDenominator t r = ((4*Real.pi^2*(r-t)*(r+t) : ℝ):ℂ) := by
+  rw [ax82_null_denominator]
+  congr 1
+  ring
+
+theorem ax83_null_branches (t r : ℝ) : nullDenominator t r = 0 ↔ r=t ∨ r= -t := by
+  rw [ax82_null_denominator_zero]
+  constructor
+  · intro h
+    have h' : (r-t)*(r+t)=0 := by nlinarith
+    rcases mul_eq_zero.mp h' with h'|h'
+    · left; linarith
+    · right; linarith
+  · rintro (h|h) <;> rw [h] <;> ring
+
+theorem ax83_null_jet_time (t r : ℝ) :
+    HasDerivAt (fun s : ℝ => 4*Real.pi^2*(r^2-s^2)) (-8*Real.pi^2*t) t := by
+  convert ((hasDerivAt_const t (4*Real.pi^2)).mul
+    ((hasDerivAt_const t (r^2)).sub ((hasDerivAt_id t).pow 2))) using 1 <;> ring
+
+theorem ax83_null_jet_space (t r : ℝ) :
+    HasDerivAt (fun s : ℝ => 4*Real.pi^2*(s^2-t^2)) (8*Real.pi^2*r) r := by
+  convert ((hasDerivAt_const r (4*Real.pi^2)).mul
+    (((hasDerivAt_id r).pow 2).sub (hasDerivAt_const r (t^2)))) using 1 <;> ring
+
+theorem ax83_jet_degenerate (t r : ℝ) :
+    (-8*Real.pi^2*t=0 ∧ 8*Real.pi^2*r=0) ↔ t=0 ∧ r=0 := by
+  constructor
+  · rintro ⟨ht,hr⟩
+    have hp : Real.pi^2>0 := by positivity
+    constructor
+    · exact (mul_eq_zero.mp ht).resolve_left (by nlinarith)
+    · exact (mul_eq_zero.mp hr).resolve_left (by nlinarith)
+  · rintro ⟨rfl,rfl⟩; simp
+
+theorem ax83_null_jet_nonzero (t r : ℝ) (h : nullDenominator t r=0) (ht : t≠0) :
+    -8*Real.pi^2*t≠0 ∧ 8*Real.pi^2*r≠0 := by
+  have hr : r≠0 := by
+    rcases (ax83_null_branches t r).mp h with h'|h' <;> simp [h',ht]
+  exact ⟨mul_ne_zero (by have hp : 0 < Real.pi^2 := by positivity
+                              nlinarith) ht, mul_ne_zero (by positivity) hr⟩
+
+end AX83
+end EBP
+
+#print axioms EBP.AX83.ax83_dim
+#print axioms EBP.AX83.ax83_polar_measure
+#print axioms EBP.AX83.ax83_unit_ball
+#print axioms EBP.AX83.ax83_unit_ball_real
+#print axioms EBP.AX83.ax83_sphere_area
+#print axioms EBP.AX83.ax83_radial_integrable
+#print axioms EBP.AX83.ax83_radial_volume
+#print axioms EBP.AX83.ax83_shell_norm_sq
+#print axioms EBP.AX83.ax83_pair_norm_sq
+#print axioms EBP.AX83.ax83_pair_shell_norm_sq
+#print axioms EBP.AX83.ax83_massless_pair_norm
+#print axioms EBP.AX83.ax83_regulator_massless
+#print axioms EBP.AX83.ax83_regulator_half
+#print axioms EBP.AX83.ax83_massless_weight
+#print axioms EBP.AX83.ax83_massless_pairing
+#print axioms EBP.AX83.ax83_massless_pairing_limit
+#print axioms EBP.AX83.ax83_radial_shell
+#print axioms EBP.AX83.ax83_denominator_factor
+#print axioms EBP.AX83.ax83_null_branches
+#print axioms EBP.AX83.ax83_null_jet_time
+#print axioms EBP.AX83.ax83_null_jet_space
+#print axioms EBP.AX83.ax83_jet_degenerate
+#print axioms EBP.AX83.ax83_null_jet_nonzero
