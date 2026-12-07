@@ -22987,3 +22987,425 @@ end EBP
 #print axioms EBP.AX80.ax80_trace_normalized
 #print axioms EBP.AX80.ax80_wavefront_scale
 #print axioms EBP.AX80.ax80_singular_direction_closed
+
+/-! AX81. Actual time-dependent FLRW conserved curvature stress and
+exponential radial Fourier primitives. Neither the angular reduction of
+avPhysicalShell nor the microlocal lower inclusion is assumed here. -/
+namespace EBP
+namespace AX81
+open MeasureTheory Filter Topology Set
+open scoped SchwartzMap
+
+noncomputable def curvatureDensity (b H Y R dR : ℝ) : ℝ :=
+  avVacDensity (H^2) - b/6 * oR2Energy H (H^2) R dR
+noncomputable def curvatureTrace (b H Y dR ddR : ℝ) : ℝ :=
+  -asB*H^2*Y + b*(-ddR-3*H*dR)
+noncomputable def curvaturePressure (b H Y R dR ddR : ℝ) : ℝ :=
+  (curvatureDensity b H Y R dR + curvatureTrace b H Y dR ddR)/3
+
+-- All derivative inputs below are derivatives of actual functions, not
+-- independent jets chosen to satisfy conservation.
+theorem ax81_R2_actual_derivative (H Y R dR : ℝ → ℝ) (t : ℝ)
+    (hH : HasDerivAt H (Y t-H t^2) t)
+    (hR : HasDerivAt R (dR t) t) (hdR : DifferentiableAt ℝ dR t) :
+    HasDerivAt (fun s => oR2Energy (H s) (H s^2) (R s) (dR s))
+      (6*dR t*H t^2+6*R t*(2*H t*(Y t-H t^2))-R t*dR t+
+       6*(Y t-H t^2)*dR t+6*H t*deriv dR t) t := by
+  unfold oR2Energy
+  have h := (((hR.mul (hH.pow 2)).const_mul 6).sub ((hR.pow 2).div_const 2)).add
+    ((hH.mul hdR.hasDerivAt).const_mul 6)
+  apply h.congr_deriv
+  ring
+
+theorem ax81_R2_actual_conservation (H Y R dR : ℝ → ℝ) (t : ℝ)
+    (hH : HasDerivAt H (Y t-H t^2) t)
+    (hR : HasDerivAt R (dR t) t) (hdR : DifferentiableAt ℝ dR t)
+    (hgeom : R t=6*(H t^2+Y t)) :
+    deriv (fun s => oR2Energy (H s) (H s^2) (R s) (dR s)) t +
+      H t*(4*oR2Energy (H t) (H t^2) (R t) (dR t)+oR2Trace (H t) (dR t) (deriv dR t))=0 := by
+  rw [(ax81_R2_actual_derivative H Y R dR t hH hR hdR).deriv]
+  exact o_R2_conservation_jet _ _ _ _ _ _ _ _ hgeom rfl rfl
+
+theorem ax81_euler_actual_derivative (H Y : ℝ → ℝ) (t : ℝ)
+    (hH : HasDerivAt H (Y t-H t^2) t) :
+    HasDerivAt (fun s => avVacDensity (H s^2))
+      (asB*H t^3*(Y t-H t^2)) t := by
+  unfold avVacDensity
+  have h := (((hH.pow 2).pow 2).const_mul (asB/4))
+  apply h.congr_deriv
+  ring
+
+theorem ax81_curvature_actual_derivative (b : ℝ) (H Y R dR : ℝ → ℝ) (t : ℝ)
+    (hH : HasDerivAt H (Y t-H t^2) t)
+    (hR : HasDerivAt R (dR t) t) (hdR : DifferentiableAt ℝ dR t) :
+    HasDerivAt (fun s => curvatureDensity b (H s) (Y s) (R s) (dR s))
+      (asB*H t^3*(Y t-H t^2) - b/6 *
+       (6*dR t*H t^2+6*R t*(2*H t*(Y t-H t^2))-R t*dR t+
+       6*(Y t-H t^2)*dR t+6*H t*deriv dR t)) t := by
+  exact (ax81_euler_actual_derivative H Y t hH).sub
+    ((ax81_R2_actual_derivative H Y R dR t hH hR hdR).const_mul (b/6))
+
+theorem ax81_curvature_trace_geometric (b H Y dR ddR : ℝ) :
+    curvatureTrace b H Y dR ddR = yEulerCoefficient*euler (H^2) Y + b*(-ddR-3*H*dR) := by
+  unfold curvatureTrace asB euler
+  ring
+
+theorem ax81_curvature_conservation (b : ℝ) (H Y R dR : ℝ → ℝ) (t : ℝ)
+    (hH : HasDerivAt H (Y t-H t^2) t)
+    (hR : HasDerivAt R (dR t) t) (hdR : DifferentiableAt ℝ dR t)
+    (hgeom : R t=6*(H t^2+Y t)) :
+    deriv (fun s => curvatureDensity b (H s) (Y s) (R s) (dR s)) t +
+      H t*(4*curvatureDensity b (H t) (Y t) (R t) (dR t)+
+        curvatureTrace b (H t) (Y t) (dR t) (deriv dR t))=0 := by
+  rw [(ax81_curvature_actual_derivative b H Y R dR t hH hR hdR).deriv]
+  unfold curvatureDensity curvatureTrace avVacDensity oR2Energy
+  rw [hgeom]
+  ring
+
+theorem ax81_pressure_trace (b H Y R dR ddR : ℝ) :
+    -curvatureDensity b H Y R dR+3*curvaturePressure b H Y R dR ddR=
+      curvatureTrace b H Y dR ddR := by
+  unfold curvaturePressure
+  ring
+
+theorem ax81_pressure_conservation (b : ℝ) (H Y R dR : ℝ → ℝ) (t : ℝ)
+    (hH : HasDerivAt H (Y t-H t^2) t)
+    (hR : HasDerivAt R (dR t) t) (hdR : DifferentiableAt ℝ dR t)
+    (hgeom : R t=6*(H t^2+Y t)) :
+    deriv (fun s => curvatureDensity b (H s) (Y s) (R s) (dR s)) t +
+      3*H t*(curvatureDensity b (H t) (Y t) (R t) (dR t)+
+        curvaturePressure b (H t) (Y t) (R t) (dR t) (deriv dR t))=0 := by
+  have h := ax81_curvature_conservation b H Y R dR t hH hR hdR hgeom
+  unfold curvaturePressure
+  linear_combination h
+
+noncomputable def totalDensity (b C : ℝ) (a H Y R dR : ℝ → ℝ) (t : ℝ) : ℝ :=
+  curvatureDensity b (H t) (Y t) (R t) (dR t)+C/(a t)^4
+noncomputable def totalPressure (b C : ℝ) (a H Y R dR : ℝ → ℝ) (t : ℝ) : ℝ :=
+  curvaturePressure b (H t) (Y t) (R t) (dR t) (deriv dR t)+C/(3*(a t)^4)
+
+theorem ax81_total_trace (b C : ℝ) (a H Y R dR : ℝ → ℝ) (t : ℝ) (ha : a t≠0) :
+    -totalDensity b C a H Y R dR t+3*totalPressure b C a H Y R dR t=
+      curvatureTrace b (H t) (Y t) (dR t) (deriv dR t) := by
+  unfold totalDensity totalPressure curvaturePressure
+  field_simp [ha]
+  <;> ring
+
+theorem ax81_total_conservation (b C : ℝ) (a H Y R dR : ℝ → ℝ) (t : ℝ)
+    (ha : a t≠0) (hA : HasDerivAt a (a t*H t) t)
+    (hH : HasDerivAt H (Y t-H t^2) t)
+    (hR : HasDerivAt R (dR t) t) (hdR : DifferentiableAt ℝ dR t)
+    (hgeom : R t=6*(H t^2+Y t)) :
+    deriv (totalDensity b C a H Y R dR) t +
+      3*H t*(totalDensity b C a H Y R dR t+totalPressure b C a H Y R dR t)=0 := by
+  have hrad := au_general_fluid_conservation C a t (a t*H t) 4 ha hA
+  have hr : HasDerivAt (fun s => C/(a s)^4) (-4*H t*(C/(a t)^4)) t := by
+    apply hrad.congr_deriv
+    push_cast
+    field_simp [ha]
+  have hc := ax81_curvature_actual_derivative b H Y R dR t hH hR hdR
+  have ht := hc.add hr
+  have h := ax81_pressure_conservation b H Y R dR t hH hR hdR hgeom
+  rw [hc.deriv] at h
+  unfold totalDensity totalPressure
+  rw [ht.deriv]
+  have hradzero : -4*H t*(C/(a t)^4)+3*H t*(C/(a t)^4+C/(3*(a t)^4))=0 := by
+    ring
+  linear_combination h+hradzero
+
+theorem ax81_scheme_density (b c H Y R dR : ℝ) :
+    curvatureDensity b H Y R dR-curvatureDensity c H Y R dR=
+      -(b-c)/6*oR2Energy H (H^2) R dR := by
+  unfold curvatureDensity
+  ring
+
+theorem ax81_scheme_trace (b c H Y dR ddR : ℝ) :
+    curvatureTrace b H Y dR ddR-curvatureTrace c H Y dR ddR=
+      (b-c)*(-ddR-3*H*dR) := by
+  unfold curvatureTrace
+  ring
+
+theorem ax81_state_density_difference (b C D : ℝ) (a H Y R dR : ℝ → ℝ) (t : ℝ) :
+    totalDensity b C a H Y R dR t-totalDensity b D a H Y R dR t=(C-D)/(a t)^4 := by
+  unfold totalDensity
+  ring
+
+theorem ax81_state_pressure_difference (b C D : ℝ) (a H Y R dR : ℝ → ℝ) (t : ℝ) :
+    totalPressure b C a H Y R dR t-totalPressure b D a H Y R dR t=(C-D)/(3*(a t)^4) := by
+  unfold totalPressure
+  ring
+
+-- Uniqueness of the conserved isotropic stress once its trace and one
+-- initial energy density are specified, on a connected cosmic-time slab.
+theorem ax81_stress_unique (a H r s p q dr ds : ℝ → ℝ) (U : Set ℝ)
+    (ho : IsOpen U) (hc : IsPreconnected U)
+    (ha : ∀ t∈U, a t≠0) (hA : ∀ t∈U, HasDerivAt a (a t*H t) t)
+    (hr : ∀ t∈U, HasDerivAt r (dr t) t) (hs : ∀ t∈U, HasDerivAt s (ds t) t)
+    (h1 : ∀ t∈U, dr t+3*H t*(r t+p t)=0)
+    (h2 : ∀ t∈U, ds t+3*H t*(s t+q t)=0)
+    (htr : ∀ t∈U, -r t+3*p t= -s t+3*q t)
+    (t₀ : ℝ) (h₀ : t₀∈U) (he : r t₀=s t₀) :
+    ∀ t∈U, r t=s t ∧ p t=q t := by
+  have heq : ∀ t∈U, a t*(dr t-ds t)+4*(a t*H t)*(r t-s t)=0 := by
+    intro t ht
+    linear_combination a t*(h1 t ht)-a t*(h2 t ht)-a t*H t*(htr t ht)
+  have hh := av_reference_uniqueness a r s U ho hc (fun t => a t*H t) dr ds hA hr hs heq ha t₀ h₀ he
+  intro t ht
+  refine ⟨hh t ht, ?_⟩
+  linarith only [htr t ht,hh t ht]
+
+-- Fourier primitives with the exact cycles-per-length convention.
+noncomputable def laplaceParameter (e t : ℝ) : ℂ := (e:ℂ)+2*(Real.pi:ℂ)*Complex.I*(t:ℂ)
+noncomputable def radialPole (e t r : ℝ) : ℂ :=
+  (laplaceParameter e t ^ 2+(2*(Real.pi:ℂ)*(r:ℂ))^2)⁻¹
+
+theorem ax81_laplace_real (e t : ℝ) : (laplaceParameter e t).re=e := by
+  simp [laplaceParameter,Complex.add_re,Complex.mul_re,Complex.mul_im]
+
+theorem ax81_laplace_imag (e t : ℝ) : (laplaceParameter e t).im=2*Real.pi*t := by
+  simp [laplaceParameter,Complex.add_im,Complex.mul_re,Complex.mul_im]
+
+theorem ax81_laplace_ne (e t : ℝ) (he : 0<e) : laplaceParameter e t ≠ 0 := by
+  intro hz
+  have h := ax81_laplace_real e t
+  rw [hz,Complex.zero_re] at h
+  linarith
+
+theorem ax81_pole_denominator_ne (e t r : ℝ) (he : 0<e) :
+    laplaceParameter e t ^ 2+(2*(Real.pi:ℂ)*(r:ℂ))^2≠0 := by
+  intro hz
+  have hi := congrArg Complex.im hz
+  simp only [pow_two,Complex.add_im,Complex.mul_im,Complex.mul_re,
+    Complex.ofReal_re,Complex.ofReal_im,Complex.zero_im,ax81_laplace_real,ax81_laplace_imag] at hi
+  have hp := Real.pi_pos
+  have ht : t=0 := by
+    have hh : e*(2*Real.pi*t)=0 := by linarith only [hi]
+    exact (mul_eq_zero.mp ((mul_eq_zero.mp hh).resolve_left (ne_of_gt he))).resolve_left (by positivity)
+  subst t
+  have hr := congrArg Complex.re hz
+  simp only [pow_two,Complex.add_re,Complex.mul_re,Complex.mul_im,Complex.ofReal_re,
+    Complex.ofReal_im,Complex.zero_re,ax81_laplace_real,ax81_laplace_imag] at hr
+  nlinarith [sq_nonneg (2*Real.pi*r),mul_pos he he]
+
+theorem ax81_radial_pole_factor (e t r : ℝ) (_he : 0<e) :
+    radialPole e t r = ((laplaceParameter e (t-r))*(laplaceParameter e (t+r)))⁻¹ := by
+  unfold radialPole laplaceParameter
+  congr 1
+  push_cast
+  linear_combination ((2*(Real.pi:ℂ)*(r:ℂ))^2)*Complex.I_sq
+
+theorem ax81_radial_exp_primitive (z : ℂ) (hz : z≠0) (p : ℝ) :
+    HasDerivAt (fun s : ℝ => -Complex.exp (-z*(s:ℂ))/z)
+      (Complex.exp (-z*(p:ℂ))) p := by
+  have h := (((hasDerivAt_id p).ofReal_comp).const_mul (-z)).cexp.neg.div_const z
+  apply h.congr_deriv
+  simp only [id_eq,Complex.ofReal_one,mul_one]
+  field_simp [hz]
+  <;> ring
+
+theorem ax81_radial_exp_integral (z : ℂ) (hz : z≠0) (R : ℝ) :
+    (∫ p in (0:ℝ)..R, Complex.exp (-z*(p:ℂ))) =
+      (1-Complex.exp (-z*(R:ℂ)))/z := by
+  have hc : Continuous (fun p : ℝ => Complex.exp (-z*(p:ℂ))) := by fun_prop
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (fun p _ => ax81_radial_exp_primitive z hz p)
+    hc.continuousOn.intervalIntegrable]
+  simp only [Complex.ofReal_zero,mul_zero,Complex.exp_zero]
+  ring
+
+theorem ax81_radial_moment_primitive (z : ℂ) (hz : z≠0) (p : ℝ) :
+    HasDerivAt (fun s : ℝ => -(z*(s:ℂ)+1)*Complex.exp (-z*(s:ℂ))/z^2)
+      ((p:ℂ)*Complex.exp (-z*(p:ℂ))) p := by
+  have h1 := (((hasDerivAt_id p).ofReal_comp).const_mul z).add_const 1
+  have h2 := (((hasDerivAt_id p).ofReal_comp).const_mul (-z)).cexp
+  have h := (h1.neg.mul h2).div_const (z^2)
+  apply h.congr_deriv
+  simp only [id_eq,Complex.ofReal_one,mul_one]
+  field_simp [hz]
+  <;> ring
+
+theorem ax81_radial_moment_integral (z : ℂ) (hz : z≠0) (R : ℝ) :
+    (∫ p in (0:ℝ)..R, (p:ℂ)*Complex.exp (-z*(p:ℂ))) =
+      (1-(z*(R:ℂ)+1)*Complex.exp (-z*(R:ℂ)))/z^2 := by
+  have hc : Continuous (fun p : ℝ => (p:ℂ)*Complex.exp (-z*(p:ℂ))) := by fun_prop
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (fun p _ => ax81_radial_moment_primitive z hz p)
+    hc.continuousOn.intervalIntegrable]
+  simp only [Complex.ofReal_zero,mul_zero,zero_add,Complex.exp_zero,mul_one]
+  ring
+
+
+/-- The normalized AX80 coincidence coefficient matches the trace of the
+constructed curvature tensor when the specified jets agree. This is not an
+identification with the quantum stress expectation. -/
+theorem ax81_transport_trace_match (A B C D : ℝ) (J : AX80.TransportJet)
+    (h : AX80.TransportEquations A B C D J) (dR ddR : ℝ)
+    (hb : J.boxr = -ddR-3*A*dR) :
+    J.v1/(4*Real.pi^2) = curvatureTrace (1/(2880*Real.pi^2)) A (2*B-A^2) dR ddR := by
+  rw [AX80.ax80_trace_normalized A B C D J h,ax81_curvature_trace_geometric,hb]
+  ring
+
+/-- On a cosmic-time scale factor the geometric Hubble derivative is a
+consequence of the actual quotient rule. -/
+theorem ax81_hubble_derivative (a v w : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
+    (hA : HasDerivAt a (v t) t) (hV : HasDerivAt v (w t) t) :
+    HasDerivAt (fun s => v s/a s) (w t/a t-(v t/a t)^2) t := by
+  apply (hV.div hA ha).congr_deriv
+  field_simp [ha]
+  <;> ring
+
+/-- Radial primitive converges at infinity for positive real Laplace part. -/
+theorem ax81_radial_exp_decay (z : ℂ) (hz : 0<z.re) :
+    Tendsto (fun p : ℝ => Complex.exp (-z*(p:ℂ))) atTop (𝓝 0) := by
+  have ht : Tendsto (fun p : ℝ => z.re*p) atTop atTop :=
+    (tendsto_const_mul_atTop_of_pos hz).2 tendsto_id
+  have hx : Tendsto (fun p : ℝ => Real.exp (-z.re*p)) atTop (𝓝 0) := by
+    simpa only [Function.comp_def,neg_mul] using Real.tendsto_exp_neg_atTop_nhds_zero.comp ht
+  apply squeeze_zero_norm (fun p => ?_) hx
+  rw [Complex.norm_exp]
+  simp only [Complex.mul_re,Complex.neg_re,Complex.neg_im,Complex.ofReal_re,Complex.ofReal_im]
+  simp
+
+theorem ax81_radial_exp_limit (z : ℂ) (hz : 0<z.re) :
+    Tendsto (fun R : ℝ => ∫ p in (0:ℝ)..R, Complex.exp (-z*(p:ℂ))) atTop (𝓝 (1/z)) := by
+  have hn : z≠0 := by
+    intro h
+    rw [h,Complex.zero_re] at hz
+    exact (lt_irrefl 0) hz
+  have h := (tendsto_const_nhds.sub (ax81_radial_exp_decay z hz)).div_const z
+  simpa only [ax81_radial_exp_integral z hn,sub_zero] using h
+
+/-- Radial sine-exponential integral in the difference-of-exponentials
+representation, before the separate three-dimensional angular reduction. -/
+theorem ax81_radial_sine_limit (e t r : ℝ) (he : 0<e) (hr : r≠0) :
+    Tendsto (fun R : ℝ =>
+      ((∫ p in (0:ℝ)..R, Complex.exp (-laplaceParameter e (t-r)*(p:ℂ))) -
+       (∫ p in (0:ℝ)..R, Complex.exp (-laplaceParameter e (t+r)*(p:ℂ)))) /
+        (4*(Real.pi:ℂ)*Complex.I*(r:ℂ))) atTop (𝓝 (radialPole e t r)) := by
+  have h1 := ax81_radial_exp_limit (laplaceParameter e (t-r)) (by rw [ax81_laplace_real]; exact he)
+  have h2 := ax81_radial_exp_limit (laplaceParameter e (t+r)) (by rw [ax81_laplace_real]; exact he)
+  have hn1 := ax81_laplace_ne e (t-r) he
+  have hn2 := ax81_laplace_ne e (t+r) he
+  have hp : (Real.pi:ℂ)≠0 := by exact_mod_cast (ne_of_gt Real.pi_pos)
+  have hr' : (r:ℂ)≠0 := by exact_mod_cast hr
+  have h := (h1.sub h2).div_const (4*(Real.pi:ℂ)*Complex.I*(r:ℂ))
+  have heq : (1/laplaceParameter e (t-r)-1/laplaceParameter e (t+r))/(4*(Real.pi:ℂ)*Complex.I*(r:ℂ)) = radialPole e t r := by
+    rw [ax81_radial_pole_factor e t r he]
+    field_simp [hn1,hn2,hp,hr',Complex.I_ne_zero]
+    unfold laplaceParameter
+    push_cast
+    ring
+  rw [heq] at h
+  exact h
+
+
+noncomputable def ax81ExpWeight (e : ℝ) (p : avPairSpace) : ℝ :=
+  Real.exp (-e * ‖p‖)
+
+theorem ax81_exp_weight_continuous (e : ℝ) : Continuous (ax81ExpWeight e) := by
+  unfold ax81ExpWeight
+  fun_prop
+
+theorem ax81_exp_weight_le_one (e : ℝ) (he : 0 ≤ e) (p : avPairSpace) :
+    0 < ax81ExpWeight e p ∧ ax81ExpWeight e p ≤ 1 := by
+  unfold ax81ExpWeight
+  exact ⟨Real.exp_pos _, Real.exp_le_one_iff.mpr (mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr he) (norm_nonneg _))⟩
+
+theorem ax81_exp_weight_tendsto (e : ℕ → ℝ) (he : Tendsto e atTop (𝓝 0))
+    (p : avPairSpace) : Tendsto (fun n => ax81ExpWeight (e n) p) atTop (𝓝 1) := by
+  have h : Continuous (fun r : ℝ => Real.exp (-r * ‖p‖)) := by fun_prop
+  have ht := (h.continuousAt (x:= (0:ℝ))).tendsto.comp he
+  simpa [ax81ExpWeight,Function.comp_def] using ht
+
+noncomputable def ax81ExpPairing (m e : ℝ) (f : SchwartzMap avPairSpace ℂ) : ℂ :=
+  ∫ p, (ax81ExpWeight e p : ℂ) * FourierTransform.fourier f p ∂(avPairShell m)
+
+theorem ax81_exp_pairing_integrable (m e : ℝ) (he : 0 ≤ e) (f : SchwartzMap avPairSpace ℂ) :
+    Integrable (fun p => (ax81ExpWeight e p : ℂ) * FourierTransform.fourier f p) (avPairShell m) := by
+  apply (AX79.ax79_pair_schwartz_integrable m (FourierTransform.fourier f)).norm.mono'
+  · exact ((Complex.continuous_ofReal.comp (ax81_exp_weight_continuous e)).mul
+      (FourierTransform.fourier f).continuous).aestronglyMeasurable
+  · apply Filter.Eventually.of_forall
+    intro p
+    obtain ⟨hp,hb⟩ := ax81_exp_weight_le_one e he p
+    rw [norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hp]
+    simpa only [one_mul] using mul_le_mul_of_nonneg_right hb (norm_nonneg (FourierTransform.fourier f p))
+
+theorem ax81_exp_pairing_zero (m : ℝ) (f : SchwartzMap avPairSpace ℂ) :
+    ax81ExpPairing m 0 f = avPairVacuum m f := by
+  rw [av_pair_vacuum_eval]
+  unfold ax81ExpPairing ax81ExpWeight
+  simp
+
+/-- Removal of the ultraviolet cutoff on every Schwartz test, for any
+    nonnegative regulator sequence converging to zero. No finite momentum
+    support or limiting exchange is assumed. -/
+theorem ax81_exp_pairing_tendsto (m : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (e : ℕ → ℝ) (hn : ∀ n, 0 ≤ e n) (he : Tendsto e atTop (𝓝 0)) :
+    Tendsto (fun n => ax81ExpPairing m (e n) f) atTop (𝓝 (avPairVacuum m f)) := by
+  rw [av_pair_vacuum_eval]
+  unfold ax81ExpPairing
+  let F := FourierTransform.fourier f
+  change Tendsto (fun n => ∫ p, (ax81ExpWeight (e n) p : ℂ) * F p ∂(avPairShell m))
+    atTop (𝓝 (∫ p, F p ∂(avPairShell m)))
+  apply tendsto_integral_of_dominated_convergence (fun p => ‖F p‖)
+  · intro n
+    exact (ax81_exp_pairing_integrable m (e n) (hn n) f).aestronglyMeasurable
+  · exact (AX79.ax79_pair_schwartz_integrable m F).norm
+  · intro n
+    apply Filter.Eventually.of_forall
+    intro p
+    obtain ⟨hp,hb⟩ := ax81_exp_weight_le_one (e n) (hn n) p
+    rw [norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hp]
+    simpa only [one_mul] using mul_le_mul_of_nonneg_right hb (norm_nonneg (F p))
+  · apply Filter.Eventually.of_forall
+    intro p
+    have h := (Complex.continuous_ofReal.continuousAt.tendsto.comp (ax81_exp_weight_tendsto e he p)).mul_const (F p)
+    simpa [Function.comp_def] using h
+
+/-- The same UV limit holds after the genuine conformal multiplication. -/
+theorem ax81_conformal_exp_tendsto (m : ℝ) (g : avSpaceTime → ℂ) (f : SchwartzMap avPairSpace ℂ)
+    (e : ℕ → ℝ) (hn : ∀ n, 0 ≤ e n) (he : Tendsto e atTop (𝓝 0)) :
+    Tendsto (fun n => ax81ExpPairing m (e n) (SchwartzMap.smulLeftCLM ℂ (avPairWeight g) f))
+      atTop (𝓝 (avPairConformal g (avPairVacuum m) f)) := by
+  rw [av_pair_conformal_eval]
+  exact ax81_exp_pairing_tendsto m _ e hn he
+
+
+end AX81
+end EBP
+
+#print axioms EBP.AX81.ax81_R2_actual_derivative
+#print axioms EBP.AX81.ax81_R2_actual_conservation
+#print axioms EBP.AX81.ax81_euler_actual_derivative
+#print axioms EBP.AX81.ax81_curvature_actual_derivative
+#print axioms EBP.AX81.ax81_curvature_trace_geometric
+#print axioms EBP.AX81.ax81_curvature_conservation
+#print axioms EBP.AX81.ax81_pressure_trace
+#print axioms EBP.AX81.ax81_pressure_conservation
+#print axioms EBP.AX81.ax81_total_trace
+#print axioms EBP.AX81.ax81_total_conservation
+#print axioms EBP.AX81.ax81_scheme_density
+#print axioms EBP.AX81.ax81_scheme_trace
+#print axioms EBP.AX81.ax81_state_density_difference
+#print axioms EBP.AX81.ax81_state_pressure_difference
+#print axioms EBP.AX81.ax81_stress_unique
+#print axioms EBP.AX81.ax81_laplace_real
+#print axioms EBP.AX81.ax81_laplace_imag
+#print axioms EBP.AX81.ax81_laplace_ne
+#print axioms EBP.AX81.ax81_pole_denominator_ne
+#print axioms EBP.AX81.ax81_radial_pole_factor
+#print axioms EBP.AX81.ax81_radial_exp_primitive
+#print axioms EBP.AX81.ax81_radial_exp_integral
+#print axioms EBP.AX81.ax81_radial_moment_primitive
+#print axioms EBP.AX81.ax81_radial_moment_integral
+#print axioms EBP.AX81.ax81_transport_trace_match
+#print axioms EBP.AX81.ax81_hubble_derivative
+#print axioms EBP.AX81.ax81_radial_exp_decay
+#print axioms EBP.AX81.ax81_radial_exp_limit
+#print axioms EBP.AX81.ax81_radial_sine_limit
+#print axioms EBP.AX81.ax81_exp_weight_continuous
+#print axioms EBP.AX81.ax81_exp_weight_le_one
+#print axioms EBP.AX81.ax81_exp_weight_tendsto
+#print axioms EBP.AX81.ax81_exp_pairing_integrable
+#print axioms EBP.AX81.ax81_exp_pairing_zero
+#print axioms EBP.AX81.ax81_exp_pairing_tendsto
+#print axioms EBP.AX81.ax81_conformal_exp_tendsto
