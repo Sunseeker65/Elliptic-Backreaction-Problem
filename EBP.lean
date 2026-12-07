@@ -18616,7 +18616,15 @@ theorem ax76_real_projection (V u : ℝ → ℂ) (E : ℝ)
   refine ⟨Complex.ofRealCLM.contDiff.comp (Complex.reCLM.contDiff.comp hu),
     fun t => congrFun h1 t,fun t => ?_⟩
   change -deriv (deriv (fun r => ((u r).re:ℂ))) t+V t*((u t).re:ℂ)=(E:ℂ)*((u t).re:ℂ)
-  rw [h1,h2,ax51_ode_second V u (E:ℂ) t (he t)]
+  have hsecond : deriv (deriv (fun r => ((u r).re:ℂ))) t =
+      ((((V t-(E:ℂ))*u t).re):ℂ) := by
+    calc
+      _ = deriv (fun r => ((deriv u r).re:ℂ)) t :=
+        congrFun (congrArg (fun f : ℝ → ℂ => deriv f) h1) t
+      _ = ((deriv (deriv u) t).re:ℂ) := congrFun h2 t
+      _ = _ := congrArg (fun z : ℂ => (z.re:ℂ))
+        (ax51_ode_second V u (E:ℂ) t (he t))
+  rw [hsecond]
   apply Complex.ext
   · simp [Complex.mul_re,Complex.sub_re,Complex.sub_im,hV] <;> ring
   · simp [Complex.mul_im,hV]
