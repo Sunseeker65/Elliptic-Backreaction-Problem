@@ -24081,6 +24081,7 @@ theorem ax84_radial_complex_integrable (e : ℝ) (he : 0<e) :
   · exact (show Continuous (fun r : ℝ => (r:ℂ)*(Real.exp (-e*r):ℂ)) by fun_prop).aestronglyMeasurable
   · filter_upwards [ae_restrict_mem measurableSet_Ioi] with r hr
     simp only [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_pos (show 0 < r from hr), abs_of_pos (Real.exp_pos _)]
+    exact le_rfl
 
 theorem ax84_damped_integrable (e : ℝ) (he : 0<e) : Integrable (dampedWeight e) := by
   have h : IntegrableOn (fun r : ℝ => r^2 • radialWeight e r) (Set.Ioi 0) := by
@@ -24173,13 +24174,14 @@ theorem ax84_joint_norm (e : ℝ) (f : SchwartzMap avPairSpace ℂ)
 
 theorem ax84_joint_integrable (e : ℝ) (he : 0<e) (f : SchwartzMap avPairSpace ℂ) :
     Integrable (jointTest e f) ((volume : Measure avSpatial).prod (volume : Measure avPairSpace)) := by
-  have h := (ax84_damped_integrable e he).norm.mul_prod f.integrable.norm
+  have hf : Integrable (f : avPairSpace → ℂ) (volume : Measure avPairSpace) := f.integrable
+  have h := (ax84_damped_integrable e he).norm.mul_prod hf.norm
   apply h.mono'
   · exact (ax84_joint_measurable e f).aestronglyMeasurable
   · exact Eventually.of_forall (fun z => (ax84_joint_norm e f z).le)
 
 theorem ax84_fourier_phase (f : SchwartzMap avPairSpace ℂ) (q : avPairSpace) :
-    FourierTransform.fourier (f : avPairSpace → ℂ) q = ∫ x : avPairSpace, avLocalPhase (-q) x * f x := by
+    FourierTransform.fourier f q = ∫ x : avPairSpace, avLocalPhase (-q) x * f x := by
   change FourierTransform.fourier (f : avPairSpace → ℂ) q = _
   rw [Real.fourier_eq']
   apply integral_congr_ae
@@ -24393,7 +24395,7 @@ theorem ax84_moment_primitive_integrable (e t : ℝ) (he : 0<e) :
   exact Eventually.of_forall (fun r => by
     dsimp only
     unfold momentPrimitive
-    simp only [div_eq_mul_inv]
+    simp only [div_eq_mul_inv, Pi.neg_apply, Pi.add_apply]
     ring)
 
 theorem ax84_moment_primitive_decay (e t : ℝ) (he : 0<e) :
@@ -24514,7 +24516,11 @@ theorem ax84_polar_full_integrable (F : avSpatial → ℂ) (hF : Integrable F) :
   change Integrable (fun p : ({0}ᶜ : Set avSpatial) => F (p:avSpatial))
     (Measure.comap Subtype.val volume) at h2
   rw [← h1] at h2
-  have h3 := (ax83_polar_measure.integrable_comp_emb H.measurableEmbedding).mp h2
+  have h2' : Integrable (G ∘ H) (Measure.comap Subtype.val (volume : Measure avSpatial)) := h2
+  have h3 : Integrable G (sphereMeasure.prod radiusMeasure) :=
+    (show Integrable (G ∘ H) (Measure.comap Subtype.val (volume : Measure avSpatial)) ↔
+        Integrable G (sphereMeasure.prod radiusMeasure) from
+      ax83_polar_measure.integrable_comp_emb H.measurableEmbedding).mp h2'
   simpa only [G, H, homeomorphUnitSphereProd_symm_apply_coe] using h3
 
 theorem ax84_polar_iterated (F : avSpatial → ℂ) (hF : Integrable F) :
