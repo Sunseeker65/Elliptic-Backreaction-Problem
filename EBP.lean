@@ -22481,3 +22481,509 @@ end EBP
 #print axioms EBP.AX79.ax79_uv_pairing_tendsto
 #print axioms EBP.AX79.ax79_conformal_uv_tendsto
 #print axioms EBP.AX79.ax79_local_temperate_extension
+
+/-! AX80: finite weighted Taylor transport in flat FLRW, a(0)=1.
+The coefficient equations are the weighted monomial equations of the
+Eikonal, pole and logarithmic transport equations. This block proves
+existence and uniqueness of the finite algebraic jet, not its geometric
+realization as the world function or the full microlocal Hadamard theorem. -/
+namespace EBP
+namespace AX80
+structure TransportJet where
+  z0 : ℝ
+  z1 : ℝ
+  z2 : ℝ
+  z3 : ℝ
+  p0 : ℝ
+  p1 : ℝ
+  p2 : ℝ
+  rc0 : ℝ
+  rc1 : ℝ
+  rc2 : ℝ
+  s30 : ℝ
+  s11 : ℝ
+  s40 : ℝ
+  s21 : ℝ
+  s02 : ℝ
+  s50 : ℝ
+  s31 : ℝ
+  s12 : ℝ
+  s60 : ℝ
+  s41 : ℝ
+  s22 : ℝ
+  s03 : ℝ
+  u10 : ℝ
+  u20 : ℝ
+  u01 : ℝ
+  u30 : ℝ
+  u11 : ℝ
+  u40 : ℝ
+  u21 : ℝ
+  u02 : ℝ
+  v00 : ℝ
+  v10 : ℝ
+  v20 : ℝ
+  v01 : ℝ
+  v1 : ℝ
+  boxr : ℝ
+structure TransportEquations (A B C D : ℝ) (J : TransportJet) : Prop where
+  e_z0 : -A + J.z0 = 0
+  e_z1 : A*J.z0 - 2*B + J.z1 = 0
+  e_z2 : A*J.z1 + B*J.z0 - 3*C + J.z2 = 0
+  e_z3 : A*J.z2 + B*J.z1 + C*J.z0 - 4*D + J.z3 = 0
+  e_p0 : -2*B + J.p0 = 0
+  e_p1 : A*J.p0 - 6*C + J.p1 = 0
+  e_p2 : A*J.p1 + B*J.p0 - 12*D + J.p2 = 0
+  e_rc0 : -12*B + J.rc0 = 0
+  e_rc1 : 3*A*J.rc0 - 36*C + J.rc1 = 0
+  e_rc2 : 3*(A)^2*J.rc0 + 3*A*J.rc1 + 3*B*J.rc0 - 72*D + J.rc2 = 0
+  e_s30 : 2*A + 4*J.s30 = 0
+  e_s11 : -2*A + 4*J.s11 = 0
+  e_s40 : (A)^2 - 4*A*J.s30 + 2*B - 9*(J.s30)^2 + 6*J.s40 = 0
+  e_s21 : -(A)^2 - 4*A*J.s11 - 2*B + 4*(J.s11)^2 - 6*J.s11*J.s30 + 6*J.s21 = 0
+  e_s02 : 6*J.s02 - (J.s11)^2 = 0
+  e_s50 : -2*(A)^2*J.s30 + 2*A*B - 4*A*J.s40 - 4*B*J.s30 + 2*C - 24*J.s30*J.s40 + 8*J.s50 = 0
+  e_s31 : -2*(A)^2*J.s11 - 2*A*B - 4*A*J.s21 - 4*B*J.s11 - 2*C + 8*J.s11*J.s21 - 8*J.s11*J.s40 - 12*J.s21*J.s30 + 8*J.s31 = 0
+  e_s12 : -4*A*J.s02 + 16*J.s02*J.s11 - 4*J.s11*J.s21 + 8*J.s12 = 0
+  e_s60 : -2*(A)^2*J.s40 - 4*A*B*J.s30 + 2*A*C - 4*A*J.s50 + (B)^2 - 4*B*J.s40 - 4*C*J.s30 + 2*D - 30*J.s30*J.s50 - 16*(J.s40)^2 + 10*J.s60 = 0
+  e_s41 : -2*(A)^2*J.s21 - 4*A*B*J.s11 - 2*A*C - 4*A*J.s31 - (B)^2 - 4*B*J.s21 - 4*C*J.s11 - 2*D + 8*J.s11*J.s31 - 10*J.s11*J.s50 + 4*(J.s21)^2 - 16*J.s21*J.s40 - 18*J.s30*J.s31 + 10*J.s41 = 0
+  e_s22 : -2*(A)^2*J.s02 - 4*A*J.s12 - 4*B*J.s02 + 16*J.s02*J.s21 + 16*J.s11*J.s12 - 6*J.s11*J.s31 - 6*J.s12*J.s30 - 4*(J.s21)^2 + 10*J.s22 = 0
+  e_s03 : 16*(J.s02)^2 + 10*J.s03 - 2*J.s11*J.s12 = 0
+  e_u10 : -8*A + 6*J.s11 - 6*J.s30 + 2*J.u10 + 2*J.z0 = 0
+  e_u20 : -4*(A)^2 - 8*A*J.u10 - 8*B + 6*J.s11*J.u10 + 6*J.s21 - 12*J.s30*J.u10 - 6*J.s30*J.z0 - 12*J.s40 + 2*J.u10*J.z0 + 4*J.u20 + 2*J.z1 = 0
+  e_u01 : 20*J.s02 - 2*J.s11*J.u10 - 2*J.s11*J.z0 - 2*J.s21 + 4*J.u01 = 0
+  e_u30 : -4*(A)^2*J.u10 - 8*A*B - 8*A*J.u20 - 8*B*J.u10 - 8*C + 6*J.s11*J.u20 + 6*J.s21*J.u10 - 6*J.s30*J.u10*J.z0 - 18*J.s30*J.u20 - 6*J.s30*J.z1 + 6*J.s31 - 20*J.s40*J.u10 - 8*J.s40*J.z0 - 20*J.s50 + 2*J.u10*J.z1 + 2*J.u20*J.z0 + 6*J.u30 + 2*J.z2 = 0
+  e_u11 : -8*A*J.u01 + 20*J.s02*J.u10 + 14*J.s11*J.u01 - 2*J.s11*J.u10*J.z0 - 4*J.s11*J.u20 - 2*J.s11*J.z1 + 20*J.s12 - 6*J.s21*J.u10 - 4*J.s21*J.z0 - 6*J.s30*J.u01 - 6*J.s31 + 2*J.u01*J.z0 + 6*J.u11 = 0
+  e_u40 : -4*(A)^2*J.u20 - 8*A*B*J.u10 - 8*A*C - 8*A*J.u30 - 4*(B)^2 - 8*B*J.u20 - 8*C*J.u10 - 8*D + 6*J.s11*J.u30 + 6*J.s21*J.u20 - 6*J.s30*J.u10*J.z1 - 6*J.s30*J.u20*J.z0 - 24*J.s30*J.u30 - 6*J.s30*J.z2 + 6*J.s31*J.u10 - 8*J.s40*J.u10*J.z0 - 28*J.s40*J.u20 - 8*J.s40*J.z1 + 6*J.s41 - 30*J.s50*J.u10 - 10*J.s50*J.z0 - 30*J.s60 + 2*J.u10*J.z2 + 2*J.u20*J.z1 + 2*J.u30*J.z0 + 8*J.u40 + 2*J.z3 = 0
+  e_u21 : -4*(A)^2*J.u01 - 8*A*J.u11 - 8*B*J.u01 + 20*J.s02*J.u20 - 2*J.s11*J.u10*J.z1 + 14*J.s11*J.u11 - 2*J.s11*J.u20*J.z0 - 6*J.s11*J.u30 - 2*J.s11*J.z2 + 20*J.s12*J.u10 + 14*J.s21*J.u01 - 4*J.s21*J.u10*J.z0 - 10*J.s21*J.u20 - 4*J.s21*J.z1 + 20*J.s22 - 6*J.s30*J.u01*J.z0 - 12*J.s30*J.u11 - 12*J.s31*J.u10 - 6*J.s31*J.z0 - 12*J.s40*J.u01 - 12*J.s41 + 2*J.u01*J.z1 + 2*J.u11*J.z0 + 8*J.u21 = 0
+  e_u02 : 36*J.s02*J.u01 + 42*J.s03 - 2*J.s11*J.u01*J.z0 - 2*J.s11*J.u11 - 2*J.s12*J.u10 - 2*J.s12*J.z0 - 2*J.s21*J.u01 - 2*J.s22 + 8*J.u02 = 0
+  e_v00 : -J.p0 + 6*J.u01 - 2*J.u10*J.z0 - 2*J.u20 + 2*J.v00 = 0
+  e_v10 : -4*A*J.v00 - J.p0*J.u10 - J.p1 + 6*J.s11*J.v00 - 6*J.s30*J.v00 - 2*J.u10*J.z1 + 6*J.u11 - 4*J.u20*J.z0 - 6*J.u30 + 2*J.v00*J.z0 + 4*J.v10 = 0
+  e_v20 : -2*(A)^2*J.v00 - 4*A*J.v10 - 4*B*J.v00 - J.p0*J.u20 - J.p1*J.u10 - J.p2 + 6*J.s11*J.v10 + 6*J.s21*J.v00 - 6*J.s30*J.v00*J.z0 - 12*J.s30*J.v10 - 12*J.s40*J.v00 - 2*J.u10*J.z2 - 4*J.u20*J.z1 + 6*J.u21 - 6*J.u30*J.z0 - 12*J.u40 + 2*J.v00*J.z1 + 2*J.v10*J.z0 + 6*J.v20 = 0
+  e_v01 : -J.p0*J.u01 + 20*J.s02*J.v00 - 2*J.s11*J.v00*J.z0 - 2*J.s11*J.v10 - 2*J.s21*J.v00 + 20*J.u02 - 2*J.u11*J.z0 - 2*J.u21 + 6*J.v01 = 0
+  e_v1 : -J.p0*J.v00 + 6*J.v01 + 4*J.v1 - 2*J.v10*J.z0 - 2*J.v20 = 0
+  e_boxr : J.boxr + 2*J.rc1*J.z0 + 2*J.rc2 = 0
+noncomputable def canonicalJet (A B C D : ℝ) : TransportJet where
+  z0 := A
+  z1 := -(A)^2 + 2*B
+  z2 := (A)^3 - 3*A*B + 3*C
+  z3 := -(A)^4 + 4*(A)^2*B - 4*A*C - 2*(B)^2 + 4*D
+  p0 := 2*B
+  p1 := -2*A*B + 6*C
+  p2 := 2*(A)^2*B - 6*A*C - 2*(B)^2 + 12*D
+  rc0 := 12*B
+  rc1 := -36*A*B + 36*C
+  rc2 := 72*(A)^2*B - 108*A*C - 36*(B)^2 + 72*D
+  s30 := -A/2
+  s11 := A/2
+  s40 := -(A)^2/8 - B/3
+  s21 := (A)^2/12 + B/3
+  s02 := (A)^2/24
+  s50 := -A*B/6 - C/4
+  s31 := A*B/12 + C/4
+  s12 := A*B/12
+  s60 := -A*C/8 - (B)^2/18 - D/5
+  s41 := -(A)^4/360 + (A)^2*B/120 + A*C/20 + (B)^2/90 + D/5
+  s22 := (A)^4/180 - (A)^2*B/60 + 3*A*C/40 + 2*(B)^2/45
+  s03 := -(A)^4/360 + (A)^2*B/120
+  u10 := 0
+  u20 := (A)^2/4 - B/2
+  u01 := (A)^2/12 + B/6
+  u30 := -(A)^3/4 + 3*A*B/4 - 3*C/4
+  u11 := -(A)^3/12 + A*B/12 + C/4
+  u40 := 121*(A)^4/480 - 61*(A)^2*B/60 + 9*A*C/10 + 23*(B)^2/40 - 9*D/10
+  u21 := 19*(A)^4/240 - 2*(A)^2*B/15 - A*C/20 - (B)^2/15 + 3*D/10
+  u02 := (A)^4/480 - (A)^2*B/60 + A*C/20 + (B)^2/40
+  v00 := 0
+  v10 := 0
+  v20 := (A)^4/120 - (A)^2*B/15 + A*C/10 + (B)^2/20 - D/10
+  v01 := -(A)^4/120 + (A)^2*B/15 - A*C/10 - (B)^2/20 + D/10
+  v1 := (A)^4/60 - 2*(A)^2*B/15 + A*C/5 + (B)^2/10 - D/5
+  boxr := -72*(A)^2*B + 144*A*C + 72*(B)^2 - 144*D
+theorem ax80_transport_exists (A B C D : ℝ) :
+    TransportEquations A B C D (canonicalJet A B C D) := by
+  constructor <;> dsimp only [canonicalJet] <;> ring
+theorem ax80_unique_z0 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.z0 = A := by
+  have he := h.e_z0
+  linear_combination (1) * he
+theorem ax80_unique_z1 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.z1 = -(A)^2 + 2*B := by
+  have he := h.e_z1
+  rw [ax80_unique_z0 A B C D J h] at he
+  linear_combination (1) * he
+theorem ax80_unique_z2 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.z2 = (A)^3 - 3*A*B + 3*C := by
+  have he := h.e_z2
+  rw [ax80_unique_z0 A B C D J h] at he
+  rw [ax80_unique_z1 A B C D J h] at he
+  linear_combination (1) * he
+theorem ax80_unique_z3 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.z3 = -(A)^4 + 4*(A)^2*B - 4*A*C - 2*(B)^2 + 4*D := by
+  have he := h.e_z3
+  rw [ax80_unique_z0 A B C D J h] at he
+  rw [ax80_unique_z1 A B C D J h] at he
+  rw [ax80_unique_z2 A B C D J h] at he
+  linear_combination (1) * he
+theorem ax80_unique_p0 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.p0 = 2*B := by
+  have he := h.e_p0
+  linear_combination (1) * he
+theorem ax80_unique_p1 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.p1 = -2*A*B + 6*C := by
+  have he := h.e_p1
+  rw [ax80_unique_p0 A B C D J h] at he
+  linear_combination (1) * he
+theorem ax80_unique_p2 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.p2 = 2*(A)^2*B - 6*A*C - 2*(B)^2 + 12*D := by
+  have he := h.e_p2
+  rw [ax80_unique_p0 A B C D J h] at he
+  rw [ax80_unique_p1 A B C D J h] at he
+  linear_combination (1) * he
+theorem ax80_unique_rc0 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.rc0 = 12*B := by
+  have he := h.e_rc0
+  linear_combination (1) * he
+theorem ax80_unique_rc1 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.rc1 = -36*A*B + 36*C := by
+  have he := h.e_rc1
+  rw [ax80_unique_rc0 A B C D J h] at he
+  linear_combination (1) * he
+theorem ax80_unique_rc2 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.rc2 = 72*(A)^2*B - 108*A*C - 36*(B)^2 + 72*D := by
+  have he := h.e_rc2
+  rw [ax80_unique_rc0 A B C D J h] at he
+  rw [ax80_unique_rc1 A B C D J h] at he
+  linear_combination (1) * he
+theorem ax80_unique_s30 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.s30 = -A/2 := by
+  have he := h.e_s30
+  linear_combination ((1/4)) * he
+theorem ax80_unique_s11 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.s11 = A/2 := by
+  have he := h.e_s11
+  linear_combination ((1/4)) * he
+theorem ax80_unique_s40 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.s40 = -(A)^2/8 - B/3 := by
+  have he := h.e_s40
+  rw [ax80_unique_s30 A B C D J h] at he
+  linear_combination ((1/6)) * he
+theorem ax80_unique_s21 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.s21 = (A)^2/12 + B/3 := by
+  have he := h.e_s21
+  rw [ax80_unique_s30 A B C D J h] at he
+  rw [ax80_unique_s11 A B C D J h] at he
+  linear_combination ((1/6)) * he
+theorem ax80_unique_s02 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.s02 = (A)^2/24 := by
+  have he := h.e_s02
+  rw [ax80_unique_s11 A B C D J h] at he
+  linear_combination ((1/6)) * he
+theorem ax80_unique_s50 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.s50 = -A*B/6 - C/4 := by
+  have he := h.e_s50
+  rw [ax80_unique_s30 A B C D J h] at he
+  rw [ax80_unique_s40 A B C D J h] at he
+  linear_combination ((1/8)) * he
+theorem ax80_unique_s31 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.s31 = A*B/12 + C/4 := by
+  have he := h.e_s31
+  rw [ax80_unique_s30 A B C D J h] at he
+  rw [ax80_unique_s11 A B C D J h] at he
+  rw [ax80_unique_s40 A B C D J h] at he
+  rw [ax80_unique_s21 A B C D J h] at he
+  linear_combination ((1/8)) * he
+theorem ax80_unique_s12 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.s12 = A*B/12 := by
+  have he := h.e_s12
+  rw [ax80_unique_s11 A B C D J h] at he
+  rw [ax80_unique_s21 A B C D J h] at he
+  rw [ax80_unique_s02 A B C D J h] at he
+  linear_combination ((1/8)) * he
+theorem ax80_unique_s60 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.s60 = -A*C/8 - (B)^2/18 - D/5 := by
+  have he := h.e_s60
+  rw [ax80_unique_s30 A B C D J h] at he
+  rw [ax80_unique_s40 A B C D J h] at he
+  rw [ax80_unique_s50 A B C D J h] at he
+  linear_combination ((1/10)) * he
+theorem ax80_unique_s41 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.s41 = -(A)^4/360 + (A)^2*B/120 + A*C/20 + (B)^2/90 + D/5 := by
+  have he := h.e_s41
+  rw [ax80_unique_s30 A B C D J h] at he
+  rw [ax80_unique_s11 A B C D J h] at he
+  rw [ax80_unique_s40 A B C D J h] at he
+  rw [ax80_unique_s21 A B C D J h] at he
+  rw [ax80_unique_s50 A B C D J h] at he
+  rw [ax80_unique_s31 A B C D J h] at he
+  linear_combination ((1/10)) * he
+theorem ax80_unique_s22 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.s22 = (A)^4/180 - (A)^2*B/60 + 3*A*C/40 + 2*(B)^2/45 := by
+  have he := h.e_s22
+  rw [ax80_unique_s30 A B C D J h] at he
+  rw [ax80_unique_s11 A B C D J h] at he
+  rw [ax80_unique_s21 A B C D J h] at he
+  rw [ax80_unique_s02 A B C D J h] at he
+  rw [ax80_unique_s31 A B C D J h] at he
+  rw [ax80_unique_s12 A B C D J h] at he
+  linear_combination ((1/10)) * he
+theorem ax80_unique_s03 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.s03 = -(A)^4/360 + (A)^2*B/120 := by
+  have he := h.e_s03
+  rw [ax80_unique_s11 A B C D J h] at he
+  rw [ax80_unique_s02 A B C D J h] at he
+  rw [ax80_unique_s12 A B C D J h] at he
+  linear_combination ((1/10)) * he
+theorem ax80_unique_u10 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.u10 = 0 := by
+  have he := h.e_u10
+  rw [ax80_unique_z0 A B C D J h] at he
+  rw [ax80_unique_s30 A B C D J h] at he
+  rw [ax80_unique_s11 A B C D J h] at he
+  linear_combination ((1/2)) * he
+theorem ax80_unique_u20 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.u20 = (A)^2/4 - B/2 := by
+  have he := h.e_u20
+  rw [ax80_unique_z0 A B C D J h] at he
+  rw [ax80_unique_z1 A B C D J h] at he
+  rw [ax80_unique_s30 A B C D J h] at he
+  rw [ax80_unique_s11 A B C D J h] at he
+  rw [ax80_unique_s40 A B C D J h] at he
+  rw [ax80_unique_s21 A B C D J h] at he
+  rw [ax80_unique_u10 A B C D J h] at he
+  linear_combination ((1/4)) * he
+theorem ax80_unique_u01 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.u01 = (A)^2/12 + B/6 := by
+  have he := h.e_u01
+  rw [ax80_unique_z0 A B C D J h] at he
+  rw [ax80_unique_s11 A B C D J h] at he
+  rw [ax80_unique_s21 A B C D J h] at he
+  rw [ax80_unique_s02 A B C D J h] at he
+  rw [ax80_unique_u10 A B C D J h] at he
+  linear_combination ((1/4)) * he
+theorem ax80_unique_u30 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.u30 = -(A)^3/4 + 3*A*B/4 - 3*C/4 := by
+  have he := h.e_u30
+  rw [ax80_unique_z0 A B C D J h] at he
+  rw [ax80_unique_z1 A B C D J h] at he
+  rw [ax80_unique_z2 A B C D J h] at he
+  rw [ax80_unique_s30 A B C D J h] at he
+  rw [ax80_unique_s11 A B C D J h] at he
+  rw [ax80_unique_s40 A B C D J h] at he
+  rw [ax80_unique_s21 A B C D J h] at he
+  rw [ax80_unique_s50 A B C D J h] at he
+  rw [ax80_unique_s31 A B C D J h] at he
+  rw [ax80_unique_u10 A B C D J h] at he
+  rw [ax80_unique_u20 A B C D J h] at he
+  linear_combination ((1/6)) * he
+theorem ax80_unique_u11 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.u11 = -(A)^3/12 + A*B/12 + C/4 := by
+  have he := h.e_u11
+  rw [ax80_unique_z0 A B C D J h] at he
+  rw [ax80_unique_z1 A B C D J h] at he
+  rw [ax80_unique_s30 A B C D J h] at he
+  rw [ax80_unique_s11 A B C D J h] at he
+  rw [ax80_unique_s21 A B C D J h] at he
+  rw [ax80_unique_s02 A B C D J h] at he
+  rw [ax80_unique_s31 A B C D J h] at he
+  rw [ax80_unique_s12 A B C D J h] at he
+  rw [ax80_unique_u10 A B C D J h] at he
+  rw [ax80_unique_u20 A B C D J h] at he
+  rw [ax80_unique_u01 A B C D J h] at he
+  linear_combination ((1/6)) * he
+theorem ax80_unique_u40 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.u40 = 121*(A)^4/480 - 61*(A)^2*B/60 + 9*A*C/10 + 23*(B)^2/40 - 9*D/10 := by
+  have he := h.e_u40
+  rw [ax80_unique_z0 A B C D J h] at he
+  rw [ax80_unique_z1 A B C D J h] at he
+  rw [ax80_unique_z2 A B C D J h] at he
+  rw [ax80_unique_z3 A B C D J h] at he
+  rw [ax80_unique_s30 A B C D J h] at he
+  rw [ax80_unique_s11 A B C D J h] at he
+  rw [ax80_unique_s40 A B C D J h] at he
+  rw [ax80_unique_s21 A B C D J h] at he
+  rw [ax80_unique_s50 A B C D J h] at he
+  rw [ax80_unique_s31 A B C D J h] at he
+  rw [ax80_unique_s60 A B C D J h] at he
+  rw [ax80_unique_s41 A B C D J h] at he
+  rw [ax80_unique_u10 A B C D J h] at he
+  rw [ax80_unique_u20 A B C D J h] at he
+  rw [ax80_unique_u30 A B C D J h] at he
+  linear_combination ((1/8)) * he
+theorem ax80_unique_u21 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.u21 = 19*(A)^4/240 - 2*(A)^2*B/15 - A*C/20 - (B)^2/15 + 3*D/10 := by
+  have he := h.e_u21
+  rw [ax80_unique_z0 A B C D J h] at he
+  rw [ax80_unique_z1 A B C D J h] at he
+  rw [ax80_unique_z2 A B C D J h] at he
+  rw [ax80_unique_s30 A B C D J h] at he
+  rw [ax80_unique_s11 A B C D J h] at he
+  rw [ax80_unique_s40 A B C D J h] at he
+  rw [ax80_unique_s21 A B C D J h] at he
+  rw [ax80_unique_s02 A B C D J h] at he
+  rw [ax80_unique_s31 A B C D J h] at he
+  rw [ax80_unique_s12 A B C D J h] at he
+  rw [ax80_unique_s41 A B C D J h] at he
+  rw [ax80_unique_s22 A B C D J h] at he
+  rw [ax80_unique_u10 A B C D J h] at he
+  rw [ax80_unique_u20 A B C D J h] at he
+  rw [ax80_unique_u01 A B C D J h] at he
+  rw [ax80_unique_u30 A B C D J h] at he
+  rw [ax80_unique_u11 A B C D J h] at he
+  linear_combination ((1/8)) * he
+theorem ax80_unique_u02 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.u02 = (A)^4/480 - (A)^2*B/60 + A*C/20 + (B)^2/40 := by
+  have he := h.e_u02
+  rw [ax80_unique_z0 A B C D J h] at he
+  rw [ax80_unique_s11 A B C D J h] at he
+  rw [ax80_unique_s21 A B C D J h] at he
+  rw [ax80_unique_s02 A B C D J h] at he
+  rw [ax80_unique_s12 A B C D J h] at he
+  rw [ax80_unique_s22 A B C D J h] at he
+  rw [ax80_unique_s03 A B C D J h] at he
+  rw [ax80_unique_u10 A B C D J h] at he
+  rw [ax80_unique_u01 A B C D J h] at he
+  rw [ax80_unique_u11 A B C D J h] at he
+  linear_combination ((1/8)) * he
+theorem ax80_unique_v00 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.v00 = 0 := by
+  have he := h.e_v00
+  rw [ax80_unique_z0 A B C D J h] at he
+  rw [ax80_unique_p0 A B C D J h] at he
+  rw [ax80_unique_u10 A B C D J h] at he
+  rw [ax80_unique_u20 A B C D J h] at he
+  rw [ax80_unique_u01 A B C D J h] at he
+  linear_combination ((1/2)) * he
+theorem ax80_unique_v10 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.v10 = 0 := by
+  have he := h.e_v10
+  rw [ax80_unique_z0 A B C D J h] at he
+  rw [ax80_unique_z1 A B C D J h] at he
+  rw [ax80_unique_p0 A B C D J h] at he
+  rw [ax80_unique_p1 A B C D J h] at he
+  rw [ax80_unique_s30 A B C D J h] at he
+  rw [ax80_unique_s11 A B C D J h] at he
+  rw [ax80_unique_u10 A B C D J h] at he
+  rw [ax80_unique_u20 A B C D J h] at he
+  rw [ax80_unique_u30 A B C D J h] at he
+  rw [ax80_unique_u11 A B C D J h] at he
+  rw [ax80_unique_v00 A B C D J h] at he
+  linear_combination ((1/4)) * he
+theorem ax80_unique_v20 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.v20 = (A)^4/120 - (A)^2*B/15 + A*C/10 + (B)^2/20 - D/10 := by
+  have he := h.e_v20
+  rw [ax80_unique_z0 A B C D J h] at he
+  rw [ax80_unique_z1 A B C D J h] at he
+  rw [ax80_unique_z2 A B C D J h] at he
+  rw [ax80_unique_p0 A B C D J h] at he
+  rw [ax80_unique_p1 A B C D J h] at he
+  rw [ax80_unique_p2 A B C D J h] at he
+  rw [ax80_unique_s30 A B C D J h] at he
+  rw [ax80_unique_s11 A B C D J h] at he
+  rw [ax80_unique_s40 A B C D J h] at he
+  rw [ax80_unique_s21 A B C D J h] at he
+  rw [ax80_unique_u10 A B C D J h] at he
+  rw [ax80_unique_u20 A B C D J h] at he
+  rw [ax80_unique_u30 A B C D J h] at he
+  rw [ax80_unique_u40 A B C D J h] at he
+  rw [ax80_unique_u21 A B C D J h] at he
+  rw [ax80_unique_v00 A B C D J h] at he
+  rw [ax80_unique_v10 A B C D J h] at he
+  linear_combination ((1/6)) * he
+theorem ax80_unique_v01 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.v01 = -(A)^4/120 + (A)^2*B/15 - A*C/10 - (B)^2/20 + D/10 := by
+  have he := h.e_v01
+  rw [ax80_unique_z0 A B C D J h] at he
+  rw [ax80_unique_p0 A B C D J h] at he
+  rw [ax80_unique_s11 A B C D J h] at he
+  rw [ax80_unique_s21 A B C D J h] at he
+  rw [ax80_unique_s02 A B C D J h] at he
+  rw [ax80_unique_u01 A B C D J h] at he
+  rw [ax80_unique_u11 A B C D J h] at he
+  rw [ax80_unique_u21 A B C D J h] at he
+  rw [ax80_unique_u02 A B C D J h] at he
+  rw [ax80_unique_v00 A B C D J h] at he
+  rw [ax80_unique_v10 A B C D J h] at he
+  linear_combination ((1/6)) * he
+theorem ax80_unique_v1 (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.v1 = (A)^4/60 - 2*(A)^2*B/15 + A*C/5 + (B)^2/10 - D/5 := by
+  have he := h.e_v1
+  rw [ax80_unique_z0 A B C D J h] at he
+  rw [ax80_unique_p0 A B C D J h] at he
+  rw [ax80_unique_v00 A B C D J h] at he
+  rw [ax80_unique_v10 A B C D J h] at he
+  rw [ax80_unique_v20 A B C D J h] at he
+  rw [ax80_unique_v01 A B C D J h] at he
+  linear_combination ((1/4)) * he
+theorem ax80_unique_boxr (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) : J.boxr = -72*(A)^2*B + 144*A*C + 72*(B)^2 - 144*D := by
+  have he := h.e_boxr
+  rw [ax80_unique_z0 A B C D J h] at he
+  rw [ax80_unique_rc1 A B C D J h] at he
+  rw [ax80_unique_rc2 A B C D J h] at he
+  linear_combination (1) * he
+theorem ax80_v1_curvature (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) :
+    J.v1 = ax47CurvatureCoefficient (A^2) (2*B-A^2) J.boxr := by
+  rw [ax80_unique_v1 A B C D J h, ax80_unique_boxr A B C D J h,
+    ax47_curvature_coefficient_flrw]
+  ring
+theorem ax80_trace_normalized (A B C D : ℝ) (J : TransportJet)
+    (h : TransportEquations A B C D J) :
+    J.v1/(4*Real.pi^2) = yEulerCoefficient*euler (A^2) (2*B-A^2) + J.boxr/(2880*Real.pi^2) := by
+  rw [ax80_v1_curvature A B C D J h]
+  exact ax47_normalized_curvature_trace (A^2) (2*B-A^2) J.boxr
+theorem ax80_wavefront_scale (W : TemperedDistribution avPairSpace ℂ)
+    (x k : avPairSpace) (r : ℝ) (hr : 0 < r) :
+    (x,k) ∈ ax47Wavefront W ↔ (x,r • k) ∈ ax47Wavefront W := by
+  change (k ≠ 0 ∧ ¬ ax47RegularDirection W x k) ↔
+    (r • k ≠ 0 ∧ ¬ ax47RegularDirection W x (r • k))
+  rw [ax47_regular_direction_scale W x k r hr]
+  simp [ne_of_gt hr]
+theorem ax80_singular_direction_closed (W : TemperedDistribution avPairSpace ℂ) :
+    IsClosed {p : avPairSpace × avPairSpace | ¬ ax47RegularDirection W p.1 p.2} :=
+  (ax47_regular_direction_open W).isClosed_compl
+end AX80
+end EBP
+
+#print axioms EBP.AX80.ax80_transport_exists
+#print axioms EBP.AX80.ax80_unique_z0
+#print axioms EBP.AX80.ax80_unique_z1
+#print axioms EBP.AX80.ax80_unique_z2
+#print axioms EBP.AX80.ax80_unique_z3
+#print axioms EBP.AX80.ax80_unique_p0
+#print axioms EBP.AX80.ax80_unique_p1
+#print axioms EBP.AX80.ax80_unique_p2
+#print axioms EBP.AX80.ax80_unique_rc0
+#print axioms EBP.AX80.ax80_unique_rc1
+#print axioms EBP.AX80.ax80_unique_rc2
+#print axioms EBP.AX80.ax80_unique_s30
+#print axioms EBP.AX80.ax80_unique_s11
+#print axioms EBP.AX80.ax80_unique_s40
+#print axioms EBP.AX80.ax80_unique_s21
+#print axioms EBP.AX80.ax80_unique_s02
+#print axioms EBP.AX80.ax80_unique_s50
+#print axioms EBP.AX80.ax80_unique_s31
+#print axioms EBP.AX80.ax80_unique_s12
+#print axioms EBP.AX80.ax80_unique_s60
+#print axioms EBP.AX80.ax80_unique_s41
+#print axioms EBP.AX80.ax80_unique_s22
+#print axioms EBP.AX80.ax80_unique_s03
+#print axioms EBP.AX80.ax80_unique_u10
+#print axioms EBP.AX80.ax80_unique_u20
+#print axioms EBP.AX80.ax80_unique_u01
+#print axioms EBP.AX80.ax80_unique_u30
+#print axioms EBP.AX80.ax80_unique_u11
+#print axioms EBP.AX80.ax80_unique_u40
+#print axioms EBP.AX80.ax80_unique_u21
+#print axioms EBP.AX80.ax80_unique_u02
+#print axioms EBP.AX80.ax80_unique_v00
+#print axioms EBP.AX80.ax80_unique_v10
+#print axioms EBP.AX80.ax80_unique_v20
+#print axioms EBP.AX80.ax80_unique_v01
+#print axioms EBP.AX80.ax80_unique_v1
+#print axioms EBP.AX80.ax80_unique_boxr
+#print axioms EBP.AX80.ax80_v1_curvature
+#print axioms EBP.AX80.ax80_trace_normalized
+#print axioms EBP.AX80.ax80_wavefront_scale
+#print axioms EBP.AX80.ax80_singular_direction_closed
