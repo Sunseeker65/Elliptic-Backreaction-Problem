@@ -23832,7 +23832,9 @@ theorem ax83_polar_measure :
 
 theorem ax83_unit_ball : (volume : Measure avSpatial) (Metric.ball 0 1) =
     ENNReal.ofReal (Real.pi*4/3) := by
-  simpa using (EuclideanSpace.volume_ball_fin_three (0 : avSpatial) 1)
+  have h := EuclideanSpace.volume_ball_fin_three (0 : avSpatial) 1
+  simp at h
+  exact h
 
 theorem ax83_unit_ball_real : (volume : Measure avSpatial).real (Metric.ball 0 1) =
     Real.pi*4/3 := by
@@ -23842,7 +23844,7 @@ theorem ax83_unit_ball_real : (volume : Measure avSpatial).real (Metric.ball 0 1
 theorem ax83_sphere_area : (volume : Measure avSpatial).toSphere.real Set.univ = 4*Real.pi := by
   rw [Measure.toSphere_real_apply_univ, ax83_dim, ax83_unit_ball_real]
   norm_num [nsmul_eq_mul]
-  <;> ring
+  all_goals ring
 
 theorem ax83_radial_integrable (f : ℝ → ℂ) :
     Integrable (fun p : avSpatial => f ‖p‖) ↔
@@ -23857,8 +23859,8 @@ theorem ax83_radial_volume (f : ℝ → ℂ) :
     ax83_dim, ax83_unit_ball_real]
   rw [← Nat.cast_smul_eq_nsmul ℝ, smul_smul]
   congr 1
-  <;> norm_num
-  <;> ring
+  all_goals norm_num
+  all_goals ring
 
 -- The pair norm contains two factors sqrt(2); the massless regulator is
 -- exp(-2 e |p|), not exp(-e |p|).
@@ -23926,7 +23928,6 @@ theorem ax83_radial_shell (f : ℝ → ℂ) :
     (∫ p : avSpatial, (avShellWeight 0 p : ℂ)*f ‖p‖) =
       (∫ r in Set.Ioi (0:ℝ), (r:ℂ)*f r) := by
   simp only [ax83_massless_weight]
-  change (∫ p : avSpatial, ((1/(4*Real.pi*‖p‖) : ℝ):ℂ)*f ‖p‖) = _
   rw [ax83_radial_volume (fun r => ((1/(4*Real.pi*r) : ℝ):ℂ)*f r)]
   rw [← integral_smul]
   apply setIntegral_congr_fun measurableSet_Ioi
@@ -23937,7 +23938,6 @@ theorem ax83_radial_shell (f : ℝ → ℂ) :
   simp only [Complex.real_smul]
   push_cast
   field_simp [hr',hp]
-  <;> ring
 
 -- The geometric denominator and its first jet, in the unregulated
 -- radial coordinates. The vertex is the only degenerate point.
@@ -23955,17 +23955,23 @@ theorem ax83_null_branches (t r : ℝ) : nullDenominator t r = 0 ↔ r=t ∨ r= 
     rcases mul_eq_zero.mp h' with h'|h'
     · left; linarith
     · right; linarith
-  · rintro (h|h) <;> rw [h] <;> ring
+  · rintro (h|h)
+    · rw [h]; ring
+    · rw [h]; ring
 
 theorem ax83_null_jet_time (t r : ℝ) :
     HasDerivAt (fun s : ℝ => 4*Real.pi^2*(r^2-s^2)) (-8*Real.pi^2*t) t := by
   convert ((hasDerivAt_const t (4*Real.pi^2)).mul
-    ((hasDerivAt_const t (r^2)).sub ((hasDerivAt_id t).pow 2))) using 1 <;> ring
+    ((hasDerivAt_const t (r^2)).sub ((hasDerivAt_id t).pow 2))) using 1
+  all_goals simp only [id_eq]
+  all_goals ring
 
 theorem ax83_null_jet_space (t r : ℝ) :
     HasDerivAt (fun s : ℝ => 4*Real.pi^2*(s^2-t^2)) (8*Real.pi^2*r) r := by
   convert ((hasDerivAt_const r (4*Real.pi^2)).mul
-    (((hasDerivAt_id r).pow 2).sub (hasDerivAt_const r (t^2)))) using 1 <;> ring
+    (((hasDerivAt_id r).pow 2).sub (hasDerivAt_const r (t^2)))) using 1
+  all_goals simp only [id_eq]
+  all_goals ring
 
 theorem ax83_jet_degenerate (t r : ℝ) :
     (-8*Real.pi^2*t=0 ∧ 8*Real.pi^2*r=0) ↔ t=0 ∧ r=0 := by
@@ -23981,8 +23987,10 @@ theorem ax83_null_jet_nonzero (t r : ℝ) (h : nullDenominator t r=0) (ht : t≠
     -8*Real.pi^2*t≠0 ∧ 8*Real.pi^2*r≠0 := by
   have hr : r≠0 := by
     rcases (ax83_null_branches t r).mp h with h'|h' <;> simp [h',ht]
-  exact ⟨mul_ne_zero (by have hp : 0 < Real.pi^2 := by positivity
-                              nlinarith) ht, mul_ne_zero (by positivity) hr⟩
+  have hp : 0 < Real.pi^2 := by positivity
+  constructor
+  · exact mul_ne_zero (by nlinarith) ht
+  · exact mul_ne_zero (by positivity) hr
 
 end AX83
 end EBP
