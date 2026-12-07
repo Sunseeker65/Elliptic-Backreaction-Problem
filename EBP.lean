@@ -22150,6 +22150,7 @@ noncomputable def ax79SmoothJet : List avPairSpace → (avPairSpace → ℂ) →
   | v::vs, K => fun x => fderiv ℝ (ax79SmoothJet vs K) x v
 
 set_option maxHeartbeats 4000000 in
+set_option synthInstance.maxHeartbeats 4000000 in
 theorem ax79_smooth_jet (vs : List avPairSpace) (K : avPairSpace → ℂ)
     (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K) :
     ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (ax79SmoothJet vs K) := by
@@ -22212,8 +22213,9 @@ theorem ax79_relative_renormalization (W H : TemperedDistribution avPairSpace �
       (𝓝 (ax46Diagonal x)) (𝓝 (ax79LocalSplit N c vs K x)) :=
   ⟨ax79_wavefront_local_smooth_transfer W H K hK h, ax79_local_split_limit N c vs K hK x⟩
 
-/-- The regular remainder is additive at the level of actual smooth jets. -/
 set_option maxHeartbeats 4000000 in
+set_option synthInstance.maxHeartbeats 4000000 in
+/-- The regular remainder is additive at the level of actual smooth jets. -/
 theorem ax79_jet_add (vs : List avPairSpace) (K J : avPairSpace → ℂ)
     (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K)
     (hJ : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) J) :
@@ -22230,6 +22232,7 @@ theorem ax79_jet_add (vs : List avPairSpace) (K J : avPairSpace → ℂ)
     exact congrArg (fun A : avPairSpace →L[ℝ] ℂ => A v) (h₁.add h₂).fderiv
 
 set_option maxHeartbeats 4000000 in
+set_option synthInstance.maxHeartbeats 4000000 in
 theorem ax79_jet_neg (vs : List avPairSpace) (K : avPairSpace → ℂ)
     (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K) :
     ax79SmoothJet vs (-K) = -ax79SmoothJet vs K := by
