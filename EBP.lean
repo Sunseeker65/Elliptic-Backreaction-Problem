@@ -23830,11 +23830,10 @@ theorem ax83_polar_measure :
   simpa only [ax83_dim, Nat.reduceSub] using
     (Measure.measurePreserving_homeomorphUnitSphereProd (volume : Measure avSpatial))
 
+set_option linter.unnecessarySimpa false in
 theorem ax83_unit_ball : (volume : Measure avSpatial) (Metric.ball 0 1) =
     ENNReal.ofReal (Real.pi*4/3) := by
-  have h := EuclideanSpace.volume_ball_fin_three (0 : avSpatial) 1
-  simp at h
-  exact h
+  simpa using (EuclideanSpace.volume_ball_fin_three (0 : avSpatial) 1)
 
 theorem ax83_unit_ball_real : (volume : Measure avSpatial).real (Metric.ball 0 1) =
     Real.pi*4/3 := by
@@ -23947,6 +23946,7 @@ theorem ax83_denominator_factor (t r : ℝ) :
   congr 1
   ring
 
+set_option linter.unnecessarySeqFocus false in
 theorem ax83_null_branches (t r : ℝ) : nullDenominator t r = 0 ↔ r=t ∨ r= -t := by
   rw [ax82_null_denominator_zero]
   constructor
@@ -23955,22 +23955,20 @@ theorem ax83_null_branches (t r : ℝ) : nullDenominator t r = 0 ↔ r=t ∨ r= 
     rcases mul_eq_zero.mp h' with h'|h'
     · left; linarith
     · right; linarith
-  · rintro (h|h)
-    · rw [h]; ring
-    · rw [h]; ring
+  · rintro (h|h) <;> rw [h] <;> ring
 
 theorem ax83_null_jet_time (t r : ℝ) :
     HasDerivAt (fun s : ℝ => 4*Real.pi^2*(r^2-s^2)) (-8*Real.pi^2*t) t := by
   convert ((hasDerivAt_const t (4*Real.pi^2)).mul
     ((hasDerivAt_const t (r^2)).sub ((hasDerivAt_id t).pow 2))) using 1
-  all_goals simp only [id_eq]
+  all_goals (try simp only [id_eq, Nat.reduceSub, pow_one, Nat.cast_ofNat, zero_mul, mul_one, sub_zero, zero_sub, zero_add])
   all_goals ring
 
 theorem ax83_null_jet_space (t r : ℝ) :
     HasDerivAt (fun s : ℝ => 4*Real.pi^2*(s^2-t^2)) (8*Real.pi^2*r) r := by
   convert ((hasDerivAt_const r (4*Real.pi^2)).mul
     (((hasDerivAt_id r).pow 2).sub (hasDerivAt_const r (t^2)))) using 1
-  all_goals simp only [id_eq]
+  all_goals (try simp only [id_eq, Nat.reduceSub, pow_one, Nat.cast_ofNat, zero_mul, mul_one, sub_zero, zero_sub, zero_add])
   all_goals ring
 
 theorem ax83_jet_degenerate (t r : ℝ) :
