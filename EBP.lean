@@ -14598,32 +14598,33 @@ theorem ax54_scaled_deriv (f : ℝ → ℂ) (hf : atSmooth f) (c r t : ℝ) :
   have h := ((hasDerivAt_id t).sub_const c).div_const r
   have hf' : DifferentiableAt ℝ f ((t-c)/r) := at_smooth_all_jets f hf 0 _
   have hh := hf'.hasDerivAt.scomp t h
-  simpa only [Function.comp_def,one_div] using hh.deriv
+  simpa only [Function.comp_def,id_eq,one_div] using hh.deriv
 
 theorem ax54_scaled_second (c r t : ℝ) : deriv (deriv (ax54ScaledChi c r)) t=
     (r⁻¹*r⁻¹:ℝ) • deriv (deriv ax54Chi) ((t-c)/r) := by
   have h₁ : deriv (ax54ScaledChi c r)=(fun x => (r⁻¹:ℝ) • deriv ax54Chi ((x-c)/r)) :=
     funext (ax54_scaled_deriv _ ax54_chi_smooth c r)
   rw [h₁]
-  have h : DifferentiableAt ℝ (deriv ax54Chi) ((t-c)/r) :=
-    at_smooth_all_jets (deriv ax54Chi) (at_smooth_deriv _ ax54_chi_smooth) 0 _
-  have hd := h.hasDerivAt.scomp t (((hasDerivAt_id t).sub_const c).div_const r)
-  have hh := hd.const_smul (r⁻¹:ℝ)
-  simpa only [Function.comp_def,one_div,Pi.smul_apply,smul_smul] using hh.deriv
+  have hd := ax54_scaled_deriv (deriv ax54Chi) (at_smooth_deriv _ ax54_chi_smooth) c r t
+  have hf : DifferentiableAt ℝ (fun x => deriv ax54Chi ((x-c)/r)) t :=
+    ((at_smooth_deriv _ ax54_chi_smooth).comp ((contDiff_id.sub contDiff_const).div_const r)).differentiable (by simp) t
+  have hh := hf.hasDerivAt.const_smul (r⁻¹:ℝ)
+  rw [hd] at hh
+  simpa only [Pi.smul_apply,smul_smul] using hh.deriv
 
-theorem ax54_scaled_support (c r : ℝ) (hr : 0<r) :
+theorem ax54_scaled_support (c r : ℝ) (hr : 0 < r) :
     tsupport (ax54ScaledChi c r) ⊆ Set.Icc (c-2*r) (c+2*r) := by
   apply closure_minimal _ isClosed_Icc
   intro t ht
   have hs : (t-c)/r ∈ Function.support ax54Chi := ht
   have h := ax54_chi_support (subset_closure hs)
-  change dist ((t-c)/r) 0≤2 at h
+  change dist ((t-c)/r) 0 ≤ 2 at h
   rw [Real.dist_eq,sub_zero,abs_div,abs_of_pos hr,div_le_iff₀ hr] at h
   have h' := abs_le.mp h
   exact ⟨by linarith [h'.1],by linarith [h'.2]⟩
 
 /-- Actual compactly supported trial function in the exact operator domain. -/
-noncomputable def ax54Trial (u : ℝ → ℂ) (hu : atSmooth u) (c r : ℝ) (hr : 0<r) : SchwartzMap ℝ ℂ :=
+noncomputable def ax54Trial (u : ℝ → ℂ) (hu : atSmooth u) (c r : ℝ) (hr : 0 < r) : SchwartzMap ℝ ℂ :=
   (show HasCompactSupport (fun t => ax54ScaledChi c r t*u t) from by
     have hc : HasCompactSupport (ax54ScaledChi c r) :=
       HasCompactSupport.of_support_subset_isCompact (K := Set.Icc (c-2*r) (c+2*r))
@@ -14670,11 +14671,11 @@ theorem ax54_schwartz_residual (v : Lp ℂ ⊤ (volume : Measure ℝ)) (V : ℝ 
       change ax40Schrodinger v x t= _ at ha
       change (E • f.toLp 2 (volume : Measure ℝ)) t = E * (f.toLp 2 (volume : Measure ℝ)) t at hsmul
       rw [ha,hsmul,hf,hV,SchwartzMap.laplacian_apply,InnerProductSpace.laplacian_eq_iteratedDeriv_real]
-      simp only [atL,agActual,smul_eq_mul,iteratedDeriv_succ,iteratedDeriv_zero]
+      simp only [atL,agActual,iteratedDeriv_succ,iteratedDeriv_zero]
 
 /-- The elementary real-line L² indicator norm, used both for the lower
 mass and for the support-dependent upper residual bound. -/
-theorem ax54_interval_indicator_norm (a b : ℝ) (hab : a≤b) (z : ℂ) :
+theorem ax54_interval_indicator_norm (a b : ℝ) (hab : a ≤ b) (z : ℂ) :
     ‖(indicatorConstLp (μ := (volume : Measure ℝ)) 2 measurableSet_Icc
       (show volume (Set.Icc a b)≠⊤ by rw [Real.volume_Icc]; exact ENNReal.ofReal_ne_top) z : ax40L2)‖
       = ‖z‖*Real.sqrt (b-a) := by
@@ -14684,20 +14685,20 @@ theorem ax54_interval_indicator_norm (a b : ℝ) (hab : a≤b) (z : ℂ) :
 /-- No assumption of a growing cell mass is needed: a fixed nonzero
 local mass suffices because the unnormalised residual itself goes to zero. -/
 theorem ax54_local_mass (u : ℝ → ℂ) (hu : atSmooth u) (c : ℝ) (hc : u c≠0) :
-    ∃ d k : ℝ, 0<d ∧ d≤1 ∧ 0<k ∧ ∀ t∈Set.Icc (c-d) (c+d), k≤‖u t‖ := by
+    ∃ d k : ℝ, 0 < d ∧ d ≤ 1 ∧ 0 < k ∧ ∀ t∈Set.Icc (c-d) (c+d), k≤‖u t‖ := by
   let k := ‖u c‖/2
-  have hk : 0<k := by dsimp [k]; exact half_pos (norm_pos_iff.mpr hc)
+  have hk : 0 < k := by dsimp [k]; exact half_pos (norm_pos_iff.mpr hc)
   have hs : IsOpen {t : ℝ | k<‖u t‖} := isOpen_lt continuous_const hu.continuous.norm
   have hm : c∈{t : ℝ | k<‖u t‖} := by change k<‖u c‖; dsimp [k]; linarith [norm_pos_iff.mpr hc]
   obtain ⟨δ,hδ,hball⟩ := Metric.isOpen_iff.mp hs c hm
   let d := min (δ/2) 1
-  have hd : 0<d := lt_min (half_pos hδ) (by norm_num)
+  have hd : 0 < d := lt_min (half_pos hδ) (by norm_num)
   refine ⟨d,k,hd,min_le_right _ _,hk,fun t ht => ?_⟩
-  have hdist : dist t c<δ := by
+  have hdist : dist t c < δ := by
     rw [Real.dist_eq,abs_lt]
     have h₁ := ht.1
     have h₂ := ht.2
-    have h₃ : d≤δ/2 := min_le_left _ _
+    have h₃ : d ≤ δ/2 := min_le_left _ _
     constructor <;> linarith
   exact (hball hdist).le
 
@@ -14707,7 +14708,7 @@ supplied as hypotheses: they follow from the smooth fixed cutoff. -/
 theorem ax54_bloch_trial_estimates (v : Lp ℂ ⊤ (volume : Measure ℝ)) (V u : ℝ → ℂ)
     (hv : (fun t => v t) =ᵐ[volume] V) (E : ℂ) (hu : atSmooth u)
     (he : ∀ t, atL V u t=E*u t) (c : ℝ) (hc : u c≠0)
-    (A B : ℝ) (hA : 0≤A) (hB : 0≤B) (hAb : ∀ t, ‖u t‖≤A)
+    (A B : ℝ) (hA : 0 ≤ A) (hB : 0 ≤ B) (hAb : ∀ t, ‖u t‖≤A)
     (hBb : ∀ t, ‖deriv u t‖≤B) :
     ∃ m C : ℝ, 0 < m ∧ 0 ≤ C ∧ ∀ s : ℝ, 1 ≤ s →
     ∃ x : (ax40Schrodinger v).domain, m≤‖x.val‖ ∧
@@ -14715,20 +14716,20 @@ theorem ax54_bloch_trial_estimates (v : Lp ℂ ⊤ (volume : Measure ℝ)) (V u 
   obtain ⟨d,k,hd,hd1,hk,hloc⟩ := ax54_local_mass u hu c hc
   obtain ⟨P,Q,hP,hQ,hPb,hQb⟩ := ax54_chi_derivative_bounds
   let K := Q*A+2*P*B
-  have hK : 0≤K := by dsimp [K]; positivity
+  have hK : 0 ≤ K := by dsimp [K]; positivity
   let m := k*Real.sqrt (2*d)
-  have hm : 0<m := mul_pos hk (Real.sqrt_pos.2 (by linarith))
+  have hm : 0 < m := mul_pos hk (Real.sqrt_pos.2 (by linarith))
   refine ⟨m,2*K,hm,by positivity,fun s hs => ?_⟩
   let r := s^2
-  have hs0 : 0<s := by linarith
-  have hr1 : 1≤r := by dsimp [r]; nlinarith
-  have hr : 0<r := by linarith
+  have hs0 : 0 < s := by linarith
+  have hr1 : 1 ≤ r := by dsimp [r]; nlinarith
+  have hr : 0 < r := by linarith
   let f := ax54Trial u hu c r hr
   let x : (ax40Schrodinger v).domain := ⟨f.toLp 2 (volume : Measure ℝ),ax40_schwartz_domain f⟩
   refine ⟨x,?_,?_⟩
   · let a := c-d
     let b := c+d
-    have hab : a≤b := by dsimp [a,b]; linarith
+    have hab : a ≤ b := by dsimp [a,b]; linarith
     have hfinit : volume (Set.Icc a b)≠⊤ := by rw [Real.volume_Icc]; exact ENNReal.ofReal_ne_top
     let j : ax40L2 := indicatorConstLp (μ := (volume : Measure ℝ)) 2 measurableSet_Icc hfinit (k:ℂ)
     have hnorm : ‖j‖=m := by
@@ -14757,14 +14758,14 @@ theorem ax54_bloch_trial_estimates (v : Lp ℂ ⊤ (volume : Measure ℝ)) (V u 
       exact norm_nonneg _
   · let a := c-2*r
     let b := c+2*r
-    have hab : a≤b := by dsimp [a,b]; linarith
+    have hab : a ≤ b := by dsimp [a,b]; linarith
     have hfinit : volume (Set.Icc a b)≠⊤ := by rw [Real.volume_Icc]; exact ENNReal.ofReal_ne_top
     let j : ax40L2 := indicatorConstLp (μ := (volume : Measure ℝ)) 2 measurableSet_Icc hfinit ((K/r:ℝ):ℂ)
     have hnorm : ‖j‖=2*K/s := by
       rw [show ‖j‖=‖((K/r:ℝ):ℂ)‖*Real.sqrt (b-a) from ax54_interval_indicator_norm a b hab ((K/r:ℝ):ℂ),
         Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg (div_nonneg hK hr.le)]
       have hlen : b-a=(2*s)^2 := by dsimp [a,b,r]; ring
-      rw [hlen,Real.sqrt_sq (by linarith : 0≤2*s)]
+      rw [hlen,Real.sqrt_sq (by linarith : 0 ≤ 2*s)]
       dsimp [r]
       field_simp [ne_of_gt hs0]
       <;> ring
@@ -14792,13 +14793,13 @@ theorem ax54_bloch_trial_estimates (v : Lp ℂ ⊤ (volume : Measure ℝ)) (V u 
         rw [div_eq_mul_inv,mul_comm P]
         exact mul_le_mul_of_nonneg_left (hPb _) (inv_nonneg.mpr hr.le)
       have hsecond : ‖deriv (deriv (ax54ScaledChi c r)) t‖≤Q/r := by
-        rw [ax54_scaled_second,norm_smul,Real.norm_eq_abs,abs_of_nonneg (by positivity : 0≤r⁻¹*r⁻¹)]
-        have hinv : r⁻¹≤1 := by
+        rw [ax54_scaled_second,norm_smul,Real.norm_eq_abs,abs_of_nonneg (by positivity : 0 ≤ r⁻¹*r⁻¹)]
+        have hinv : r⁻¹ ≤ 1 := by
           rw [← one_div]
           exact (div_le_iff₀ hr).2 (by simpa using hr1)
         calc
           r⁻¹*r⁻¹*‖deriv (deriv ax54Chi) ((t-c)/r)‖ ≤ r⁻¹*r⁻¹*Q := by exact mul_le_mul_of_nonneg_left (hQb _) (by positivity)
-          _ ≤ Q/r := by rw [div_eq_mul_inv]; nlinarith [mul_nonneg (show 0≤r⁻¹ by positivity) (mul_nonneg hQ (sub_nonneg.mpr hinv))]
+          _ ≤ Q/r := by rw [div_eq_mul_inv]; nlinarith [mul_nonneg (show 0 ≤ r⁻¹ by positivity) (mul_nonneg hQ (sub_nonneg.mpr hinv))]
       calc
         _ ≤ ‖deriv (deriv (ax54ScaledChi c r)) t*u t‖+
             ‖2*deriv (ax54ScaledChi c r) t*deriv u t‖ := norm_add_le _ _
@@ -14829,11 +14830,11 @@ theorem ax54_unit_bloch_spectrum (v : Lp ℂ ⊤ (volume : Measure ℝ)) (V u : 
   apply ax54_weyl_spectrum
   intro ε hε
   let s := C/(ε*m)+1
-  have hεm : 0<ε*m := mul_pos hε hm
-  have hs : 1≤s := by dsimp [s]; linarith [div_nonneg hC hεm.le]
+  have hεm : 0 < ε*m := mul_pos hε hm
+  have hs : 1 ≤ s := by dsimp [s]; linarith [div_nonneg hC hεm.le]
   obtain ⟨x,hx,hres⟩ := htest s hs
-  have hsmall : C/s<ε*m := by
-    apply (div_lt_iff₀ (show 0<s by linarith)).2
+  have hsmall : C/s < ε*m := by
+    apply (div_lt_iff₀ (show 0 < s by linarith)).2
     dsimp [s]
     have hh : (ε*m)*(C/(ε*m))=C := by field_simp [ne_of_gt hεm]
     rw [mul_add,hh,mul_one]
@@ -14954,7 +14955,7 @@ theorem ax54_gap_bloch_pair (V f g : ℝ → ℂ) (T E D : ℝ)
 theorem ax54_bloch_exp_bound (u : ℝ → ℂ) (T β : ℝ) (l : ℂ)
     (hT : T≠0) (hu : Continuous u) (hp : ∀ t, u (t+T)=l*u t)
     (he : Real.exp (β*T)*‖l‖=1) :
-    ∃ A : ℝ, 0≤A ∧ ∀ t, ‖u t‖≤A*Real.exp (-β*t) := by
+    ∃ A : ℝ, 0 ≤ A ∧ ∀ t, ‖u t‖≤A*Real.exp (-β*t) := by
   have hc : Continuous (fun t : ℝ => Real.exp (β*t)*‖u t‖) :=
     (Real.continuous_exp.comp (continuous_const.mul continuous_id)).mul hu.norm
   have hper : Function.Periodic (fun t : ℝ => Real.exp (β*t)*‖u t‖) T := by
@@ -14971,14 +14972,14 @@ theorem ax54_bloch_exp_bound (u : ℝ → ℂ) (T β : ℝ) (l : ℂ)
     ‖u t‖ = (Real.exp (β*t)*‖u t‖)*Real.exp (-β*t) := by
       rw [show -β*t= -(β*t) by ring,Real.exp_neg]
       field_simp [ne_of_gt (Real.exp_pos (β*t))]
-    _≤_ := h
+    _ ≤ _ := h
 
 /-- A positive decay rate exists for every contracting multiplier. -/
-theorem ax54_gap_decay_rate (T : ℝ) (hT : 0<T) (l : ℂ)
+theorem ax54_gap_decay_rate (T : ℝ) (hT : 0 < T) (l : ℂ)
     (hl0 : 0<‖l‖) (hl1 : ‖l‖<1) :
-    ∃ α : ℝ, 0<α ∧ Real.exp (α*T)*‖l‖=1 ∧ Real.exp (-α*T)*‖l⁻¹‖=1 := by
+    ∃ α : ℝ, 0 < α ∧ Real.exp (α*T)*‖l‖=1 ∧ Real.exp (-α*T)*‖l⁻¹‖=1 := by
   let α := -Real.log ‖l‖/T
-  have hα : 0<α := div_pos (neg_pos.mpr (Real.log_neg hl0 hl1)) hT
+  have hα : 0 < α := div_pos (neg_pos.mpr (Real.log_neg hl0 hl1)) hT
   have hαT : α*T= -Real.log ‖l‖ := by dsimp [α]; field_simp [ne_of_gt hT]
   refine ⟨α,hα,?_,?_⟩
   · rw [hαT,Real.exp_neg,Real.exp_log hl0]
@@ -14991,7 +14992,7 @@ noncomputable def ax54Green (p q : ℝ → ℂ) (W : ℂ) (x y : ℝ) : ℂ :=
   -(p (min x y)*q (max x y))/W
 
 theorem ax54_green_exp_bound (p q : ℝ → ℂ) (W : ℂ) (α A B : ℝ)
-    (hA : 0≤A) (_hB : 0≤B)
+    (hA : 0 ≤ A) (_hB : 0 ≤ B)
     (hp : ∀ t, ‖p t‖≤A*Real.exp (α*t))
     (hq : ∀ t, ‖q t‖≤B*Real.exp (-α*t)) (x y : ℝ) :
     ‖ax54Green p q W x y‖≤(A*B/‖W‖)*Real.exp (-α*|x-y|) := by
@@ -15042,7 +15043,7 @@ theorem ax54_green_trial_equation (V p q F : ℝ → ℂ) (E W : ℂ) (a b : ℝ
     have he : J = -(fun z : ℝ => ∫ y in b..z, q y*F y) := by
       funext z
       change (∫ y in z..b, q y*F y) = -(∫ y in b..z, q y*F y)
-      exact intervalIntegral.integral_symm
+      exact intervalIntegral.integral_symm (f := fun y : ℝ => q y * F y)
     rw [he]
     exact h
   have hd (x : ℝ) : deriv (ax54GreenTrial p q F W a b) x =
@@ -15058,8 +15059,9 @@ theorem ax54_green_trial_equation (V p q F : ℝ → ℂ) (E W : ℂ) (a b : ℝ
         (deriv (deriv p) t*J t+deriv p t*(-(q t*F t))))/W := by
     rw [show deriv (ax54GreenTrial p q F W a b) =
       (fun x => -(deriv q x*I x+deriv p x*J x)/W) from funext hd]
-    exact ((((at_smooth_all_jets (deriv q) (at_smooth_deriv q hq) 0 t).hasDerivAt.mul (hi t)).add
+    have hh := ((((at_smooth_all_jets (deriv q) (at_smooth_deriv q hq) 0 t).hasDerivAt.mul (hi t)).add
       ((at_smooth_all_jets (deriv p) (at_smooth_deriv p hp) 0 t).hasDerivAt.mul (hj t))).neg.div_const W).deriv
+    simpa only [agActual] using hh
   change -deriv (deriv (ax54GreenTrial p q F W a b)) t+
     V t*ax54GreenTrial p q F W a b t-E*ax54GreenTrial p q F W a b t=F t
   rw [hdd,ax51_ode_second V q E t (hqE t),ax51_ode_second V p E t (hpE t)]
