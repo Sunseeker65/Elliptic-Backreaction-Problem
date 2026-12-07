@@ -17491,3 +17491,1259 @@ end EBP
 #print axioms EBP.ax68_bounded_source_resolvent
 #print axioms EBP.ax68_gap_resolvent
 #print axioms EBP.ax68_real_floquet
+
+
+/-! AX76: independent analytic and graph-theoretic completion package.
+Generic proofs adapted from the supplied SAPHillSpectralCompletion source,
+not imported from SAP. The specific EBP spectral classification and
+high-energy ODE estimates remain separate from these generic lemmas. -/
+namespace EBP
+namespace AX76
+open Set Filter MeasureTheory Polynomial
+open scoped Topology MeasureTheory Polynomial NNReal LinearPMap InnerProductSpace
+
+theorem ax76_complex_norm_square (z : ℂ) : ‖z‖^2=z.re^2+z.im^2 := by
+  rw [Complex.norm_eq_sqrt_sq_add_sq, Real.sq_sqrt (by positivity)]
+
+theorem ax76_entire_dslope (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt ℂ f z) (a : ℂ) :
+    ∀ z, AnalyticAt ℂ (dslope f a) z := by
+  have hd : DifferentiableOn ℂ f (Set.univ : Set ℂ) := fun z _ => (hf z).differentiableAt.differentiableWithinAt
+  have hb := (Complex.differentiableOn_dslope (show (Set.univ : Set ℂ) ∈ 𝓝 a from univ_mem)).2 hd
+  have hc : Differentiable ℂ (dslope f a) := fun z =>
+    (hb z (Set.mem_univ z)).differentiableAt univ_mem
+  exact hc.analyticAt
+
+theorem ax76_entire_linear_factor (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt ℂ f z)
+    (a : ℂ) (ha : f a = 0) :
+    ∃ g : ℂ → ℂ, (∀ z, AnalyticAt ℂ g z) ∧ g a = deriv f a ∧
+      ∀ z, f z=(z-a)*g z := by
+  refine ⟨dslope f a,ax76_entire_dslope f hf a,dslope_same f a,?_⟩
+  intro z
+  simpa only [ha,sub_zero,smul_eq_mul] using (sub_smul_dslope f a z).symm
+
+theorem ax76_cancel_power_centre (f g : ℂ → ℂ) (a : ℂ) (n : ℕ)
+    (hf : ContinuousAt f a) (hg : ContinuousAt g a)
+    (he : ∀ z, (z-a)^n*f z=(z-a)^n*g z) : f a=g a := by
+  have heq : f =ᶠ[𝓝[≠] a] g := by
+    filter_upwards [self_mem_nhdsWithin] with z hz
+    have hn : z≠a := by simpa using hz
+    exact mul_left_cancel₀ (pow_ne_zero n (sub_ne_zero.mpr hn)) (he z)
+  have ht : Tendsto f (𝓝[≠] a) (𝓝 (f a)) := hf.mono_left nhdsWithin_le_nhds
+  have ht' : Tendsto g (𝓝[≠] a) (𝓝 (g a)) := hg.mono_left nhdsWithin_le_nhds
+  exact tendsto_nhds_unique ht (ht'.congr' heq.symm)
+
+theorem ax76_entire_quadratic_factor (f K : ℂ → ℂ) (a : ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (hK : Continuous K)
+    (he : ∀ z, f z=(z-a)^2*K z) :
+    ∀ z, AnalyticAt ℂ K z := by
+  have h0 : f a=0 := by rw [he]; simp
+  obtain ⟨g,hg,_,hfg⟩ := ax76_entire_linear_factor f hf a h0
+  have hprod : ∀ z, (z-a)*g z=(z-a)*((z-a)*K z) := by
+    intro z
+    rw [← hfg,he]
+    ring
+  have hprod' : ∀ z, (z-a)^1*g z=(z-a)^1*((z-a)*K z) := by
+    simpa only [pow_one] using hprod
+  have hg0 : g a=0 := by
+    have hc := ax76_cancel_power_centre g (fun z => (z-a)*K z) a 1 (hg a).continuousAt
+      ((continuous_id.sub continuous_const).mul hK).continuousAt hprod'
+    simpa using hc
+  obtain ⟨j,hj,_,hgj⟩ := ax76_entire_linear_factor g hg a hg0
+  have hh : ∀ z, (z-a)^2*j z=(z-a)^2*K z := by
+    intro z
+    calc
+      (z-a)^2*j z=(z-a)*g z := by rw [hgj]; ring
+      _=f z := (hfg z).symm
+      _=_ := he z
+  have heq : j=K := by
+    funext z
+    by_cases hz : z=a
+    · subst z
+      exact ax76_cancel_power_centre j K a 2 (hj a).continuousAt hK.continuousAt hh
+    · exact mul_left_cancel₀ (pow_ne_zero 2 (sub_ne_zero.mpr hz)) (hh z)
+  rw [← heq]
+  exact hj
+
+theorem ax76_resonance_quotient_local (D Q R K V : ℂ → ℂ) (a : ℂ)
+    (hK : AnalyticAt ℂ K a) (hV : AnalyticAt ℂ V a) (hR : AnalyticAt ℂ R a)
+    (hn : K a≠0) (hD : ∀ z, D z=(z-a)^2*K z)
+    (hQ : ∀ z, Q z=(z-a)*V z) :
+    ∃ U : ℂ → ℂ, AnalyticAt ℂ U a ∧ ∀ z, D z≠0 → U z=R z*(Q z)^2/D z := by
+  refine ⟨fun z => R z*(V z)^2/K z, (hR.mul (hV.pow 2)).div hK hn, ?_⟩
+  intro z hz
+  have hd := hD z
+  have hk : K z≠0 := by intro h; apply hz; rw [hd,h,mul_zero]
+  have ha : z-a≠0 := by intro h; apply hz; rw [hd,h]; simp
+  rw [hD,hQ]
+  field_simp
+
+theorem ax76_entire_factor_isolated (D K : ℂ → ℂ) (a : ℂ) (n : ℕ)
+    (hK : ContinuousAt K a) (hn : K a≠0) (he : ∀ z, D z=(z-a)^n*K z) :
+    ∀ᶠ z in 𝓝 a, z=a ∨ D z≠0 := by
+  have hnear : ∀ᶠ z in 𝓝 a, K z≠0 :=
+    hK (isOpen_ne.mem_nhds hn)
+  filter_upwards [hnear] with z hz
+  by_cases h : z=a
+  · exact Or.inl h
+  · exact Or.inr (by rw [he]; exact mul_ne_zero (pow_ne_zero n (sub_ne_zero.mpr h)) hz)
+
+noncomputable def ax76ComplexEndpointProduct (A : Finset ℝ) (z : ℂ) : ℂ :=
+  ∏ e ∈ A, (z-(e:ℂ))
+
+theorem ax76_complex_endpoint_product_entire (A : Finset ℝ) (a : ℂ) :
+    AnalyticAt ℂ (ax76ComplexEndpointProduct A) a := by
+  classical
+  induction A using Finset.induction_on with
+  | empty =>
+    have heq : ax76ComplexEndpointProduct ∅ = fun _ : ℂ => (1:ℂ) := by
+      funext z
+      simp [ax76ComplexEndpointProduct]
+    rw [heq]
+    exact analyticAt_const
+  | @insert e A he ih =>
+    have hlin : AnalyticAt ℂ (fun z : ℂ => z-(e:ℂ)) a := analyticAt_id.sub analyticAt_const
+    have heq : ax76ComplexEndpointProduct (insert e A) =
+        fun z => (z-(e:ℂ))*ax76ComplexEndpointProduct A z := by
+      funext z
+      simp only [ax76ComplexEndpointProduct,Finset.prod_insert he]
+    rw [heq]
+    exact hlin.mul ih
+
+theorem ax76_complex_endpoint_product_zero_iff (A : Finset ℝ) (z : ℂ) :
+    ax76ComplexEndpointProduct A z=0 ↔ ∃ e ∈ A, z=(e:ℂ) := by
+  classical
+  unfold ax76ComplexEndpointProduct
+  rw [Finset.prod_eq_zero_iff]
+  constructor
+  · rintro ⟨e,he,hz⟩
+    exact ⟨e,he,sub_eq_zero.mp hz⟩
+  · rintro ⟨e,he,hz⟩
+    exact ⟨e,he,sub_eq_zero.mpr hz⟩
+
+theorem ax76_complex_endpoint_product_simple_factor (A : Finset ℝ) (e : ℝ) (he : e∈A) :
+    ∃ V : ℂ → ℂ, (∀ z, AnalyticAt ℂ V z) ∧ V (e:ℂ)≠0 ∧
+      ∀ z, ax76ComplexEndpointProduct A z=(z-(e:ℂ))*V z := by
+  classical
+  refine ⟨ax76ComplexEndpointProduct (A.erase e),ax76_complex_endpoint_product_entire _,?_,?_⟩
+  · intro h
+    obtain ⟨f,hf,hfe⟩ := (ax76_complex_endpoint_product_zero_iff _ _).1 h
+    have h : e=f := by exact_mod_cast hfe
+    subst f
+    exact (Finset.notMem_erase e A) hf
+  · intro z
+    have hA : insert e (A.erase e)=A := Finset.insert_erase he
+    conv_lhs => rw [← hA]
+    simp only [ax76ComplexEndpointProduct,Finset.prod_insert (Finset.notMem_erase e A)]
+
+theorem ax76_simple_edge_quotient_local (D Q R K V : ℂ → ℂ) (a : ℂ)
+    (hK : AnalyticAt ℂ K a) (hQ : AnalyticAt ℂ Q a) (hV : AnalyticAt ℂ V a)
+    (hn : K a≠0) (hD : ∀ z, D z=(z-a)*K z)
+    (hR : ∀ z, R z=(z-a)*V z) :
+    ∃ U : ℂ → ℂ, AnalyticAt ℂ U a ∧ ∀ z, D z≠0 → U z=R z*(Q z)^2/D z := by
+  refine ⟨fun z => V z*(Q z)^2/K z,(hV.mul (hQ.pow 2)).div hK hn,?_⟩
+  intro z hz
+  have hk : K z≠0 := by intro h; apply hz; rw [hD,h,mul_zero]
+  have ha : z-a≠0 := by intro h; apply hz; rw [hD,h,zero_mul]
+  rw [hD,hR]
+  field_simp
+
+theorem ax76_glue_analytic_quotient (D N : ℂ → ℂ)
+    (hi : ∀ a, ∀ᶠ z in 𝓝 a, z=a ∨ D z≠0)
+    (hl : ∀ a, ∃ V : ℂ → ℂ, AnalyticAt ℂ V a ∧ ∀ z, D z≠0 → V z=N z/D z) :
+    ∃ U : ℂ → ℂ, (∀ a, AnalyticAt ℂ U a) ∧ ∀ z, D z≠0 → U z=N z/D z := by
+  classical
+  choose V hV he using hl
+  refine ⟨fun z => V z z,?_,fun z hz => he z z hz⟩
+  intro a
+  apply (hV a).congr
+  filter_upwards [hi a] with z hz
+  rcases hz with h|h
+  · subst z
+    rfl
+  · exact (he a z h).trans (he z z h).symm
+
+theorem ax76_analytic_quotient_unique (D N U V : ℂ → ℂ)
+    (hi : ∀ a, ∀ᶠ z in 𝓝 a, z=a ∨ D z≠0)
+    (hU : Continuous U) (hV : Continuous V)
+    (hu : ∀ z, D z≠0 → U z=N z/D z)
+    (hv : ∀ z, D z≠0 → V z=N z/D z) : U=V := by
+  funext a
+  have he : U =ᶠ[𝓝[≠] a] V := by
+    filter_upwards [(hi a).filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with z hz hn
+    have hne : z≠a := hn
+    exact (hu z (hz.resolve_left hne)).trans (hv z (hz.resolve_left hne)).symm
+  exact tendsto_nhds_unique (hU.continuousAt.mono_left nhdsWithin_le_nhds)
+    ((hV.continuousAt.mono_left nhdsWithin_le_nhds).congr' he.symm)
+
+theorem ax76_analytic_quotient_identity (D N U : ℂ → ℂ)
+    (hi : ∀ a, ∀ᶠ z in 𝓝 a, z=a ∨ D z≠0)
+    (hD : Continuous D) (hN : Continuous N) (hU : Continuous U)
+    (hu : ∀ z, D z≠0 → U z=N z/D z) : ∀ z, D z*U z=N z := by
+  intro a
+  have he : (fun z => D z*U z) =ᶠ[𝓝[≠] a] N := by
+    filter_upwards [(hi a).filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with z hz hn
+    have hne : z≠a := hn
+    have hd := hz.resolve_left hne
+    change D z*U z=N z
+    rw [hu z hd]
+    field_simp
+  exact tendsto_nhds_unique ((hD.mul hU).continuousAt.mono_left nhdsWithin_le_nhds)
+    ((hN.continuousAt.mono_left nhdsWithin_le_nhds).congr' he.symm)
+
+theorem ax76_entire_simple_zero_factor (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt ℂ f z)
+    (a : ℂ) (ha : f a=0) (v : ℂ) (hv : v≠0) (hd : HasDerivAt f v a) :
+    ∃ g : ℂ → ℂ, (∀ z, AnalyticAt ℂ g z) ∧ g a≠0 ∧ ∀ z, f z=(z-a)*g z := by
+  obtain ⟨g,hg,he,hf'⟩ := ax76_entire_linear_factor f hf a ha
+  exact ⟨g,hg,by rwa [he,hd.deriv],hf'⟩
+
+theorem ax76_reduced_square_cancel_centre (D R Q U K V : ℂ → ℂ) (a : ℂ)
+    (hK : ContinuousAt K a) (hV : ContinuousAt V a) (hR : ContinuousAt R a)
+    (hU : ContinuousAt U a) (hD : ∀ z, D z=(z-a)^2*K z)
+    (hQ : ∀ z, Q z=(z-a)*V z) (he : ∀ z, D z*U z=R z*(Q z)^2) :
+    K a*U a=R a*(V a)^2 := by
+  apply ax76_cancel_power_centre (fun z => K z*U z) (fun z => R z*(V z)^2) a 2
+    (hK.mul hU) (hR.mul (hV.pow 2))
+  intro z
+  have hh := he z
+  rw [hD,hQ] at hh
+  linear_combination hh
+
+theorem ax76_reduced_square_simple_edge_centre (D R Q U K V : ℂ → ℂ) (a : ℂ)
+    (hK : ContinuousAt K a) (hV : ContinuousAt V a) (hQ : ContinuousAt Q a)
+    (hU : ContinuousAt U a) (hD : ∀ z, D z=(z-a)*K z)
+    (hR : ∀ z, R z=(z-a)*V z) (he : ∀ z, D z*U z=R z*(Q z)^2) :
+    K a*U a=V a*(Q a)^2 := by
+  apply ax76_cancel_power_centre (fun z => K z*U z) (fun z => V z*(Q z)^2) a 1
+    (hK.mul hU) (hV.mul (hQ.pow 2))
+  intro z
+  have hh := he z
+  rw [hD,hR] at hh
+  simpa only [pow_one,mul_assoc] using hh
+
+theorem ax76_contour_sine_square (z : ℂ) :
+    ‖Complex.sin z‖^2 = Real.sin z.re^2 + Real.sinh z.im^2 := by
+  have hr : (Complex.sin z).re = Real.sin z.re * Real.cosh z.im := by
+    rw [Complex.sin_eq]
+    simp [← Complex.ofReal_sin, ← Complex.ofReal_cos, ← Complex.ofReal_cosh,
+      ← Complex.ofReal_sinh, Complex.mul_re, Complex.add_re]
+  have hi : (Complex.sin z).im = Real.cos z.re * Real.sinh z.im := by
+    rw [Complex.sin_eq]
+    simp [← Complex.ofReal_sin, ← Complex.ofReal_cos, ← Complex.ofReal_cosh,
+      ← Complex.ofReal_sinh, Complex.mul_re, Complex.mul_im, Complex.add_im]
+  rw [ax76_complex_norm_square,hr,hi]
+  simp only [mul_pow, Real.cosh_sq]
+  have h := Real.sin_sq_add_cos_sq z.re
+  linear_combination (Real.sinh z.im)^2*h
+
+theorem ax76_contour_sinh_abs_square (y : ℝ) :
+    Real.sinh y^2 = Real.sinh |y|^2 := by
+  rcases le_total 0 y with h|h
+  · rw [abs_of_nonneg h]
+  · rw [abs_of_nonpos h, Real.sinh_neg]; ring
+
+theorem ax76_contour_large_imag (z : ℂ) (h : 1 ≤ |z.im|) :
+    Real.exp |z.im| / 4 ≤ ‖Complex.sin z‖ := by
+  have he : 2 ≤ Real.exp |z.im| := by
+    have hh := Real.add_one_le_exp |z.im|
+    linarith
+  have hn : Real.exp (-|z.im|) ≤ 1 := by
+    calc
+      _ ≤ Real.exp 0 := Real.exp_le_exp.mpr (by linarith)
+      _ = 1 := Real.exp_zero
+  have hs : Real.exp |z.im| / 4 ≤ Real.sinh |z.im| := by
+    rw [Real.sinh_eq]
+    linarith
+  have hsq := ax76_contour_sine_square z
+  rw [ax76_contour_sinh_abs_square] at hsq
+  have hh : Real.sinh |z.im| ≤ ‖Complex.sin z‖ := by
+    apply le_of_sq_le_sq _ (norm_nonneg _)
+    nlinarith [sq_nonneg (Real.sin z.re)]
+  exact hs.trans hh
+
+noncomputable def ax76ContourRadius (n : ℕ) : ℝ :=
+  Real.pi/2+(n:ℝ)*(2*Real.pi)
+
+theorem ax76_contour_radius_cofinal (M : ℝ) : ∃ n : ℕ, M ≤ ax76ContourRadius n := by
+  obtain ⟨n,hn⟩ := exists_nat_gt (M/(2*Real.pi))
+  refine ⟨n,?_⟩
+  have h := (div_lt_iff₀ (show 0 < 2*Real.pi by positivity)).mp hn
+  unfold ax76ContourRadius
+  linarith [Real.pi_pos]
+
+theorem ax76_contour_radius_sine (n : ℕ) (d : ℝ) :
+    Real.sin (ax76ContourRadius n-d) = Real.cos d := by
+  unfold ax76ContourRadius
+  rw [show Real.pi/2+(n:ℝ)*(2*Real.pi)-d = (Real.pi/2-d)+(n:ℝ)*(2*Real.pi) by ring,
+    Real.sin_add_nat_mul_two_pi, Real.sin_sub, Real.sin_pi_div_two, Real.cos_pi_div_two]
+  ring
+
+theorem ax76_contour_real_deficit (z : ℂ) (r : ℝ) (hr : ‖z‖=r)
+    (hr1 : 1≤r) (hi : |z.im|≤1) :
+    0 ≤ r-|z.re| ∧ r-|z.re| ≤ 1/r := by
+  have hx := Complex.abs_re_le_norm z
+  rw [hr] at hx
+  have hs := ax76_complex_norm_square z
+  rw [hr,← sq_abs z.re,← sq_abs z.im] at hs
+  have h1 : |z.im|^2≤1 := by nlinarith [abs_nonneg z.im]
+  have h2 : (r-|z.re|)*r ≤ 1 := by
+    nlinarith [mul_nonneg (sub_nonneg.mpr hx) (abs_nonneg z.re)]
+  exact ⟨sub_nonneg.mpr hx,(le_div_iff₀ (by linarith : 0<r)).2 h2⟩
+
+theorem ax76_contour_uniform_sine : ∃ c : ℝ, 0<c ∧ ∃ R : ℝ, 1≤R ∧
+    ∀ n : ℕ, R≤ax76ContourRadius n → ∀ z : ℂ, ‖z‖=ax76ContourRadius n →
+      c*Real.exp |z.im| ≤ ‖Complex.sin z‖ := by
+  have hc : ContinuousAt Real.cos 0 := Real.continuous_cos.continuousAt
+  have he : ∀ᶠ d : ℝ in 𝓝 0, (1/2:ℝ)<Real.cos d :=
+    hc ((isOpen_lt continuous_const continuous_id).mem_nhds (by norm_num : (1/2:ℝ)<Real.cos 0))
+  obtain ⟨ε,hε,hball⟩ := Metric.mem_nhds_iff.mp he
+  let c := min (1/4:ℝ) (1/(2*Real.exp 1))
+  let R := max 1 (2/ε)
+  refine ⟨c,lt_min (by norm_num) (by positivity),R,le_max_left _ _,?_⟩
+  intro n hn z hz
+  by_cases hi : 1≤|z.im|
+  · calc
+      _ ≤ (1/4:ℝ)*Real.exp |z.im| := mul_le_mul_of_nonneg_right (min_le_left _ _) (Real.exp_pos _).le
+      _ = Real.exp |z.im|/4 := by ring
+      _ ≤ _ := ax76_contour_large_imag z hi
+  · let r := ax76ContourRadius n
+    have hr1 : 1≤r := (le_max_left _ _).trans hn
+    have hd := ax76_contour_real_deficit z r hz hr1 (le_of_lt (lt_of_not_ge hi))
+    have hr2 : 2/ε≤r := (le_max_right _ _).trans hn
+    have hprod := (div_le_iff₀ hε).1 hr2
+    have hsmall : r-|z.re|<ε := by
+      have hh : 1/r<ε := (div_lt_iff₀ (by linarith : 0<r)).2 (by nlinarith)
+      exact lt_of_le_of_lt hd.2 hh
+    have hmem : r-|z.re| ∈ Metric.ball (0:ℝ) ε := by
+      rw [Metric.mem_ball,Real.dist_eq,sub_zero,abs_of_nonneg hd.1]
+      exact hsmall
+    have hcos : (1/2:ℝ)<Real.cos (r-|z.re|) := hball hmem
+    have hsin : Real.sin |z.re| = Real.cos (r-|z.re|) := by
+      have h := ax76_contour_radius_sine n (r-|z.re|)
+      change Real.sin (r-(r-|z.re|)) = _ at h
+      simpa only [sub_sub_cancel] using h
+    have habs : |Real.sin z.re| = Real.sin |z.re| := by
+      rcases le_total 0 z.re with h|h
+      · rw [abs_of_nonneg h] at hsin hcos
+        have hpos : 0 < Real.sin z.re := by linarith only [hsin,hcos]
+        rw [abs_of_nonneg h,abs_of_pos hpos]
+      · rw [abs_of_nonpos h,Real.sin_neg] at hsin
+        rw [abs_of_nonpos h] at hcos
+        have hneg : Real.sin z.re < 0 := by linarith only [hsin,hcos]
+        rw [abs_of_neg hneg,abs_of_nonpos h,Real.sin_neg]
+    have hnorm : |Real.sin z.re|≤‖Complex.sin z‖ := by
+      apply le_of_sq_le_sq _ (norm_nonneg _)
+      rw [sq_abs,ax76_contour_sine_square]
+      nlinarith [sq_nonneg (Real.sinh z.im)]
+    have hexp : Real.exp |z.im|≤Real.exp 1 := Real.exp_le_exp.mpr (le_of_lt (lt_of_not_ge hi))
+    calc
+      _ ≤ (1/(2*Real.exp 1))*Real.exp |z.im| := mul_le_mul_of_nonneg_right (min_le_right _ _) (Real.exp_pos _).le
+      _ ≤ (1/(2*Real.exp 1))*Real.exp 1 := mul_le_mul_of_nonneg_left hexp (by positivity)
+      _ = 1/2 := by field_simp
+      _ ≤ _ := by rw [habs,hsin] at hnorm; linarith
+
+theorem ax76_entire_polynomial_of_circle_growth (n : ℕ) (f : ℂ → ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (C : ℝ) (hC : 0≤C)
+    (hg : ∀ M : ℝ, ∃ r : ℝ, max 1 M≤r ∧ ∀ z : ℂ, ‖z‖=r → ‖f z‖≤C*r^n) :
+    ∃ P : Polynomial ℂ, ∀ z, f z=P.eval z := by
+  induction n generalizing f C with
+  | zero =>
+    have hb (z : ℂ) : ‖f z‖≤C := by
+      obtain ⟨r,hr,hs⟩ := hg (‖z‖+1)
+      have hr0 : 0<r := lt_of_lt_of_le zero_lt_one ((le_max_left _ _).trans hr)
+      have hd : DiffContOnCl ℂ f (Metric.ball (0:ℂ) r) :=
+        (show DifferentiableOn ℂ f (closure (Metric.ball (0:ℂ) r)) from
+          fun a _ => (hf a).differentiableAt.differentiableWithinAt).diffContOnCl
+      apply Complex.norm_le_of_forall_mem_frontier_norm_le Metric.isBounded_ball hd
+      · intro a ha
+        change a ∈ closure (Metric.ball (0:ℂ) r) \ interior (Metric.ball (0:ℂ) r) at ha
+        have hsub : closure (Metric.ball (0:ℂ) r) ⊆ Metric.closedBall (0:ℂ) r :=
+          closure_minimal Metric.ball_subset_closedBall Metric.isClosed_closedBall
+        have hle : ‖a‖ ≤ r := by
+          have h := hsub ha.1
+          simpa only [Metric.mem_closedBall,dist_zero_right] using h
+        have hge : r ≤ ‖a‖ := by
+          apply le_of_not_gt
+          intro h
+          apply ha.2
+          rw [Metric.isOpen_ball.interior_eq]
+          simpa only [Metric.mem_ball,dist_zero_right] using h
+        simpa using hs a (le_antisymm hle hge)
+      · apply subset_closure
+        rw [Metric.mem_ball,dist_zero_right]
+        have h := (le_max_right 1 (‖z‖+1)).trans hr
+        linarith
+    have hbd : Bornology.IsBounded (Set.range f) := by
+      have hball : Bornology.IsBounded (Metric.closedBall (0:ℂ) C) := Metric.isBounded_closedBall
+      apply hball.subset
+      rintro _ ⟨z,rfl⟩
+      simpa only [Metric.mem_closedBall,dist_zero_right] using hb z
+    have hd : Differentiable ℂ f := fun z => (hf z).differentiableAt
+    exact ⟨Polynomial.C (f 0),fun z => by simpa using hd.apply_eq_apply_of_bounded hbd z 0⟩
+  | succ n ih =>
+    let g := dslope f 0
+    have ha := ax76_entire_dslope f hf 0
+    have he (z : ℂ) : f z-f 0=z*g z := by
+      simpa [g,smul_eq_mul] using (sub_smul_dslope f 0 z).symm
+    have hg' : ∀ M : ℝ, ∃ r : ℝ, max 1 M≤r ∧ ∀ z : ℂ, ‖z‖=r →
+        ‖g z‖≤(C+‖f 0‖)*r^n := by
+      intro M
+      obtain ⟨r,hr,hs⟩ := hg M
+      refine ⟨r,hr,?_⟩
+      intro z hz
+      have hr1 : 1≤r := (le_max_left _ _).trans hr
+      have hr0 : 0<r := by linarith
+      have hh := norm_sub_le (f z) (f 0)
+      rw [he,norm_mul,hz] at hh
+      have hp : 1≤r^(n+1) := one_le_pow₀ hr1
+      have hc := mul_le_mul_of_nonneg_left hp (norm_nonneg (f 0))
+      apply (le_of_mul_le_mul_left _ hr0)
+      calc
+        r*‖g z‖ ≤ ‖f z‖+‖f 0‖ := hh
+        _ ≤ C*r^(n+1)+‖f 0‖ := add_le_add_left (hs z hz) _
+        _ ≤ C*r^(n+1)+‖f 0‖*r^(n+1) := by linarith only [hc]
+        _ = r*((C+‖f 0‖)*r^n) := by rw [pow_succ]; ring
+    obtain ⟨P,hP⟩ := ih g ha (C+‖f 0‖) (add_nonneg hC (norm_nonneg _)) hg'
+    refine ⟨Polynomial.C (f 0)+Polynomial.X*P,?_⟩
+    intro z
+    simp only [Polynomial.eval_add,Polynomial.eval_C,Polynomial.eval_mul,Polynomial.eval_X,← hP]
+    linear_combination he z
+
+theorem ax76_contour_endpoint_growth (A : Finset ℝ) : ∃ C : ℝ, 0<C ∧
+    ∀ z : ℂ, 1≤‖z‖ → ‖ax76ComplexEndpointProduct A z‖≤C*‖z‖^A.card := by
+  classical
+  induction A using Finset.induction_on with
+  | empty =>
+    exact ⟨1,by norm_num,by intro z _; simp [ax76ComplexEndpointProduct]⟩
+  | @insert a A ha ih =>
+    obtain ⟨C,hC,hb⟩ := ih
+    refine ⟨(1+|a|)*C,by positivity,?_⟩
+    intro z hz
+    have h1 : ‖z-(a:ℂ)‖≤(1+|a|)*‖z‖ := by
+      have h := norm_sub_le z (a:ℂ)
+      rw [Complex.norm_real,Real.norm_eq_abs] at h
+      nlinarith [mul_nonneg (abs_nonneg a) (sub_nonneg.mpr hz)]
+    rw [ax76ComplexEndpointProduct,Finset.prod_insert ha,norm_mul,Finset.card_insert_of_notMem ha]
+    change ‖z-(a:ℂ)‖*‖ax76ComplexEndpointProduct A z‖≤_
+    calc
+      _ ≤ ((1+|a|)*‖z‖)*(C*‖z‖^A.card) :=
+        mul_le_mul h1 (hb z hz) (norm_nonneg _) (by positivity)
+      _ = _ := by rw [pow_succ]; ring
+
+def AX76ExactDoubleZero (f : ℂ → ℂ) (a : ℂ) : Prop :=
+  ∃ K : ℂ → ℂ, ContinuousAt K a ∧ K a ≠ 0 ∧
+    ∀ᶠ z in 𝓝 a, f z = (z-a)^2*K z
+
+theorem ax76_punctured_continuous_eq (f g : ℂ → ℂ) (a : ℂ)
+    (hf : ContinuousAt f a) (hg : ContinuousAt g a)
+    (he : f =ᶠ[𝓝[≠] a] g) : f a=g a := by
+  exact tendsto_nhds_unique (hf.mono_left nhdsWithin_le_nhds)
+    ((hg.mono_left nhdsWithin_le_nhds).congr' he.symm)
+
+theorem ax76_exact_double_zero_value {f : ℂ → ℂ} {a : ℂ}
+    (h : AX76ExactDoubleZero f a) : f a=0 := by
+  obtain ⟨K,_,_,he⟩ := h
+  have ha := mem_of_mem_nhds he
+  simpa using ha
+
+theorem ax76_exact_double_zero_isolated {f : ℂ → ℂ} {a : ℂ}
+    (h : AX76ExactDoubleZero f a) : ∀ᶠ z in 𝓝 a, z=a ∨ f z≠0 := by
+  obtain ⟨K,hK,hn,he⟩ := h
+  filter_upwards [he,hK (isOpen_ne.mem_nhds hn)] with z hz hk
+  by_cases hza : z=a
+  · exact Or.inl hza
+  · exact Or.inr (by rw [hz]; exact mul_ne_zero (pow_ne_zero 2 (sub_ne_zero.mpr hza)) hk)
+
+theorem ax76_exact_double_zero_factor_unique {f K V : ℂ → ℂ} {a : ℂ}
+    (hK : ContinuousAt K a) (hV : ContinuousAt V a)
+    (he : ∀ᶠ z in 𝓝 a, f z=(z-a)^2*K z)
+    (hv : ∀ᶠ z in 𝓝 a, f z=(z-a)^2*V z) : K a=V a := by
+  apply ax76_punctured_continuous_eq K V a hK hV
+  filter_upwards [he.filter_mono nhdsWithin_le_nhds,hv.filter_mono nhdsWithin_le_nhds,
+    self_mem_nhdsWithin] with z hz hw hza
+  exact mul_left_cancel₀ (pow_ne_zero 2 (sub_ne_zero.mpr (show z≠a from hza))) (hz.symm.trans hw)
+
+theorem ax76_cancel_linear_everywhere (f g : ℂ → ℂ) (a : ℂ)
+    (hf : ContinuousAt f a) (hg : ContinuousAt g a)
+    (h : ∀ z, (z-a)*f z=(z-a)*g z) : ∀ z, f z=g z := by
+  intro z
+  by_cases hz : z=a
+  · subst z
+    exact ax76_cancel_power_centre f g a 1 hf hg (by simpa only [pow_one] using h)
+  · exact mul_left_cancel₀ (sub_ne_zero.mpr hz) (h z)
+
+theorem ax76_exact_double_zero_of_quotient (D R Q U : ℂ → ℂ) (a : ℂ)
+    (hD : ContinuousAt D a) (hR : ContinuousAt R a)
+    (hnD : D a≠0) (hnR : R a≠0)
+    (V : ℂ → ℂ) (hV : ContinuousAt V a) (hnV : V a≠0)
+    (hQ : ∀ z, Q z=(z-a)*V z)
+    (he : ∀ z, D z*U z=R z*(Q z)^2) : AX76ExactDoubleZero U a := by
+  refine ⟨fun z => R z*(V z)^2/D z,(hR.mul (hV.pow 2)).div hD hnD,
+    div_ne_zero (mul_ne_zero hnR (pow_ne_zero 2 hnV)) hnD,?_⟩
+  filter_upwards [hD (isOpen_ne.mem_nhds hnD)] with z hz
+  have h := he z
+  rw [hQ] at h
+  calc
+    U z = (R z*((z-a)*V z)^2)/D z := (eq_div_iff hz).2 (by linear_combination h)
+    _ = (z-a)^2*(R z*(V z)^2/D z) := by ring
+
+theorem ax76_exact_double_zero_at_simple_edge (D R Q U K V W : ℂ → ℂ) (a : ℂ)
+    (hK : ContinuousAt K a) (hV : ContinuousAt V a) (hQ : ContinuousAt Q a)
+    (hU : ContinuousAt U a) (hW : ContinuousAt W a)
+    (hnK : K a≠0) (hnV : V a≠0) (hnW : W a≠0)
+    (hd : ∀ z, D z=(z-a)*K z) (hr : ∀ z, R z=(z-a)*V z)
+    (hq : ∀ z, Q z=(z-a)*W z) (he : ∀ z, D z*U z=R z*(Q z)^2) :
+    AX76ExactDoubleZero U a := by
+  have hh : ∀ z, K z*U z=V z*(Q z)^2 := by
+    apply ax76_cancel_linear_everywhere (fun z => K z*U z) (fun z => V z*(Q z)^2) a
+      (hK.mul hU) (hV.mul (hQ.pow 2))
+    intro z
+    have h := he z
+    rw [hd,hr] at h
+    simpa only [mul_assoc] using h
+  exact ax76_exact_double_zero_of_quotient K V Q U a hK hV hnK hnV W hW hnW hq hh
+
+theorem ax76_complex_polynomial_eval_ext (P Q : Polynomial ℂ)
+    (h : ∀ z : ℂ, P.eval z=Q.eval z) : P=Q := by
+  apply sub_eq_zero.mp
+  apply Polynomial.eq_zero_of_infinite_isRoot
+  apply (Set.infinite_univ : (Set.univ : Set ℂ).Infinite).mono
+  intro z _
+  change (P-Q).eval z=0
+  rw [Polynomial.eval_sub,h z,sub_self]
+
+theorem ax76_complex_polynomial_root_division (P : Polynomial ℂ) (a : ℂ)
+    (h : P.eval a=0) : ∃ Q : Polynomial ℂ, P=(Polynomial.X-C a)*Q := by
+  exact Polynomial.dvd_iff_isRoot.mpr h
+
+theorem ax76_complex_polynomial_linear_eval (P Q : Polynomial ℂ) (a : ℂ)
+    (h : P=(Polynomial.X-C a)*Q) : ∀ z : ℂ, P.eval z=(z-a)*Q.eval z := by
+  intro z
+  rw [h]
+  simp only [Polynomial.eval_mul,Polynomial.eval_sub,Polynomial.eval_X,Polynomial.eval_C]
+
+theorem ax76_complex_polynomial_double_division (P : Polynomial ℂ) (a : ℂ)
+    (h : AX76ExactDoubleZero (fun z => P.eval z) a) :
+    ∃ Q : Polynomial ℂ, P=(Polynomial.X-C a)^2*Q ∧ Q.eval a≠0 := by
+  have ha := ax76_exact_double_zero_value h
+  obtain ⟨K,hK,hnK,he⟩ := h
+  obtain ⟨P1,hP1⟩ := ax76_complex_polynomial_root_division P a ha
+  have h1 := ax76_complex_polynomial_linear_eval P P1 a hP1
+  have h1e : (fun z => P1.eval z) =ᶠ[𝓝[≠] a] (fun z => (z-a)*K z) := by
+    filter_upwards [he.filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with z hz hza
+    apply mul_left_cancel₀ (sub_ne_zero.mpr (show z≠a from hza))
+    calc
+      (z-a)*P1.eval z=P.eval z := (h1 z).symm
+      _=(z-a)^2*K z := hz
+      _=(z-a)*((z-a)*K z) := by ring
+  have h1a := ax76_punctured_continuous_eq (fun z => P1.eval z) (fun z => (z-a)*K z) a
+    P1.continuousAt ((continuous_id.sub continuous_const).continuousAt.mul hK) h1e
+  have hz1 : P1.eval a=0 := by simpa using h1a
+  obtain ⟨P2,hP2⟩ := ax76_complex_polynomial_root_division P1 a hz1
+  have h2 := ax76_complex_polynomial_linear_eval P1 P2 a hP2
+  have hprod : P=(Polynomial.X-C a)^2*P2 := by rw [hP1,hP2]; ring
+  refine ⟨P2,hprod,?_⟩
+  have hnear : (fun z => P2.eval z) =ᶠ[𝓝[≠] a] K := by
+    filter_upwards [he.filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with z hz hza
+    apply mul_left_cancel₀ (pow_ne_zero 2 (sub_ne_zero.mpr (show z≠a from hza)))
+    calc
+      (z-a)^2*P2.eval z=P.eval z := by rw [h1 z,h2 z]; ring
+      _=(z-a)^2*K z := hz
+  have hcentre := ax76_punctured_continuous_eq (fun z => P2.eval z) K a P2.continuousAt hK hnear
+  rw [hcentre]
+  exact hnK
+
+theorem ax76_polynomial_double_eval (P Q : Polynomial ℂ) (a : ℂ)
+    (h : P=(Polynomial.X-C a)^2*Q) : ∀ z : ℂ, P.eval z=(z-a)^2*Q.eval z := by
+  intro z
+  rw [h]
+  simp only [Polynomial.eval_mul,Polynomial.eval_pow,Polynomial.eval_sub,Polynomial.eval_X,Polynomial.eval_C]
+
+theorem ax76_polynomial_double_remove_root (P Q : Polynomial ℂ) (a b : ℂ)
+    (h : P=(Polynomial.X-C a)^2*Q) (hb : b≠a) : Q.eval b=0 ↔ P.eval b=0 := by
+  rw [ax76_polynomial_double_eval P Q a h b]
+  exact ⟨fun hz => by rw [hz,mul_zero],fun hz =>
+    (mul_eq_zero.mp hz).resolve_left (pow_ne_zero 2 (sub_ne_zero.mpr hb))⟩
+
+theorem ax76_polynomial_double_remove_local (P Q : Polynomial ℂ) (a b : ℂ)
+    (h : P=(Polynomial.X-C a)^2*Q) (hb : b≠a)
+    (hd : AX76ExactDoubleZero (fun z => P.eval z) b) :
+    AX76ExactDoubleZero (fun z => Q.eval z) b := by
+  obtain ⟨K,hK,hnK,he⟩ := hd
+  have hden : ContinuousAt (fun z : ℂ => (z-a)^2) b := ((continuous_id.sub continuous_const).pow 2).continuousAt
+  have hn : (b-a)^2≠0 := pow_ne_zero 2 (sub_ne_zero.mpr hb)
+  refine ⟨fun z => K z/(z-a)^2,hK.div hden hn,div_ne_zero hnK hn,?_⟩
+  filter_upwards [he,hden (isOpen_ne.mem_nhds hn)] with z hz hza
+  have hp := ax76_polynomial_double_eval P Q a h z
+  calc
+    Q.eval z = P.eval z/(z-a)^2 := (eq_div_iff hza).2 (by linear_combination -hp)
+    _ = (z-b)^2*(K z/(z-a)^2) := by rw [hz]; ring
+
+noncomputable def ax76ComplexDivisorPolynomial (B : Finset ℝ) : Polynomial ℂ :=
+  ∏ e ∈ B, (Polynomial.X-C (e:ℂ))
+
+theorem ax76_complex_divisor_polynomial_monic (B : Finset ℝ) :
+    (ax76ComplexDivisorPolynomial B).Monic := by
+  classical
+  unfold ax76ComplexDivisorPolynomial
+  induction B using Finset.induction_on with
+  | empty => simp
+  | @insert e B he ih =>
+    rw [Finset.prod_insert he]
+    exact (monic_X_sub_C (e:ℂ)).mul ih
+
+theorem ax76_complex_divisor_polynomial_eval (B : Finset ℝ) (z : ℂ) :
+    (ax76ComplexDivisorPolynomial B).eval z=ax76ComplexEndpointProduct B z := by
+  classical
+  unfold ax76ComplexDivisorPolynomial ax76ComplexEndpointProduct
+  induction B using Finset.induction_on with
+  | empty => simp
+  | @insert e B he ih =>
+    rw [Finset.prod_insert he,Finset.prod_insert he,Polynomial.eval_mul,ih]
+    simp
+
+theorem ax76_complex_divisor_polynomial_natDegree (B : Finset ℝ) :
+    (ax76ComplexDivisorPolynomial B).natDegree=B.card := by
+  classical
+  induction B using Finset.induction_on with
+  | empty => simp [ax76ComplexDivisorPolynomial]
+  | @insert e B he ih =>
+    have hB := (ax76_complex_divisor_polynomial_monic B).ne_zero
+    rw [ax76ComplexDivisorPolynomial,Finset.prod_insert he,Finset.card_insert_of_notMem he]
+    change ((Polynomial.X-C (e:ℂ))*ax76ComplexDivisorPolynomial B).natDegree=B.card+1
+    rw [Polynomial.natDegree_mul (Polynomial.X_sub_C_ne_zero (e:ℂ)) hB,
+      Polynomial.natDegree_X_sub_C,ih]
+    omega
+
+theorem ax76_complex_divisor_polynomial_root_iff (B : Finset ℝ) (z : ℂ) :
+    (ax76ComplexDivisorPolynomial B).eval z=0 ↔ ∃ e∈B, z=(e:ℂ) := by
+  rw [ax76_complex_divisor_polynomial_eval,ax76_complex_endpoint_product_zero_iff]
+
+theorem ax76_complex_rootfree_polynomial_constant (P : Polynomial ℂ)
+    (h : ∀ z : ℂ, P.eval z≠0) : ∃ c : ℂ, c≠0 ∧ P=C c := by
+  have hd : P.degree=0 := by
+    by_contra hn
+    obtain ⟨a,ha⟩ := IsAlgClosed.exists_root P hn
+    exact h a ha
+  have he := Polynomial.eq_C_of_degree_eq_zero hd
+  refine ⟨P.coeff 0,?_,he⟩
+  intro hz
+  apply h 0
+  rw [he,hz]
+  simp
+
+theorem ax76_polynomial_double_divisor_factorization (B : Finset ℝ) (P : Polynomial ℂ)
+    (hroot : ∀ z : ℂ, P.eval z=0 ↔ ∃ e∈B, z=(e:ℂ))
+    (hdouble : ∀ z : ℂ, P.eval z=0 → AX76ExactDoubleZero (fun w => P.eval w) z) :
+    ∃ c : ℂ, c≠0 ∧ P=C c*(ax76ComplexDivisorPolynomial B)^2 := by
+  classical
+  induction B using Finset.induction_on generalizing P with
+  | empty =>
+    obtain ⟨c,hc,he⟩ := ax76_complex_rootfree_polynomial_constant P (by
+      intro z hz
+      obtain ⟨e,hm,_⟩ := (hroot z).1 hz
+      simp at hm)
+    exact ⟨c,hc,by simpa [ax76ComplexDivisorPolynomial] using he⟩
+  | @insert e B he ih =>
+    have hz : P.eval (e:ℂ)=0 := (hroot _).2 ⟨e,Finset.mem_insert_self _ _,rfl⟩
+    obtain ⟨Q,hQ,hQe⟩ := ax76_complex_polynomial_double_division P (e:ℂ) (hdouble _ hz)
+    have hrootQ (z : ℂ) : Q.eval z=0 ↔ ∃ b∈B, z=(b:ℂ) := by
+      by_cases hz' : z=(e:ℂ)
+      · subst z
+        constructor
+        · intro h; exact (hQe h).elim
+        · rintro ⟨b,hb,hbe⟩
+          have h : e=b := by exact_mod_cast hbe
+          subst b
+          exact (he hb).elim
+      · rw [ax76_polynomial_double_remove_root P Q (e:ℂ) z hQ hz',hroot]
+        constructor
+        · rintro ⟨b,hb,hzb⟩
+          rcases Finset.mem_insert.mp hb with h|h
+          · subst b; exact (hz' hzb).elim
+          · exact ⟨b,h,hzb⟩
+        · rintro ⟨b,hb,hzb⟩
+          exact ⟨b,Finset.mem_insert_of_mem hb,hzb⟩
+    have hdQ (z : ℂ) (hzQ : Q.eval z=0) : AX76ExactDoubleZero (fun w => Q.eval w) z := by
+      have hne : z≠(e:ℂ) := by intro hh; rw [hh] at hzQ; exact hQe hzQ
+      exact ax76_polynomial_double_remove_local P Q (e:ℂ) z hQ hne
+        (hdouble z ((ax76_polynomial_double_remove_root P Q (e:ℂ) z hQ hne).1 hzQ))
+    obtain ⟨c,hc,hcQ⟩ := ih Q hrootQ hdQ
+    refine ⟨c,hc,?_⟩
+    have hprod : ax76ComplexDivisorPolynomial (insert e B)=(Polynomial.X-C (e:ℂ))*ax76ComplexDivisorPolynomial B := by
+      simp only [ax76ComplexDivisorPolynomial,Finset.prod_insert he]
+    rw [hQ,hcQ,hprod]
+    change (Polynomial.X-C (e:ℂ))^2*(C c*(ax76ComplexDivisorPolynomial B)^2)=
+      C c*((Polynomial.X-C (e:ℂ))*ax76ComplexDivisorPolynomial B)^2
+    ring
+
+theorem ax76_complex_endpoint_product_at_imaginary_ne_zero (A : Finset ℝ) :
+    ax76ComplexEndpointProduct A Complex.I≠0 := by
+  intro h
+  obtain ⟨e,_,he⟩ := (ax76_complex_endpoint_product_zero_iff A Complex.I).1 h
+  have hi := congrArg Complex.im he
+  norm_num at hi
+
+theorem ax76_complex_endpoint_product_isolated (A : Finset ℝ) (a : ℂ) :
+    ∀ᶠ z in 𝓝 a, z=a ∨ ax76ComplexEndpointProduct A z≠0 := by
+  by_cases h : ax76ComplexEndpointProduct A a=0
+  · obtain ⟨e,he,ha⟩ := (ax76_complex_endpoint_product_zero_iff A a).1 h
+    obtain ⟨V,hV,hn,hf⟩ := ax76_complex_endpoint_product_simple_factor A e he
+    rw [ha]
+    apply ax76_entire_factor_isolated _ V _ 1 (hV _).continuousAt hn
+    intro z
+    simpa only [pow_one] using hf z
+  · have hc := (ax76_complex_endpoint_product_entire A a).continuousAt
+    filter_upwards [hc (isOpen_ne.mem_nhds h)] with z hz
+    exact Or.inr hz
+
+theorem ax76_entire_divisor_quotient (A : Finset ℝ) (Q : ℂ → ℂ)
+    (hQ : ∀ z, AnalyticAt ℂ Q z) (hz : ∀ e∈A, Q (e:ℂ)=0) :
+    ∃ H : ℂ → ℂ, (∀ z, AnalyticAt ℂ H z) ∧
+      ∀ z, ax76ComplexEndpointProduct A z*H z=Q z := by
+  let P := ax76ComplexEndpointProduct A
+  have hi := ax76_complex_endpoint_product_isolated A
+  have hl (a : ℂ) : ∃ V : ℂ → ℂ, AnalyticAt ℂ V a ∧ ∀ z, P z≠0 → V z=Q z/P z := by
+    by_cases ha : P a=0
+    · obtain ⟨e,he,hae⟩ := (ax76_complex_endpoint_product_zero_iff A a).1 ha
+      obtain ⟨K,hK,hn,hP⟩ := ax76_complex_endpoint_product_simple_factor A e he
+      obtain ⟨W,hW,_,hWQ⟩ := ax76_entire_linear_factor Q hQ (e:ℂ) (hz e he)
+      refine ⟨fun z => W z/K z,?_,?_⟩
+      · rw [hae]
+        exact (hW _).div (hK _) hn
+      · intro z hne
+        have hne' : z-(e:ℂ)≠0 := by
+          intro h
+          apply hne
+          change ax76ComplexEndpointProduct A z = 0
+          rw [hP,h,zero_mul]
+        have hk : K z≠0 := by
+          intro h
+          apply hne
+          change ax76ComplexEndpointProduct A z = 0
+          rw [hP,h,mul_zero]
+        change W z / K z = Q z / ax76ComplexEndpointProduct A z
+        rw [hWQ,hP]
+        field_simp
+    · exact ⟨fun z => Q z/P z,(hQ a).div (ax76_complex_endpoint_product_entire A a) ha,fun _ _ => rfl⟩
+  obtain ⟨H,hH,hh⟩ := ax76_glue_analytic_quotient P Q hi hl
+  have hcP : Continuous P := continuous_iff_continuousAt.mpr (fun z => (ax76_complex_endpoint_product_entire A z).continuousAt)
+  have hcQ : Continuous Q := continuous_iff_continuousAt.mpr (fun z => (hQ z).continuousAt)
+  have hcH : Continuous H := continuous_iff_continuousAt.mpr (fun z => (hH z).continuousAt)
+  exact ⟨H,hH,ax76_analytic_quotient_identity P Q H hi hcP hcQ hcH hh⟩
+
+theorem ax76_entire_eq_of_local_eq (f g : ℂ → ℂ) (a : ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (hg : ∀ z, AnalyticAt ℂ g z)
+    (he : f =ᶠ[𝓝 a] g) : f=g := by
+  have h1 : AnalyticOnNhd ℂ f Set.univ := fun z _ => hf z
+  have h2 : AnalyticOnNhd ℂ g Set.univ := fun z _ => hg z
+  exact h1.eq_of_eventuallyEq h2 he
+
+theorem ax76_entire_cancel_nonzero (F f g : ℂ → ℂ) (a : ℂ)
+    (hF : ContinuousAt F a) (hn : F a≠0)
+    (hf : ∀ z, AnalyticAt ℂ f z) (hg : ∀ z, AnalyticAt ℂ g z)
+    (he : ∀ z, F z*f z=F z*g z) : f=g := by
+  apply ax76_entire_eq_of_local_eq f g a hf hg
+  filter_upwards [hF (isOpen_ne.mem_nhds hn)] with z hz
+  exact mul_left_cancel₀ hz (he z)
+
+theorem ax76_entire_square_sign (f g : ℂ → ℂ) (a : ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (hg : ∀ z, AnalyticAt ℂ g z)
+    (hn : f a+g a≠0) (he : ∀ z, (f z)^2=(g z)^2) : f=g := by
+  apply ax76_entire_cancel_nonzero (fun z => f z+g z) f g a
+    ((hf a).continuousAt.add (hg a).continuousAt) hn hf hg
+  intro z
+  linear_combination he z
+
+section GraphInverseDefinition
+variable {H : Type*} [NormedAddCommGroup H] [NormedSpace ℂ H]
+def AX76GraphInverse (G : Submodule ℂ (H × H)) (z : ℂ) (B : H →L[ℂ] H) : Prop :=
+  (∀ f, (B f,f+z • B f)∈G) ∧ (∀ p∈G, B (p.2-z • p.1)=p.1)
+
+end GraphInverseDefinition
+
+section SymmetricGraph
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+
+def AX76GraphSymmetric (G : Submodule ℂ (H × H)) : Prop :=
+  ∀ p r : H × H, p∈G → r∈G → inner ℂ p.1 r.2=inner ℂ p.2 r.1
+
+noncomputable def ax76GraphShift (G : Submodule ℂ (H × H)) (z : ℂ) : G →L[ℂ] H :=
+  ((ContinuousLinearMap.snd ℂ H H)-z • (ContinuousLinearMap.fst ℂ H H)).comp G.subtypeL
+
+omit [CompleteSpace H] in
+theorem ax76_symmetric_graph_imaginary {G : Submodule ℂ (H × H)}
+    (hG : AX76GraphSymmetric G) (z : ℂ) (p : G) :
+    (inner ℂ p.val.1 (ax76GraphShift G z p)).im= -z.im*‖p.val.1‖^2 := by
+  have h := hG p.val p.val p.property p.property
+  have hc := inner_conj_symm (𝕜:=ℂ) p.val.1 p.val.2
+  have he := congrArg Complex.im hc
+  have hi : (inner ℂ p.val.1 p.val.2).im=0 := by
+    rw [← h] at he
+    change -(inner ℂ p.val.1 p.val.2).im=(inner ℂ p.val.1 p.val.2).im at he
+    linarith
+  change (inner ℂ p.val.1 (p.val.2-z • p.val.1)).im= _
+  rw [inner_sub_right,inner_smul_right,inner_self_eq_norm_sq_to_K]
+  have hre : ((↑‖p.val.1‖ : ℂ)^2).re = ‖p.val.1‖^2 := by rw [← Complex.ofReal_pow]; rfl
+  have him : ((↑‖p.val.1‖ : ℂ)^2).im = 0 := by rw [← Complex.ofReal_pow]; rfl
+  simp [Complex.sub_im,Complex.mul_im,hi,hre,him]
+
+omit [CompleteSpace H] in
+theorem ax76_symmetric_graph_lower {G : Submodule ℂ (H × H)}
+    (hG : AX76GraphSymmetric G) (z : ℂ) (p : G) :
+    |z.im| * ‖p.val.1‖ ≤ ‖ax76GraphShift G z p‖ := by
+  have h := Complex.abs_im_le_norm (inner ℂ p.val.1 (ax76GraphShift G z p))
+  rw [ax76_symmetric_graph_imaginary hG z p,abs_mul,abs_neg,abs_of_nonneg (sq_nonneg ‖p.val.1‖)] at h
+  have hc := h.trans (norm_inner_le_norm p.val.1 (ax76GraphShift G z p))
+  by_cases hz : ‖p.val.1‖=0
+  · simp [hz]
+  · have hp : 0 < ‖p.val.1‖ := lt_of_le_of_ne (norm_nonneg _) (fun hzero => hz hzero.symm)
+    by_contra hn
+    have hlt : ‖ax76GraphShift G z p‖ < |z.im| * ‖p.val.1‖ := lt_of_not_ge hn
+    have hm := mul_lt_mul_of_pos_left hlt hp
+    nlinarith only [hc,hm]
+
+omit [CompleteSpace H] in
+theorem ax76_symmetric_graph_shift_bound {G : Submodule ℂ (H × H)}
+    (hG : AX76GraphSymmetric G) {z : ℂ} (hz : z.im≠0) :
+    ∃ C : ℝ, 0 < C ∧ ∀ p : G, ‖p‖ ≤ C*‖ax76GraphShift G z p‖ := by
+  let A := 1/|z.im|
+  have hA : 0 < A := one_div_pos.mpr (abs_pos.mpr hz)
+  refine ⟨A+1+‖z‖*A,by positivity,?_⟩
+  intro p
+  have hl := ax76_symmetric_graph_lower hG z p
+  have hx : ‖p.val.1‖ ≤ A*‖ax76GraphShift G z p‖ := by
+    dsimp [A]
+    rw [one_div_mul_eq_div]
+    exact (le_div_iff₀ (abs_pos.mpr hz)).mpr (by simpa only [mul_comm] using hl)
+  have he : p.val.2=ax76GraphShift G z p+z • p.val.1 := by
+    change p.val.2=(p.val.2-z • p.val.1)+z • p.val.1
+    abel
+  have hy : ‖p.val.2‖ ≤ (1+‖z‖*A)*‖ax76GraphShift G z p‖ := by
+    calc
+      _ = ‖ax76GraphShift G z p+z • p.val.1‖ := congrArg norm he
+      _ ≤ ‖ax76GraphShift G z p‖+‖z • p.val.1‖ := norm_add_le _ _
+      _ = ‖ax76GraphShift G z p‖+‖z‖*‖p.val.1‖ := by rw [norm_smul]
+      _ ≤ ‖ax76GraphShift G z p‖+‖z‖*(A*‖ax76GraphShift G z p‖) :=
+        add_le_add_right (mul_le_mul_of_nonneg_left hx (norm_nonneg _)) _
+      _ = _ := by ring
+  change max ‖p.val.1‖ ‖p.val.2‖ ≤ _
+  apply max_le
+  · exact hx.trans (mul_le_mul_of_nonneg_right (by nlinarith [mul_nonneg (norm_nonneg z) hA.le]) (norm_nonneg _))
+  · exact hy.trans (mul_le_mul_of_nonneg_right (by linarith) (norm_nonneg _))
+
+omit [CompleteSpace H] in
+theorem ax76_symmetric_graph_antilipschitz {G : Submodule ℂ (H × H)}
+    (hG : AX76GraphSymmetric G) {z : ℂ} (hz : z.im≠0) :
+    ∃ C : ℝ≥0, AntilipschitzWith C (ax76GraphShift G z) := by
+  obtain ⟨C,hC,hb⟩ := ax76_symmetric_graph_shift_bound hG hz
+  refine ⟨⟨C,hC.le⟩,AntilipschitzWith.of_le_mul_dist ?_⟩
+  intro x y
+  rw [dist_eq_norm,dist_eq_norm,← map_sub]
+  exact hb (x-y)
+
+theorem ax76_symmetric_graph_closed_range {G : Submodule ℂ (H × H)}
+    (hG : AX76GraphSymmetric G) (hclosed : IsClosed (↑G : Set (H × H))) {z : ℂ} (hz : z.im≠0) :
+    IsClosed (Set.range (ax76GraphShift G z)) := by
+  let : CompleteSpace G := hclosed.completeSpace_coe
+  obtain ⟨C,hC⟩ := ax76_symmetric_graph_antilipschitz hG hz
+  exact hC.isClosed_range (ax76GraphShift G z).uniformContinuous
+
+theorem ax76_symmetric_graph_dense_onto {G : Submodule ℂ (H × H)}
+    (hG : AX76GraphSymmetric G) (hclosed : IsClosed (↑G : Set (H × H))) {z : ℂ} (hz : z.im≠0)
+    (hd : Dense (Set.range (ax76GraphShift G z))) : Function.Surjective (ax76GraphShift G z) := by
+  intro y
+  have h := hd y
+  rw [(ax76_symmetric_graph_closed_range hG hclosed hz).closure_eq] at h
+  exact h
+
+omit [CompleteSpace H] in
+theorem ax76_symmetric_graph_onto_inverse {G : Submodule ℂ (H × H)}
+    (hG : AX76GraphSymmetric G) {z : ℂ} (hz : z.im≠0)
+    (ho : Function.Surjective (ax76GraphShift G z)) :
+    ∃ B : H →L[ℂ] H, AX76GraphInverse G z B := by
+  obtain ⟨K,_,hb⟩ := ax76_symmetric_graph_shift_bound hG hz
+  obtain ⟨C,hC⟩ := ax76_symmetric_graph_antilipschitz hG hz
+  let e : G ≃ₗ[ℂ] H := LinearEquiv.ofBijective (ax76GraphShift G z).toLinearMap ⟨hC.injective,ho⟩
+  have hbound (f : H) : ‖e.symm f‖ ≤ K*‖f‖ := by
+    have hh := hb (e.symm f)
+    have he : ax76GraphShift G z (e.symm f)=f := e.apply_symm_apply f
+    rwa [he] at hh
+  let J : H →L[ℂ] G := e.symm.toLinearMap.mkContinuous K hbound
+  let B : H →L[ℂ] H := (ContinuousLinearMap.fst ℂ H H).comp (G.subtypeL.comp J)
+  refine ⟨B,?_,?_⟩
+  · intro f
+    have he : (e.symm f).val.2-z • (e.symm f).val.1=f := e.apply_symm_apply f
+    have h : f+z • (e.symm f).val.1=(e.symm f).val.2 := by
+      calc
+        f+z • (e.symm f).val.1 = ((e.symm f).val.2-z • (e.symm f).val.1)+z • (e.symm f).val.1 := congrArg (fun w => w+z • (e.symm f).val.1) he.symm
+        _ = _ := sub_add_cancel _ _
+    change ((e.symm f).val.1,f+z • (e.symm f).val.1)∈G
+    rw [h]
+    exact (e.symm f).property
+  · intro p hp
+    have he : e ⟨p,hp⟩=p.2-z • p.1 := rfl
+    change (e.symm (p.2-z • p.1)).val.1=p.1
+    rw [← he,e.symm_apply_apply]
+
+theorem ax76_symmetric_graph_dense_inverse {G : Submodule ℂ (H × H)}
+    (hG : AX76GraphSymmetric G) (hclosed : IsClosed (↑G : Set (H × H))) {z : ℂ} (hz : z.im≠0)
+    (hd : Dense (Set.range (ax76GraphShift G z))) : ∃ B : H →L[ℂ] H, AX76GraphInverse G z B :=
+  ax76_symmetric_graph_onto_inverse hG hz (ax76_symmetric_graph_dense_onto hG hclosed hz hd)
+
+omit [CompleteSpace H] in
+theorem ax76_symmetric_graph_adjoint_le {G : Submodule ℂ (H × H)}
+    (hG : AX76GraphSymmetric G) : G ≤ G.adjoint := by
+  intro p hp
+  apply (Submodule.mem_adjoint_iff _ _).2
+  intro a b hab
+  exact sub_eq_zero.mpr (hG (a,b) p hab hp).symm
+
+omit [CompleteSpace H] in
+theorem ax76_symmetric_graph_adjoint_eq_of_two_onto {G : Submodule ℂ (H × H)}
+    (hG : AX76GraphSymmetric G) (z : ℂ)
+    (h1 : Function.Surjective (ax76GraphShift G z))
+    (h2 : Function.Surjective (ax76GraphShift G (star z))) : G.adjoint=G := by
+  apply le_antisymm _ (ax76_symmetric_graph_adjoint_le hG)
+  intro p hp
+  obtain ⟨x,hx⟩ := h1 (p.2-z • p.1)
+  have hx' : x.val.2-z • x.val.1=p.2-z • p.1 := hx
+  let d := p.1-x.val.1
+  have he : p.2-x.val.2=z • d := by
+    dsimp [d]
+    apply sub_eq_zero.mp
+    rw [smul_sub]
+    calc
+      _ = (p.2-z • p.1)-(x.val.2-z • x.val.1) := by abel
+      _ = 0 := by rw [hx',sub_self]
+  have hxa : x.val∈G.adjoint := ax76_symmetric_graph_adjoint_le hG x.property
+  have hpa : p-x.val∈G.adjoint := G.adjoint.sub_mem hp hxa
+  have hd : (d,z • d)∈G.adjoint := by
+    change (p.1-x.val.1,z • d)∈G.adjoint
+    rw [← he]
+    exact hpa
+  obtain ⟨u,hu⟩ := h2 d
+  have hh := (Submodule.mem_adjoint_iff _ _).1 hd u.val.1 u.val.2 u.property
+  have hz0 : inner ℂ (ax76GraphShift G (star z) u) d=0 := by
+    change inner ℂ (u.val.2-star z • u.val.1) d=0
+    rw [inner_sub_left,inner_smul_left]
+    change inner ℂ u.val.2 d - star (star z) * inner ℂ u.val.1 d = 0
+    rw [star_star,← inner_smul_right]
+    exact hh
+  rw [hu] at hz0
+  have hd0 : d=0 := inner_self_eq_zero.mp hz0
+  have hp1 : p.1=x.val.1 := sub_eq_zero.mp hd0
+  have hp2 : p.2=x.val.2 := sub_eq_zero.mp (by rw [he,hd0,smul_zero])
+  have hp' : p=x.val := Prod.ext hp1 hp2
+  rw [hp']
+  exact x.property
+
+theorem ax76_selfadjoint_graph_shift_onto {G : Submodule ℂ (H × H)}
+    (hG : AX76GraphSymmetric G) (hclosed : IsClosed (↑G : Set (H × H)))
+    (ha : G.adjoint=G) {z : ℂ} (hz : z.im≠0) : Function.Surjective (ax76GraphShift G z) := by
+  let T := ax76GraphShift G z
+  let R := T.toLinearMap.range
+  have hcl : IsClosed (↑R : Set H) := ax76_symmetric_graph_closed_range hG hclosed hz
+  have hortho : Rᗮ=⊥ := by
+    apply le_antisymm _ bot_le
+    intro w hw
+    have horth : ∀ p : G, inner ℂ (T p) w=0 := fun p => hw (T p) ⟨p,rfl⟩
+    have hg : (w,star z • w)∈G := by
+      rw [← ha]
+      apply (Submodule.mem_adjoint_iff _ _).2
+      intro a b hab
+      have h := horth ⟨(a,b),hab⟩
+      change inner ℂ (b-z • a) w=0 at h
+      rw [inner_sub_left,inner_smul_left] at h
+      rw [inner_smul_right]
+      exact h
+    have hconj : (star z : ℂ).im≠0 := by simpa using hz
+    have hl := ax76_symmetric_graph_lower hG (star z) ⟨(w,star z • w),hg⟩
+    change |(star z : ℂ).im| * ‖w‖ ≤ ‖star z • w-star z • w‖ at hl
+    rw [sub_self,norm_zero] at hl
+    have hw0 : ‖w‖=0 := by
+      by_contra hn
+      exact (not_lt_of_ge hl) (mul_pos (abs_pos.mpr hconj) (lt_of_le_of_ne (norm_nonneg _) (Ne.symm hn)))
+    rw [norm_eq_zero.mp hw0]
+    exact Submodule.zero_mem _
+  have htop : R.topologicalClosure=⊤ := Submodule.topologicalClosure_eq_top_iff.mpr hortho
+  have hr : R=⊤ := by rw [← htop]; exact hcl.submodule_topologicalClosure_eq.symm
+  intro w
+  have hw : w∈R := by rw [hr]; trivial
+  exact hw
+
+theorem ax76_selfadjoint_graph_nonreal_inverse {G : Submodule ℂ (H × H)}
+    (hG : AX76GraphSymmetric G) (hclosed : IsClosed (↑G : Set (H × H)))
+    (ha : G.adjoint=G) (z : ℂ) (hz : z.im≠0) :
+    ∃ B : H →L[ℂ] H, AX76GraphInverse G z B :=
+  ax76_symmetric_graph_onto_inverse hG hz (ax76_selfadjoint_graph_shift_onto hG hclosed ha hz)
+
+end SymmetricGraph
+
+/-- The selfadjoint graph theorem is applied to the actual EBP Fourier
+Schrodinger operator, not to SAP's different graph realization. -/
+theorem ax76_actual_nonreal_resolvent (v : Lp ℂ ⊤ (volume : Measure ℝ))
+    (hv : ∀ᵐ x ∂(volume : Measure ℝ), (starRingEnd ℂ) (v x)=v x)
+    (z : ℂ) (hz : z.im≠0) : ax54Resolvent v z := by
+  let A := ax40Schrodinger v
+  have hsa : IsSelfAdjoint A := ax40_schrodinger_selfadjoint v hv
+  have hd : Dense (A.domain : Set ax40L2) := ax40_schrodinger_dense v
+  have hc : IsClosed (A.graph : Set (ax40L2 × ax40L2)) := ax40_schrodinger_closed v hv
+  have hs := LinearPMap.adjoint_isFormalAdjoint hd
+  rw [LinearPMap.isSelfAdjoint_def.mp hsa] at hs
+  have hG : AX76GraphSymmetric A.graph := by
+    intro p r hp hr
+    have hpD := LinearPMap.mem_domain_of_mem_graph hp
+    have hrD := LinearPMap.mem_domain_of_mem_graph hr
+    have hpA := (A.image_iff hpD).mpr hp
+    have hrA := (A.image_iff hrD).mpr hr
+    rw [hpA,hrA]
+    exact (hs ⟨p.1,hpD⟩ ⟨r.1,hrD⟩).symm
+  have ha : A.graph.adjoint=A.graph := by
+    rw [← LinearPMap.adjoint_graph_eq_graph_adjoint hd]
+    exact congrArg LinearPMap.graph (LinearPMap.isSelfAdjoint_def.mp hsa)
+  obtain ⟨B,hB⟩ := ax76_selfadjoint_graph_nonreal_inverse hG hc ha z hz
+  have hD (f : ax40L2) : B f∈A.domain := LinearPMap.mem_domain_of_mem_graph (hB.1 f)
+  refine ⟨B,hD,?_,?_⟩
+  · intro f
+    have he : f+z • B f=A ⟨B f,hD f⟩ := (A.image_iff (hD f)).mpr (hB.1 f)
+    change A ⟨B f,hD f⟩-z • B f=f
+    rw [← he,add_sub_cancel_right]
+  · intro x
+    have hp : (x.val,A x)∈A.graph := (A.image_iff x.property).mp rfl
+    exact hB.2 _ hp
+
+theorem ax76_actual_spectrum_real (v : Lp ℂ ⊤ (volume : Measure ℝ))
+    (hv : ∀ᵐ x ∂(volume : Measure ℝ), (starRingEnd ℂ) (v x)=v x)
+    (z : ℂ) (hz : z∈ax54Spectrum v) : z.im=0 := by
+  by_contra hn
+  exact hz (ax76_actual_nonreal_resolvent v hv z hn)
+
+/-- The full complex spectral set is reduced to the previously verified real
+Floquet identity. Trace reality is explicit here, not inferred from a
+postulated spectral curve. -/
+theorem ax76_complex_spectrum_of_real_trace (v : Lp ℂ ⊤ (volume : Measure ℝ))
+    (V : ℝ → ℂ) (T : ℝ) (hv : (fun t => v t) =ᵐ[volume] V)
+    (hreal : ∀ᵐ x ∂(volume : Measure ℝ), (starRingEnd ℂ) (v x)=v x)
+    (hT : 0<T) (hV : atSmooth V) (hp : Function.Periodic V T)
+    (D : ℝ → ℝ)
+    (htrace : ∀ E : ℝ, ∃ f g : ℝ → ℂ, atSmooth f ∧ atSmooth g ∧
+      (∀ t, atL V f t=(E:ℂ)*f t) ∧ (∀ t, atL V g t=(E:ℂ)*g t) ∧
+      f 0=1 ∧ deriv f 0=0 ∧ g 0=0 ∧ deriv g 0=1 ∧ f T+deriv g T=(D E:ℂ)) :
+    ax54Spectrum v={z : ℂ | ∃ E : ℝ, z=(E:ℂ) ∧ |D E|≤2} := by
+  ext z
+  constructor
+  · intro hz
+    have hi := ax76_actual_spectrum_real v hreal z hz
+    have he : z=(z.re:ℂ) := by apply Complex.ext <;> simp [hi]
+    obtain ⟨f,g,hf,hg,hfe,hge,hf0,hf1,hg0,hg1,hD⟩ := htrace z.re
+    refine ⟨z.re,he,?_⟩
+    apply (ax68_real_floquet v V f g T z.re (D z.re) hv hreal hT hV hp hf hg hfe hge hf0 hf1 hg0 hg1 hD).mp
+    rw [← he]
+    exact hz
+  · rintro ⟨E,rfl,hE⟩
+    obtain ⟨f,g,hf,hg,hfe,hge,hf0,hf1,hg0,hg1,hD⟩ := htrace E
+    exact (ax68_real_floquet v V f g T E (D E) hv hreal hT hV hp hf hg hfe hge hf0 hf1 hg0 hg1 hD).mpr hE
+
+/-- Assemble local analytic cancellation into an entire reduced square.
+The hypotheses distinguish simple edges from double resonances; none of
+these conditions is asserted automatically for the EBP potential here. -/
+theorem ax76_reduced_entire_of_zero_classification (D Q R : ℂ → ℂ)
+    (hD : ∀ a, AnalyticAt ℂ D a) (hQ : ∀ a, AnalyticAt ℂ Q a)
+    (hR : ∀ a, AnalyticAt ℂ R a)
+    (hc : ∀ a, D a=0 →
+      (∃ K V : ℂ → ℂ, (∀ z, AnalyticAt ℂ K z) ∧ (∀ z, AnalyticAt ℂ V z) ∧
+        K a≠0 ∧ (∀ z, D z=(z-a)*K z) ∧ (∀ z, R z=(z-a)*V z)) ∨
+      (∃ K V : ℂ → ℂ, (∀ z, AnalyticAt ℂ K z) ∧ (∀ z, AnalyticAt ℂ V z) ∧
+        K a≠0 ∧ (∀ z, D z=(z-a)^2*K z) ∧ (∀ z, Q z=(z-a)*V z))) :
+    ∃ U : ℂ → ℂ, (∀ a, AnalyticAt ℂ U a) ∧ ∀ z, D z*U z=R z*(Q z)^2 := by
+  have hi (a : ℂ) : ∀ᶠ z in 𝓝 a, z=a ∨ D z≠0 := by
+    by_cases ha : D a=0
+    · rcases hc a ha with ⟨K,V,hK,hV,hn,he,hr⟩ | ⟨K,V,hK,hV,hn,he,hq⟩
+      · apply ax76_entire_factor_isolated D K a 1 (hK a).continuousAt hn
+        intro z
+        simpa only [pow_one] using he z
+      · exact ax76_entire_factor_isolated D K a 2 (hK a).continuousAt hn he
+    · filter_upwards [(hD a).continuousAt (isOpen_ne.mem_nhds ha)] with z hz
+      exact Or.inr hz
+  have hl (a : ℂ) : ∃ U : ℂ → ℂ, AnalyticAt ℂ U a ∧
+      ∀ z, D z≠0 → U z=R z*(Q z)^2/D z := by
+    by_cases ha : D a=0
+    · rcases hc a ha with ⟨K,V,hK,hV,hn,he,hr⟩ | ⟨K,V,hK,hV,hn,he,hq⟩
+      · exact ax76_simple_edge_quotient_local D Q R K V a (hK a) (hQ a) (hV a) hn he hr
+      · exact ax76_resonance_quotient_local D Q R K V a (hK a) (hV a) (hR a) hn he hq
+    · exact ⟨fun z => R z*(Q z)^2/D z, ((hR a).mul ((hQ a).pow 2)).div (hD a) ha, fun _ _ => rfl⟩
+  obtain ⟨U,hU,he⟩ := ax76_glue_analytic_quotient D (fun z => R z*(Q z)^2) hi hl
+  have hd : Continuous D := continuous_iff_continuousAt.mpr (fun a => (hD a).continuousAt)
+  have hq : Continuous Q := continuous_iff_continuousAt.mpr (fun a => (hQ a).continuousAt)
+  have hr : Continuous R := continuous_iff_continuousAt.mpr (fun a => (hR a).continuousAt)
+  have hu : Continuous U := continuous_iff_continuousAt.mpr (fun a => (hU a).continuousAt)
+  exact ⟨U,hU,ax76_analytic_quotient_identity D _ U hi hd (hr.mul (hq.pow 2)) hu he⟩
+
+/-- Given the actual reduced-square estimates and exact moving zero set,
+polynomial factorization is a conclusion, not a hypothesis. -/
+theorem ax76_reduced_square_factorization (U : ℂ → ℂ) (A : Finset ℝ) (n : ℕ)
+    (hU : ∀ z, AnalyticAt ℂ U z) (C : ℝ) (hC : 0≤C)
+    (hg : ∀ M : ℝ, ∃ r : ℝ, max 1 M≤r ∧ ∀ z : ℂ, ‖z‖=r → ‖U z‖≤C*r^n)
+    (hz : ∀ z : ℂ, U z=0 ↔ ∃ a∈A, z=(a:ℂ))
+    (hm : ∀ z : ℂ, U z=0 → AX76ExactDoubleZero U z) :
+    ∃ c : ℂ, c≠0 ∧ ∀ z, U z=c*(ax76ComplexEndpointProduct A z)^2 := by
+  obtain ⟨P,hP⟩ := ax76_entire_polynomial_of_circle_growth n U hU C hC hg
+  have hr (z : ℂ) : P.eval z=0 ↔ ∃ a∈A, z=(a:ℂ) := by rw [← hP]; exact hz z
+  have he : (fun z => P.eval z)=U := funext (fun z => (hP z).symm)
+  have hd (z : ℂ) (h : P.eval z=0) : AX76ExactDoubleZero (fun w => P.eval w) z := by
+    rw [he]
+    exact hm z (by rwa [hP])
+  obtain ⟨c,hc,hf⟩ := ax76_polynomial_double_divisor_factorization A P hr hd
+  refine ⟨c,hc,fun z => ?_⟩
+  rw [hP,hf,Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_pow,ax76_complex_divisor_polynomial_eval]
+
+/-- Real projection of a smooth solution commutes with the actual differential
+operator at real potential and energy. -/
+theorem ax76_real_projection (V u : ℝ → ℂ) (E : ℝ)
+    (hV : ∀ t, (V t).im=0) (hu : atSmooth u)
+    (he : ∀ t, atL V u t=(E:ℂ)*u t) :
+    atSmooth (fun t => ((u t).re:ℂ)) ∧
+      (∀ t, deriv (fun r => ((u r).re:ℂ)) t=((deriv u t).re:ℂ)) ∧
+      ∀ t, atL V (fun r => ((u r).re:ℂ)) t=(E:ℂ)*((u t).re:ℂ) := by
+  have hproj (f : ℝ → ℂ) (hf : atSmooth f) :
+      deriv (fun r => ((f r).re:ℂ))=fun r => ((deriv f r).re:ℂ) := by
+    funext t
+    have hd := Complex.reCLM.hasFDerivAt.comp_hasDerivAt t
+      (at_smooth_all_jets f hf 0 t).hasDerivAt
+    exact (Complex.ofRealCLM.hasFDerivAt.comp_hasDerivAt t hd).deriv
+  have h1 := hproj u hu
+  have h2 := hproj (deriv u) (at_smooth_deriv u hu)
+  refine ⟨Complex.ofRealCLM.contDiff.comp (Complex.reCLM.contDiff.comp hu),
+    fun t => congrFun h1 t,fun t => ?_⟩
+  change -deriv (deriv (fun r => ((u r).re:ℂ))) t+V t*((u t).re:ℂ)=(E:ℂ)*((u t).re:ℂ)
+  rw [h1,h2,ax51_ode_second V u (E:ℂ) t (he t)]
+  apply Complex.ext
+  · simp [Complex.mul_re,Complex.sub_re,Complex.sub_im,hV] <;> ring
+  · simp [Complex.mul_im,hV]
+
+/-- Uniqueness of the actual normalized fundamental system. -/
+theorem ax76_fundamental_unique (V f g F G : ℝ → ℂ) (E : ℂ)
+    (hf : atSmooth f) (hg : atSmooth g) (hF : atSmooth F) (hG : atSmooth G)
+    (hfe : ∀ t, atL V f t=E*f t) (hge : ∀ t, atL V g t=E*g t)
+    (hFe : ∀ t, atL V F t=E*F t) (hGe : ∀ t, atL V G t=E*G t)
+    (hf0 : f 0=1) (hf1 : deriv f 0=0) (hg0 : g 0=0) (hg1 : deriv g 0=1)
+    (hF0 : F 0=1) (hF1 : deriv F 0=0) (hG0 : G 0=0) (hG1 : deriv G 0=1) :
+    F=f ∧ G=g := by
+  constructor
+  · funext t
+    rw [ax51_solution_initial V f g F E hf hg hF hfe hge hFe hf0 hf1 hg0 hg1 t,hF0,hF1]
+    simp
+  · funext t
+    rw [ax51_solution_initial V f g G E hf hg hG hfe hge hGe hf0 hf1 hg0 hg1 t,hG0,hG1]
+    simp
+
+/-- Construct an actual real trace from the globally existing normalized
+fundamental solutions; the trace reality hypothesis is discharged. -/
+theorem ax76_fundamental_real_trace (V : ℝ → ℂ) (T E : ℝ) (hT : T≠0)
+    (hV : atSmooth V) (hp : Function.Periodic V T) (hr : ∀ t, (V t).im=0) :
+    ∃ D : ℝ, ∃ f g : ℝ → ℂ, atSmooth f ∧ atSmooth g ∧
+      (∀ t, atL V f t=(E:ℂ)*f t) ∧ (∀ t, atL V g t=(E:ℂ)*g t) ∧
+      f 0=1 ∧ deriv f 0=0 ∧ g 0=0 ∧ deriv g 0=1 ∧ f T+deriv g T=(D:ℂ) := by
+  obtain ⟨f,g,hf,hg,hf0,hf1,hg0,hg1,hfe,hge⟩ := ax59_fundamental_exists V (E:ℂ) T hT hV hp
+  obtain ⟨hF,hdF,hFe⟩ := ax76_real_projection V f E hr hf hfe
+  obtain ⟨hG,hdG,hGe⟩ := ax76_real_projection V g E hr hg hge
+  refine ⟨(f T).re+(deriv g T).re,fun t => ((f t).re:ℂ),fun t => ((g t).re:ℂ),
+    hF,hG,hFe,hGe,?_,?_,?_,?_,?_⟩
+  · simp [hf0]
+  · rw [hdF,hf1]; simp
+  · simp [hg0]
+  · rw [hdG,hg1]; simp
+  · rw [hdG,Complex.ofReal_add]
+
+/-- Complete complex spectrum of the actual whole-line operator in terms
+of the genuine real monodromy trace of a smooth real periodic potential. -/
+theorem ax76_actual_complex_floquet (v : Lp ℂ ⊤ (volume : Measure ℝ))
+    (V : ℝ → ℂ) (T : ℝ) (hv : (fun t => v t) =ᵐ[volume] V)
+    (hreal : ∀ᵐ x ∂(volume : Measure ℝ), (starRingEnd ℂ) (v x)=v x)
+    (hT : 0<T) (hV : atSmooth V) (hp : Function.Periodic V T)
+    (hr : ∀ t, (V t).im=0) :
+    ∃ D : ℝ → ℝ,
+      (∀ E : ℝ, ∃ f g : ℝ → ℂ, atSmooth f ∧ atSmooth g ∧
+        (∀ t, atL V f t=(E:ℂ)*f t) ∧ (∀ t, atL V g t=(E:ℂ)*g t) ∧
+        f 0=1 ∧ deriv f 0=0 ∧ g 0=0 ∧ deriv g 0=1 ∧ f T+deriv g T=(D E:ℂ)) ∧
+      ax54Spectrum v={z : ℂ | ∃ E : ℝ, z=(E:ℂ) ∧ |D E|≤2} := by
+  classical
+  choose D hD using (fun E : ℝ => ax76_fundamental_real_trace V T E hT.ne' hV hp hr)
+  exact ⟨D,hD,ax76_complex_spectrum_of_real_trace v V T hv hreal hT hV hp D hD⟩
+
+end AX76
+end EBP
+
+#print axioms EBP.AX76.ax76_complex_norm_square
+#print axioms EBP.AX76.ax76_entire_dslope
+#print axioms EBP.AX76.ax76_entire_linear_factor
+#print axioms EBP.AX76.ax76_cancel_power_centre
+#print axioms EBP.AX76.ax76_entire_quadratic_factor
+#print axioms EBP.AX76.ax76_resonance_quotient_local
+#print axioms EBP.AX76.ax76_entire_factor_isolated
+#print axioms EBP.AX76.ax76_complex_endpoint_product_entire
+#print axioms EBP.AX76.ax76_complex_endpoint_product_zero_iff
+#print axioms EBP.AX76.ax76_complex_endpoint_product_simple_factor
+#print axioms EBP.AX76.ax76_simple_edge_quotient_local
+#print axioms EBP.AX76.ax76_glue_analytic_quotient
+#print axioms EBP.AX76.ax76_analytic_quotient_unique
+#print axioms EBP.AX76.ax76_analytic_quotient_identity
+#print axioms EBP.AX76.ax76_entire_simple_zero_factor
+#print axioms EBP.AX76.ax76_reduced_square_cancel_centre
+#print axioms EBP.AX76.ax76_reduced_square_simple_edge_centre
+#print axioms EBP.AX76.ax76_contour_sine_square
+#print axioms EBP.AX76.ax76_contour_sinh_abs_square
+#print axioms EBP.AX76.ax76_contour_large_imag
+#print axioms EBP.AX76.ax76_contour_radius_cofinal
+#print axioms EBP.AX76.ax76_contour_radius_sine
+#print axioms EBP.AX76.ax76_contour_real_deficit
+#print axioms EBP.AX76.ax76_contour_uniform_sine
+#print axioms EBP.AX76.ax76_entire_polynomial_of_circle_growth
+#print axioms EBP.AX76.ax76_contour_endpoint_growth
+#print axioms EBP.AX76.ax76_punctured_continuous_eq
+#print axioms EBP.AX76.ax76_exact_double_zero_value
+#print axioms EBP.AX76.ax76_exact_double_zero_isolated
+#print axioms EBP.AX76.ax76_exact_double_zero_factor_unique
+#print axioms EBP.AX76.ax76_cancel_linear_everywhere
+#print axioms EBP.AX76.ax76_exact_double_zero_of_quotient
+#print axioms EBP.AX76.ax76_exact_double_zero_at_simple_edge
+#print axioms EBP.AX76.ax76_complex_polynomial_eval_ext
+#print axioms EBP.AX76.ax76_complex_polynomial_root_division
+#print axioms EBP.AX76.ax76_complex_polynomial_linear_eval
+#print axioms EBP.AX76.ax76_complex_polynomial_double_division
+#print axioms EBP.AX76.ax76_polynomial_double_eval
+#print axioms EBP.AX76.ax76_polynomial_double_remove_root
+#print axioms EBP.AX76.ax76_polynomial_double_remove_local
+#print axioms EBP.AX76.ax76_complex_divisor_polynomial_monic
+#print axioms EBP.AX76.ax76_complex_divisor_polynomial_eval
+#print axioms EBP.AX76.ax76_complex_divisor_polynomial_natDegree
+#print axioms EBP.AX76.ax76_complex_divisor_polynomial_root_iff
+#print axioms EBP.AX76.ax76_complex_rootfree_polynomial_constant
+#print axioms EBP.AX76.ax76_polynomial_double_divisor_factorization
+#print axioms EBP.AX76.ax76_complex_endpoint_product_at_imaginary_ne_zero
+#print axioms EBP.AX76.ax76_complex_endpoint_product_isolated
+#print axioms EBP.AX76.ax76_entire_divisor_quotient
+#print axioms EBP.AX76.ax76_entire_eq_of_local_eq
+#print axioms EBP.AX76.ax76_entire_cancel_nonzero
+#print axioms EBP.AX76.ax76_entire_square_sign
+#print axioms EBP.AX76.ax76_symmetric_graph_imaginary
+#print axioms EBP.AX76.ax76_symmetric_graph_lower
+#print axioms EBP.AX76.ax76_symmetric_graph_shift_bound
+#print axioms EBP.AX76.ax76_symmetric_graph_antilipschitz
+#print axioms EBP.AX76.ax76_symmetric_graph_closed_range
+#print axioms EBP.AX76.ax76_symmetric_graph_dense_onto
+#print axioms EBP.AX76.ax76_symmetric_graph_onto_inverse
+#print axioms EBP.AX76.ax76_symmetric_graph_dense_inverse
+#print axioms EBP.AX76.ax76_symmetric_graph_adjoint_le
+#print axioms EBP.AX76.ax76_symmetric_graph_adjoint_eq_of_two_onto
+#print axioms EBP.AX76.ax76_selfadjoint_graph_shift_onto
+#print axioms EBP.AX76.ax76_selfadjoint_graph_nonreal_inverse
+#print axioms EBP.AX76.ax76_actual_nonreal_resolvent
+#print axioms EBP.AX76.ax76_actual_spectrum_real
+#print axioms EBP.AX76.ax76_complex_spectrum_of_real_trace
+#print axioms EBP.AX76.ax76_reduced_entire_of_zero_classification
+#print axioms EBP.AX76.ax76_reduced_square_factorization
+#print axioms EBP.AX76.ax76_real_projection
+#print axioms EBP.AX76.ax76_fundamental_unique
+#print axioms EBP.AX76.ax76_fundamental_real_trace
+#print axioms EBP.AX76.ax76_actual_complex_floquet
