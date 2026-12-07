@@ -23405,3 +23405,398 @@ end EBP
 #print axioms EBP.AX81.ax81_exp_pairing_zero
 #print axioms EBP.AX81.ax81_exp_pairing_tendsto
 #print axioms EBP.AX81.ax81_conformal_exp_tendsto
+
+namespace EBP
+namespace AX82
+open MeasureTheory Filter Topology AX81
+open scoped SchwartzMap InnerProductSpace
+
+-- Actual pushforward reduction, without assuming an angular integration formula.
+theorem ax82_shell_pullback (m : ℝ) (F : avPairSpace → ℂ) (hF : Continuous F) :
+    (∫ q, F q ∂(avPairShell m)) =
+      ∫ p : avSpatial, (avShellWeight m p : ℂ) * F (avPairEmbed (avShellPoint m p)) := by
+  unfold avPairShell avPhysicalShell
+  rw [integral_map av_pair_embed_continuous.measurable.aemeasurable hF.aestronglyMeasurable]
+  rw [integral_map (av_shell_point_continuous m).measurable.aemeasurable
+    (hF.comp av_pair_embed_continuous).aestronglyMeasurable]
+  rw [integral_withDensity_eq_integral_toReal_smul (av_shell_weight_measurable m).ennreal_ofReal
+    (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
+  apply integral_congr_ae
+  exact Filter.Eventually.of_forall (fun p => by
+    rw [ENNReal.toReal_ofReal (av_shell_weight_nonnegative m p)]
+    rfl)
+
+theorem ax82_vacuum_spatial_eval (m : ℝ) (f : SchwartzMap avPairSpace ℂ) :
+    avPairVacuum m f = ∫ p : avSpatial, (avShellWeight m p : ℂ) *
+      FourierTransform.fourier f (avPairEmbed (avShellPoint m p)) := by
+  rw [av_pair_vacuum_eval]
+  exact ax82_shell_pullback m _ (FourierTransform.fourier f).continuous
+
+theorem ax82_regulated_spatial_eval (m e : ℝ) (f : SchwartzMap avPairSpace ℂ) :
+    ax81ExpPairing m e f = ∫ p : avSpatial, (avShellWeight m p : ℂ) *
+      ((ax81ExpWeight e (avPairEmbed (avShellPoint m p)) : ℂ) *
+        FourierTransform.fourier f (avPairEmbed (avShellPoint m p))) := by
+  unfold ax81ExpPairing
+  exact ax82_shell_pullback m _ ((Complex.continuous_ofReal.comp
+    (ax81_exp_weight_continuous e)).mul (FourierTransform.fourier f).continuous)
+
+theorem ax82_spatial_regulator_limit (m : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (e : ℕ → ℝ) (hn : ∀ n, 0 ≤ e n) (he : Tendsto e atTop (𝓝 0)) :
+    Tendsto (fun n => ∫ p : avSpatial, (avShellWeight m p : ℂ) *
+      ((ax81ExpWeight (e n) (avPairEmbed (avShellPoint m p)) : ℂ) *
+        FourierTransform.fourier f (avPairEmbed (avShellPoint m p))))
+      atTop (𝓝 (avPairVacuum m f)) := by
+  simpa only [ax82_regulated_spatial_eval] using ax81_exp_pairing_tendsto m f e hn he
+
+-- Exact angular-coordinate integral, including zero frequency.
+-- This is not yet a proof of the spherical change of variables for volume.
+theorem ax82_angular_integral (z : ℂ) (hz : z ≠ 0) :
+    (∫ u in (-1:ℝ)..1, Complex.exp (-z*(u:ℂ))) =
+      (Complex.exp z - Complex.exp (-z))/z := by
+  have hc : Continuous (fun u : ℝ => Complex.exp (-z*(u:ℂ))) := by fun_prop
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt
+    (fun p _ => ax81_radial_exp_primitive z hz p) hc.continuousOn.intervalIntegrable]
+  simp only [Complex.ofReal_one,Complex.ofReal_neg,mul_one,mul_neg,neg_neg]
+  ring
+
+theorem ax82_angular_zero :
+    (∫ u in (-1:ℝ)..1, Complex.exp (-(0:ℂ)*(u:ℂ))) = 2 := by
+  norm_num
+
+noncomputable def angularFrequency (p r : ℝ) : ℂ :=
+  2*(Real.pi:ℂ)*Complex.I*(p:ℂ)*(r:ℂ)
+
+theorem ax82_angular_frequency_ne (p r : ℝ) (hp : p ≠ 0) (hr : r ≠ 0) :
+    angularFrequency p r ≠ 0 := by
+  have hp' : (p:ℂ) ≠ 0 := by exact_mod_cast hp
+  have hr' : (r:ℂ) ≠ 0 := by exact_mod_cast hr
+  have hpi : (Real.pi:ℂ) ≠ 0 := by exact_mod_cast (ne_of_gt Real.pi_pos)
+  unfold angularFrequency
+  exact mul_ne_zero (mul_ne_zero (mul_ne_zero (mul_ne_zero (by norm_num) hpi)
+    Complex.I_ne_zero) hp') hr'
+
+theorem ax82_angular_radial_integrand (e t p r : ℝ) (hp : p ≠ 0) (hr : r ≠ 0) :
+    (p:ℂ) * Complex.exp (-laplaceParameter e t*(p:ℂ)) *
+      ((1:ℂ)/2 * (∫ u in (-1:ℝ)..1, Complex.exp (-angularFrequency p r*(u:ℂ)))) =
+    (Complex.exp (-laplaceParameter e (t-r)*(p:ℂ)) -
+      Complex.exp (-laplaceParameter e (t+r)*(p:ℂ))) / (4*(Real.pi:ℂ)*Complex.I*(r:ℂ)) := by
+  rw [ax82_angular_integral _ (ax82_angular_frequency_ne p r hp hr)]
+  have h1 : -laplaceParameter e t*(p:ℂ)+angularFrequency p r =
+      -laplaceParameter e (t-r)*(p:ℂ) := by
+    unfold laplaceParameter angularFrequency
+    push_cast
+    ring
+  have h2 : -laplaceParameter e t*(p:ℂ)+ -angularFrequency p r =
+      -laplaceParameter e (t+r)*(p:ℂ) := by
+    unfold laplaceParameter angularFrequency
+    push_cast
+    ring
+  rw [← h1,← h2,Complex.exp_add,Complex.exp_add]
+  have hp' : (p:ℂ) ≠ 0 := by exact_mod_cast hp
+  have hr' : (r:ℂ) ≠ 0 := by exact_mod_cast hr
+  have hpi : (Real.pi:ℂ) ≠ 0 := by exact_mod_cast (ne_of_gt Real.pi_pos)
+  unfold angularFrequency
+  field_simp [hp',hr',hpi,Complex.I_ne_zero]
+  ring
+
+-- Pole geometry independent of the regulator. The sign convention is the
+-- existing Fourier convention. No wavefront equality is asserted here.
+noncomputable def nullDenominator (t r : ℝ) : ℂ :=
+  laplaceParameter 0 t ^ 2 + (2*(Real.pi:ℂ)*(r:ℂ))^2
+
+theorem ax82_null_denominator (t r : ℝ) :
+    nullDenominator t r = (4*Real.pi^2*(r^2-t^2) : ℝ) := by
+  unfold nullDenominator laplaceParameter
+  push_cast
+  linear_combination ((2*(Real.pi:ℂ)*(t:ℂ))^2)*Complex.I_sq
+
+theorem ax82_null_denominator_zero (t r : ℝ) :
+    nullDenominator t r = 0 ↔ r^2=t^2 := by
+  rw [ax82_null_denominator]
+  constructor
+  · intro h
+    have h' : (4*Real.pi^2*(r^2-t^2) : ℝ)=0 := by exact_mod_cast h
+    have hp : 4*Real.pi^2 ≠ 0 := ne_of_gt (by positivity)
+    exact sub_eq_zero.mp ((mul_eq_zero.mp h').resolve_left hp)
+  · intro h
+    simp [h]
+
+theorem ax82_offcone_pole_limit (t r : ℝ) (h : r^2 ≠ t^2) :
+    Tendsto (fun e : ℝ => radialPole e t r) (𝓝 0)
+      (𝓝 ((nullDenominator t r)⁻¹)) := by
+  have hn : nullDenominator t r ≠ 0 := fun hz => h ((ax82_null_denominator_zero t r).mp hz)
+  have hc : Continuous (fun e : ℝ => laplaceParameter e t ^ 2+(2*(Real.pi:ℂ)*(r:ℂ))^2) := by
+    unfold laplaceParameter
+    fun_prop
+  have ht : Tendsto (fun e : ℝ => laplaceParameter e t ^ 2+(2*(Real.pi:ℂ)*(r:ℂ))^2)
+      (𝓝 0) (𝓝 (nullDenominator t r)) := hc.continuousAt
+  exact ht.inv₀ hn
+
+-- Full radiation classification for *arbitrary* differentiable isotropic
+-- conserved stresses with equal trace, not merely the constructed family.
+theorem ax82_equal_trace_radiation (a H r s p q dr ds : ℝ → ℝ) (U : Set ℝ)
+    (ho : IsOpen U) (hc : IsPreconnected U)
+    (ha : ∀ t∈U, a t≠0) (hA : ∀ t∈U, HasDerivAt a (a t*H t) t)
+    (hr : ∀ t∈U, HasDerivAt r (dr t) t) (hs : ∀ t∈U, HasDerivAt s (ds t) t)
+    (h1 : ∀ t∈U, dr t+3*H t*(r t+p t)=0)
+    (h2 : ∀ t∈U, ds t+3*H t*(s t+q t)=0)
+    (htr : ∀ t∈U, -r t+3*p t= -s t+3*q t)
+    (t₀ : ℝ) (h₀ : t₀∈U) :
+    ∀ t∈U, r t-s t = (a t₀)^4*(r t₀-s t₀)/(a t)^4 ∧
+      p t-q t = (a t₀)^4*(r t₀-s t₀)/(3*(a t)^4) := by
+  have heq : ∀ t∈U, a t*(dr t-ds t)+4*(a t*H t)*(r t-s t)=0 := by
+    intro t ht
+    linear_combination a t*(h1 t ht)-a t*(h2 t ht)-a t*H t*(htr t ht)
+  intro t ht
+  have hh := av_weighted_state_difference a r s U ho hc (fun t => a t*H t) dr ds
+    hA hr hs heq t₀ t h₀ ht
+  have hn : (a t)^4 ≠ 0 := pow_ne_zero _ (ha t ht)
+  constructor
+  · apply (eq_div_iff hn).2
+    rw [mul_comm]
+    exact hh
+  · apply (eq_div_iff (mul_ne_zero (by norm_num : (3:ℝ) ≠ 0) hn)).2
+    linear_combination hh + (a t)^4*(htr t ht)
+
+-- Transfer to the actual conformal distribution, retaining the entire WF.
+-- The exact Minkowski WF still has to be determined, rather than assumed.
+theorem ax82_conformal_relative_full_transfer (g h : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (hh : Function.HasTemperateGrowth h)
+    (hi : ∀ q, g q*h q=1) (W : TemperedDistribution avPairSpace ℂ)
+    (K : avPairSpace → ℂ) (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K)
+    (hd : AX79.SmoothDifference W (avPairVacuum 0) K) :
+    ax47Wavefront (avPairConformal g W) = ax47Wavefront (avPairVacuum 0) := by
+  rw [ax49_conformal_wavefront g h hg hh hi W]
+  exact AX79.ax79_wavefront_local_smooth_transfer W (avPairVacuum 0) K hK hd
+
+-- FHT N4 scalar-amplitude argument adapted to EBP's weighted rapid decay.
+theorem ax82_rapid_smul (c : ℂ) (W : TemperedDistribution avPairSpace ℂ)
+    (f : SchwartzMap avPairSpace ℂ) (S : Set avPairSpace) (h : ax46Rapid W f S) :
+    ax46Rapid (c • W) f S := by
+  intro N
+  obtain ⟨C,hC,hb⟩ := h N
+  refine ⟨‖c‖*C, mul_nonneg (norm_nonneg _) hC, ?_⟩
+  intro q hq
+  change ‖c * W (avLocalizedTest q f)‖ ≤ (‖c‖*C)*avDecay N q
+  rw [norm_mul,mul_assoc]
+  exact mul_le_mul_of_nonneg_left (hb q hq) (norm_nonneg _)
+
+theorem ax82_regular_smul (c : ℂ) (W : TemperedDistribution avPairSpace ℂ)
+    (x k : avPairSpace) (h : ax47RegularDirection W x k) :
+    ax47RegularDirection (c • W) x k := by
+  obtain ⟨f,hf,hfx,S,ho,hk,hz,hs,hr⟩ := h
+  exact ⟨f,hf,hfx,S,ho,hk,hz,hs,ax82_rapid_smul c W f S hr⟩
+
+theorem ax82_wavefront_smul_subset (c : ℂ) (W : TemperedDistribution avPairSpace ℂ) :
+    ax47Wavefront (c • W) ⊆ ax47Wavefront W := by
+  intro p hp
+  exact ⟨hp.1,fun h => hp.2 (ax82_regular_smul c W p.1 p.2 h)⟩
+
+theorem ax82_wavefront_smul_nonzero (c : ℂ) (hc : c ≠ 0)
+    (W : TemperedDistribution avPairSpace ℂ) : ax47Wavefront (c • W) = ax47Wavefront W := by
+  apply Set.Subset.antisymm (ax82_wavefront_smul_subset c W)
+  have h := ax82_wavefront_smul_subset c⁻¹ (c • W)
+  simpa only [smul_smul,inv_mul_cancel₀ hc,one_smul] using h
+
+end AX82
+end EBP
+
+#print axioms EBP.AX82.ax82_shell_pullback
+#print axioms EBP.AX82.ax82_vacuum_spatial_eval
+#print axioms EBP.AX82.ax82_regulated_spatial_eval
+#print axioms EBP.AX82.ax82_spatial_regulator_limit
+#print axioms EBP.AX82.ax82_angular_integral
+#print axioms EBP.AX82.ax82_angular_zero
+#print axioms EBP.AX82.ax82_angular_frequency_ne
+#print axioms EBP.AX82.ax82_angular_radial_integrand
+#print axioms EBP.AX82.ax82_null_denominator
+#print axioms EBP.AX82.ax82_null_denominator_zero
+#print axioms EBP.AX82.ax82_offcone_pole_limit
+#print axioms EBP.AX82.ax82_equal_trace_radiation
+#print axioms EBP.AX82.ax82_conformal_relative_full_transfer
+#print axioms EBP.AX82.ax82_rapid_smul
+#print axioms EBP.AX82.ax82_regular_smul
+#print axioms EBP.AX82.ax82_wavefront_smul_subset
+#print axioms EBP.AX82.ax82_wavefront_smul_nonzero
+
+namespace EBP
+namespace AX82B
+open MeasureTheory Filter Topology AX81 AX82
+open scoped SchwartzMap InnerProductSpace
+
+-- The reduced angular integral is connected to the radial primitive at every
+-- p, including the removable p=0 point. No spherical volume identity assumed.
+noncomputable def reducedAngular (e t r p : ℝ) : ℂ :=
+  (p:ℂ) * Complex.exp (-laplaceParameter e t*(p:ℂ)) *
+    ((1:ℂ)/2 * (∫ u in (-1:ℝ)..1, Complex.exp (-angularFrequency p r*(u:ℂ))))
+
+theorem ax82b_reduced_integrand (e t r p : ℝ) (hr : r≠0) :
+    reducedAngular e t r p =
+      (Complex.exp (-laplaceParameter e (t-r)*(p:ℂ)) -
+       Complex.exp (-laplaceParameter e (t+r)*(p:ℂ))) /
+        (4*(Real.pi:ℂ)*Complex.I*(r:ℂ)) := by
+  by_cases hp : p=0
+  · subst p
+    simp [reducedAngular]
+  · exact ax82_angular_radial_integrand e t p r hp hr
+
+theorem ax82b_reduced_continuous (e t r : ℝ) (hr : r≠0) :
+    Continuous (reducedAngular e t r) := by
+  have h : reducedAngular e t r = fun p =>
+      (Complex.exp (-laplaceParameter e (t-r)*(p:ℂ)) -
+       Complex.exp (-laplaceParameter e (t+r)*(p:ℂ))) /
+        (4*(Real.pi:ℂ)*Complex.I*(r:ℂ)) :=
+    funext (fun p => ax82b_reduced_integrand e t r p hr)
+  rw [h]
+  fun_prop
+
+theorem ax82b_reduced_integral (e t r R : ℝ) (hr : r≠0) :
+    (∫ p in (0:ℝ)..R, reducedAngular e t r p) =
+      ((∫ p in (0:ℝ)..R, Complex.exp (-laplaceParameter e (t-r)*(p:ℂ))) -
+       (∫ p in (0:ℝ)..R, Complex.exp (-laplaceParameter e (t+r)*(p:ℂ)))) /
+        (4*(Real.pi:ℂ)*Complex.I*(r:ℂ)) := by
+  have h : reducedAngular e t r = fun p =>
+      (Complex.exp (-laplaceParameter e (t-r)*(p:ℂ)) -
+       Complex.exp (-laplaceParameter e (t+r)*(p:ℂ))) /
+        (4*(Real.pi:ℂ)*Complex.I*(r:ℂ)) :=
+    funext (fun p => ax82b_reduced_integrand e t r p hr)
+  rw [h]
+  have h1 : Continuous (fun p : ℝ => Complex.exp (-laplaceParameter e (t-r)*(p:ℂ))) := by fun_prop
+  have h2 : Continuous (fun p : ℝ => Complex.exp (-laplaceParameter e (t+r)*(p:ℂ))) := by fun_prop
+  simp only [div_eq_mul_inv]
+  rw [intervalIntegral.integral_mul_const,
+    intervalIntegral.integral_sub h1.continuousOn.intervalIntegrable h2.continuousOn.intervalIntegrable]
+
+theorem ax82b_reduced_radial_limit (e t r : ℝ) (he : 0<e) (hr : r≠0) :
+    Tendsto (fun R : ℝ => ∫ p in (0:ℝ)..R, reducedAngular e t r p)
+      atTop (𝓝 (radialPole e t r)) := by
+  simpa only [ax82b_reduced_integral e t r _ hr] using ax81_radial_sine_limit e t r he hr
+
+-- At zero separation the angular integral has a removable singularity.
+theorem ax82b_reduced_axis (e t p : ℝ) :
+    reducedAngular e t 0 p = (p:ℂ)*Complex.exp (-laplaceParameter e t*(p:ℂ)) := by
+  norm_num [reducedAngular,angularFrequency]
+
+theorem ax82b_reduced_axis_integral (e t R : ℝ) (he : 0<e) :
+    (∫ p in (0:ℝ)..R, reducedAngular e t 0 p) =
+      (1-(laplaceParameter e t*(R:ℂ)+1)*Complex.exp (-laplaceParameter e t*(R:ℂ))) /
+        laplaceParameter e t ^ 2 := by
+  simp only [ax82b_reduced_axis]
+  exact ax81_radial_moment_integral _ (ax81_laplace_ne e t he) R
+
+-- Exact regulated pole on the two branches of the null cone.
+theorem ax82b_pole_origin (e : ℝ) : radialPole e 0 0 = ((e:ℂ)^2)⁻¹ := by
+  simp [radialPole,laplaceParameter]
+
+theorem ax82b_pole_even_space (e t r : ℝ) : radialPole e t (-r) = radialPole e t r := by
+  unfold radialPole
+  push_cast
+  congr 1
+  ring
+
+theorem ax82b_null_branch (e t : ℝ) (he : 0<e) :
+    radialPole e t t = ((e:ℂ)*laplaceParameter e (2*t))⁻¹ := by
+  rw [ax81_radial_pole_factor e t t he]
+  rw [sub_self,show t+t=2*t by ring]
+  simp [laplaceParameter]
+
+theorem ax82b_null_scaled (e t : ℝ) (he : 0<e) :
+    (e:ℂ)*radialPole e t t = (laplaceParameter e (2*t))⁻¹ := by
+  rw [ax82b_null_branch e t he]
+  have hn : (e:ℂ)≠0 := by exact_mod_cast ne_of_gt he
+  field_simp [hn,ax81_laplace_ne e (2*t) he]
+
+theorem ax82b_origin_scaled (e : ℝ) (he : 0<e) :
+    (e:ℂ)^2*radialPole e 0 0 = 1 := by
+  rw [ax82b_pole_origin]
+  have hn : (e:ℂ)≠0 := by exact_mod_cast ne_of_gt he
+  exact mul_inv_cancel₀ (pow_ne_zero _ hn)
+
+-- Nonzero limiting residue on the null branch, not yet a distributional WF proof.
+theorem ax82b_null_residue_ne (t : ℝ) (ht : t≠0) :
+    (laplaceParameter 0 (2*t))⁻¹ ≠ 0 := by
+  apply inv_ne_zero
+  intro h
+  have hi := ax81_laplace_imag 0 (2*t)
+  rw [h,Complex.zero_im] at hi
+  have hp := Real.pi_pos
+  rcases lt_or_gt_of_ne ht with hneg | hpos
+  · nlinarith [mul_neg_of_pos_of_neg hp hneg]
+  · nlinarith [mul_pos hp hpos]
+
+theorem ax82b_null_scaled_limit (t : ℝ) (ht : t≠0) (e : ℕ → ℝ)
+    (hp : ∀ n, 0<e n) (he : Tendsto e atTop (𝓝 0)) :
+    Tendsto (fun n => (e n:ℂ)*radialPole (e n) t t) atTop
+      (𝓝 ((laplaceParameter 0 (2*t))⁻¹)) := by
+  have hc : Continuous (fun s : ℝ => laplaceParameter s (2*t)) := by
+    unfold laplaceParameter
+    fun_prop
+  have hn : laplaceParameter 0 (2*t)≠0 := by
+    intro hz
+    exact ax82b_null_residue_ne t ht (by simp [hz])
+  have hcont : Tendsto (fun s : ℝ => laplaceParameter s (2*t)) (𝓝 0)
+      (𝓝 (laplaceParameter 0 (2*t))) := hc.continuousAt
+  have hl := (hcont.comp he).inv₀ hn
+  have h : (fun n => (e n:ℂ)*radialPole (e n) t t) =
+      fun n => (laplaceParameter (e n) (2*t))⁻¹ :=
+    funext (fun n => ax82b_null_scaled (e n) t (hp n))
+  rw [h]
+  exact hl
+
+-- Smoothness of the unregulated rational expression on the open off-cone
+-- domain. This is a statement about the function, not yet its distribution.
+theorem ax82b_offcone_open : IsOpen {q : ℝ × ℝ | q.2^2 ≠ q.1^2} := by
+  exact isOpen_ne_fun (by fun_prop : Continuous (fun q : ℝ × ℝ => q.2^2))
+    (by fun_prop : Continuous (fun q : ℝ × ℝ => q.1^2))
+
+theorem ax82b_offcone_smooth_at (t r : ℝ) (h : r^2≠t^2) :
+    ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat)
+      (fun q : ℝ × ℝ => (nullDenominator q.1 q.2)⁻¹) (t,r) := by
+  have hf : ContDiff ℝ ((⊤ : ENat) : WithTop ENat)
+      (fun q : ℝ × ℝ => nullDenominator q.1 q.2) := by
+    unfold nullDenominator laplaceParameter
+    fun_prop
+  exact hf.contDiffAt.inv (fun hz => h ((ax82_null_denominator_zero t r).mp hz))
+
+-- The regulated null poles cannot converge to any finite complex value.
+theorem ax82b_null_no_finite_limit (t : ℝ) (ht : t≠0) (e : ℕ → ℝ)
+    (hp : ∀ n, 0<e n) (he : Tendsto e atTop (𝓝 0)) (L : ℂ) :
+    ¬ Tendsto (fun n => radialPole (e n) t t) atTop (𝓝 L) := by
+  intro h
+  have hec := Complex.continuous_ofReal.continuousAt.tendsto.comp he
+  have hz : Tendsto (fun n => (e n:ℂ)*radialPole (e n) t t) atTop (𝓝 0) := by
+    simpa only [Complex.ofReal_zero,zero_mul] using hec.mul h
+  exact ax82b_null_residue_ne t ht (tendsto_nhds_unique (ax82b_null_scaled_limit t ht e hp he) hz)
+
+theorem ax82b_origin_no_finite_limit (e : ℕ → ℝ) (hp : ∀ n, 0<e n)
+    (he : Tendsto e atTop (𝓝 0)) (L : ℂ) :
+    ¬ Tendsto (fun n => radialPole (e n) 0 0) atTop (𝓝 L) := by
+  intro h
+  have hec := Complex.continuous_ofReal.continuousAt.tendsto.comp he
+  have hz : Tendsto (fun n => (e n:ℂ)^2*radialPole (e n) 0 0) atTop (𝓝 0) := by
+    simpa using (hec.pow 2).mul h
+  have ho : Tendsto (fun n => (e n:ℂ)^2*radialPole (e n) 0 0) atTop (𝓝 1) := by
+    simp only [ax82b_origin_scaled _ (hp _)]
+    exact tendsto_const_nhds
+  exact one_ne_zero (tendsto_nhds_unique ho hz)
+
+end AX82B
+end EBP
+
+#print axioms EBP.AX82B.ax82b_reduced_integrand
+#print axioms EBP.AX82B.ax82b_reduced_continuous
+#print axioms EBP.AX82B.ax82b_reduced_integral
+#print axioms EBP.AX82B.ax82b_reduced_radial_limit
+#print axioms EBP.AX82B.ax82b_reduced_axis
+#print axioms EBP.AX82B.ax82b_reduced_axis_integral
+#print axioms EBP.AX82B.ax82b_pole_origin
+#print axioms EBP.AX82B.ax82b_pole_even_space
+#print axioms EBP.AX82B.ax82b_null_branch
+#print axioms EBP.AX82B.ax82b_null_scaled
+#print axioms EBP.AX82B.ax82b_origin_scaled
+#print axioms EBP.AX82B.ax82b_null_residue_ne
+#print axioms EBP.AX82B.ax82b_null_scaled_limit
+#print axioms EBP.AX82B.ax82b_offcone_open
+#print axioms EBP.AX82B.ax82b_offcone_smooth_at
+#print axioms EBP.AX82B.ax82b_null_no_finite_limit
+#print axioms EBP.AX82B.ax82b_origin_no_finite_limit
