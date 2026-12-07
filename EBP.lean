@@ -20837,7 +20837,7 @@ theorem ax78_jordan_trace_algebra (a b c d A B C : ℝ)
   · rw [hb,mul_zero,zero_mul,add_zero] at hh
     have had : a-d=0 := (mul_eq_zero.mp (by simpa only [pow_two] using hh)).elim id id
     simp only [had,hb,zero_mul,sub_zero,zero_add] at hz
-    exact (mul_ne_zero (hj.resolve_left hb) hC.ne') hz
+    exact (mul_ne_zero (hj.resolve_left (fun hne => hne hb)) hC.ne') hz
   · have h := hpos (2*b) (-(a-d)) (Or.inl (mul_ne_zero (by norm_num) hb))
     have hzero : (2*b)^2*A+2*(2*b)*(-(a-d))*B+(-(a-d))^2*C=0 := by
       linear_combination C*hh-4*b*hz
