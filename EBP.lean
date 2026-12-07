@@ -16785,6 +16785,646 @@ end EBP
 -- EBP-CACHE-BOUNDARY: active research follows
 namespace EBP
 
--- Append new research here, before end EBP; append its #print axioms commands below.
+section AX67CompactGreen
+open MeasureTheory Set Filter
+open scoped Topology SchwartzMap LinearPMap InnerProductSpace ENNReal
+
+/-- Every derivative of a Bloch solution has the same multiplier. -/
+theorem ax67_bloch_all_jets (u : ℝ → ℂ) (T : ℝ) (l : ℂ)
+    (hu : atSmooth u) (hp : ∀ t, u (t+T)=l*u t) (n : ℕ) :
+    ∀ t, agActual u n (t+T)=l*agActual u n t := by
+  induction n with
+  | zero => exact hp
+  | succ n ih => exact ax54_bloch_derivative _ T l (at_smooth_actual u hu n) ih
+
+/-- The finite-interval formula has a genuine smooth solution for smooth sources. -/
+theorem ax67_green_smooth (V p q F : ℝ → ℂ) (E W : ℂ) (a b : ℝ)
+    (hV : atSmooth V) (hp : atSmooth p) (hq : atSmooth q) (hF : atSmooth F)
+    (hpE : ∀ t, atL V p t=E*p t) (hqE : ∀ t, atL V q t=E*q t)
+    (hW : ∀ t, ax30Wronskian p q t=W) (hn : W≠0) :
+    atSmooth (ax54GreenTrial p q F W a b) := by
+  let I : ℝ → ℂ := fun x => ∫ y in a..x, p y*F y
+  let J : ℝ → ℂ := fun x => ∫ y in x..b, q y*F y
+  have hP := hp.continuous.mul hF.continuous
+  have hQ := hq.continuous.mul hF.continuous
+  have hi (x : ℝ) : HasDerivAt I (p x*F x) x :=
+    (intervalIntegral.integral_hasStrictDerivAt_right (hP.intervalIntegrable (μ := volume) a x)
+      (hP.stronglyMeasurableAtFilter _ _) hP.continuousAt).hasDerivAt
+  have hj (x : ℝ) : HasDerivAt J (-(q x*F x)) x := by
+    have h := (intervalIntegral.integral_hasStrictDerivAt_right (hQ.intervalIntegrable (μ := volume) b x)
+      (hQ.stronglyMeasurableAtFilter _ _) hQ.continuousAt).hasDerivAt.neg
+    have he : J = -(fun z : ℝ => ∫ y in b..z, q y*F y) := by
+      funext z
+      exact intervalIntegral.integral_symm (f := fun y : ℝ => q y*F y) b z
+    rw [he]
+    exact h
+  let U := ax54GreenTrial p q F W a b
+  let Z : ℝ → ℂ := fun x => -(deriv q x*I x+deriv p x*J x)/W
+  have hu (x : ℝ) : HasDerivAt U (Z x) x := by
+    have h := ((((at_smooth_all_jets q hq 0 x).hasDerivAt.mul (hi x)).add
+      ((at_smooth_all_jets p hp 0 x).hasDerivAt.mul (hj x))).neg.div_const W)
+    simp only [agActual] at h
+    change HasDerivAt U _ x at h
+    convert h using 1 <;> dsimp [Z] <;> ring
+  have hd : deriv U=Z := funext (fun x => (hu x).deriv)
+  have hz (x : ℝ) : HasDerivAt Z ((V x-E)*U x-F x) x := by
+    have h := ((((at_smooth_all_jets (deriv q) (at_smooth_deriv q hq) 0 x).hasDerivAt.mul (hi x)).add
+      ((at_smooth_all_jets (deriv p) (at_smooth_deriv p hp) 0 x).hasDerivAt.mul (hj x))).neg.div_const W)
+    simp only [agActual] at h
+    change HasDerivAt Z _ x at h
+    have he := ax54_green_trial_equation V p q F E W a b hp hq hF.continuous hpE hqE hW hn x
+    change -deriv (deriv U) x+V x*U x-E*U x=F x at he
+    rw [hd] at he
+    have hzval : deriv Z x=(V x-E)*U x-F x := by linear_combination -he
+    rw [← hzval]
+    exact h.differentiableAt.hasDerivAt
+  exact (ax64_forced_smooth_system V F U Z E hV hF hu hz).1
+
+/-- No forcing remains in the exterior intervals. The integral formula
+therefore reduces exactly to one decaying Bloch wave on each end. -/
+theorem ax67_green_tails (p q F : ℝ → ℂ) (W : ℂ) (a b : ℝ) (_hab : a≤b)
+    (hp : Continuous p) (hq : Continuous q) (hF : Continuous F)
+    (hs : ∀ t, t≤a ∨ b≤t → F t=0) :
+    (∀ t, t<a → ax54GreenTrial p q F W a b t=
+      (-(∫ y in a..b, q y*F y)/W)*p t) ∧
+    (∀ t, b<t → ax54GreenTrial p q F W a b t=
+      (-(∫ y in a..b, p y*F y)/W)*q t) := by
+  have hP := hp.mul hF
+  have hQ := hq.mul hF
+  have zeroLeft (u : ℝ → ℂ) (t : ℝ) (ht : t≤a) : (∫ y in t..a, u y*F y)=0 := by
+    calc
+      _ = ∫ y in t..a, (0:ℂ) := by
+        apply intervalIntegral.integral_congr
+        intro y hy
+        rw [Set.uIcc_of_le ht] at hy
+        rw [hs y (Or.inl hy.2),mul_zero]
+      _ = 0 := by simp
+  have zeroRight (u : ℝ → ℂ) (t : ℝ) (ht : b≤t) : (∫ y in b..t, u y*F y)=0 := by
+    calc
+      _ = ∫ y in b..t, (0:ℂ) := by
+        apply intervalIntegral.integral_congr
+        intro y hy
+        rw [Set.uIcc_of_le ht] at hy
+        rw [hs y (Or.inr hy.1),mul_zero]
+      _ = 0 := by simp
+  constructor
+  · intro t ht
+    have h1 : (∫ y in a..t, p y*F y)=0 := by
+      rw [intervalIntegral.integral_symm a t,zeroLeft p t ht.le,neg_zero]
+    have h2 := intervalIntegral.integral_add_adjacent_intervals
+      (hQ.intervalIntegrable (μ := volume) t a) (hQ.intervalIntegrable (μ := volume) a b)
+    rw [zeroLeft q t ht.le,zero_add] at h2
+    rw [ax54GreenTrial,h1,← h2]
+    ring
+  · intro t ht
+    have h1 : (∫ y in t..b, q y*F y)=0 := by
+      rw [intervalIntegral.integral_symm t b,zeroRight q t ht.le,neg_zero]
+    have h2 := intervalIntegral.integral_add_adjacent_intervals
+      (hP.intervalIntegrable (μ := volume) a b) (hP.intervalIntegrable (μ := volume) b t)
+    rw [zeroRight p t ht.le,add_zero] at h2
+    rw [ax54GreenTrial,h1,← h2]
+    ring
+
+/-- Exponential tails, including every jet, follow from the actual Bloch multipliers. -/
+theorem ax67_green_jet_tails (p q F : ℝ → ℂ) (W l : ℂ) (T α R : ℝ)
+    (hT : T≠0) (_hα : 0<α) (hR : 0<R)
+    (hp : atSmooth p) (hq : atSmooth q) (hF : Continuous F)
+    (hpT : ∀ t, p (t+T)=l⁻¹*p t) (hqT : ∀ t, q (t+T)=l*q t)
+    (hep : Real.exp (-α*T)*‖l⁻¹‖=1) (heq : Real.exp (α*T)*‖l‖=1)
+    (hs : ∀ t, t≤ -R ∨ R≤t → F t=0) (n : ℕ) :
+    ∃ C : ℝ, 0≤C ∧ ∀ t, R<|t| →
+      ‖agActual (ax54GreenTrial p q F W (-R) R) n t‖ ≤ C*Real.exp (-α*|t|) := by
+  obtain ⟨hl,hr⟩ := ax67_green_tails p q F W (-R) R (by linarith) hp.continuous hq.continuous hF hs
+  obtain ⟨A,hA,hAb⟩ := ax54_bloch_exp_bound (agActual p n) T (-α) l⁻¹ hT
+    (at_smooth_actual p hp n).continuous (ax67_bloch_all_jets p T l⁻¹ hp hpT n) hep
+  obtain ⟨B,hB,hBb⟩ := ax54_bloch_exp_bound (agActual q n) T α l hT
+    (at_smooth_actual q hq n).continuous (ax67_bloch_all_jets q T l hq hqT n) heq
+  let c : ℂ := -(∫ y in (-R)..R, q y*F y)/W
+  let d : ℂ := -(∫ y in (-R)..R, p y*F y)/W
+  refine ⟨‖c‖*A+‖d‖*B,by positivity,?_⟩
+  intro t ht
+  by_cases ht0 : t<0
+  · have htL : t< -R := by rw [abs_of_neg ht0] at ht; linarith
+    have hj := at_local_jet_transfer (ax54GreenTrial p q F W (-R) R) (fun x => c*p x)
+      (Iio (-R)) isOpen_Iio (fun x hx => hl x hx) n t htL
+    rw [hj,ax51_jet_const_mul p hp c n,norm_mul]
+    rw [neg_neg] at hAb
+    rw [abs_of_neg ht0,show -α * -t=α*t by ring]
+    calc
+      _ ≤ ‖c‖*(A*Real.exp (α*t)) := mul_le_mul_of_nonneg_left (hAb t) (norm_nonneg _)
+      _ ≤ _ := by nlinarith [mul_nonneg (mul_nonneg (norm_nonneg d) hB) (Real.exp_pos (α*t)).le]
+  · have htP : R<t := by simpa only [abs_of_nonneg (le_of_not_gt ht0)] using ht
+    have hj := at_local_jet_transfer (ax54GreenTrial p q F W (-R) R) (fun x => d*q x)
+      (Ioi R) isOpen_Ioi (fun x hx => hr x hx) n t htP
+    rw [hj,ax51_jet_const_mul q hq d n,norm_mul,abs_of_nonneg (le_of_not_gt ht0)]
+    calc
+      _ ≤ ‖d‖*(B*Real.exp (-α*t)) := mul_le_mul_of_nonneg_left (hBb t) (norm_nonneg _)
+      _ ≤ _ := by nlinarith [mul_nonneg (mul_nonneg (norm_nonneg c) hA) (Real.exp_pos (-α*t)).le]
+
+/-- Polynomial weights are dominated by an exponential of positive rate. -/
+theorem ax67_exp_weight (α : ℝ) (hα : 0<α) (k : ℕ) (r : ℝ) (hr : 0≤r) :
+    r^k * Real.exp (-α*r) ≤ (k.factorial : ℝ)/α^k := by
+  have hf : 0 < (k.factorial : ℝ) := by exact_mod_cast Nat.factorial_pos k
+  have ha : 0 < α^k := pow_pos hα _
+  have h := Real.pow_div_factorial_le_exp (mul_nonneg hα.le hr) k
+  have h1 := (div_le_iff₀ hf).mp h
+  rw [mul_pow] at h1
+  have h2 := mul_le_mul_of_nonneg_right h1 (Real.exp (-α*r)).le
+  rw [show -α*r= -(α*r) by ring,Real.exp_neg] at h2 ⊢
+  apply (le_div_iff₀ ha).mpr
+  calc
+    r^k* (Real.exp (α*r))⁻¹ * α^k = (α^k*r^k)*(Real.exp (α*r))⁻¹ := by ring
+    _ ≤ Real.exp (α*r)*(k.factorial : ℝ)*(Real.exp (α*r))⁻¹ := h2
+    _ = _ := by field_simp [ne_of_gt (Real.exp_pos (α*r))]
+
+/-- A smooth function with exponential tails of all actual jets is Schwartz. -/
+theorem ax67_schwartz_of_jet_tails (u : ℝ → ℂ) (hu : atSmooth u) (α R : ℝ)
+    (hα : 0<α) (hR : 0<R)
+    (ht : ∀ n : ℕ, ∃ C : ℝ, 0≤C ∧ ∀ t, R<|t| →
+      ‖agActual u n t‖≤C*Real.exp (-α*|t|)) :
+    ∃ U : SchwartzMap ℝ ℂ, (U : ℝ → ℂ)=u := by
+  have hj (n : ℕ) : iteratedDeriv n u=agActual u n := by
+    induction n with
+    | zero => simp only [iteratedDeriv_zero,agActual]
+    | succ n ih => simp only [iteratedDeriv_succ,ih,agActual]
+  refine ⟨{toFun := u, smooth' := hu, decay' := ?_},rfl⟩
+  intro k n
+  obtain ⟨C,hC,hCb⟩ := ht n
+  let w : ℝ → ℝ := fun t => ‖t‖^k * ‖agActual u n t‖
+  have hw : Continuous w := (continuous_norm.pow k).mul (at_smooth_actual u hu n).continuous.norm
+  have hne : (Icc (-R) R).Nonempty := ⟨0,by linarith,by linarith⟩
+  obtain ⟨z,_,hz⟩ := isCompact_Icc.exists_isMaxOn hne hw.continuousOn
+  refine ⟨max (w z) (C*((k.factorial : ℝ)/α^k)),?_⟩
+  intro t
+  rw [norm_iteratedFDeriv_eq_norm_iteratedDeriv,hj]
+  by_cases h : R<|t|
+  · apply le_trans _ (le_max_right _ _)
+    rw [Real.norm_eq_abs]
+    calc
+      _ ≤ |t|^k*(C*Real.exp (-α*|t|)) := mul_le_mul_of_nonneg_left (hCb t h) (by positivity)
+      _ = C*(|t|^k*Real.exp (-α*|t|)) := by ring
+      _ ≤ _ := mul_le_mul_of_nonneg_left (ax67_exp_weight α hα k |t| (abs_nonneg _)) hC
+  · exact (hz (abs_le.mp (le_of_not_gt h))).trans (le_max_left _ _)
+
+/-- A compact smooth source at an actual monodromy gap has a Schwartz
+solution of the inhomogeneous equation. This constructs the source solution
+without assuming a Green map or a domain identity. -/
+theorem ax67_gap_schwartz_solution (V f g F : ℝ → ℂ) (T E D R : ℝ)
+    (hT : 0<T) (hR : 0<R) (hV : atSmooth V) (hp : Function.Periodic V T)
+    (hf : atSmooth f) (hg : atSmooth g) (hF : atSmooth F)
+    (hfe : ∀ t, atL V f t=(E:ℂ)*f t) (hge : ∀ t, atL V g t=(E:ℂ)*g t)
+    (hf0 : f 0=1) (hf1 : deriv f 0=0) (hg0 : g 0=0) (hg1 : deriv g 0=1)
+    (hD : f T+deriv g T=(D:ℂ)) (hgap : 2 < |D|)
+    (hs : ∀ t, t≤ -R ∨ R≤t → F t=0) :
+    ∃ U : SchwartzMap ℝ ℂ, ∀ t, atL V U t-(E:ℂ)*U t=F t := by
+  obtain ⟨l,p,q,hl0,hl1,hpS,hqS,hpE,hqE,hpT,hqT,hW⟩ :=
+    ax54_gap_bloch_pair V f g T E D hp hf hg hfe hge hf0 hf1 hg0 hg1 hD hgap
+  obtain ⟨α,hα,heq,hep⟩ := ax54_gap_decay_rate T hT l hl0 hl1
+  let W := ax30Wronskian p q 0
+  have hWc (t : ℝ) : ax30Wronskian p q t=W :=
+    ax30_wronskian_constant V p q (E:ℂ) hpS hqS hpE hqE t 0
+  let u := ax54GreenTrial p q F W (-R) R
+  have hu : atSmooth u := ax67_green_smooth V p q F (E:ℂ) W (-R) R hV hpS hqS hF hpE hqE hWc hW
+  obtain ⟨U,hU⟩ := ax67_schwartz_of_jet_tails u hu α R hα hR
+    (ax67_green_jet_tails p q F W l T α R hT.ne' hα hR hpS hqS hF.continuous hpT hqT hep heq hs)
+  refine ⟨U,fun t => ?_⟩
+  change atL V (U : ℝ → ℂ) t-(E:ℂ)*(U : ℝ → ℂ) t=F t
+  rw [hU]
+  exact ax54_green_trial_equation V p q F (E:ℂ) W (-R) R hpS hqS hF.continuous hpE hqE hWc hW t
+
+/-- The constructed solution belongs to the actual Fourier Schrödinger domain
+and solves the equation in L² for every compact Schwartz source. -/
+theorem ax67_gap_compact_source_range (v : Lp ℂ ⊤ (volume : Measure ℝ))
+    (V f g : ℝ → ℂ) (F : SchwartzMap ℝ ℂ) (T E D R : ℝ)
+    (hv : (fun t => v t) =ᵐ[volume] V) (hT : 0<T) (hR : 0<R)
+    (hV : atSmooth V) (hp : Function.Periodic V T)
+    (hf : atSmooth f) (hg : atSmooth g)
+    (hfe : ∀ t, atL V f t=(E:ℂ)*f t) (hge : ∀ t, atL V g t=(E:ℂ)*g t)
+    (hf0 : f 0=1) (hf1 : deriv f 0=0) (hg0 : g 0=0) (hg1 : deriv g 0=1)
+    (hD : f T+deriv g T=(D:ℂ)) (hgap : 2 < |D|)
+    (hs : ∀ t, t≤ -R ∨ R≤t → F t=0) :
+    ∃ u : (ax40Schrodinger v).domain,
+      ax40Schrodinger v u-(E:ℂ) • u.val=F.toLp 2 (volume : Measure ℝ) := by
+  obtain ⟨U,hU⟩ := ax67_gap_schwartz_solution V f g F T E D R hT hR hV hp hf hg
+    (F.smooth _) hfe hge hf0 hf1 hg0 hg1 hD hgap hs
+  exact ⟨⟨U.toLp 2 (volume : Measure ℝ),ax40_schwartz_domain U⟩,
+    ax64_schwartz_forced_identity v V hv (E:ℂ) U F hU⟩
+
+end AX67CompactGreen
 
 end EBP
+
+#print axioms EBP.ax67_bloch_all_jets
+#print axioms EBP.ax67_green_smooth
+#print axioms EBP.ax67_green_tails
+#print axioms EBP.ax67_green_jet_tails
+#print axioms EBP.ax67_exp_weight
+#print axioms EBP.ax67_schwartz_of_jet_tails
+#print axioms EBP.ax67_gap_schwartz_solution
+#print axioms EBP.ax67_gap_compact_source_range
+
+namespace EBP
+section AX68Resolvent
+open MeasureTheory Set Filter
+open scoped Topology LinearPMap InnerProductSpace SchwartzMap ENNReal
+
+/-- The compact source space is a dense complex subspace of the actual L². -/
+noncomputable def ax68Source : Submodule ℂ ax40L2 where
+  carrier := {f | ∃ F : ℝ → ℂ, (fun t => f t) =ᵐ[volume] F ∧ HasCompactSupport F ∧ atSmooth F}
+  zero_mem' := ⟨0, Lp.coeFn_zero ℂ 2 volume, by simp, contDiff_const⟩
+  add_mem' := by
+    rintro x y ⟨F,hF,hFc,hFs⟩ ⟨G,hG,hGc,hGs⟩
+    refine ⟨F+G,?_,hFc.add hGc,hFs.add hGs⟩
+    filter_upwards [Lp.coeFn_add x y,hF,hG] with t h₁ h₂ h₃
+    simpa only [Pi.add_apply,h₂,h₃] using h₁
+  smul_mem' := by
+    rintro c x ⟨F,hF,hFc,hFs⟩
+    refine ⟨c • F,?_,?_,?_⟩
+    · filter_upwards [Lp.coeFn_smul c x,hF] with t h₁ h₂
+      simpa only [Pi.smul_apply,h₂] using h₁
+    · first | exact hFc.smul_left c | exact hFc.const_smul c | exact?
+    · exact hFs.const_smul c
+
+theorem ax68_source_dense : Dense (ax68Source : Set ax40L2) := by
+  exact Lp.dense_hasCompactSupport_contDiff (E := ℝ) (F := ℂ)
+    (μ := volume) (p := 2) (by norm_num)
+
+/-- Choose a compact Schwartz representative with support strictly inside [-R,R]. -/
+theorem ax68_source_rep (x : ax68Source) : ∃ (F : SchwartzMap ℝ ℂ) (R : ℝ),
+    0 < R ∧ F.toLp 2 (volume : Measure ℝ)=x.val ∧
+    ∀ t, t≤ -R ∨ R≤t → F t=0 := by
+  obtain ⟨f,hf,hc,hs⟩ := x.property
+  let F := hc.toSchwartzMap hs
+  obtain ⟨r,hr⟩ : ∃ r : ℝ, tsupport f ⊆ Metric.ball (0:ℝ) r := by
+    first | exact hc.isBounded.subset_ball 0 | exact?
+  let R := max 1 (r+1)
+  have hR : 0 < R := lt_of_lt_of_le (by norm_num) (le_max_left _ _)
+  refine ⟨F,R,hR,?_,?_⟩
+  · apply Lp.ext
+    exact (ax41_schwartz_coe F).trans hf.symm
+  · intro t ht
+    have hn : t ∉ tsupport f := by
+      intro h
+      have hb := hr h
+      rw [Metric.mem_ball,Real.dist_eq,sub_zero] at hb
+      have hrr : r<R := lt_of_lt_of_le (by linarith) (le_max_right _ _)
+      rcases ht with ht | ht
+      · have h₀ : t<0 := by linarith
+        rw [abs_of_neg h₀] at hb
+        linarith
+      · have h₀ : 0≤t := by linarith
+        rw [abs_of_nonneg h₀] at hb
+        linarith
+    change f t=0
+    exact image_eq_zero_of_notMem_tsupport hn
+
+/-- Half-line integrals give a uniform full-line exponential Schur majorant. -/
+theorem ax68_exp_integral (a : ℝ) (ha : 0<a) (x : ℝ) :
+    Integrable (fun y : ℝ => Real.exp (-a*|x-y|)) ∧
+    (∫ y : ℝ, Real.exp (-a*|x-y|))=2/a := by
+  let k : ℝ → ℝ := fun y => Real.exp (-a*|x-y|)
+  have hL : EqOn k (fun y => Real.exp (-a*x)*Real.exp (a*y)) (Iic x) := by
+    intro y hy
+    dsimp [k]
+    rw [abs_of_nonneg (sub_nonneg.mpr hy), ← Real.exp_add]
+    congr 1 <;> ring
+  have hR : EqOn k (fun y => Real.exp (a*x)*Real.exp (-a*y)) (Ioi x) := by
+    intro y hy
+    dsimp [k]
+    rw [abs_of_nonpos (sub_nonpos.mpr hy.le), ← Real.exp_add]
+    congr 1 <;> ring
+  have iL : IntegrableOn k (Iic x) := by
+    apply ((integrableOn_exp_mul_Iic ha x).const_mul (Real.exp (-a*x))).congr_fun
+    · exact hL.symm
+    · exact measurableSet_Iic
+  have iR : IntegrableOn k (Ioi x) := by
+    apply ((integrableOn_exp_mul_Ioi (neg_lt_zero.mpr ha) x).const_mul (Real.exp (a*x))).congr_fun
+    · exact hR.symm
+    · exact measurableSet_Ioi
+  have hi : Integrable k := by
+    have h := iL.union iR
+    rw [Iic_union_Ioi, integrableOn_univ] at h
+    exact h
+  refine ⟨hi,?_⟩
+  have hsum : (∫ y in Iic x, k y)+(∫ y in Ioi x,k y)=∫ y,k y := by
+    first
+    | simpa [compl_Iic] using integral_add_compl measurableSet_Iic hi
+    | exact?
+  change (∫ y,k y)=_
+  rw [← hsum, setIntegral_congr_fun measurableSet_Iic hL,
+    setIntegral_congr_fun measurableSet_Ioi hR,integral_const_mul,integral_const_mul,
+    integral_exp_mul_Iic ha,integral_exp_mul_Ioi (neg_lt_zero.mpr ha)]
+  have h₁ : Real.exp (-a*x)*Real.exp (a*x)=1 := by rw [← Real.exp_add,show -a*x+a*x=0 by ring,Real.exp_zero]
+  have h₂ : Real.exp (a*x)*Real.exp (-a*x)=1 := by rw [mul_comm,h₁]
+  field_simp [ne_of_gt ha] <;> nlinarith
+
+/-- The true Green kernel is jointly continuous. -/
+theorem ax68_green_continuous (p q : ℝ → ℂ) (W : ℂ) (hp : Continuous p) (hq : Continuous q) :
+    Continuous (Function.uncurry (ax54Green p q W)) := by
+  change Continuous (fun z : ℝ × ℝ => -(p (min z.1 z.2)*q (max z.1 z.2))/W)
+  exact ((hp.comp (continuous_fst.min continuous_snd)).mul
+    (hq.comp (continuous_fst.max continuous_snd))).neg.div_const W
+
+theorem ax68_green_symm (p q : ℝ → ℂ) (W : ℂ) (x y : ℝ) :
+    ax54Green p q W x y=ax54Green p q W y x := by simp only [ax54Green,min_comm x y,max_comm x y]
+
+/-- Both actual kernel marginals satisfy the Schur bound, with a finite constant. -/
+theorem ax68_green_marginals (p q : ℝ → ℂ) (W : ℂ) (a C : ℝ) (ha : 0<a) (hC : 0≤C)
+    (h : ∀ x y, ‖ax54Green p q W x y‖≤C*Real.exp (-a*|x-y|)) :
+    ∃ M : ℝ, 0≤M ∧ (∀ x, (∫⁻ y, ‖ax54Green p q W x y‖ₑ) ≤ ENNReal.ofReal M) ∧
+      ∀ y, (∫⁻ x, ‖ax54Green p q W x y‖ₑ) ≤ ENNReal.ofReal M := by
+  refine ⟨C*(2/a),by positivity,?_,?_⟩
+  · intro x
+    obtain ⟨hi,he⟩ := ax68_exp_integral a ha x
+    have hj := hi.const_mul C
+    calc
+      _ ≤ ∫⁻ y, ENNReal.ofReal (C*Real.exp (-a*|x-y|)) := by
+        apply lintegral_mono
+        intro y
+        rw [← ofReal_norm]
+        exact ENNReal.ofReal_le_ofReal (h x y)
+      _ = ENNReal.ofReal (C*(2/a)) := by
+        rw [← ofReal_integral_eq_lintegral_ofReal hj (Eventually.of_forall (fun y => mul_nonneg hC (Real.exp_pos _).le)),integral_const_mul,he]
+  · intro y
+    have hrow : (∫⁻ x, ‖ax54Green p q W y x‖ₑ) ≤ ENNReal.ofReal (C*(2/a)) := by
+      obtain ⟨hi,he⟩ := ax68_exp_integral a ha y
+      have hj := hi.const_mul C
+      calc
+        _ ≤ ∫⁻ x, ENNReal.ofReal (C*Real.exp (-a*|y-x|)) := by
+          apply lintegral_mono
+          intro x
+          rw [← ofReal_norm]
+          exact ENNReal.ofReal_le_ofReal (h y x)
+        _ = _ := by rw [← ofReal_integral_eq_lintegral_ofReal hj (Eventually.of_forall (fun x => mul_nonneg hC (Real.exp_pos _).le)),integral_const_mul,he]
+    simpa only [ax68_green_symm p q W y] using hrow
+
+/-- Oriented finite integrals of a compact source equal the full half-line integrals. -/
+theorem ax68_half_integrals (f : ℝ → ℂ) (a b : ℝ) (hc : Continuous f)
+    (hs : ∀ t, t≤a ∨ b≤t → f t=0) (x : ℝ) :
+    (∫ y in a..x,f y)=(∫ y in Iic x,f y) ∧
+    (∫ y in x..b,f y)=(∫ y in Ioi x,f y) := by
+  constructor
+  · by_cases h : a≤x
+    · rw [intervalIntegral.integral_of_le h,← integral_indicator measurableSet_Ioc,← integral_indicator measurableSet_Iic]
+      apply integral_congr_ae
+      exact Eventually.of_forall (fun y => by
+        by_cases hy : y≤a
+        · simp [hs y (Or.inl hy)]
+        · by_cases hx : y≤x <;> simp [Set.indicator,hy,hx,lt_of_not_ge hy])
+    · have hxa := le_of_not_ge h
+      rw [intervalIntegral.integral_of_ge hxa]
+      have hz₁ : (∫ y in Ioc x a,f y)=0 := by
+        apply setIntegral_eq_zero_of_forall_eq_zero
+        intro y hy
+        exact hs y (Or.inl hy.2)
+      have hz₂ : (∫ y in Iic x,f y)=0 := by
+        apply setIntegral_eq_zero_of_forall_eq_zero
+        intro y hy
+        exact hs y (Or.inl (hy.trans hxa))
+      rw [hz₁,hz₂,neg_zero]
+  · by_cases h : x≤b
+    · rw [intervalIntegral.integral_of_le h,← integral_indicator measurableSet_Ioc,← integral_indicator measurableSet_Ioi]
+      apply integral_congr_ae
+      exact Eventually.of_forall (fun y => by
+        by_cases hy : b≤y
+        · simp [hs y (Or.inr hy)]
+        · by_cases hx : x<y <;> simp [Set.indicator,hy,hx,le_of_lt (lt_of_not_ge hy)])
+    · have hbx := le_of_not_ge h
+      rw [intervalIntegral.integral_of_ge hbx]
+      have hz₁ : (∫ y in Ioc b x,f y)=0 := by
+        apply setIntegral_eq_zero_of_forall_eq_zero
+        intro y hy
+        exact hs y (Or.inr hy.1.le)
+      have hz₂ : (∫ y in Ioi x,f y)=0 := by
+        apply setIntegral_eq_zero_of_forall_eq_zero
+        intro y hy
+        exact hs y (Or.inr (hbx.trans hy.le))
+      rw [hz₁,hz₂,neg_zero]
+
+/-- The finite variation-of-constants expression is exactly the full integral kernel. -/
+theorem ax68_trial_integral (p q F : ℝ → ℂ) (W : ℂ) (R : ℝ) (hR : 0<R)
+    (hp : Continuous p) (hq : Continuous q) (hF : Continuous F)
+    (hs : ∀ t, t≤ -R ∨ R≤t → F t=0) (x : ℝ) :
+    ax54GreenTrial p q F W (-R) R x=∫ y, ax54Green p q W x y*F y := by
+  have hc : HasCompactSupport F := by
+    apply HasCompactSupport.intro (K := Icc (-R) R) isCompact_Icc
+    intro t ht
+    apply hs
+    by_cases h : t≤ -R
+    · exact Or.inl h
+    · exact Or.inr (by by_contra! hn; exact ht ⟨le_of_lt (lt_of_not_ge h),hn.le⟩)
+  have hK : Continuous (fun y => ax54Green p q W x y*F y) := by
+    exact ((ax68_green_continuous p q W hp hq).comp (continuous_const.prodMk continuous_id)).mul hF
+  have hcs : HasCompactSupport (fun y => ax54Green p q W x y*F y) := by
+    first | exact hc.mul_left | exact?
+  have hi := hK.integrable_of_hasCompactSupport hcs
+  have hL := (ax68_half_integrals (fun y => p y*F y) (-R) R (hp.mul hF)
+    (fun y hy => by rw [hs y hy,mul_zero]) x).1
+  have hU := (ax68_half_integrals (fun y => q y*F y) (-R) R (hq.mul hF)
+    (fun y hy => by rw [hs y hy,mul_zero]) x).2
+  have hsum : (∫ y in Iic x, ax54Green p q W x y*F y)+
+      (∫ y in Ioi x, ax54Green p q W x y*F y)=∫ y, ax54Green p q W x y*F y := by
+    first | simpa [compl_Iic] using integral_add_compl measurableSet_Iic hi | exact?
+  rw [ax54GreenTrial,hL,hU,← hsum]
+  have h₁ : EqOn (fun y => ax54Green p q W x y*F y)
+      (fun y => (-q x/W)*(p y*F y)) (Iic x) := by
+    intro y hy
+    rw [ax54Green,min_eq_right hy,max_eq_left hy]
+    ring
+  have h₂ : EqOn (fun y => ax54Green p q W x y*F y)
+      (fun y => (-p x/W)*(q y*F y)) (Ioi x) := by
+    intro y hy
+    rw [ax54Green,min_eq_left hy.le,max_eq_right hy.le]
+    ring
+  rw [setIntegral_congr_fun measurableSet_Iic h₁,setIntegral_congr_fun measurableSet_Ioi h₂,
+    integral_const_mul,integral_const_mul]
+  ring
+
+/-- Convert the exact integrated square estimate to an L² norm estimate. -/
+theorem ax68_L2_square (u : ax40L2) :
+    (∫⁻ t : ℝ, ‖u t‖ₑ^2)=ENNReal.ofReal (‖u‖^2) := by
+  have h : eLpNorm (fun t => u t) 2 volume = (∫⁻ t : ℝ, ‖u t‖ₑ^2) ^ (1/2:ℝ) := by
+    rw [eLpNorm_eq_eLpNorm' (by norm_num) (by norm_num)]
+    norm_num [eLpNorm']
+  have he : ‖u‖ₑ = (∫⁻ t : ℝ, ‖u t‖ₑ^2) ^ (1/2:ℝ) := by
+    rw [Lp.enorm_def]
+    exact h
+  have hh := congrArg (fun z : ℝ≥0∞ => z^2) he
+  rw [← ENNReal.rpow_natCast,← ENNReal.rpow_mul] at hh
+  norm_num at hh
+  rw [← ofReal_norm,← ENNReal.ofReal_pow (norm_nonneg _)] at hh
+  exact hh.symm
+
+/-- Actual compact source solutions obey the uniform Schur bound. -/
+theorem ax68_schwartz_kernel_bound (K : ℝ → ℝ → ℂ) (hK : Measurable (Function.uncurry K))
+    (M : ℝ) (hM : 0≤M) (hr : ∀ x,(∫⁻ y, ‖K x y‖ₑ) ≤ ENNReal.ofReal M)
+    (hc : ∀ y,(∫⁻ x, ‖K x y‖ₑ) ≤ ENNReal.ofReal M) (U F : SchwartzMap ℝ ℂ)
+    (he : ∀ x,U x=∫ y,K x y*F y) :
+    ‖U.toLp 2 (volume : Measure ℝ)‖≤M*‖F.toLp 2 (volume : Measure ℝ)‖ := by
+  have h := ax64_complex_kernel_schur K F hK F.continuous.measurable _ _ hr hc
+  have hu : (∫⁻ x, ‖∫ y,K x y*F y‖ₑ^2) = ∫⁻ x, ‖U.toLp 2 (volume : Measure ℝ) x‖ₑ^2 := by
+    apply lintegral_congr_ae
+    filter_upwards [ax41_schwartz_coe U] with x hx
+    rw [hx,he x]
+  have hf : (∫⁻ y, ‖F y‖ₑ^2) = ∫⁻ y, ‖F.toLp 2 (volume : Measure ℝ) y‖ₑ^2 := by
+    apply lintegral_congr_ae
+    filter_upwards [ax41_schwartz_coe F] with y hy
+    rw [hy]
+  rw [hu,hf,ax68_L2_square,ax68_L2_square,← ENNReal.ofReal_mul hM,
+    ← ENNReal.ofReal_mul (mul_nonneg hM hM)] at h
+  have hsq : ‖U.toLp 2 (volume : Measure ℝ)‖^2 ≤ (M*‖F.toLp 2 (volume : Measure ℝ)‖)^2 := by
+    rw [mul_pow]
+    exact (ENNReal.ofReal_le_ofReal_iff (by positivity)).mp (by simpa only [pow_two] using h)
+  nlinarith [norm_nonneg (U.toLp 2 (volume : Measure ℝ)),mul_nonneg hM (norm_nonneg (F.toLp 2 (volume : Measure ℝ)))]
+
+/-- Construct the actual bounded source solution; the constant is independent of support. -/
+theorem ax68_gap_bounded_source (v : Lp ℂ ⊤ (volume : Measure ℝ))
+    (V f g : ℝ → ℂ) (T E D : ℝ) (hv : (fun t => v t) =ᵐ[volume] V) (hT : 0<T)
+    (hV : atSmooth V) (hp : Function.Periodic V T) (hf : atSmooth f) (hg : atSmooth g)
+    (hfe : ∀ t, atL V f t=(E:ℂ)*f t) (hge : ∀ t, atL V g t=(E:ℂ)*g t)
+    (hf0 : f 0=1) (hf1 : deriv f 0=0) (hg0 : g 0=0) (hg1 : deriv g 0=1)
+    (hD : f T+deriv g T=(D:ℂ)) (hgap : 2 < |D|) :
+    ∃ M : ℝ, 0≤M ∧ ∀ x : ax68Source, ∃ u : (ax40Schrodinger v).domain,
+      ax40Schrodinger v u-(E:ℂ) • u.val=x.val ∧ ‖u.val‖≤M*‖x.val‖ := by
+  obtain ⟨l,p,q,hl0,hl1,hpS,hqS,hpE,hqE,hpT,hqT,hW⟩ :=
+    ax54_gap_bloch_pair V f g T E D hp hf hg hfe hge hf0 hf1 hg0 hg1 hD hgap
+  obtain ⟨a,ha,heq,hep⟩ := ax54_gap_decay_rate T hT l hl0 hl1
+  obtain ⟨A,hA,hAb⟩ := ax54_bloch_exp_bound p T (-a) l⁻¹ hT.ne' hpS.continuous hpT hep
+  obtain ⟨B,hB,hBb⟩ := ax54_bloch_exp_bound q T a l hT.ne' hqS.continuous hqT heq
+  let W := ax30Wronskian p q 0
+  have hWc (t : ℝ) : ax30Wronskian p q t=W :=
+    ax30_wronskian_constant V p q (E:ℂ) hpS hqS hpE hqE t 0
+  have hb := ax54_green_exp_bound p q W a A B hA hB (fun t => by simpa only [neg_neg] using hAb t) hBb
+  obtain ⟨M,hM,hr,hc⟩ := ax68_green_marginals p q W a (A*B/‖W‖) ha (by positivity) hb
+  refine ⟨M,hM,?_⟩
+  intro x
+  obtain ⟨F,R,hR,hFx,hs⟩ := ax68_source_rep x
+  let u := ax54GreenTrial p q F W (-R) R
+  have hu : atSmooth u := ax67_green_smooth V p q F (E:ℂ) W (-R) R hV hpS hqS (F.smooth _) hpE hqE hWc hW
+  obtain ⟨U,hU⟩ := ax67_schwartz_of_jet_tails u hu a R ha hR
+    (ax67_green_jet_tails p q F W l T a R hT.ne' ha hR hpS hqS F.continuous hpT hqT hep heq hs)
+  have he (t : ℝ) : atL V U t-(E:ℂ)*U t=F t := by
+    change atL V (U : ℝ → ℂ) t-(E:ℂ)*(U : ℝ → ℂ) t=F t
+    rw [hU]
+    exact ax54_green_trial_equation V p q F (E:ℂ) W (-R) R hpS hqS F.continuous hpE hqE hWc hW t
+  have hK (t : ℝ) : U t=∫ y, ax54Green p q W t y*F y := by
+    change (U : ℝ → ℂ) t=_
+    rw [hU]
+    exact ax68_trial_integral p q F W R hR hpS.continuous hqS.continuous F.continuous hs t
+  refine ⟨⟨U.toLp 2 (volume : Measure ℝ),ax40_schwartz_domain U⟩,?_,?_⟩
+  · rw [← hFx]
+    exact ax64_schwartz_forced_identity v V hv (E:ℂ) U F he
+  · rw [← hFx]
+    exact ax68_schwartz_kernel_bound _ (ax68_green_continuous p q W hpS.continuous hqS.continuous).measurable M hM hr hc U F hK
+
+/-- The shifted operator is a linear map on the actual unbounded domain. -/
+noncomputable def ax68Shift (v : Lp ℂ ⊤ (volume : Measure ℝ)) (E : ℂ) :
+    (ax40Schrodinger v).domain →ₗ[ℂ] ax40L2 :=
+  (ax40Schrodinger v).toFun-E • (ax40Schrodinger v).domain.subtype
+
+/-- Dense solvability plus symmetry implies uniqueness at real energy. -/
+theorem ax68_dense_shift_injective (v : Lp ℂ ⊤ (volume : Measure ℝ)) (E : ℝ)
+    (hs : (ax40Schrodinger v).IsFormalAdjoint (ax40Schrodinger v))
+    (hd : Dense ((ax68Shift v (E:ℂ)).range : Set ax40L2)) :
+    Function.Injective (ax68Shift v (E:ℂ)) := by
+  apply (LinearMap.ker_eq_bot).mp
+  apply le_antisymm _ bot_le
+  intro z hz
+  have h0 : ax68Shift v (E:ℂ) z=0 := hz
+  have hzA : ax40Schrodinger v z=(E:ℂ) • z.val := sub_eq_zero.mp h0
+  have ho (w : (ax40Schrodinger v).domain) : inner ℂ z.val (ax68Shift v (E:ℂ) w)=0 := by
+    change inner ℂ z.val (ax40Schrodinger v w-(E:ℂ) • w.val)=0
+    rw [inner_sub_right,← hs z w,hzA,inner_smul_left,inner_smul_right]
+    simp
+  have hc : IsClosed {y : ax40L2 | inner ℂ z.val y=0} := isClosed_eq (by fun_prop) continuous_const
+  have hsub : ((ax68Shift v (E:ℂ)).range : Set ax40L2) ⊆ {y : ax40L2 | inner ℂ z.val y=0} := by
+    rintro y ⟨w,rfl⟩
+    exact ho w
+  have hself : inner ℂ z.val z.val=0 := closure_minimal hsub hc (hd z.val)
+  have hval := inner_self_eq_zero.mp hself
+  exact Submodule.mem_bot.mpr (Subtype.ext hval)
+
+/-- The uniform bounded right solutions construct a linear inverse on the dense source space.
+The verified closed-graph extension and symmetry then give the two-sided resolvent. -/
+theorem ax68_bounded_source_resolvent (v : Lp ℂ ⊤ (volume : Measure ℝ)) (E : ℝ)
+    (hv : ∀ᵐ x ∂(volume : Measure ℝ), (starRingEnd ℂ) (v x)=v x)
+    (M : ℝ) (_hM : 0≤M)
+    (hsol : ∀ x : ax68Source, ∃ u : (ax40Schrodinger v).domain,
+      ax40Schrodinger v u-(E:ℂ) • u.val=x.val ∧ ‖u.val‖≤M*‖x.val‖) :
+    ax54Resolvent v (E:ℂ) := by
+  let S := ax68Shift v (E:ℂ)
+  have hs := LinearPMap.adjoint_isFormalAdjoint (ax40_schrodinger_dense v)
+  rw [LinearPMap.isSelfAdjoint_def.mp (ax40_schrodinger_selfadjoint v hv)] at hs
+  have hd : Dense (S.range : Set ax40L2) := by
+    apply ax68_source_dense.mono
+    intro y hy
+    obtain ⟨u,hu,_⟩ := hsol ⟨y,hy⟩
+    exact ⟨u,hu⟩
+  have hinj : Function.Injective S := ax68_dense_shift_injective v E hs hd
+  choose U hU hnorm using hsol
+  have hSU (x : ax68Source) : S (U x)=x.val := hU x
+  let B : ax68Source →ₗ[ℂ] ax40L2 := {
+    toFun := fun x => (U x).val
+    map_add' := by
+      intro x y
+      have h : U (x+y)=U x+U y := by
+        apply hinj
+        rw [hSU,map_add,hSU,hSU]
+        rfl
+      exact congrArg Subtype.val h
+    map_smul' := by
+      intro c x
+      have h : U (c • x)=c • U x := by
+        apply hinj
+        rw [hSU,map_smul,hSU]
+        rfl
+      exact congrArg Subtype.val h }
+  let R := B.mkContinuous M (fun x => hnorm x)
+  have hdom (x : ax68Source) : R x ∈ (ax40Schrodinger v).domain := (U x).property
+  have hr (x : ax68Source) : ax40Schrodinger v ⟨R x,hdom x⟩-(E:ℂ) • R x=x.val := hU x
+  exact ax64_extend_core_right_inverse v E hv hs ax68Source ax68_source_dense R hdom hr
+
+/-- Full resolvent in every genuine real monodromy gap. -/
+theorem ax68_gap_resolvent (v : Lp ℂ ⊤ (volume : Measure ℝ))
+    (V f g : ℝ → ℂ) (T E D : ℝ) (hv : (fun t => v t) =ᵐ[volume] V)
+    (hreal : ∀ᵐ x ∂(volume : Measure ℝ), (starRingEnd ℂ) (v x)=v x) (hT : 0<T)
+    (hV : atSmooth V) (hp : Function.Periodic V T) (hf : atSmooth f) (hg : atSmooth g)
+    (hfe : ∀ t, atL V f t=(E:ℂ)*f t) (hge : ∀ t, atL V g t=(E:ℂ)*g t)
+    (hf0 : f 0=1) (hf1 : deriv f 0=0) (hg0 : g 0=0) (hg1 : deriv g 0=1)
+    (hD : f T+deriv g T=(D:ℂ)) (hgap : 2 < |D|) : ax54Resolvent v (E:ℂ) := by
+  obtain ⟨M,hM,hsol⟩ := ax68_gap_bounded_source v V f g T E D hv hT hV hp hf hg hfe hge hf0 hf1 hg0 hg1 hD hgap
+  exact ax68_bounded_source_resolvent v E hreal M hM hsol
+
+/-- Both inclusions of the real Floquet spectral identity for the exact whole-line operator. -/
+theorem ax68_real_floquet (v : Lp ℂ ⊤ (volume : Measure ℝ))
+    (V f g : ℝ → ℂ) (T E D : ℝ) (hv : (fun t => v t) =ᵐ[volume] V)
+    (hreal : ∀ᵐ x ∂(volume : Measure ℝ), (starRingEnd ℂ) (v x)=v x) (hT : 0<T)
+    (hV : atSmooth V) (hp : Function.Periodic V T) (hf : atSmooth f) (hg : atSmooth g)
+    (hfe : ∀ t, atL V f t=(E:ℂ)*f t) (hge : ∀ t, atL V g t=(E:ℂ)*g t)
+    (hf0 : f 0=1) (hf1 : deriv f 0=0) (hg0 : g 0=0) (hg1 : deriv g 0=1)
+    (hD : f T+deriv g T=(D:ℂ)) :
+    (E:ℂ) ∈ ax54Spectrum v ↔ |D|≤2 := by
+  constructor
+  · intro hs
+    by_contra! hg'
+    exact hs (ax68_gap_resolvent v V f g T E D hv hreal hT hV hp hf hg hfe hge hf0 hf1 hg0 hg1 hD hg')
+  · exact ax54_band_subset_spectrum v V f g hv T hT.ne' E D hp hf hg hfe hge hf0 hf1 hg0 hg1 hD
+
+end AX68Resolvent
+end EBP
+
+#print axioms EBP.ax68_source_dense
+#print axioms EBP.ax68_source_rep
+#print axioms EBP.ax68_exp_integral
+#print axioms EBP.ax68_green_continuous
+#print axioms EBP.ax68_green_symm
+#print axioms EBP.ax68_green_marginals
+#print axioms EBP.ax68_half_integrals
+#print axioms EBP.ax68_trial_integral
+#print axioms EBP.ax68_L2_square
+#print axioms EBP.ax68_schwartz_kernel_bound
+#print axioms EBP.ax68_gap_bounded_source
+#print axioms EBP.ax68_dense_shift_injective
+#print axioms EBP.ax68_bounded_source_resolvent
+#print axioms EBP.ax68_gap_resolvent
+#print axioms EBP.ax68_real_floquet
