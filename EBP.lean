@@ -17110,11 +17110,11 @@ theorem ax73_exp_left_integrable (a : ℝ) (ha : 0<a) (x : ℝ) :
     simpa only [Function.comp_def, mul_neg, neg_neg] using
       (ax73_exp_right_integrable a ha (-x)).comp_neg_Iio
   have hs : IntegrableOn (fun y : ℝ => Real.exp (a*y)) ({x} : Set ℝ) := by
-    exact integrableOn_singleton
+    exact integrableOn_singleton (hx := by rw [measure_singleton]; exact ENNReal.zero_lt_top)
   have hset : Iio x ∪ ({x} : Set ℝ) = Iic x := by
     ext y
     simp only [mem_union, mem_Iio, mem_singleton_iff, mem_Iic]
-    exact lt_or_eq_iff_le
+    exact ⟨fun h => h.elim le_of_lt le_of_eq, lt_or_eq_of_le⟩
   rw [← hset]
   exact hi.union hs
 
