@@ -25258,3 +25258,509 @@ end EBP
 #print axioms EBP.AX85C.ax85c_wavefront_base_null
 #print axioms EBP.AX85C.ax85c_conformal_wavefront_base_null
 #print axioms EBP.AX85C.ax85c_conformal_candidate_upper
+
+
+/-! AX86: Archimedean height law for the actual EBP Haar sphere measure,
+    complex Fourier marginal, and discharge of the angular hypothesis.
+    The geometric proof uses the cone-section method of Wu and Peng,
+    The Kneser–Poulsen inequalities on the sphere and the hyperbolic plane
+    (2026), https://github.com/zxcipo753/kneser-poulsen-curved-planes
+    (PlaneCoordinates, SphereTwoArea, SphereTwoHeight). Reconstructed for
+    the EBP spatial types and current Mathlib APIs, with a complex rather
+    than real exponential endpoint. No external project is imported.
+    The full oriented conormal wavefront equality and the curved local
+    curvature subtraction are distinct obligations. -/
+namespace EBP
+namespace AX86
+open MeasureTheory Set Metric Filter Topology AX79 AX81 AX82 AX82B AX83 AX84 AX85 AX85B AX85C
+open scoped ENNReal Pointwise InnerProductSpace SchwartzMap
+
+set_option maxHeartbeats 4000000
+set_option synthInstance.maxHeartbeats 4000000
+
+abbrev Transverse := EuclideanSpace ℝ (Fin 2)
+noncomputable def transversePart (x : avSpatial) : Transverse :=
+  (WithLp.equiv 2 _).symm (fun j : Fin 2 => x j.succ)
+
+noncomputable def axialSplit : avSpatial ≃ᵐ ℝ × Transverse :=
+  ((EuclideanSpace.measurableEquiv (Fin 3)).trans
+    (MeasurableEquiv.piFinSuccAbove (fun _ : Fin 3 => ℝ) 0)).trans
+    ((MeasurableEquiv.refl ℝ).prodCongr (EuclideanSpace.measurableEquiv (Fin 2)).symm)
+
+theorem ax86_axial_split_apply (x : avSpatial) : axialSplit x = (x 0,transversePart x) := rfl
+
+theorem ax86_axial_split_preserving : MeasurePreserving axialSplit := by
+  unfold axialSplit
+  apply MeasurePreserving.comp
+  · exact (MeasurePreserving.id (μ := (volume : Measure ℝ))).prod
+      (EuclideanSpace.volume_preserving_measurableEquiv (Fin 2)).symm
+  · exact (volume_preserving_piFinSuccAbove (fun _ : Fin 3 => ℝ) 0).comp
+      (EuclideanSpace.volume_preserving_measurableEquiv (Fin 3))
+
+theorem ax86_axial_inner (x y : avSpatial) :
+    inner ℝ x y = x 0 * y 0 + inner ℝ (transversePart x) (transversePart y) := by
+  rw [PiLp.inner_apply,Fin.sum_univ_succ,PiLp.inner_apply]
+  simp [transversePart,mul_comm]
+
+theorem ax86_axial_norm (x : avSpatial) : ‖x‖^2 = (x 0)^2+‖transversePart x‖^2 := by
+  have h := ax86_axial_inner x x
+  rw [real_inner_self_eq_norm_sq,real_inner_self_eq_norm_sq] at h
+  simpa only [pow_two] using h
+
+theorem ax86_align_unit (p : UnitSphere) :
+    ∃ R : avSpatial ≃ₗᵢ[ℝ] avSpatial, R (p:avSpatial) = EuclideanSpace.single 0 (1:ℝ) := by
+  let v : avSpatial := EuclideanSpace.single 0 (1:ℝ)
+  have hv : ‖(p:avSpatial)‖ = ‖v‖ := by rw [ax85_unit_norm]; simp [v]
+  refine ⟨(ℝ ∙ ((p:avSpatial)-v))ᗮ.reflection,?_⟩
+  exact Submodule.reflection_sub hv
+
+noncomputable def sphereHeight (p : avSpatial) (u : UnitSphere) : ℝ := inner ℝ p (u:avSpatial)
+def positiveCap (p : avSpatial) (c : ℝ) : Set UnitSphere := {u | c < sphereHeight p u}
+def solidCap (p : avSpatial) (c : ℝ) : Set avSpatial :=
+  {x | ‖x‖ < 1 ∧ c*‖x‖ < inner ℝ p x}
+
+theorem ax86_height_continuous (p : avSpatial) : Continuous (sphereHeight p) :=
+  continuous_const.inner continuous_subtype_val
+
+theorem ax86_height_bound (p u : UnitSphere) : |sphereHeight (p:avSpatial) u| ≤ 1 := by
+  have h := abs_real_inner_le_norm (p:avSpatial) (u:avSpatial)
+  rw [ax85_unit_norm p,ax85_unit_norm u,mul_one] at h
+  exact h
+
+theorem ax86_cap_measurable (p : avSpatial) (c : ℝ) : MeasurableSet (positiveCap p c) :=
+  (isOpen_lt continuous_const (ax86_height_continuous p)).measurableSet
+
+theorem ax86_solid_measurable (p : avSpatial) (c : ℝ) : MeasurableSet (solidCap p c) :=
+  ((isOpen_lt continuous_norm continuous_const).inter
+    (isOpen_lt (continuous_const.mul continuous_norm) (continuous_const.inner continuous_id))).measurableSet
+
+noncomputable def unitDirection (x : avSpatial) (hx : x ≠ 0) : UnitSphere :=
+  ⟨‖x‖⁻¹ • x, by
+    rw [mem_sphere_zero_iff_norm,norm_smul,Real.norm_eq_abs,abs_of_pos (inv_pos.mpr (norm_pos_iff.mpr hx))]
+    exact inv_mul_cancel₀ (norm_ne_zero_iff.mpr hx)⟩
+
+theorem ax86_direction_restore (x : avSpatial) (hx : x ≠ 0) :
+    ‖x‖ • (unitDirection x hx : avSpatial) = x := by
+  change ‖x‖ • (‖x‖⁻¹ • x) = x
+  rw [smul_smul,mul_inv_cancel₀ (norm_ne_zero_iff.mpr hx),one_smul]
+
+theorem ax86_height_factor (y : avSpatial) (hy : y ≠ 0) (u : UnitSphere) :
+    inner ℝ y (u:avSpatial) = ‖y‖ * sphereHeight (unitDirection y hy : avSpatial) u := by
+  change inner ℝ y (u:avSpatial) = ‖y‖ * inner ℝ (‖y‖⁻¹ • y) (u:avSpatial)
+  rw [real_inner_smul_left,← mul_assoc,mul_inv_cancel₀ (norm_ne_zero_iff.mpr hy),one_mul]
+
+-- This equality uses the actual open radial cone in the definition of toSphere.
+theorem ax86_cap_cone (p : avSpatial) (c : ℝ) :
+    Ioo (0:ℝ) 1 • (Subtype.val '' positiveCap p c : Set avSpatial) = solidCap p c := by
+  ext x
+  constructor
+  · rintro ⟨a,ha,_,⟨u,hu,rfl⟩,rfl⟩
+    change c < inner ℝ p (u:avSpatial) at hu
+    change ‖a • (u:avSpatial)‖ < 1 ∧ c*‖a • (u:avSpatial)‖ < inner ℝ p (a • (u:avSpatial))
+    rw [norm_smul,Real.norm_eq_abs,abs_of_pos ha.1,ax85_unit_norm u,mul_one,real_inner_smul_right]
+    exact ⟨ha.2,by nlinarith [mul_pos ha.1 (sub_pos.mpr hu)]⟩
+  · intro hx
+    change ‖x‖<1 ∧ c*‖x‖<inner ℝ p x at hx
+    have hn : x ≠ 0 := by
+      intro h
+      rw [h] at hx
+      simp at hx
+    let u := unitDirection x hn
+    refine ⟨‖x‖,⟨norm_pos_iff.mpr hn,hx.1⟩,(u:avSpatial),⟨u,?_,rfl⟩,ax86_direction_restore x hn⟩
+    change c < sphereHeight p u
+    change c < inner ℝ p (‖x‖⁻¹ • x)
+    rw [real_inner_smul_right,← div_eq_inv_mul,lt_div_iff₀ (norm_pos_iff.mpr hn)]
+    exact hx.2
+
+noncomputable def axialSection (c z : ℝ) : ℝ := min (1-z^2) ((z/c)^2-z^2)
+
+theorem ax86_axial_section_nonnegative (c z : ℝ) (hc : 0<c) (hc1 : c≤1)
+    (hz : 0≤z) (hz1 : z≤1) : 0≤axialSection c z := by
+  have hdiv : z≤z/c := (le_div_iff₀ hc).mpr (by nlinarith [mul_nonneg hz (sub_nonneg.mpr hc1)])
+  have hsq : z^2≤(z/c)^2 := (sq_le_sq₀ hz (div_nonneg hz hc.le)).mpr hdiv
+  have hsq1 : z^2≤(1:ℝ)^2 := (sq_le_sq₀ hz zero_le_one).mpr hz1
+  unfold axialSection
+  exact le_min (by nlinarith) (sub_nonneg.mpr hsq)
+
+theorem ax86_axial_slice_ball (c z : ℝ) (hc : 0<c) (hz : 0<z) :
+    {v : Transverse | z^2+‖v‖^2<1 ∧ c*Real.sqrt (z^2+‖v‖^2)<z} =
+      ball 0 (Real.sqrt (axialSection c z)) := by
+  ext v
+  rw [mem_ball_zero_iff]
+  have hs : 0≤z^2+‖v‖^2 := by positivity
+  have hzdiv : 0<z/c := div_pos hz hc
+  have he : c*Real.sqrt (z^2+‖v‖^2)<z ↔ z^2+‖v‖^2<(z/c)^2 := by
+    rw [mul_comm c,← lt_div_iff₀ hc,← sq_lt_sq₀ (Real.sqrt_nonneg _) hzdiv.le,Real.sq_sqrt hs]
+  simp only [mem_setOf_eq,he,Real.lt_sqrt (norm_nonneg v),axialSection,lt_min_iff]
+  constructor
+  · rintro ⟨h1,h2⟩
+    exact ⟨by linarith,by linarith⟩
+  · rintro ⟨h1,h2⟩
+    exact ⟨by linarith,by linarith⟩
+
+theorem ax86_axial_slice_volume (c z : ℝ) (hc : 0<c) (hc1 : c≤1) (hz : z∈Ioo (0:ℝ) 1) :
+    (volume : Measure Transverse) {v | z^2+‖v‖^2<1 ∧ c*Real.sqrt (z^2+‖v‖^2)<z} =
+      ENNReal.ofReal (Real.pi * axialSection c z) := by
+  rw [ax86_axial_slice_ball c z hc hz.1,EuclideanSpace.volume_ball_fin_two]
+  have h := ax86_axial_section_nonnegative c z hc hc1 hz.1.le hz.2.le
+  rw [← ENNReal.ofReal_pow (Real.sqrt_nonneg _),Real.sq_sqrt h,mul_comm Real.pi,ENNReal.ofReal_mul h]
+
+theorem ax86_axial_slice_empty (c z : ℝ) (hc : 0<c) (hz : z∉Ioo (0:ℝ) 1) :
+    {v : Transverse | z^2+‖v‖^2<1 ∧ c*Real.sqrt (z^2+‖v‖^2)<z} = ∅ := by
+  apply eq_empty_iff_forall_not_mem.mpr
+  intro v hv
+  change z^2+‖v‖^2<1 ∧ c*Real.sqrt (z^2+‖v‖^2)<z at hv
+  have hz0 : 0<z := lt_of_le_of_lt (by positivity) hv.2
+  have hz1 : z<1 := by nlinarith [sq_nonneg ‖v‖,sq_nonneg (z-1)]
+  exact hz ⟨hz0,hz1⟩
+
+-- Haar-preserving rotation followed by a genuine product decomposition.
+theorem ax86_solid_slices (p : UnitSphere) (c : ℝ) (hc : 0<c) (hc1 : c≤1) :
+    (volume : Measure avSpatial) (solidCap (p:avSpatial) c) =
+      ∫⁻ z in Ioo (0:ℝ) 1, ENNReal.ofReal (Real.pi*axialSection c z) := by
+  obtain ⟨R,hR⟩ := ax86_align_unit p
+  let G := axialSplit.symm
+  have hpres := R.symm.measurePreserving.comp ax86_axial_split_preserving.symm
+  have hm := ax86_solid_measurable (p:avSpatial) c
+  rw [← hpres.measure_preimage hm.nullMeasurableSet,Measure.volume_eq_prod,
+    Measure.prod_apply (hpres.measurable hm),← lintegral_indicator measurableSet_Ioo]
+  apply lintegral_congr
+  intro z
+  have hs (v : Transverse) : (z,v) ∈ (R.symm ∘ G) ⁻¹' solidCap (p:avSpatial) c ↔
+      z^2+‖v‖^2<1 ∧ c*Real.sqrt (z^2+‖v‖^2)<z := by
+    have hg : axialSplit (G (z,v)) = (z,v) := axialSplit.apply_symm_apply _
+    rw [ax86_axial_split_apply] at hg
+    have h0 : G (z,v) 0 = z := congrArg Prod.fst hg
+    have h1 : transversePart (G (z,v)) = v := congrArg Prod.snd hg
+    have hn := ax86_axial_norm (G (z,v))
+    rw [h0,h1] at hn
+    have hroot : Real.sqrt (z^2+‖v‖^2) = ‖G (z,v)‖ := by
+      rw [← hn,Real.sqrt_sq (norm_nonneg _)]
+    have hi : inner ℝ (p:avSpatial) (R.symm (G (z,v))) = z := by
+      rw [← R.inner_map_map,R.apply_symm_apply,hR,EuclideanSpace.inner_single_left,h0]
+      simp
+    change (‖R.symm (G (z,v))‖<1 ∧ c*‖R.symm (G (z,v))‖<inner ℝ (p:avSpatial) (R.symm (G (z,v)))) ↔ _
+    rw [R.symm.norm_map,hi,hroot,← hn]
+    simp [sq_lt_one_iff_abs_lt_one,abs_of_nonneg (norm_nonneg (G (z,v)))]
+  change (volume : Measure Transverse) {v | (z,v) ∈ (R.symm ∘ G) ⁻¹' solidCap (p:avSpatial) c} = _
+  simp_rw [hs]
+  by_cases hz : z∈Ioo (0:ℝ) 1
+  · rw [indicator_of_mem hz,ax86_axial_slice_volume c z hc hc1 hz]
+  · rw [indicator_of_not_mem hz,ax86_axial_slice_empty c z hc hz,measure_empty]
+
+theorem ax86_axial_section_low (c z : ℝ) (hc : 0<c) (hz : 0≤z) (hzc : z≤c) :
+    axialSection c z = (c⁻¹^2-1)*z^2 := by
+  have hdiv : z/c≤1 := (div_le_one hc).mpr hzc
+  have hs : (z/c)^2≤(1:ℝ)^2 := (sq_le_sq₀ (div_nonneg hz hc.le) zero_le_one).mpr hdiv
+  rw [axialSection,min_eq_right (by linarith),div_eq_mul_inv]
+  ring
+
+theorem ax86_axial_section_high (c z : ℝ) (hc : 0<c) (hcz : c≤z) :
+    axialSection c z = 1-z^2 := by
+  have hdiv : 1≤z/c := (one_le_div hc).mpr hcz
+  have hs : (1:ℝ)^2≤(z/c)^2 := (sq_le_sq₀ zero_le_one (zero_le_one.trans hdiv)).mpr hdiv
+  exact min_eq_left (by linarith)
+
+theorem ax86_axial_section_integral (c : ℝ) (hc : 0<c) (hc1 : c≤1) :
+    (∫ z in (0:ℝ)..1, axialSection c z) = (2/3)*(1-c) := by
+  have H : Continuous (axialSection c) := by unfold axialSection; fun_prop
+  have ha : (∫ z in (0:ℝ)..c, axialSection c z) = (c⁻¹^2-1)*(c^3/3) := by
+    calc
+      _ = ∫ z in (0:ℝ)..c, (c⁻¹^2-1)*z^2 := by
+        apply intervalIntegral.integral_congr
+        intro z hz
+        rw [uIcc_of_le hc.le] at hz
+        exact ax86_axial_section_low c z hc hz.1 hz.2
+      _ = _ := by rw [intervalIntegral.integral_const_mul,integral_pow]; norm_num
+  have hb : (∫ z in c..1, axialSection c z) = (1-c)-(1-c^3)/3 := by
+    calc
+      _ = ∫ z in c..1, 1-z^2 := by
+        apply intervalIntegral.integral_congr
+        intro z hz
+        rw [uIcc_of_le hc1] at hz
+        exact ax86_axial_section_high c z hc hz.1
+      _ = _ := by
+        rw [intervalIntegral.integral_sub (f := fun _ : ℝ => (1:ℝ)) (g := fun z : ℝ => z^2)
+          (continuous_const.intervalIntegrable _ _) ((continuous_id.pow 2).intervalIntegrable _ _),integral_pow,intervalIntegral.integral_const]
+        norm_num
+  rw [← intervalIntegral.integral_add_adjacent_intervals (H.intervalIntegrable 0 c) (H.intervalIntegrable c 1),ha,hb]
+  field_simp [hc.ne']
+  <;> ring
+
+-- The cap area is computed rather than introduced as a hypothesis.
+theorem ax86_positive_cap_area (p : UnitSphere) (c : ℝ) (hc : 0<c) (hc1 : c≤1) :
+    sphereMeasure (positiveCap (p:avSpatial) c) = ENNReal.ofReal (2*Real.pi*(1-c)) := by
+  unfold sphereMeasure
+  rw [Measure.toSphere_apply' _ (ax86_cap_measurable _ _),ax86_cap_cone,ax86_solid_slices p c hc hc1]
+  have hcont : Continuous (fun z : ℝ => Real.pi*axialSection c z) := by unfold axialSection; fun_prop
+  rw [Measure.restrict_congr_set Ioo_ae_eq_Ioc,← ofReal_integral_eq_lintegral_ofReal (hcont.intervalIntegrable 0 1).1,
+    ← intervalIntegral.integral_of_le zero_le_one,intervalIntegral.integral_const_mul,ax86_axial_section_integral c hc hc1]
+  · rw [ax83_dim]
+    norm_num only [Nat.cast_ofNat]
+    rw [← ENNReal.ofReal_ofNat (n:=3),← ENNReal.ofReal_mul (by norm_num : (0:ℝ)≤3)]
+    congr 1
+    ring
+  · filter_upwards [ae_restrict_mem measurableSet_Ioc] with z hz
+    exact mul_nonneg Real.pi_pos.le (ax86_axial_section_nonnegative c z hc hc1 hz.1.le hz.2)
+
+theorem ax86_positive_cap_real (p : UnitSphere) (c : ℝ) (hc : 0<c) (hc1 : c≤1) :
+    sphereMeasure.real {u : UnitSphere | c<sphereHeight (p:avSpatial) u} = 2*Real.pi*(1-c) := by
+  change (sphereMeasure (positiveCap (p:avSpatial) c)).toReal = _
+  rw [ax86_positive_cap_area p c hc hc1,ENNReal.toReal_ofReal (mul_nonneg (by positivity) (sub_nonneg.mpr hc1))]
+
+noncomputable def antipode (p : UnitSphere) : UnitSphere :=
+  ⟨-(p:avSpatial),by rw [mem_sphere_zero_iff_norm,norm_neg,ax85_unit_norm p]⟩
+
+theorem ax86_height_antipode (p u : UnitSphere) :
+    sphereHeight (antipode p:avSpatial) u = -sphereHeight (p:avSpatial) u := by
+  change inner ℝ (-(p:avSpatial)) (u:avSpatial) = -inner ℝ (p:avSpatial) (u:avSpatial)
+  rw [inner_neg_left]
+
+-- The equator is not discarded by assumption; its area is controlled by
+-- one-sided limits of genuine positive-height caps.
+theorem ax86_hemisphere_lower (p : UnitSphere) :
+    2*Real.pi≤sphereMeasure.real {u : UnitSphere | 0<sphereHeight (p:avSpatial) u} := by
+  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  have hc : Continuous (fun s : ℝ => 2*Real.pi*(1-s)) := by fun_prop
+  have hl : Tendsto (fun s : ℝ => 2*Real.pi*(1-s)) (𝓝[>] (0:ℝ)) (𝓝 (2*Real.pi)) := by
+    have ht := hc.continuousAt (x:=0)
+    simpa using ht.tendsto.mono_left (nhdsWithin_le_nhds : 𝓝[>] (0:ℝ)≤𝓝 0)
+  apply le_of_tendsto hl
+  filter_upwards [self_mem_nhdsWithin,mem_nhdsWithin_of_mem_nhds (gt_mem_nhds (zero_lt_one : (0:ℝ)<1))] with s hs h1
+  rw [← ax86_positive_cap_real p s (show 0<s from hs) h1.le]
+  exact measureReal_mono (fun u hu => lt_trans (show 0<s from hs) hu)
+
+theorem ax86_positive_closed_cap (p : UnitSphere) (c : ℝ) (hc : 0<c) (hc1 : c≤1) :
+    sphereMeasure.real {u : UnitSphere | c≤sphereHeight (p:avSpatial) u} = 2*Real.pi*(1-c) := by
+  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  apply le_antisymm
+  · have hcont : Continuous (fun s : ℝ => 2*Real.pi*(1-s)) := by fun_prop
+    have hlim : Tendsto (fun s : ℝ => 2*Real.pi*(1-s)) (𝓝[<] c) (𝓝 (2*Real.pi*(1-c))) :=
+      (hcont.continuousAt (x:=c)).tendsto.mono_left nhdsWithin_le_nhds
+    apply ge_of_tendsto hlim
+    filter_upwards [self_mem_nhdsWithin,mem_nhdsWithin_of_mem_nhds (lt_mem_nhds hc)] with s hs hs0
+    rw [← ax86_positive_cap_real p s hs0 ((show s<c from hs).le.trans hc1)]
+    exact measureReal_mono (fun u hu => lt_of_lt_of_le (show s<c from hs) hu)
+  · rw [← ax86_positive_cap_real p c hc hc1]
+    exact measureReal_mono (fun u hu => le_of_lt hu)
+
+theorem ax86_cap_complement (p : UnitSphere) (c : ℝ) :
+    sphereMeasure.real {u : UnitSphere | c≤sphereHeight (p:avSpatial) u} +
+      sphereMeasure.real {u : UnitSphere | -c<sphereHeight (antipode p:avSpatial) u} = 4*Real.pi := by
+  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  have he : {u : UnitSphere | -c<sphereHeight (antipode p:avSpatial) u} =
+      {u : UnitSphere | c≤sphereHeight (p:avSpatial) u}ᶜ := by
+    ext u
+    simp [ax86_height_antipode]
+  rw [he,measureReal_add_measureReal_compl (measurableSet_le measurable_const (ax86_height_continuous _).measurable),ax85b_sphere_mass_real]
+
+theorem ax86_closed_cap (p : UnitSphere) (c : ℝ) (hc : -1≤c) (hc1 : c≤1) :
+    sphereMeasure.real {u : UnitSphere | c≤sphereHeight (p:avSpatial) u} = 2*Real.pi*(1-c) := by
+  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  rcases lt_trichotomy c 0 with h|h|h
+  · have he := ax86_cap_complement p c
+    rw [ax86_positive_cap_real (antipode p) (-c) (neg_pos.mpr h) (by linarith)] at he
+    linarith
+  · subst c
+    have he := ax86_cap_complement p 0
+    have h1 := ax86_hemisphere_lower p
+    have h2 := ax86_hemisphere_lower (antipode p)
+    have h3 : sphereMeasure.real {u : UnitSphere | 0<sphereHeight (p:avSpatial) u}≤
+        sphereMeasure.real {u : UnitSphere | 0≤sphereHeight (p:avSpatial) u} :=
+      measureReal_mono (fun u hu => le_of_lt hu)
+    simp only [neg_zero,sub_zero,mul_one] at he ⊢
+    linarith
+  · exact ax86_positive_closed_cap p c h hc1
+
+-- Exact push-forward of the surface measure to the height interval.
+theorem ax86_height_law (p : UnitSphere) :
+    sphereMeasure.map (sphereHeight (p:avSpatial)) =
+      ENNReal.ofReal (2*Real.pi) • (volume : Measure ℝ).restrict (Icc (-1:ℝ) 1) := by
+  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  apply Measure.ext_of_Ici
+  intro c
+  rw [Measure.map_apply (ax86_height_continuous _).measurable measurableSet_Ici,
+    Measure.smul_apply,Measure.restrict_apply measurableSet_Ici]
+  change sphereMeasure {u : UnitSphere | c≤sphereHeight (p:avSpatial) u} =
+    ENNReal.ofReal (2*Real.pi) * volume (Ici c ∩ Icc (-1:ℝ) 1)
+  have hI : Ici c ∩ Icc (-1:ℝ) 1 = Icc (max c (-1)) 1 := by
+    ext z
+    simp [and_assoc,and_left_comm,and_comm]
+  rw [hI,Real.volume_Icc,← ENNReal.ofReal_mul (by positivity : 0≤2*Real.pi),
+    ← ENNReal.ofReal_toReal (measure_ne_top sphereMeasure {u : UnitSphere | c≤sphereHeight (p:avSpatial) u})]
+  by_cases hlow : c < -1
+  · have hU : {u : UnitSphere | c≤sphereHeight (p:avSpatial) u} = univ :=
+      eq_univ_of_forall (fun u => hlow.le.trans (abs_le.mp (ax86_height_bound p u)).1)
+    rw [hU,← measureReal_def,ax85b_sphere_mass_real,max_eq_right hlow.le]
+    congr 1
+    ring
+  · have hc : -1≤c := le_of_not_gt hlow
+    rw [max_eq_left hc]
+    by_cases hhi : c≤1
+    · rw [← measureReal_def,ax86_closed_cap p c hc hhi]
+    · have hE : {u : UnitSphere | c≤sphereHeight (p:avSpatial) u} = ∅ := by
+        apply eq_empty_iff_forall_not_mem.mpr
+        intro u hu
+        exact hhi (hu.trans (abs_le.mp (ax86_height_bound p u)).2)
+      have hnon : 2*Real.pi*(1-c)≤0 := mul_nonpos_of_nonneg_of_nonpos (by positivity) (by linarith)
+      simp [hE,ENNReal.ofReal_eq_zero.mpr hnon]
+
+theorem ax86_height_atom (p : UnitSphere) (c : ℝ) :
+    sphereMeasure {u : UnitSphere | sphereHeight (p:avSpatial) u = c} = 0 := by
+  change sphereMeasure (sphereHeight (p:avSpatial) ⁻¹' {c}) = 0
+  rw [← Measure.map_apply (ax86_height_continuous _).measurable (measurableSet_singleton c),ax86_height_law]
+  simp
+
+-- Complex Fourier version of the height law, for any continuous test.
+theorem ax86_height_integral (p : UnitSphere) (F : ℝ → ℂ) (hF : Continuous F) :
+    (∫ u : UnitSphere, F (sphereHeight (p:avSpatial) u) ∂sphereMeasure) =
+      (2*(Real.pi:ℂ)) * ∫ s in (-1:ℝ)..1, F s := by
+  calc
+    _ = ∫ s : ℝ, F s ∂(sphereMeasure.map (sphereHeight (p:avSpatial))) :=
+      (integral_map (ax86_height_continuous _).measurable.aemeasurable hF.aestronglyMeasurable).symm
+    _ = _ := by
+      rw [ax86_height_law,integral_smul_measure,ENNReal.toReal_ofReal (by positivity : 0≤2*Real.pi),
+        integral_Icc_eq_integral_Ioc,← intervalIntegral.integral_of_le (by norm_num : (-1:ℝ)≤1)]
+      simp [Complex.real_smul]
+
+-- The angular hypothesis of AX85 is now the conclusion of an independent
+-- measure-theoretic proof, not an axiom, argument or renamed assumption.
+theorem ax86_scalar_angular_marginal : ScalarAngularMarginal := by
+  intro r y
+  by_cases hy : y=0
+  · subst y
+    exact ax85b_angular_scalar_zero_space r
+  let p := unitDirection y hy
+  let F : ℝ → ℂ := fun s => Complex.exp (-angularFrequency r ‖y‖*(s:ℂ))
+  have hF : Continuous F := by unfold F; fun_prop
+  have hf : (fun u : UnitSphere => spatialPhase (r • (u:avSpatial)) y) =
+      fun u : UnitSphere => F (sphereHeight (p:avSpatial) u) := by
+    funext u
+    rw [ax85_spatial_phase_smul,ax86_height_factor y hy u]
+    dsimp [F,p]
+    congr 1
+    unfold angularFrequency
+    push_cast
+    ring
+  unfold angularAverage
+  rw [hf,ax86_height_integral p F hF]
+  change (4*(Real.pi:ℂ))⁻¹ * ((2*(Real.pi:ℂ)) * ∫ s in (-1:ℝ)..1, F s) = _
+  have hpi : (Real.pi:ℂ)≠0 := by exact_mod_cast Real.pi_pos.ne'
+  have hcoef : (4*(Real.pi:ℂ))⁻¹ * (2*(Real.pi:ℂ)) = (1:ℂ)/2 := by
+    field_simp [hpi]
+    <;> ring
+  rw [← mul_assoc,hcoef]
+
+-- All of the previously conditional physical endpoints now use the
+-- constructed angular theorem, with no angular premise in their signatures.
+theorem ax86_exact_difference (e t : ℝ) (he : 0<e) (y : avSpatial) :
+    differenceKernel e (WithLp.toLp 2 (t,y)) = radialPole e t ‖y‖ :=
+  ax85b_exact_difference ax86_scalar_angular_marginal e t he y
+
+theorem ax86_exact_pair_kernel (e : ℝ) (he : 0<e) (x : avPairSpace) :
+    regulatedKernel e x = pairPole e x :=
+  ax85b_exact_pair_kernel ax86_scalar_angular_marginal e he x
+
+theorem ax86_exact_pairing (e : ℝ) (he : 0<e) (f : SchwartzMap avPairSpace ℂ) :
+    ax81ExpPairing 0 (e/2) f = ∫ x : avPairSpace, pairPole e x * f x :=
+  ax85b_exact_pairing ax86_scalar_angular_marginal e he f
+
+theorem ax86_pole_boundary (f : SchwartzMap avPairSpace ℂ) (e : ℕ → ℝ)
+    (hp : ∀ n, 0<e n) (he : Tendsto e atTop (𝓝 0)) :
+    Tendsto (fun n => ∫ x : avPairSpace, pairPole (e n) x * f x) atTop
+      (𝓝 (avPairVacuum 0 f)) :=
+  ax85b_pole_distribution_boundary ax86_scalar_angular_marginal f e hp he
+
+theorem ax86_conformal_boundary (g : avSpaceTime → ℂ) (hg : Function.HasTemperateGrowth g)
+    (f : SchwartzMap avPairSpace ℂ) (e : ℕ → ℝ) (hp : ∀ n, 0<e n) (he : Tendsto e atTop (𝓝 0)) :
+    Tendsto (fun n => ∫ x : avPairSpace, (avPairWeight g x*pairPole (e n) x)*f x)
+      atTop (𝓝 (avPairConformal g (avPairVacuum 0) f)) :=
+  ax85b_conformal_pole_boundary ax86_scalar_angular_marginal g hg f e hp he
+
+theorem ax86_offcone_distribution (f : SchwartzMap avPairSpace ℂ) (δ : ℝ) (hδ : 0<δ)
+    (hf : ∀ x, f x≠0 → δ≤‖pairDenominator x‖) :
+    avPairVacuum 0 f = ∫ x : avPairSpace, offConeKernel x*f x :=
+  ax85b_offcone_distribution ax86_scalar_angular_marginal f δ hδ hf
+    (fun n : ℕ => ((n:ℝ)+1)⁻¹) (fun n => by positivity) ax85c_regulator_sequence
+
+theorem ax86_offcone_localized_fourier (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace → ℂ)) (δ : ℝ) (hδ : 0<δ)
+    (hg : ∀ y∈tsupport (f : avPairSpace → ℂ), δ≤‖pairDenominator y‖) (q : avPairSpace) :
+    avPairVacuum 0 (avLocalizedTest q f) = FourierTransform.fourier (cutOffCone f hf δ hδ hg) (-q) :=
+  ax85c_offcone_localized_fourier ax86_scalar_angular_marginal f hf δ hδ hg q
+
+theorem ax86_offcone_rapid (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace → ℂ)) (δ : ℝ) (hδ : 0<δ)
+    (hg : ∀ y∈tsupport (f : avPairSpace → ℂ), δ≤‖pairDenominator y‖) (S : Set avPairSpace) :
+    ax46Rapid (avPairVacuum 0) f S :=
+  ax85c_offcone_rapid ax86_scalar_angular_marginal f hf δ hδ hg S
+
+theorem ax86_offcone_regular (x k : avPairSpace) (hx : pairDenominator x≠0) (hk : k≠0) :
+    ax47RegularDirection (avPairVacuum 0) x k :=
+  ax85c_offcone_regular ax86_scalar_angular_marginal x k hx hk
+
+theorem ax86_wavefront_base_null (x k : avPairSpace) (hk : (x,k)∈ax47Wavefront (avPairVacuum 0)) :
+    minkowskiSquare (separation x)=0 :=
+  ax85c_wavefront_base_null ax86_scalar_angular_marginal x k hk
+
+theorem ax86_conformal_wavefront_base_null (g gi : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (hgi : Function.HasTemperateGrowth gi)
+    (hinv : ∀ z, g z*gi z=1) (x k : avPairSpace)
+    (hk : (x,k)∈ax47Wavefront (avPairConformal g (avPairVacuum 0))) :
+    minkowskiSquare (separation x)=0 :=
+  ax85c_conformal_wavefront_base_null ax86_scalar_angular_marginal g gi hg hgi hinv x k hk
+
+theorem ax86_conformal_candidate_upper (g gi : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (hgi : Function.HasTemperateGrowth gi)
+    (hinv : ∀ z, g z*gi z=1) (x k : avPairSpace)
+    (hk : (x,k)∈ax47Wavefront (avPairConformal g (avPairVacuum 0))) :
+    minkowskiSquare (separation x)=0 ∧ avPairFirst k+avPairSecond k=0 ∧
+      (avPairFirst k).ofLp.1=‖(avPairFirst k).ofLp.2‖ :=
+  ax85c_conformal_candidate_upper ax86_scalar_angular_marginal g gi hg hgi hinv x k hk
+
+end AX86
+end EBP
+
+#print axioms EBP.AX86.ax86_axial_split_apply
+#print axioms EBP.AX86.ax86_axial_split_preserving
+#print axioms EBP.AX86.ax86_axial_inner
+#print axioms EBP.AX86.ax86_axial_norm
+#print axioms EBP.AX86.ax86_align_unit
+#print axioms EBP.AX86.ax86_height_continuous
+#print axioms EBP.AX86.ax86_height_bound
+#print axioms EBP.AX86.ax86_cap_measurable
+#print axioms EBP.AX86.ax86_solid_measurable
+#print axioms EBP.AX86.ax86_direction_restore
+#print axioms EBP.AX86.ax86_height_factor
+#print axioms EBP.AX86.ax86_cap_cone
+#print axioms EBP.AX86.ax86_axial_section_nonnegative
+#print axioms EBP.AX86.ax86_axial_slice_ball
+#print axioms EBP.AX86.ax86_axial_slice_volume
+#print axioms EBP.AX86.ax86_axial_slice_empty
+#print axioms EBP.AX86.ax86_solid_slices
+#print axioms EBP.AX86.ax86_axial_section_low
+#print axioms EBP.AX86.ax86_axial_section_high
+#print axioms EBP.AX86.ax86_axial_section_integral
+#print axioms EBP.AX86.ax86_positive_cap_area
+#print axioms EBP.AX86.ax86_positive_cap_real
+#print axioms EBP.AX86.ax86_height_antipode
+#print axioms EBP.AX86.ax86_hemisphere_lower
+#print axioms EBP.AX86.ax86_positive_closed_cap
+#print axioms EBP.AX86.ax86_cap_complement
+#print axioms EBP.AX86.ax86_closed_cap
+#print axioms EBP.AX86.ax86_height_law
+#print axioms EBP.AX86.ax86_height_atom
+#print axioms EBP.AX86.ax86_height_integral
+#print axioms EBP.AX86.ax86_scalar_angular_marginal
+#print axioms EBP.AX86.ax86_exact_difference
+#print axioms EBP.AX86.ax86_exact_pair_kernel
+#print axioms EBP.AX86.ax86_exact_pairing
+#print axioms EBP.AX86.ax86_pole_boundary
+#print axioms EBP.AX86.ax86_conformal_boundary
+#print axioms EBP.AX86.ax86_offcone_distribution
+#print axioms EBP.AX86.ax86_offcone_localized_fourier
+#print axioms EBP.AX86.ax86_offcone_rapid
+#print axioms EBP.AX86.ax86_offcone_regular
+#print axioms EBP.AX86.ax86_wavefront_base_null
+#print axioms EBP.AX86.ax86_conformal_wavefront_base_null
+#print axioms EBP.AX86.ax86_conformal_candidate_upper
