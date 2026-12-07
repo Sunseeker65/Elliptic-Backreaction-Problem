@@ -23426,6 +23426,7 @@ theorem ax82_shell_pullback (m : ℝ) (F : avPairSpace → ℂ) (hF : Continuous
     (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
   apply integral_congr_ae
   exact Filter.Eventually.of_forall (fun p => by
+    dsimp only
     rw [ENNReal.toReal_ofReal (av_shell_weight_nonnegative m p)]
     rfl)
 
