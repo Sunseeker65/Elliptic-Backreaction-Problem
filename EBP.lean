@@ -15441,7 +15441,9 @@ theorem ax59_right_inverse_implies_left (v : Lp ℂ ⊤ (volume : Measure ℝ)) 
   let z : (ax40Schrodinger v).domain := ⟨R y,hD y⟩ - x
   have hz : ax40Schrodinger v z - (E:ℂ) • z.val = 0 := by
     change ax40Schrodinger v (⟨R y,hD y⟩-x) - (E:ℂ) • (R y-x.val)=0
-    simp only [map_sub,smul_sub]
+    have hm := (ax40Schrodinger v).toFun.map_sub (⟨R y,hD y⟩ : (ax40Schrodinger v).domain) x
+    change ax40Schrodinger v (⟨R y,hD y⟩-x) = ax40Schrodinger v ⟨R y,hD y⟩ - ax40Schrodinger v x at hm
+    rw [hm,smul_sub]
     calc
       _ = (ax40Schrodinger v ⟨R y,hD y⟩-(E:ℂ) • R y) - (ax40Schrodinger v x-(E:ℂ) • x.val) := by abel
       _ = y - y := congrArg (fun q : ax40L2 => q-y) (hr y)
