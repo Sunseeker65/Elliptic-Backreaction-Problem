@@ -24018,3 +24018,560 @@ end EBP
 #print axioms EBP.AX83.ax83_null_jet_space
 #print axioms EBP.AX83.ax83_jet_degenerate
 #print axioms EBP.AX83.ax83_null_jet_nonzero
+
+/-! AX84: integrability of the regulated physical mass shell, actual
+configuration-space representation by Fubini, radial Bochner integrals,
+and distributional regulator removal. No spherical angular marginal or
+microlocal lower inclusion is assumed. -/
+namespace EBP
+namespace AX84
+open MeasureTheory Filter Topology AX81 AX82 AX82B AX83
+open scoped SchwartzMap InnerProductSpace
+
+noncomputable def dampedWeight (e : ℝ) (p : avSpatial) : ℂ :=
+  (avShellWeight 0 p : ℂ) * (Real.exp (-e*‖p‖) : ℂ)
+
+noncomputable def radialWeight (e r : ℝ) : ℂ :=
+  ((1/(4*Real.pi*r) : ℝ) : ℂ) * (Real.exp (-e*r) : ℂ)
+
+theorem ax84_damped_radial (e : ℝ) (p : avSpatial) :
+    dampedWeight e p = radialWeight e ‖p‖ := by
+  simp only [dampedWeight, radialWeight, ax83_massless_weight]
+
+theorem ax84_damped_norm (e : ℝ) (p : avSpatial) :
+    ‖dampedWeight e p‖ = avShellWeight 0 p * Real.exp (-e*‖p‖) := by
+  unfold dampedWeight
+  simp only [norm_mul, Complex.norm_real, Real.norm_eq_abs,
+    abs_of_nonneg (av_shell_weight_nonnegative 0 p), abs_of_pos (Real.exp_pos _)]
+
+theorem ax84_damped_measurable (e : ℝ) : Measurable (dampedWeight e) := by
+  unfold dampedWeight
+  exact (Complex.continuous_ofReal.measurable.comp (av_shell_weight_measurable 0)).mul
+    (Complex.continuous_ofReal.measurable.comp
+      (show Continuous (fun p : avSpatial => Real.exp (-e*‖p‖)) by fun_prop).measurable)
+
+theorem ax84_exp_domination (e r : ℝ) (he : 0<e) (_hr : 0≤r) :
+    r * Real.exp (-e*r) ≤ (2/e)*Real.exp (-(e/2)*r) := by
+  have h := Real.add_one_le_exp (e*r/2)
+  have h1 : r ≤ (2/e)*Real.exp (e*r/2) := by
+    apply (le_div_iff₀ he).mp at h
+    -- The division is discharged independently of the exponential identity.
+    all_goals first | linarith | skip
+  calc
+    r*Real.exp (-e*r) ≤ ((2/e)*Real.exp (e*r/2))*Real.exp (-e*r) :=
+      mul_le_mul_of_nonneg_right h1 (Real.exp_pos _).le
+    _ = (2/e)*Real.exp (-(e/2)*r) := by
+      rw [mul_assoc, ← Real.exp_add]
+      congr 1
+      ring
+
+theorem ax84_radial_moment_integrable (e : ℝ) (he : 0<e) :
+    IntegrableOn (fun r : ℝ => r*Real.exp (-e*r)) (Set.Ioi 0) := by
+  have h : IntegrableOn (fun r : ℝ => (2/e)*Real.exp (-(e/2)*r)) (Set.Ioi 0) :=
+    (integrableOn_exp_mul_Ioi (a := -(e/2)) (by linarith) 0).const_mul _
+  apply h.mono'
+  · exact (show Continuous (fun r : ℝ => r*Real.exp (-e*r)) by fun_prop).aestronglyMeasurable
+  · filter_upwards [ae_restrict_mem measurableSet_Ioi] with r hr
+    rw [Real.norm_eq_abs, abs_of_nonneg (mul_nonneg (le_of_lt hr) (Real.exp_pos _).le)]
+    exact ax84_exp_domination e r he (le_of_lt hr)
+
+theorem ax84_radial_complex_integrable (e : ℝ) (he : 0<e) :
+    IntegrableOn (fun r : ℝ => (r:ℂ)*(Real.exp (-e*r):ℂ)) (Set.Ioi 0) := by
+  apply (ax84_radial_moment_integrable e he).mono'
+  · exact (show Continuous (fun r : ℝ => (r:ℂ)*(Real.exp (-e*r):ℂ)) by fun_prop).aestronglyMeasurable
+  · filter_upwards [ae_restrict_mem measurableSet_Ioi] with r hr
+    simp only [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hr, abs_of_pos (Real.exp_pos _)]
+
+theorem ax84_damped_integrable (e : ℝ) (he : 0<e) : Integrable (dampedWeight e) := by
+  have h : IntegrableOn (fun r : ℝ => r^2 • radialWeight e r) (Set.Ioi 0) := by
+    have h0 := (ax84_radial_complex_integrable e he).const_mul ((4*(Real.pi:ℂ))⁻¹)
+    apply h0.congr
+    filter_upwards [ae_restrict_mem measurableSet_Ioi] with r hr
+    have hr' : (r:ℂ) ≠ 0 := by exact_mod_cast ne_of_gt hr
+    have hp : (Real.pi:ℂ) ≠ 0 := by exact_mod_cast ne_of_gt Real.pi_pos
+    simp only [radialWeight, Complex.real_smul]
+    push_cast
+    field_simp [hr',hp]
+    all_goals ring
+  have hv := (ax83_radial_integrable (radialWeight e)).2 h
+  simpa only [← ax84_damped_radial] using hv
+
+theorem ax84_phase_norm (x q : avPairSpace) :
+    ‖avLocalPhase (-q) x‖ = 1 := by
+  unfold avLocalPhase
+  rw [Complex.norm_exp]
+  simp
+
+theorem ax84_phase_continuous (q : avPairSpace) : Continuous (avLocalPhase (-q)) := by
+  unfold avLocalPhase
+  fun_prop
+
+theorem ax84_phase_joint : Continuous (fun z : avPairSpace × avPairSpace =>
+    avLocalPhase (-z.2) z.1) := by
+  unfold avLocalPhase
+  fun_prop
+
+noncomputable def shellFrequency (p : avSpatial) : avPairSpace :=
+  avPairEmbed (avShellPoint 0 p)
+
+noncomputable def regulatedIntegrand (e : ℝ) (x : avPairSpace) (p : avSpatial) : ℂ :=
+  dampedWeight e p * avLocalPhase (-shellFrequency p) x
+
+noncomputable def regulatedKernel (e : ℝ) (x : avPairSpace) : ℂ :=
+  ∫ p : avSpatial, regulatedIntegrand e x p
+
+theorem ax84_frequency_continuous : Continuous shellFrequency :=
+  av_pair_embed_continuous.comp (av_shell_point_continuous 0)
+
+theorem ax84_regulated_norm (e : ℝ) (x : avPairSpace) (p : avSpatial) :
+    ‖regulatedIntegrand e x p‖ = ‖dampedWeight e p‖ := by
+  rw [regulatedIntegrand, norm_mul, ax84_phase_norm, mul_one]
+
+theorem ax84_regulated_measurable (e : ℝ) (x : avPairSpace) :
+    Measurable (regulatedIntegrand e x) := by
+  unfold regulatedIntegrand
+  apply (ax84_damped_measurable e).mul
+  exact (ax84_phase_joint.comp (continuous_const.prodMk ax84_frequency_continuous)).measurable
+
+theorem ax84_regulated_integrable (e : ℝ) (he : 0<e) (x : avPairSpace) :
+    Integrable (regulatedIntegrand e x) := by
+  apply (ax84_damped_integrable e he).mono'
+  · exact (ax84_regulated_measurable e x).aestronglyMeasurable
+  · exact Eventually.of_forall (fun p => (ax84_regulated_norm e x p).le)
+
+theorem ax84_kernel_bound (e : ℝ) (x : avPairSpace) :
+    ‖regulatedKernel e x‖ ≤ ∫ p : avSpatial, ‖dampedWeight e p‖ := by
+  unfold regulatedKernel
+  calc
+    ‖∫ p : avSpatial, regulatedIntegrand e x p‖ ≤ ∫ p : avSpatial, ‖regulatedIntegrand e x p‖ :=
+      norm_integral_le_integral_norm _
+    _ = ∫ p : avSpatial, ‖dampedWeight e p‖ := by
+      simp only [ax84_regulated_norm]
+
+theorem ax84_kernel_zero (e : ℝ) :
+    regulatedKernel e 0 = ∫ r in Set.Ioi (0:ℝ), (r:ℂ)*(Real.exp (-e*r):ℂ) := by
+  unfold regulatedKernel
+  have h : ∀ p : avSpatial, regulatedIntegrand e 0 p = dampedWeight e p := by
+    intro p
+    simp [regulatedIntegrand, avLocalPhase]
+  simp only [h, dampedWeight]
+  exact ax83_radial_shell (fun r => (Real.exp (-e*r):ℂ))
+
+noncomputable def jointTest (e : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (z : avSpatial × avPairSpace) : ℂ := regulatedIntegrand e z.2 z.1 * f z.2
+
+theorem ax84_joint_measurable (e : ℝ) (f : SchwartzMap avPairSpace ℂ) :
+    Measurable (jointTest e f) := by
+  unfold jointTest regulatedIntegrand
+  exact (((ax84_damped_measurable e).comp measurable_fst).mul
+    (ax84_phase_joint.comp (continuous_snd.prodMk
+      (ax84_frequency_continuous.comp continuous_fst))).measurable).mul
+      (f.continuous.measurable.comp measurable_snd)
+
+theorem ax84_joint_norm (e : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (z : avSpatial × avPairSpace) : ‖jointTest e f z‖ = ‖dampedWeight e z.1‖*‖f z.2‖ := by
+  rw [jointTest, norm_mul, ax84_regulated_norm]
+
+theorem ax84_joint_integrable (e : ℝ) (he : 0<e) (f : SchwartzMap avPairSpace ℂ) :
+    Integrable (jointTest e f) ((volume : Measure avSpatial).prod (volume : Measure avPairSpace)) := by
+  have h := (ax84_damped_integrable e he).norm.mul_prod f.integrable.norm
+  apply h.mono'
+  · exact (ax84_joint_measurable e f).aestronglyMeasurable
+  · exact Eventually.of_forall (fun z => (ax84_joint_norm e f z).le)
+
+theorem ax84_fourier_phase (f : SchwartzMap avPairSpace ℂ) (q : avPairSpace) :
+    FourierTransform.fourier f q = ∫ x, avLocalPhase (-q) x * f x := by
+  change FourierTransform.fourier (f : avPairSpace → ℂ) q = _
+  rw [Real.fourier_eq']
+  apply integral_congr_ae
+  exact Eventually.of_forall (fun x => by
+    have hphase : -2*Real.pi*inner ℝ x q = 2*Real.pi*inner ℝ x (-q) := by
+      rw [inner_neg_right]
+      ring
+    rw [hphase]
+    simp only [avLocalPhase, smul_eq_mul])
+
+theorem ax84_inner_test (e : ℝ) (f : SchwartzMap avPairSpace ℂ) (p : avSpatial) :
+    (∫ x : avPairSpace, jointTest e f (p,x)) =
+      dampedWeight e p * FourierTransform.fourier f (shellFrequency p) := by
+  rw [ax84_fourier_phase]
+  unfold jointTest regulatedIntegrand
+  simp only [← mul_assoc] at *
+  simp only [mul_assoc, integral_const_mul]
+
+theorem ax84_pairing_configuration (e : ℝ) (he : 0<e) (f : SchwartzMap avPairSpace ℂ) :
+    ax81ExpPairing 0 (e/2) f = ∫ x : avPairSpace, regulatedKernel e x * f x := by
+  rw [ax83_massless_pairing]
+  calc
+    (∫ p : avSpatial, (avShellWeight 0 p : ℂ) *
+        ((Real.exp (-e*‖p‖) : ℂ) * FourierTransform.fourier f (avPairEmbed (avShellPoint 0 p)))) =
+        ∫ p : avSpatial, ∫ x : avPairSpace, jointTest e f (p,x) := by
+      apply integral_congr_ae
+      exact Eventually.of_forall (fun p => by
+        rw [ax84_inner_test]
+        simp only [dampedWeight, shellFrequency, mul_assoc])
+    _ = ∫ x : avPairSpace, ∫ p : avSpatial, jointTest e f (p,x) :=
+      integral_integral_swap (ax84_joint_integrable e he f)
+    _ = ∫ x : avPairSpace, regulatedKernel e x * f x := by
+      apply integral_congr_ae
+      exact Eventually.of_forall (fun x => by
+        simp only [jointTest, regulatedKernel, integral_mul_const])
+
+theorem ax84_configuration_boundary (f : SchwartzMap avPairSpace ℂ)
+    (e : ℕ → ℝ) (hp : ∀ n, 0<e n) (he : Tendsto e atTop (𝓝 0)) :
+    Tendsto (fun n => ∫ x : avPairSpace, regulatedKernel (e n) x * f x)
+      atTop (𝓝 (avPairVacuum 0 f)) := by
+  have h := ax83_massless_pairing_limit f e (fun n => (hp n).le) he
+  have h' : (fun n => ∫ x : avPairSpace, regulatedKernel (e n) x * f x) =
+      fun n => ∫ p : avSpatial, (avShellWeight 0 p : ℂ) *
+        ((Real.exp (-e n*‖p‖) : ℂ) * FourierTransform.fourier f (avPairEmbed (avShellPoint 0 p))) := by
+    funext n
+    rw [← ax84_pairing_configuration (e n) (hp n) f, ax83_massless_pairing]
+  rw [h']
+  exact h
+
+-- Actual improper Bochner integral of the already reduced angular amplitude.
+theorem ax84_laplace_integrable (e t : ℝ) (he : 0<e) :
+    IntegrableOn (fun p : ℝ => Complex.exp (-laplaceParameter e t*(p:ℂ))) (Set.Ioi 0) := by
+  apply integrableOn_exp_mul_complex_Ioi
+  simp only [Complex.neg_re, ax81_laplace_real]
+  linarith
+
+theorem ax84_reduced_integrable (e t r : ℝ) (he : 0<e) (hr : r≠0) :
+    IntegrableOn (reducedAngular e t r) (Set.Ioi 0) := by
+  have h := ((ax84_laplace_integrable e (t-r) he).sub
+    (ax84_laplace_integrable e (t+r) he)).mul_const
+      ((4*(Real.pi:ℂ)*Complex.I*(r:ℂ))⁻¹)
+  simpa only [div_eq_mul_inv, ax82b_reduced_integrand e t r _ hr] using h
+
+theorem ax84_reduced_improper (e t r : ℝ) (he : 0<e) (hr : r≠0) :
+    (∫ p in Set.Ioi (0:ℝ), reducedAngular e t r p) = radialPole e t r := by
+  exact tendsto_nhds_unique
+    (intervalIntegral_tendsto_integral_Ioi 0 (ax84_reduced_integrable e t r he hr) tendsto_id)
+    (ax82b_reduced_radial_limit e t r he hr)
+
+-- The two-particle frequency condition has no zero first component.
+theorem ax84_future_null_nonzero (k : avPairSpace) (hk : k≠0)
+    (ha : avPairFirst k+avPairSecond k=0)
+    (hn : (avPairFirst k).ofLp.1=‖(avPairFirst k).ofLp.2‖) :
+    0<(avPairFirst k).ofLp.1 := by
+  rw [hn]
+  apply norm_pos_iff.mpr
+  intro hs
+  have ht : (avPairFirst k).ofLp.1=0 := by rw [hn,hs,norm_zero]
+  have h1 : avPairFirst k=0 := by
+    apply norm_eq_zero.mp
+    have hn0 : ‖avPairFirst k‖^2=0 := by
+      rw [WithLp.prod_norm_sq_eq_of_L2, ht, hs]
+      simp
+    nlinarith [norm_nonneg (avPairFirst k)]
+  have h2 : avPairSecond k=0 := by simpa [h1] using ha
+  apply hk
+  apply norm_eq_zero.mp
+  have h0 : ‖k‖^2=0 := by
+    rw [WithLp.prod_norm_sq_eq_of_L2]
+    change ‖avPairFirst k‖^2+‖avPairSecond k‖^2=0
+    simp [h1,h2]
+  nlinarith [norm_nonneg k]
+
+
+-- Continuity and exact configuration-space dependence of the physical kernel.
+theorem ax84_kernel_continuous (e : ℝ) (he : 0<e) : Continuous (regulatedKernel e) := by
+  unfold regulatedKernel
+  apply continuous_of_dominated (bound := fun p : avSpatial => ‖dampedWeight e p‖)
+  · intro x
+    exact (ax84_regulated_measurable e x).aestronglyMeasurable
+  · intro x
+    exact Eventually.of_forall (fun p => (ax84_regulated_norm e x p).le)
+  · exact (ax84_damped_integrable e he).norm
+  · exact Eventually.of_forall (fun p => by
+      unfold regulatedIntegrand
+      exact continuous_const.mul (ax84_phase_continuous (shellFrequency p)))
+
+noncomputable def separation (x : avPairSpace) : avSpaceTime := avPairFirst x-avPairSecond x
+
+theorem ax84_separation_continuous : Continuous separation :=
+  avPairFirst.continuous.sub avPairSecond.continuous
+
+theorem ax84_pair_inner_difference (x : avPairSpace) (q : avSpaceTime) :
+    inner ℝ x (avPairEmbed q) = inner ℝ (separation x) q := by
+  rw [WithLp.prod_inner_apply]
+  change inner ℝ (avPairFirst x) q + inner ℝ (avPairSecond x) (-q) =
+    inner ℝ (avPairFirst x-avPairSecond x) q
+  rw [inner_sub_left, inner_neg_right]
+  ring
+
+theorem ax84_pair_phase_difference (x : avPairSpace) (q : avSpaceTime) :
+    avLocalPhase (-(avPairEmbed q)) x = avLocalPhase (-q) (separation x) := by
+  unfold avLocalPhase
+  rw [inner_neg_right, inner_neg_right, ax84_pair_inner_difference]
+
+noncomputable def differenceKernel (e : ℝ) (z : avSpaceTime) : ℂ :=
+  ∫ p : avSpatial, dampedWeight e p * avLocalPhase (-(avShellPoint 0 p)) z
+
+theorem ax84_kernel_difference (e : ℝ) (x : avPairSpace) :
+    regulatedKernel e x = differenceKernel e (separation x) := by
+  unfold regulatedKernel regulatedIntegrand shellFrequency differenceKernel
+  apply integral_congr_ae
+  exact Eventually.of_forall (fun p => by rw [ax84_pair_phase_difference])
+
+theorem ax84_separation_diagonal (x : avSpaceTime) : separation (ax46Diagonal x) = 0 := by
+  change x-x=0
+  exact sub_self _
+
+theorem ax84_kernel_equal_separation (e : ℝ) (x y : avPairSpace)
+    (h : separation x=separation y) : regulatedKernel e x=regulatedKernel e y := by
+  rw [ax84_kernel_difference, ax84_kernel_difference, h]
+
+theorem ax84_kernel_diagonal (e : ℝ) (x : avSpaceTime) :
+    regulatedKernel e (ax46Diagonal x) = regulatedKernel e 0 := by
+  apply ax84_kernel_equal_separation
+  rw [ax84_separation_diagonal]
+  simp [separation]
+
+theorem ax84_phase_time_axis (t : ℝ) (p : avSpatial) :
+    avLocalPhase (-(avShellPoint 0 p)) (WithLp.toLp 2 (t, (0:avSpatial))) =
+      Complex.exp (-(angularFrequency ‖p‖ t)) := by
+  unfold avLocalPhase
+  rw [inner_neg_right, WithLp.prod_inner_apply]
+  change Complex.exp ((↑(2*Real.pi * -(inner ℝ t (avEnergy 0 p) +
+    inner ℝ (0:avSpatial) p)):ℂ)*Complex.I) = _
+  rw [inner_zero_left, add_zero, Real.inner_apply, av_massless_energy]
+  congr 1
+  unfold angularFrequency
+  push_cast
+  ring
+
+theorem ax84_time_axis_integral (e t : ℝ) :
+    differenceKernel e (WithLp.toLp 2 (t,(0:avSpatial))) =
+      ∫ r in Set.Ioi (0:ℝ), (r:ℂ)*Complex.exp (-laplaceParameter e t*(r:ℂ)) := by
+  unfold differenceKernel
+  have h : (fun p : avSpatial => dampedWeight e p *
+      avLocalPhase (-(avShellPoint 0 p)) (WithLp.toLp 2 (t,(0:avSpatial)))) =
+      fun p : avSpatial => (avShellWeight 0 p:ℂ)*Complex.exp (-laplaceParameter e t*(‖p‖:ℂ)) := by
+    funext p
+    rw [ax84_phase_time_axis, dampedWeight, mul_assoc]
+    congr 1
+    rw [Complex.ofReal_exp, ← Complex.exp_add]
+    congr 1
+    unfold laplaceParameter angularFrequency
+    push_cast
+    ring
+  rw [h]
+  exact ax83_radial_shell (fun r => Complex.exp (-laplaceParameter e t*(r:ℂ)))
+
+theorem ax84_complex_moment_norm (e t r : ℝ) (hr : 0≤r) :
+    ‖(r:ℂ)*Complex.exp (-laplaceParameter e t*(r:ℂ))‖ = r*Real.exp (-e*r) := by
+  rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg hr, Complex.norm_exp]
+  congr 1
+  simp [Complex.mul_re, ax81_laplace_real]
+
+theorem ax84_complex_moment_integrable (e t : ℝ) (he : 0<e) :
+    IntegrableOn (fun r : ℝ => (r:ℂ)*Complex.exp (-laplaceParameter e t*(r:ℂ))) (Set.Ioi 0) := by
+  apply (ax84_radial_moment_integrable e he).mono'
+  · exact (show Continuous (fun r : ℝ => (r:ℂ)*Complex.exp (-laplaceParameter e t*(r:ℂ))) by fun_prop).aestronglyMeasurable
+  · filter_upwards [ae_restrict_mem measurableSet_Ioi] with r hr
+    exact (ax84_complex_moment_norm e t r (le_of_lt hr)).le
+
+noncomputable def momentPrimitive (e t r : ℝ) : ℂ :=
+  -(laplaceParameter e t*(r:ℂ)+1)*Complex.exp (-laplaceParameter e t*(r:ℂ))/laplaceParameter e t^2
+
+theorem ax84_moment_primitive_integrable (e t : ℝ) (he : 0<e) :
+    IntegrableOn (momentPrimitive e t) (Set.Ioi 0) := by
+  have h := (((ax84_complex_moment_integrable e t he).const_mul (laplaceParameter e t)).add
+    (ax84_laplace_integrable e t he)).neg.mul_const ((laplaceParameter e t)^2)⁻¹
+  apply h.congr
+  exact Eventually.of_forall (fun r => by
+    unfold momentPrimitive
+    simp only [div_eq_mul_inv]
+    ring)
+
+theorem ax84_moment_primitive_decay (e t : ℝ) (he : 0<e) :
+    Tendsto (momentPrimitive e t) atTop (𝓝 0) := by
+  apply tendsto_zero_of_hasDerivAt_of_integrableOn_Ioi
+    (f' := fun r : ℝ => (r:ℂ)*Complex.exp (-laplaceParameter e t*(r:ℂ))) (a := 0)
+  · intro r _
+    exact ax81_radial_moment_primitive _ (ax81_laplace_ne e t he) r
+  · exact ax84_complex_moment_integrable e t he
+  · exact ax84_moment_primitive_integrable e t he
+
+theorem ax84_moment_improper (e t : ℝ) (he : 0<e) :
+    (∫ r in Set.Ioi (0:ℝ), (r:ℂ)*Complex.exp (-laplaceParameter e t*(r:ℂ))) =
+      (laplaceParameter e t^2)⁻¹ := by
+  have h := integral_Ioi_of_hasDerivAt_of_tendsto'
+    (a := (0:ℝ)) (f := momentPrimitive e t)
+    (fun r _ => ax81_radial_moment_primitive _ (ax81_laplace_ne e t he) r)
+    (ax84_complex_moment_integrable e t he) (ax84_moment_primitive_decay e t he)
+  simpa [momentPrimitive, one_div] using h
+
+theorem ax84_reduced_improper_all (e t r : ℝ) (he : 0<e) :
+    (∫ p in Set.Ioi (0:ℝ), reducedAngular e t r p) = radialPole e t r := by
+  by_cases hr : r=0
+  · subst r
+    simp only [ax82b_reduced_axis, ax84_moment_improper e t he]
+    simp [radialPole]
+  · exact ax84_reduced_improper e t r he hr
+
+theorem ax84_time_axis_exact (e t : ℝ) (he : 0<e) :
+    differenceKernel e (WithLp.toLp 2 (t,(0:avSpatial))) = radialPole e t 0 := by
+  rw [ax84_time_axis_integral, ax84_moment_improper e t he]
+  simp [radialPole]
+
+theorem ax84_diagonal_exact (e : ℝ) (he : 0<e) (x : avSpaceTime) :
+    regulatedKernel e (ax46Diagonal x) = ((e:ℂ)^2)⁻¹ := by
+  rw [ax84_kernel_difference, ax84_separation_diagonal]
+  change differenceKernel e (WithLp.toLp 2 ((0:ℝ),(0:avSpatial))) = _
+  rw [ax84_time_axis_exact e 0 he, ax82b_pole_origin]
+
+theorem ax84_diagonal_no_finite_limit (e : ℕ → ℝ) (hp : ∀ n, 0<e n)
+    (he : Tendsto e atTop (𝓝 0)) (x : avSpaceTime) (L : ℂ) :
+    ¬ Tendsto (fun n => regulatedKernel (e n) (ax46Diagonal x)) atTop (𝓝 L) := by
+  intro h
+  apply ax82b_origin_no_finite_limit e hp he L
+  have hfun : (fun n => regulatedKernel (e n) (ax46Diagonal x)) =
+      fun n => radialPole (e n) 0 0 := by
+    funext n
+    rw [ax84_diagonal_exact _ (hp n), ax82b_pole_origin]
+  rwa [hfun] at h
+
+-- Conformal factors multiply the actual distributional boundary, not an
+-- independently postulated density.
+theorem ax84_conformal_configuration (e : ℝ) (he : 0<e) (g : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (f : SchwartzMap avPairSpace ℂ) :
+    ax81ExpPairing 0 (e/2) (SchwartzMap.smulLeftCLM ℂ (avPairWeight g) f) =
+      ∫ x : avPairSpace, (avPairWeight g x*regulatedKernel e x)*f x := by
+  rw [ax84_pairing_configuration e he]
+  apply integral_congr_ae
+  exact Eventually.of_forall (fun x => by
+    rw [SchwartzMap.smulLeftCLM_apply_apply (av_pair_weight_temperate g hg)]
+    ring)
+
+theorem ax84_conformal_boundary (g : avSpaceTime → ℂ) (hg : Function.HasTemperateGrowth g)
+    (f : SchwartzMap avPairSpace ℂ) (e : ℕ → ℝ) (hp : ∀ n, 0<e n)
+    (he : Tendsto e atTop (𝓝 0)) :
+    Tendsto (fun n => ∫ x : avPairSpace, (avPairWeight g x*regulatedKernel (e n) x)*f x)
+      atTop (𝓝 (avPairConformal g (avPairVacuum 0) f)) := by
+  have hh : Tendsto (fun n => e n/2) atTop (𝓝 0) := by
+    simpa using he.div_const 2
+  have h := ax81_conformal_exp_tendsto 0 g f (fun n => e n/2)
+    (fun n => div_nonneg (hp n).le (by norm_num)) hh
+  have hfun : (fun n => ax81ExpPairing 0 (e n/2)
+      (SchwartzMap.smulLeftCLM ℂ (avPairWeight g) f)) =
+      fun n => ∫ x : avPairSpace, (avPairWeight g x*regulatedKernel (e n) x)*f x := by
+    funext n
+    exact ax84_conformal_configuration (e n) (hp n) g hg f
+  rwa [hfun] at h
+
+-- General polar integral for nonradial integrands. The last scalar angular
+-- marginal is explicitly still open; no such marginal is a hypothesis here.
+abbrev UnitSphere := Metric.sphere (0:avSpatial) 1
+abbrev PositiveRadius := Set.Ioi (0:ℝ)
+noncomputable def sphereMeasure : Measure UnitSphere := (volume : Measure avSpatial).toSphere
+noncomputable def radiusMeasure : Measure PositiveRadius := Measure.volumeIoiPow 2
+
+theorem ax84_punctured_volume : (volume : Measure avSpatial).restrict ({0}ᶜ : Set avSpatial) = volume := by
+  apply Measure.restrict_eq_self_of_ae_mem
+  rw [ae_iff]
+  simp
+
+theorem ax84_polar_full_integral (F : avSpatial → ℂ) :
+    (∫ p : avSpatial, F p) =
+      ∫ z : UnitSphere × PositiveRadius, F ((z.2:ℝ) • (z.1:avSpatial))
+        ∂(sphereMeasure.prod radiusMeasure) := by
+  let H := homeomorphUnitSphereProd avSpatial
+  let G : UnitSphere × PositiveRadius → ℂ := fun z => F ((H.symm z : ({0}ᶜ : Set avSpatial)):avSpatial)
+  have h := (ax83_polar_measure).integral_comp H.measurableEmbedding G
+  have h1 : (fun p : ({0}ᶜ : Set avSpatial) => G (H p)) = fun p => F (p:avSpatial) := by
+    funext p
+    simp [G]
+  change (∫ p : ({0}ᶜ : Set avSpatial), G (H p) ∂(Measure.comap Subtype.val volume)) =
+    ∫ z, G z ∂(sphereMeasure.prod radiusMeasure) at h
+  rw [h1, integral_subtype_comap (measurableSet_singleton (0:avSpatial)).compl F,
+    ax84_punctured_volume] at h
+  simpa only [G, H, homeomorphUnitSphereProd_symm_apply_coe] using h
+
+theorem ax84_polar_full_integrable (F : avSpatial → ℂ) (hF : Integrable F) :
+    Integrable (fun z : UnitSphere × PositiveRadius => F ((z.2:ℝ) • (z.1:avSpatial)))
+      (sphereMeasure.prod radiusMeasure) := by
+  let H := homeomorphUnitSphereProd avSpatial
+  let G : UnitSphere × PositiveRadius → ℂ := fun z => F ((H.symm z : ({0}ᶜ : Set avSpatial)):avSpatial)
+  have h1 : (fun p : ({0}ᶜ : Set avSpatial) => G (H p)) = fun p => F (p:avSpatial) := by
+    funext p
+    simp [G]
+  have h2 : IntegrableOn F ({0}ᶜ : Set avSpatial) := hF.integrableOn
+  rw [integrableOn_iff_comap_subtypeVal (measurableSet_singleton (0:avSpatial)).compl] at h2
+  change Integrable (fun p : ({0}ᶜ : Set avSpatial) => F (p:avSpatial))
+    (Measure.comap Subtype.val volume) at h2
+  rw [← h1] at h2
+  have h3 := (ax83_polar_measure.integrable_comp_emb H.measurableEmbedding).mp h2
+  simpa only [G, H, homeomorphUnitSphereProd_symm_apply_coe] using h3
+
+theorem ax84_polar_iterated (F : avSpatial → ℂ) (hF : Integrable F) :
+    (∫ p : avSpatial, F p) = ∫ r : PositiveRadius,
+      (∫ u : UnitSphere, F ((r:ℝ) • (u:avSpatial)) ∂sphereMeasure) ∂radiusMeasure := by
+  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  letI : SigmaFinite radiusMeasure := by unfold radiusMeasure; infer_instance
+  rw [ax84_polar_full_integral F]
+  exact integral_prod_symm _ (ax84_polar_full_integrable F hF)
+
+theorem ax84_kernel_polar (e : ℝ) (he : 0<e) (x : avPairSpace) :
+    regulatedKernel e x = ∫ r : PositiveRadius,
+      (∫ u : UnitSphere, regulatedIntegrand e x ((r:ℝ) • (u:avSpatial)) ∂sphereMeasure) ∂radiusMeasure :=
+  ax84_polar_iterated _ (ax84_regulated_integrable e he x)
+
+end AX84
+end EBP
+
+#print axioms EBP.AX84.ax84_damped_radial
+#print axioms EBP.AX84.ax84_damped_norm
+#print axioms EBP.AX84.ax84_damped_measurable
+#print axioms EBP.AX84.ax84_exp_domination
+#print axioms EBP.AX84.ax84_radial_moment_integrable
+#print axioms EBP.AX84.ax84_radial_complex_integrable
+#print axioms EBP.AX84.ax84_damped_integrable
+#print axioms EBP.AX84.ax84_phase_norm
+#print axioms EBP.AX84.ax84_phase_continuous
+#print axioms EBP.AX84.ax84_phase_joint
+#print axioms EBP.AX84.ax84_frequency_continuous
+#print axioms EBP.AX84.ax84_regulated_norm
+#print axioms EBP.AX84.ax84_regulated_measurable
+#print axioms EBP.AX84.ax84_regulated_integrable
+#print axioms EBP.AX84.ax84_kernel_bound
+#print axioms EBP.AX84.ax84_kernel_zero
+#print axioms EBP.AX84.ax84_joint_measurable
+#print axioms EBP.AX84.ax84_joint_norm
+#print axioms EBP.AX84.ax84_joint_integrable
+#print axioms EBP.AX84.ax84_fourier_phase
+#print axioms EBP.AX84.ax84_inner_test
+#print axioms EBP.AX84.ax84_pairing_configuration
+#print axioms EBP.AX84.ax84_configuration_boundary
+#print axioms EBP.AX84.ax84_laplace_integrable
+#print axioms EBP.AX84.ax84_reduced_integrable
+#print axioms EBP.AX84.ax84_reduced_improper
+#print axioms EBP.AX84.ax84_future_null_nonzero
+#print axioms EBP.AX84.ax84_kernel_continuous
+#print axioms EBP.AX84.ax84_separation_continuous
+#print axioms EBP.AX84.ax84_pair_inner_difference
+#print axioms EBP.AX84.ax84_pair_phase_difference
+#print axioms EBP.AX84.ax84_kernel_difference
+#print axioms EBP.AX84.ax84_separation_diagonal
+#print axioms EBP.AX84.ax84_kernel_equal_separation
+#print axioms EBP.AX84.ax84_kernel_diagonal
+#print axioms EBP.AX84.ax84_phase_time_axis
+#print axioms EBP.AX84.ax84_time_axis_integral
+#print axioms EBP.AX84.ax84_complex_moment_norm
+#print axioms EBP.AX84.ax84_complex_moment_integrable
+#print axioms EBP.AX84.ax84_moment_primitive_integrable
+#print axioms EBP.AX84.ax84_moment_primitive_decay
+#print axioms EBP.AX84.ax84_moment_improper
+#print axioms EBP.AX84.ax84_reduced_improper_all
+#print axioms EBP.AX84.ax84_time_axis_exact
+#print axioms EBP.AX84.ax84_diagonal_exact
+#print axioms EBP.AX84.ax84_diagonal_no_finite_limit
+#print axioms EBP.AX84.ax84_conformal_configuration
+#print axioms EBP.AX84.ax84_conformal_boundary
+#print axioms EBP.AX84.ax84_punctured_volume
+#print axioms EBP.AX84.ax84_polar_full_integral
+#print axioms EBP.AX84.ax84_polar_full_integrable
+#print axioms EBP.AX84.ax84_polar_iterated
+#print axioms EBP.AX84.ax84_kernel_polar
