@@ -26624,7 +26624,14 @@ theorem ax89_amp_duality (m : ℝ) (f g : SchwartzMap avPairSpace ℂ) :
     have hi : Integrable d (avPairShell m) := ax89_decay_integrable _
     refine ⟨{y | d x / 2 < d y}, ?_, ?_⟩
     · exact (isOpen_lt continuous_const hd).mem_nhds (by change d x / 2 < d x; linarith)
-    · exact lt_of_le_of_lt (measure_mono (fun y hy => le_of_lt hy)) (hi.measure_ge_lt_top (by linarith : 0 < d x / 2))
+    · have hsub : {y : avPairSpace | d x / 2 < d y} ⊆ {y : avPairSpace | d x / 2 ≤ d y} := by
+        intro y hy
+        change d x / 2 < d y at hy
+        change d x / 2 ≤ d y
+        exact le_of_lt hy
+      have hfin : (avPairShell m) {y : avPairSpace | d x / 2 ≤ d y} < ⊤ :=
+        hi.measure_ge_lt_top (by linarith : 0 < d x / 2)
+      exact lt_of_le_of_lt (measure_mono hsub) hfin
   letI : SigmaFinite (avPairShell m) := inferInstance
   letI : SFinite (avPairShell m) := inferInstance
   calc
