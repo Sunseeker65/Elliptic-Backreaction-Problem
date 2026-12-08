@@ -26405,7 +26405,7 @@ theorem ax88_local_denominator (f g : SchwartzMap avPairSpace ℂ) :
 -- Uniqueness of continuous densities tested against compact smooth real functions.
 -- Uses Mathlib.Analysis.Distribution.AEEqOfIntegralContDiff and OpenPos.
 theorem ax88_continuous_test_unique (H : avPairSpace → ℂ) (hH : Continuous H)
-    (h : ∀ g : avPairSpace → ℝ, ContDiff ℝ ⊤ g → HasCompactSupport g →
+    (h : ∀ g : avPairSpace → ℝ, ContDiff ℝ ((⊤ : ENat) : WithTop ENat) g → HasCompactSupport g →
       ∫ x, g x • H x = 0) : H = 0 := by
   have hl : LocallyIntegrable H (volume : Measure avPairSpace) := hH.locallyIntegrable
   have ha : H =ᵐ[(volume : Measure avPairSpace)] 0 :=
@@ -26413,7 +26413,7 @@ theorem ax88_continuous_test_unique (H : avPairSpace → ℂ) (hH : Continuous H
   exact Measure.eq_of_ae_eq ha hH continuous_const
 
 -- A real smooth compact test may be used as a complex Schwartz test.
-noncomputable def realTest (g : avPairSpace → ℝ) (hg : ContDiff ℝ ⊤ g)
+noncomputable def realTest (g : avPairSpace → ℝ) (hg : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) g)
     (hc : HasCompactSupport g) : SchwartzMap avPairSpace ℂ := by
   have hk : HasCompactSupport (fun x => (g x : ℂ)) := by
     apply HasCompactSupport.of_support_subset_isCompact hc
@@ -26460,7 +26460,8 @@ theorem ax88_no_localized_continuous_density (f : SchwartzMap avPairSpace ℂ)
       rw [ax87_denominator_test_eval,hG]
       change (g y : ℂ) * (pairDenominator y * F y - f y) = _
       ring
-    rw [hpt,integral_sub hi1 hi2,he,sub_self]
+    rw [hpt]
+    exact (integral_sub hi1 hi2).trans (sub_eq_zero.mpr he)
   have hD : pairDenominator x = 0 := (ax85_geometric_denominator_zero _).mpr hx
   have h := congrFun hz x
   change pairDenominator x * F x - f x = 0 at h
@@ -26475,7 +26476,9 @@ theorem ax88_modulated_denominator (f : SchwartzMap avPairSpace ℂ) (q : avPair
     ext x
     simp only [av_localized_test_eval,ax87_denominator_test_eval]
     ring
-  rw [he,ax87_denominator_distribution,ax84_fourier_phase]
+  rw [he,ax87_denominator_distribution]
+  change (∫ x, avLocalizedTest q f x) = FourierTransform.fourier f (-q)
+  rw [ax84_fourier_phase f (-q)]
   apply integral_congr_ae
   exact Eventually.of_forall (fun x => by rw [av_localized_test_eval,neg_neg])
 
