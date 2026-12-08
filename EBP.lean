@@ -26640,7 +26640,7 @@ theorem ax89_amp_duality (m : ℝ) (f g : SchwartzMap avPairSpace ℂ) :
       exact Eventually.of_forall (fun q => by
         change amp m f q * FT g q = ∫ p, FT f (p-q) * FT g q ∂(avPairShell m)
         unfold amp
-        rw [av_pair_localized_eval,integral_mul_const] <;> rfl)
+        (rw [av_pair_localized_eval,integral_mul_const]; rfl))
     _ = ∫ p : avPairSpace, (∫ q : avPairSpace, FT f (p-q) * FT g q) ∂(avPairShell m) :=
       by
         symm
