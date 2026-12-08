@@ -27216,3 +27216,1005 @@ end EBP
 #print axioms EBP.AX91.ax91_all_regular_common_test
 #print axioms EBP.AX91.ax91_null_wavefront_exists
 #print axioms EBP.AX91.ax91_hadamard_of_alignment_only
+
+/-! AX92. Exact local pole splitting and the scalar radial criterion for the
+Hadamard relation. The compactly localized nonsingular branch is removed by
+an actual dominated-convergence and Schwartz-Fourier argument. The remaining
+uniform oscillatory estimate for the singular branch is NOT assumed globally
+or declared as an axiom; it is an explicit premise of the final bridge.
+The verified AX91b prefix is preserved without modification. -/
+namespace EBP
+namespace AX92
+open MeasureTheory Filter Set
+open scoped SchwartzMap Topology InnerProductSpace FourierTransform
+open AX79 AX81 AX84 AX85 AX85B AX85C AX86 AX87 AX87B AX88 AX89 AX90 AX91
+
+set_option maxHeartbeats 4000000
+
+-- On the two null cones, one real scalar orthogonality condition is equivalent
+-- to the full vector alignment condition used by AX87/AX91.
+theorem ax92_null_inner_iff_aligned (z q : avSpaceTime)
+    (hz : minkowskiSquare z = 0) (hn : z ≠ 0) (hq : FutureNull q) :
+    inner ℝ z q = 0 ↔ Aligned z q := by
+  have ht := ax87_null_time_ne z hz hn
+  have hz2 : ‖z.ofLp.2‖^2 = z.ofLp.1^2 := sub_eq_zero.mp hz
+  have hq2 : ‖q.ofLp.2‖^2 = q.ofLp.1^2 := by rw [hq.1]
+  have hi : inner ℝ z q = z.ofLp.1*q.ofLp.1 + inner ℝ z.ofLp.2 q.ofLp.2 := by
+    rw [WithLp.prod_inner_apply]
+    change inner ℝ z.ofLp.1 q.ofLp.1 + inner ℝ z.ofLp.2 q.ofLp.2 = _
+    rw [Real.inner_apply]
+    ring
+  rw [hi]
+  constructor
+  · intro h
+    have hsp : inner ℝ z.ofLp.2 q.ofLp.2 = -(z.ofLp.1*q.ofLp.1) := by linarith
+    have hv : ‖z.ofLp.1 • q.ofLp.2 + q.ofLp.1 • z.ofLp.2‖^2 = 0 := by
+      rw [← real_inner_self_eq_norm_sq]
+      simp only [inner_add_left, inner_add_right, real_inner_smul_left, real_inner_smul_right,
+        real_inner_self_eq_norm_sq]
+      rw [real_inner_comm q.ofLp.2 z.ofLp.2, hq2, hz2, hsp]
+      ring
+    have hv0 : z.ofLp.1 • q.ofLp.2 + q.ofLp.1 • z.ofLp.2 = 0 := by
+      apply norm_eq_zero.mp
+      nlinarith [norm_nonneg (z.ofLp.1 • q.ofLp.2 + q.ofLp.1 • z.ofLp.2)]
+    exact eq_neg_of_add_eq_zero_left hv0
+  · intro h
+    unfold Aligned at h
+    have hh := congrArg (fun v : avSpatial => inner ℝ z.ofLp.2 v) h
+    change inner ℝ z.ofLp.2 (z.ofLp.1 • q.ofLp.2) =
+      inner ℝ z.ofLp.2 (-(q.ofLp.1 • z.ofLp.2)) at hh
+    rw [real_inner_smul_right, inner_neg_right, real_inner_smul_right,
+      real_inner_self_eq_norm_sq, hz2] at hh
+    have hmul : z.ofLp.1 * (z.ofLp.1*q.ofLp.1 + inner ℝ z.ofLp.2 q.ofLp.2) = 0 := by
+      calc
+        _ = q.ofLp.1*z.ofLp.1^2 + z.ofLp.1*inner ℝ z.ofLp.2 q.ofLp.2 := by ring
+        _ = 0 := by rw [hh]; ring
+    exact (mul_eq_zero.mp hmul).resolve_left ht
+
+theorem ax92_wavefront_frequency (x k : avPairSpace)
+    (hk : (x,k) ∈ ax47Wavefront (avPairVacuum 0)) :
+    avPairFirst k+avPairSecond k=0 ∧ FutureNull (avPairFirst k) := by
+  have h1 : Function.HasTemperateGrowth (fun _ : avSpaceTime => (1:ℂ)) :=
+    Function.HasTemperateGrowth.const 1
+  have he : avPairConformal (fun _ : avSpaceTime => (1:ℂ)) (avPairVacuum 0)=avPairVacuum 0 := by
+    ext f
+    rw [av_pair_conformal_eval]
+    congr 1
+    ext x
+    rw [SchwartzMap.smulLeftCLM_apply_apply (av_pair_weight_temperate _ h1)]
+    simp [avPairWeight]
+  have hf := ax49_wavefront_future_null _ h1 (x,k) (by rwa [he])
+  exact ⟨hf.1, hf.2, ax87_antidiagonal_first_ne k hk.1 hf.1⟩
+
+theorem ax92_pair_alignment_iff_radial (x k : avPairSpace)
+    (hx : separation x ≠ 0) (hk : (x,k) ∈ ax47Wavefront (avPairVacuum 0)) :
+    Aligned (separation x) (avPairFirst k) ↔ inner ℝ x k = 0 := by
+  obtain ⟨ha,hf⟩ := ax92_wavefront_frequency x k hk
+  have he : inner ℝ x k = inner ℝ (separation x) (avPairFirst k) := by
+    calc
+      _ = inner ℝ x (avPairEmbed (avPairFirst k)) := by
+        rw [← ax87_antidiagonal_embed k ha]
+      _ = _ := ax84_pair_inner_difference x (avPairFirst k)
+  rw [he]
+  exact (ax92_null_inner_iff_aligned _ _ (ax86_wavefront_base_null x k hk) hx hf).symm
+
+-- A radial phase derivative, bounded away from zero on one fixed open cone.
+def radialCone (x : avPairSpace) (c : ℝ) : Set avPairSpace :=
+  {q | c*‖q‖ < |inner ℝ x q|}
+
+theorem ax92_radial_cone_open (x : avPairSpace) (c : ℝ) : IsOpen (radialCone x c) := by
+  unfold radialCone
+  exact isOpen_lt (continuous_const.mul continuous_norm) (continuous_const.inner continuous_id).abs
+
+theorem ax92_radial_cone_zero (x : avPairSpace) (c : ℝ) : (0:avPairSpace) ∉ radialCone x c := by
+  simp [radialCone]
+
+theorem ax92_radial_cone_scale (x q : avPairSpace) (c a : ℝ) (ha : 0<a)
+    (hq : q ∈ radialCone x c) : a • q ∈ radialCone x c := by
+  change c*‖q‖ < |inner ℝ x q| at hq
+  change c*‖a • q‖ < |inner ℝ x (a • q)|
+  rw [norm_smul, Real.norm_eq_abs, abs_of_pos ha, real_inner_smul_right, abs_mul, abs_of_pos ha]
+  calc
+    _ = a*(c*‖q‖) := by ring
+    _ < _ := mul_lt_mul_of_pos_left hq ha
+
+theorem ax92_radial_cone_exists (x k : avPairSpace) (h : inner ℝ x k ≠ 0) :
+    ∃ c : ℝ, 0<c ∧ k ∈ radialCone x c := by
+  have hk : k ≠ 0 := by intro hz; apply h; simp [hz]
+  have hp := norm_pos_iff.mpr hk
+  let c := |inner ℝ x k|/(2*‖k‖)
+  have hpos : 0<|inner ℝ x k| := abs_pos.mpr h
+  refine ⟨c,div_pos hpos (by positivity),?_⟩
+  change c*‖k‖ < |inner ℝ x k|
+  have he : c*‖k‖ = |inner ℝ x k|/2 := by dsimp [c]; field_simp
+  rw [he]
+  linarith
+
+theorem ax92_radial_cone_uniform (x y q : avPairSpace) (c : ℝ)
+    (hc : 0<c) (hy : dist y x ≤ c/2) (hq : q ∈ radialCone x c) :
+    (c/2)*‖q‖ ≤ |inner ℝ y q| := by
+  change c*‖q‖ < |inner ℝ x q| at hq
+  have hd : ‖x-y‖ ≤ c/2 := by
+    rw [← dist_eq_norm, dist_comm]
+    exact hy
+  have h1 : |inner ℝ (x-y) q| ≤ (c/2)*‖q‖ :=
+    (abs_real_inner_le_norm (x-y) q).trans (mul_le_mul_of_nonneg_right hd (norm_nonneg _))
+  have h2 : |inner ℝ x q| ≤ |inner ℝ (x-y) q| + |inner ℝ y q| := by
+    calc
+      _ = |inner ℝ (x-y) q + inner ℝ y q| := by rw [inner_sub_left,sub_add_cancel]
+      _ ≤ _ := abs_add_le _ _
+  linarith
+
+-- The regulator and all variables scale together. This is an exact identity,
+-- not a pointwise claim about the unregulated distribution at the cone.
+theorem ax92_laplace_scale (a e t : ℝ) :
+    laplaceParameter (a*e) (a*t) = (a:ℂ)*laplaceParameter e t := by
+  unfold laplaceParameter
+  push_cast
+  ring
+
+theorem ax92_pole_scale (a e t r : ℝ) :
+    radialPole (a*e) (a*t) (a*r) = ((a:ℂ)^2)⁻¹ * radialPole e t r := by
+  unfold radialPole
+  rw [ax92_laplace_scale]
+  have h : ((a:ℂ)*laplaceParameter e t)^2+(2*(Real.pi:ℂ)*((a*r:ℝ):ℂ))^2 =
+      (a:ℂ)^2*(laplaceParameter e t^2+(2*(Real.pi:ℂ)*(r:ℂ))^2) := by
+    push_cast
+    ring
+  rw [h,mul_inv_rev,mul_comm]
+
+theorem ax92_pair_pole_scale (a e : ℝ) (ha : 0<a) (x : avPairSpace) :
+    pairPole (a*e) (a • x) = ((a:ℂ)^2)⁻¹ * pairPole e x := by
+  unfold pairPole
+  rw [ax87b_separation_smul]
+  change radialPole (a*e) (a*(separation x).ofLp.1) ‖a • (separation x).ofLp.2‖ = _
+  rw [norm_smul,Real.norm_eq_abs,abs_of_pos ha]
+  exact ax92_pole_scale a e _ _
+
+theorem ax92_regulated_kernel_scale (a e : ℝ) (ha : 0<a) (he : 0<e) (x : avPairSpace) :
+    regulatedKernel (a*e) (a • x) = ((a:ℂ)^2)⁻¹ * regulatedKernel e x := by
+  rw [ax86_exact_pair_kernel _ (mul_pos ha he), ax86_exact_pair_kernel e he]
+  exact ax92_pair_pole_scale a e ha x
+
+-- Partial fraction identity on the genuine radial kernel.
+theorem ax92_laplace_difference (e t r : ℝ) :
+    laplaceParameter e (t+r) - laplaceParameter e (t-r) = 4*(Real.pi:ℂ)*Complex.I*(r:ℂ) := by
+  unfold laplaceParameter
+  push_cast
+  ring
+
+theorem ax92_pole_partial_fraction (e t r : ℝ) (he : 0<e) (hr : r ≠ 0) :
+    radialPole e t r = (4*(Real.pi:ℂ)*Complex.I*(r:ℂ))⁻¹ *
+      ((laplaceParameter e (t-r))⁻¹-(laplaceParameter e (t+r))⁻¹) := by
+  let A := laplaceParameter e (t-r)
+  let B := laplaceParameter e (t+r)
+  let C : ℂ := 4*(Real.pi:ℂ)*Complex.I*(r:ℂ)
+  have hA : A ≠ 0 := ax81_laplace_ne e (t-r) he
+  have hB : B ≠ 0 := ax81_laplace_ne e (t+r) he
+  have hC : C ≠ 0 := by
+    have hp : (Real.pi:ℂ) ≠ 0 := by exact_mod_cast Real.pi_ne_zero
+    have hr' : (r:ℂ) ≠ 0 := by exact_mod_cast hr
+    exact mul_ne_zero (mul_ne_zero (mul_ne_zero (by norm_num) hp) Complex.I_ne_zero) hr'
+  have hBA : B-A=C := ax92_laplace_difference e t r
+  rw [ax81_radial_pole_factor e t r he]
+  change (A*B)⁻¹ = C⁻¹*(A⁻¹-B⁻¹)
+  field_simp [hA,hB,hC] <;> linear_combination -hBA
+
+noncomputable def pairRadius (x : avPairSpace) : ℝ := ‖(separation x).ofLp.2‖
+noncomputable def pairTime (x : avPairSpace) : ℝ := (separation x).ofLp.1
+noncomputable def branchArg (s : ℝ) (x : avPairSpace) : ℝ := pairTime x-s*pairRadius x
+noncomputable def poleCoeff (x : avPairSpace) : ℂ :=
+  (4*(Real.pi:ℂ)*Complex.I*(pairRadius x:ℂ))⁻¹
+noncomputable def branchDensity (e s : ℝ) (x : avPairSpace) : ℂ :=
+  poleCoeff x * (laplaceParameter e (branchArg s x))⁻¹
+noncomputable def branchGap (s : ℝ) (x : avPairSpace) : ℝ := min (pairRadius x) |branchArg s x|
+
+theorem ax92_radius_continuous : Continuous pairRadius :=
+  (spaceProjection.continuous.comp ax84_separation_continuous).norm
+
+theorem ax92_time_continuous : Continuous pairTime :=
+  timeProjection.continuous.comp ax84_separation_continuous
+
+theorem ax92_arg_continuous (s : ℝ) : Continuous (branchArg s) :=
+  ax92_time_continuous.sub (continuous_const.mul ax92_radius_continuous)
+
+theorem ax92_gap_continuous (s : ℝ) : Continuous (branchGap s) :=
+  ax92_radius_continuous.min (ax92_arg_continuous s).abs
+
+theorem ax92_offdiagonal_radius (x : avPairSpace) (hx : separation x ≠ 0)
+    (hn : minkowskiSquare (separation x)=0) : 0<pairRadius x := by
+  change 0<‖(separation x).ofLp.2‖
+  rw [ax87_null_norm_match _ hn]
+  exact abs_pos.mpr (ax87_null_time_ne _ hn hx)
+
+theorem ax92_branch_choice (x : avPairSpace) (hx : separation x ≠ 0)
+    (hn : minkowskiSquare (separation x)=0) :
+    ∃ s : ℝ, (s=1 ∨ s= -1) ∧ branchArg s x=0 ∧ 0<branchGap (-s) x := by
+  have hr := ax92_offdiagonal_radius x hx hn
+  have ht := ax87_null_time_ne (separation x) hn hx
+  have he : pairRadius x = |pairTime x| := ax87_null_norm_match _ hn
+  rcases lt_or_gt_of_ne ht with htneg | htpos
+  · have ht' : pairTime x < 0 := htneg
+    rw [abs_of_neg ht'] at he
+    refine ⟨-1,Or.inr rfl,?_,?_⟩
+    · unfold branchArg; linarith
+    · unfold branchGap
+      apply lt_min hr
+      apply abs_pos.mpr
+      intro h
+      change pairTime x - -(-1:ℝ)*pairRadius x=0 at h
+      linarith
+  · have ht' : 0 < pairTime x := htpos
+    rw [abs_of_pos ht'] at he
+    refine ⟨1,Or.inl rfl,?_,?_⟩
+    · unfold branchArg; linarith
+    · unfold branchGap
+      apply lt_min hr
+      apply abs_pos.mpr
+      intro h
+      change pairTime x - (-1:ℝ)*pairRadius x=0 at h
+      linarith
+
+theorem ax92_pair_pole_split (e : ℝ) (he : 0<e) (x : avPairSpace)
+    (hr : pairRadius x ≠ 0) :
+    pairPole e x = branchDensity e 1 x - branchDensity e (-1) x := by
+  change radialPole e (pairTime x) (pairRadius x) = _
+  rw [ax92_pole_partial_fraction _ _ _ he hr]
+  unfold branchDensity branchArg poleCoeff
+  simp only [one_mul,neg_mul,sub_neg_eq_add]
+  ring
+
+theorem ax92_signed_pole_split (e s : ℝ) (he : 0<e) (hs : s=1 ∨ s= -1)
+    (x : avPairSpace) (hr : pairRadius x ≠ 0) :
+    branchDensity e s x - branchDensity e (-s) x = (s:ℂ)*pairPole e x := by
+  rcases hs with rfl|rfl
+  · rw [ax92_pair_pole_split e he x hr]
+    simp
+  · rw [ax92_pair_pole_split e he x hr]
+    simp only [neg_neg,Complex.ofReal_neg,Complex.ofReal_one,neg_mul,one_mul]
+    ring
+
+-- Construct a cutoff whose full topological support stays away from the
+-- other pole, and also satisfies the quantitative radial phase condition.
+theorem ax92_branch_radial_cutoff (s : ℝ) (x : avPairSpace) (c : ℝ)
+    (hc : 0<c) (hg : 0<branchGap s x) :
+    ∃ (f : SchwartzMap avPairSpace ℂ) (δ : ℝ),
+      HasCompactSupport (f : avPairSpace → ℂ) ∧ f x=1 ∧ 0<δ ∧
+      (∀ y∈tsupport (f : avPairSpace → ℂ), δ≤branchGap s y) ∧
+      ∀ y∈tsupport (f : avPairSpace → ℂ), dist y x≤c/2 := by
+  let δ := branchGap s x/2
+  have hδ : 0<δ := by dsimp [δ]; linarith
+  have hU : IsOpen {y : avPairSpace | δ<branchGap s y} :=
+    isOpen_lt continuous_const (ax92_gap_continuous s)
+  have hxU : x ∈ {y : avPairSpace | δ<branchGap s y} := by
+    change δ<branchGap s x
+    dsimp [δ]; linarith
+  obtain ⟨R,hR,hRU⟩ := Metric.isOpen_iff.mp hU x hxU
+  let a := min (R/2) (c/2)
+  have ha : 0<a := lt_min (by linarith) (by linarith)
+  obtain ⟨f,hf,hfx,hfs⟩ := ax49_cutoff_exists x a ha
+  have hts : tsupport (f : avPairSpace → ℂ) ⊆ Metric.closedBall x a :=
+    closure_minimal (hfs.trans Metric.ball_subset_closedBall) Metric.isClosed_closedBall
+  refine ⟨f,δ,hf,hfx,hδ,?_,?_⟩
+  · intro y hy
+    have hb := hts hy
+    rw [Metric.mem_closedBall] at hb
+    have hR' : dist y x < R := by
+      have hh := hb.trans (min_le_left (R/2) (c/2))
+      linarith
+    exact le_of_lt (hRU (Metric.mem_ball.mpr hR'))
+  · intro y hy
+    have hb := hts hy
+    rw [Metric.mem_closedBall] at hb
+    exact hb.trans (min_le_right (R/2) (c/2))
+
+-- The nonsingular branch is locally smooth even at zero regulator.
+theorem ax92_laplace_zero_ne (a : ℝ) (ha : a ≠ 0) : laplaceParameter 0 a ≠ 0 := by
+  intro h
+  have hi := ax81_laplace_imag 0 a
+  rw [h,Complex.zero_im] at hi
+  exact ha ((mul_eq_zero.mp hi.symm).resolve_left (mul_ne_zero (by norm_num) Real.pi_ne_zero))
+
+theorem ax92_coeff_denominator_ne (x : avPairSpace) (hr : pairRadius x ≠ 0) :
+    4*(Real.pi:ℂ)*Complex.I*(pairRadius x:ℂ) ≠ 0 := by
+  have hp : (Real.pi:ℂ) ≠ 0 := by exact_mod_cast Real.pi_ne_zero
+  have hr' : (pairRadius x:ℂ) ≠ 0 := by exact_mod_cast hr
+  exact mul_ne_zero (mul_ne_zero (mul_ne_zero (by norm_num) hp) Complex.I_ne_zero) hr'
+
+theorem ax92_radius_smooth_at (x : avPairSpace) (hr : pairRadius x ≠ 0) :
+    ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat) pairRadius x := by
+  have h : ContDiff ℝ ((⊤ : ENat) : WithTop ENat)
+      (fun y : avPairSpace => spaceProjection (separation y)) :=
+    spaceProjection.contDiff.comp ax85c_separation_smooth
+  apply h.contDiffAt.norm ℝ
+  intro hz
+  apply hr
+  change ‖spaceProjection (separation x)‖ = 0
+  rw [hz,norm_zero]
+
+theorem ax92_time_smooth : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) pairTime :=
+  timeProjection.contDiff.comp ax85c_separation_smooth
+
+theorem ax92_arg_smooth_at (s : ℝ) (x : avPairSpace) (hr : pairRadius x ≠ 0) :
+    ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat) (branchArg s) x :=
+  ax92_time_smooth.contDiffAt.sub (contDiffAt_const.mul (ax92_radius_smooth_at x hr))
+
+theorem ax92_coeff_smooth_at (x : avPairSpace) (hr : pairRadius x ≠ 0) :
+    ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat) poleCoeff x := by
+  unfold poleCoeff
+  have h : ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat)
+      (fun y : avPairSpace => (pairRadius y:ℂ)) x :=
+    Complex.ofRealCLM.contDiff.contDiffAt.comp x (ax92_radius_smooth_at x hr)
+  exact (contDiffAt_const.mul h).inv (ax92_coeff_denominator_ne x hr)
+
+theorem ax92_branch_smooth_at (e s : ℝ) (x : avPairSpace) (hr : pairRadius x ≠ 0)
+    (hl : laplaceParameter e (branchArg s x) ≠ 0) :
+    ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat) (branchDensity e s) x := by
+  have h : ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat)
+      (fun y : avPairSpace => (branchArg s y:ℂ)) x :=
+    Complex.ofRealCLM.contDiff.contDiffAt.comp x (ax92_arg_smooth_at s x hr)
+  have hh : ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat)
+      (fun y : avPairSpace => laplaceParameter e (branchArg s y)) x := by
+    unfold laplaceParameter
+    exact contDiffAt_const.add (contDiffAt_const.mul h)
+  exact (ax92_coeff_smooth_at x hr).mul (hh.inv hl)
+
+theorem ax92_branch_zero_smooth_at (s : ℝ) (x : avPairSpace) (hg : 0<branchGap s x) :
+    ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat) (branchDensity 0 s) x := by
+  have hr : 0<pairRadius x := hg.trans_le (min_le_left _ _)
+  have ha : 0<|branchArg s x| := hg.trans_le (min_le_right _ _)
+  exact ax92_branch_smooth_at 0 s x hr.ne' (ax92_laplace_zero_ne _ (abs_pos.mp ha))
+
+-- FHT smooth-remainder mechanism, adapted to local support rather than a
+-- global smoothness premise. Reuses the verified EBP AX85C construction.
+theorem ax92_branch_cut_smooth (e s : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (hr : ∀ y∈tsupport (f : avPairSpace → ℂ), pairRadius y ≠ 0)
+    (hl : ∀ y∈tsupport (f : avPairSpace → ℂ), laplaceParameter e (branchArg s y) ≠ 0) :
+    ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun y : avPairSpace => f y*branchDensity e s y) := by
+  rw [contDiff_iff_contDiffAt]
+  intro y
+  by_cases hy : y ∈ tsupport (f : avPairSpace → ℂ)
+  · exact f.smooth'.contDiffAt.mul (ax92_branch_smooth_at e s y (hr y hy) (hl y hy))
+  · have hU : (tsupport (f : avPairSpace → ℂ))ᶜ ∈ 𝓝 y :=
+      isClosed_closure.isOpen_compl.mem_nhds hy
+    have h0 : ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat) (fun _ : avPairSpace => (0:ℂ)) y :=
+      contDiff_const.contDiffAt
+    apply h0.congr_of_eventuallyEq
+    filter_upwards [hU] with z hz
+    have hfz : f z=0 := image_eq_zero_of_notMem_tsupport hz
+    simp [hfz]
+
+noncomputable def branchCut (e s : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace → ℂ))
+    (hr : ∀ y∈tsupport (f : avPairSpace → ℂ), pairRadius y ≠ 0)
+    (hl : ∀ y∈tsupport (f : avPairSpace → ℂ), laplaceParameter e (branchArg s y) ≠ 0) :
+    SchwartzMap avPairSpace ℂ :=
+  (hf.mul_right (f' := branchDensity e s)).toSchwartzMap (ax92_branch_cut_smooth e s f hr hl)
+
+theorem ax92_branch_cut_eval (e s : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace → ℂ))
+    (hr : ∀ y∈tsupport (f : avPairSpace → ℂ), pairRadius y ≠ 0)
+    (hl : ∀ y∈tsupport (f : avPairSpace → ℂ), laplaceParameter e (branchArg s y) ≠ 0)
+    (y : avPairSpace) : branchCut e s f hf hr hl y = f y*branchDensity e s y := rfl
+
+theorem ax92_gap_radius_ne (s : ℝ) (f : SchwartzMap avPairSpace ℂ) (δ : ℝ) (hδ : 0<δ)
+    (hg : ∀ y∈tsupport (f : avPairSpace → ℂ), δ≤branchGap s y) :
+    ∀ y∈tsupport (f : avPairSpace → ℂ), pairRadius y ≠ 0 := by
+  intro y hy
+  exact (hδ.trans_le ((hg y hy).trans (min_le_left _ _))).ne'
+
+theorem ax92_gap_arg_ne (s : ℝ) (f : SchwartzMap avPairSpace ℂ) (δ : ℝ) (hδ : 0<δ)
+    (hg : ∀ y∈tsupport (f : avPairSpace → ℂ), δ≤branchGap s y) :
+    ∀ y∈tsupport (f : avPairSpace → ℂ), branchArg s y ≠ 0 := by
+  intro y hy
+  exact abs_pos.mp (hδ.trans_le ((hg y hy).trans (min_le_right _ _)))
+
+theorem ax92_gap_laplace_ne (s : ℝ) (f : SchwartzMap avPairSpace ℂ) (δ : ℝ) (hδ : 0<δ)
+    (hg : ∀ y∈tsupport (f : avPairSpace → ℂ), δ≤branchGap s y) :
+    ∀ y∈tsupport (f : avPairSpace → ℂ), laplaceParameter 0 (branchArg s y) ≠ 0 := by
+  intro y hy
+  exact ax92_laplace_zero_ne _ (ax92_gap_arg_ne s f δ hδ hg y hy)
+
+noncomputable def branchIntegral (e s : ℝ) (f : SchwartzMap avPairSpace ℂ) (q : avPairSpace) : ℂ :=
+  ∫ y : avPairSpace, branchDensity e s y * avLocalizedTest q f y
+
+theorem ax92_branch_integral_fourier (e s : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace → ℂ))
+    (hr : ∀ y∈tsupport (f : avPairSpace → ℂ), pairRadius y ≠ 0)
+    (hl : ∀ y∈tsupport (f : avPairSpace → ℂ), laplaceParameter e (branchArg s y) ≠ 0)
+    (q : avPairSpace) : branchIntegral e s f q = FT (branchCut e s f hf hr hl) (-q) := by
+  unfold branchIntegral
+  change (∫ y : avPairSpace, branchDensity e s y * avLocalizedTest q f y) =
+    FourierTransform.fourier (branchCut e s f hf hr hl) (-q)
+  rw [ax84_fourier_phase]
+  apply integral_congr_ae
+  exact Eventually.of_forall (fun y => by
+    dsimp only
+    rw [av_localized_test_eval,ax92_branch_cut_eval,neg_neg]
+    ring)
+
+theorem ax92_branch_integrable (e s : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace → ℂ))
+    (hr : ∀ y∈tsupport (f : avPairSpace → ℂ), pairRadius y ≠ 0)
+    (hl : ∀ y∈tsupport (f : avPairSpace → ℂ), laplaceParameter e (branchArg s y) ≠ 0)
+    (q : avPairSpace) : Integrable (fun y : avPairSpace => branchDensity e s y * avLocalizedTest q f y) := by
+  apply ((avLocalizedTest q (branchCut e s f hf hr hl)).integrable (μ:=volume)).congr
+  exact Eventually.of_forall (fun y => by
+    change avLocalizedTest q (branchCut e s f hf hr hl) y =
+      branchDensity e s y * avLocalizedTest q f y
+    rw [av_localized_test_eval,ax92_branch_cut_eval,av_localized_test_eval]
+    ring)
+
+-- Uniform bound for the *nonsingular* branch, independent of the regulator.
+-- No corresponding estimate is asserted at the singular branch itself.
+theorem ax92_coeff_norm (x : avPairSpace) : ‖poleCoeff x‖ = (4*Real.pi*pairRadius x)⁻¹ := by
+  have hr : 0≤pairRadius x := norm_nonneg _
+  unfold poleCoeff
+  rw [norm_inv]
+  simp [norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hr,abs_of_pos Real.pi_pos]
+
+theorem ax92_branch_uniform_bound (e s : ℝ) (y : avPairSpace) (δ : ℝ)
+    (hδ : 0<δ) (hg : δ≤branchGap s y) :
+    ‖branchDensity e s y‖ ≤ (4*Real.pi*δ)⁻¹*(2*Real.pi*δ)⁻¹ := by
+  have hr : δ≤pairRadius y := hg.trans (min_le_left _ _)
+  have ha : δ≤|branchArg s y| := hg.trans (min_le_right _ _)
+  have h1 : 4*Real.pi*δ ≤ 4*Real.pi*pairRadius y :=
+    mul_le_mul_of_nonneg_left hr (by positivity)
+  have h2 : 2*Real.pi*δ ≤ ‖laplaceParameter e (branchArg s y)‖ := by
+    have hh := ax85b_laplace_norm_lower e (branchArg s y)
+    rw [abs_mul,abs_of_pos (show 0<2*Real.pi by positivity)] at hh
+    exact (mul_le_mul_of_nonneg_left ha (by positivity)).trans hh
+  have hp1 : 0<4*Real.pi*δ := by positivity
+  have hp2 : 0<2*Real.pi*δ := by positivity
+  have hi1 := (inv_le_inv₀ (hp1.trans_le h1) hp1).2 h1
+  have hi2 := (inv_le_inv₀ (hp2.trans_le h2) hp2).2 h2
+  rw [branchDensity,norm_mul,ax92_coeff_norm,norm_inv]
+  exact mul_le_mul hi1 hi2 (inv_nonneg.mpr (norm_nonneg _)) (inv_nonneg.mpr hp1.le)
+
+theorem ax92_branch_pointwise_limit (s : ℝ) (y : avPairSpace) (ha : branchArg s y ≠ 0) :
+    Tendsto (fun e : ℝ => branchDensity e s y) (𝓝 0) (𝓝 (branchDensity 0 s y)) := by
+  have hc : Continuous (fun e : ℝ => laplaceParameter e (branchArg s y)) := by
+    unfold laplaceParameter
+    fun_prop
+  have ht : Tendsto (fun e : ℝ => laplaceParameter e (branchArg s y))
+      (𝓝 0) (𝓝 (laplaceParameter 0 (branchArg s y))) := hc.continuousAt
+  exact (ht.inv₀ (ax92_laplace_zero_ne _ ha)).const_mul (poleCoeff y)
+
+-- A concrete actual dominated-convergence theorem for the nonsingular pole.
+theorem ax92_other_branch_boundary (s : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace → ℂ)) (δ : ℝ) (hδ : 0<δ)
+    (hg : ∀ y∈tsupport (f : avPairSpace → ℂ), δ≤branchGap s y)
+    (e : ℕ → ℝ) (hp : ∀ n, 0<e n) (he : Tendsto e atTop (𝓝 0)) (q : avPairSpace) :
+    Tendsto (fun n => branchIntegral (e n) s f q) atTop (𝓝 (branchIntegral 0 s f q)) := by
+  let g := avLocalizedTest q f
+  have hr := ax92_gap_radius_ne s f δ hδ hg
+  have ha := ax92_gap_arg_ne s f δ hδ hg
+  unfold branchIntegral
+  apply tendsto_integral_of_dominated_convergence
+    (fun y : avPairSpace => ((4*Real.pi*δ)⁻¹*(2*Real.pi*δ)⁻¹)*‖g y‖)
+  · intro n
+    exact (ax92_branch_integrable (e n) s f hf hr
+      (fun y _ => ax81_laplace_ne (e n) (branchArg s y) (hp n)) q).aestronglyMeasurable
+  · exact (g.integrable (μ:=volume)).norm.const_mul _
+  · intro n
+    apply Eventually.of_forall
+    intro y
+    change ‖branchDensity (e n) s y*g y‖ ≤ _
+    by_cases hy : y∈tsupport (f : avPairSpace → ℂ)
+    · rw [norm_mul]
+      exact mul_le_mul_of_nonneg_right (ax92_branch_uniform_bound _ _ _ _ hδ (hg y hy)) (norm_nonneg _)
+    · have hf0 : f y=0 := image_eq_zero_of_notMem_tsupport hy
+      have hg0 : g y=0 := by dsimp [g]; rw [av_localized_test_eval,hf0,mul_zero]
+      simp [hg0]
+  · apply Eventually.of_forall
+    intro y
+    change Tendsto (fun n => branchDensity (e n) s y*g y) atTop (𝓝 (branchDensity 0 s y*g y))
+    by_cases hy : y∈tsupport (f : avPairSpace → ℂ)
+    · exact ((ax92_branch_pointwise_limit s y (ha y hy)).comp he).mul_const (g y)
+    · have hf0 : f y=0 := image_eq_zero_of_notMem_tsupport hy
+      have hg0 : g y=0 := by dsimp [g]; rw [av_localized_test_eval,hf0,mul_zero]
+      simpa only [hg0,mul_zero] using (tendsto_const_nhds : Tendsto (fun _ : ℕ => (0:ℂ)) atTop (𝓝 0))
+
+theorem ax92_other_branch_rapid (s : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace → ℂ)) (δ : ℝ) (hδ : 0<δ)
+    (hg : ∀ y∈tsupport (f : avPairSpace → ℂ), δ≤branchGap s y) (N : ℕ) :
+    ∃ C : ℝ, 0≤C ∧ ∀ q : avPairSpace, ‖branchIntegral 0 s f q‖ ≤ C*avDecay N q := by
+  let hr := ax92_gap_radius_ne s f δ hδ hg
+  let hl := ax92_gap_laplace_ne s f δ hδ hg
+  obtain ⟨C,hC,hb⟩ := av_schwartz_decay_uniform (FT (branchCut 0 s f hf hr hl)) N
+  refine ⟨C,hC,fun q => ?_⟩
+  rw [ax92_branch_integral_fourier 0 s f hf hr hl q]
+  simpa [avDecay] using hb (-q)
+
+-- Integral splitting is legitimate: both branches are integrable for positive
+-- regulator on the chosen compact support, even at the null hypersurface.
+theorem ax92_signed_integral_split (e s : ℝ) (he : 0<e) (hs : s=1 ∨ s= -1)
+    (f : SchwartzMap avPairSpace ℂ) (hf : HasCompactSupport (f : avPairSpace → ℂ))
+    (hr : ∀ y∈tsupport (f : avPairSpace → ℂ), pairRadius y ≠ 0) (q : avPairSpace) :
+    branchIntegral e s f q - branchIntegral e (-s) f q =
+      (s:ℂ)*(∫ y : avPairSpace, pairPole e y * avLocalizedTest q f y) := by
+  unfold branchIntegral
+  rw [← integral_sub (ax92_branch_integrable e s f hf hr
+      (fun y _ => ax81_laplace_ne e (branchArg s y) he) q)
+    (ax92_branch_integrable e (-s) f hf hr
+      (fun y _ => ax81_laplace_ne e (branchArg (-s) y) he) q), ← integral_const_mul]
+  apply integral_congr_ae
+  exact Eventually.of_forall (fun y => by
+    change branchDensity e s y * avLocalizedTest q f y -
+      branchDensity e (-s) y * avLocalizedTest q f y =
+        (s:ℂ)*(pairPole e y*avLocalizedTest q f y)
+    by_cases hy : y∈tsupport (f : avPairSpace → ℂ)
+    · rw [← sub_mul,ax92_signed_pole_split e s he hs y (hr y hy)]
+      ring
+    · have hf0 : f y=0 := image_eq_zero_of_notMem_tsupport hy
+      simp [av_localized_test_eval,hf0])
+
+-- Exact boundary of the singular branch itself; the smooth remainder is
+-- now a concrete rapidly decreasing Fourier transform, not a new premise.
+theorem ax92_singular_branch_boundary (s : ℝ) (hs : s=1 ∨ s= -1)
+    (f : SchwartzMap avPairSpace ℂ) (hf : HasCompactSupport (f : avPairSpace → ℂ))
+    (δ : ℝ) (hδ : 0<δ)
+    (hg : ∀ y∈tsupport (f : avPairSpace → ℂ), δ≤branchGap (-s) y)
+    (e : ℕ → ℝ) (hp : ∀ n, 0<e n) (he : Tendsto e atTop (𝓝 0)) (q : avPairSpace) :
+    Tendsto (fun n => branchIntegral (e n) s f q) atTop
+      (𝓝 ((s:ℂ)*amp 0 f q + branchIntegral 0 (-s) f q)) := by
+  have h1 := (ax86_pole_boundary (avLocalizedTest q f) e hp he).const_mul (s:ℂ)
+  have h2 := ax92_other_branch_boundary (-s) f hf δ hδ hg e hp he q
+  have h3 := h1.add h2
+  have hEq : (fun n => (s:ℂ)*(∫ y : avPairSpace, pairPole (e n) y * avLocalizedTest q f y) +
+      branchIntegral (e n) (-s) f q) = fun n => branchIntegral (e n) s f q := by
+    funext n
+    rw [← ax92_signed_integral_split (e n) s (hp n) hs f hf
+      (ax92_gap_radius_ne (-s) f δ hδ hg) q,sub_add_cancel]
+  rw [hEq] at h3
+  exact h3
+
+-- If a uniformly rapidly decreasing bound for the single singular branch is
+-- established, it transfers to the actual vacuum amplitude with no residual
+-- smoothness or regulator-exchange premise.
+theorem ax92_rapid_of_singular_branch (s : ℝ) (hs : s=1 ∨ s= -1)
+    (f : SchwartzMap avPairSpace ℂ) (hf : HasCompactSupport (f : avPairSpace → ℂ))
+    (δ : ℝ) (hδ : 0<δ) (hg : ∀ y∈tsupport (f : avPairSpace → ℂ), δ≤branchGap (-s) y)
+    (S : Set avPairSpace)
+    (h : ∀ N : ℕ, ∃ C : ℝ, 0≤C ∧ ∀ q∈S, ∀ n : ℕ,
+      ‖branchIntegral (((n:ℝ)+1)⁻¹) s f q‖ ≤ C*avDecay N q) :
+    ax46Rapid (avPairVacuum 0) f S := by
+  intro N
+  obtain ⟨C,hC,hb⟩ := h N
+  obtain ⟨D,hD,hd⟩ := ax92_other_branch_rapid (-s) f hf δ hδ hg N
+  refine ⟨C+D,add_nonneg hC hD,?_⟩
+  intro q hq
+  have hlim := ax92_singular_branch_boundary s hs f hf δ hδ hg
+    (fun n : ℕ => ((n:ℝ)+1)⁻¹) (fun n => by positivity) ax85c_regulator_sequence q
+  have hbd : ‖(s:ℂ)*amp 0 f q + branchIntegral 0 (-s) f q‖ ≤ C*avDecay N q := by
+    apply le_of_tendsto hlim.norm
+    exact Eventually.of_forall (hb q hq)
+  have hnorm : ‖(s:ℂ)‖=1 := by rcases hs with rfl|rfl <;> norm_num
+  change ‖amp 0 f q‖ ≤ (C+D)*avDecay N q
+  calc
+    _ = ‖(s:ℂ)*amp 0 f q‖ := by rw [norm_mul,hnorm,one_mul]
+    _ = ‖((s:ℂ)*amp 0 f q+branchIntegral 0 (-s) f q)-branchIntegral 0 (-s) f q‖ := by
+      rw [add_sub_cancel_right]
+    _ ≤ ‖(s:ℂ)*amp 0 f q+branchIntegral 0 (-s) f q‖+‖branchIntegral 0 (-s) f q‖ := norm_sub_le _ _
+    _ ≤ C*avDecay N q+D*avDecay N q := add_le_add hbd (hd q)
+    _ = _ := by ring
+
+-- Precise remaining analytic problem. This is a definition of a proof
+-- obligation, NOT an axiom or an asserted theorem of the vacuum.
+def SingleBranchEstimate : Prop :=
+  ∀ (s c δ : ℝ) (x : avPairSpace) (f : SchwartzMap avPairSpace ℂ),
+    (s=1 ∨ s= -1) → 0<c → 0<δ → HasCompactSupport (f : avPairSpace → ℂ) →
+    (∀ y∈tsupport (f : avPairSpace → ℂ), δ≤branchGap (-s) y) →
+    (∀ y∈tsupport (f : avPairSpace → ℂ), dist y x≤c/2) →
+    ∀ N : ℕ, ∃ C : ℝ, 0≤C ∧ ∀ q∈radialCone x c, ∀ n : ℕ,
+      ‖branchIntegral (((n:ℝ)+1)⁻¹) s f q‖ ≤ C*avDecay N q
+
+theorem ax92_radial_regular_of_branch_estimate (h : SingleBranchEstimate)
+    (x k : avPairSpace) (hx : separation x ≠ 0) (hn : minkowskiSquare (separation x)=0)
+    (hi : inner ℝ x k ≠ 0) : ax47RegularDirection (avPairVacuum 0) x k := by
+  obtain ⟨s,hs,_,hg⟩ := ax92_branch_choice x hx hn
+  obtain ⟨c,hc,hk⟩ := ax92_radial_cone_exists x k hi
+  obtain ⟨f,δ,hf,hfx,hδ,hgap,hball⟩ := ax92_branch_radial_cutoff (-s) x c hc hg
+  refine ⟨f,hf,by rw [hfx]; exact one_ne_zero,radialCone x c,ax92_radial_cone_open x c,
+    hk,ax92_radial_cone_zero x c,?_,?_⟩
+  · intro q hq t ht
+    exact ax92_radial_cone_scale x q c t ht hq
+  · exact ax92_rapid_of_singular_branch s hs f hf δ hδ hgap _ (h s c δ x f hs hc hδ hf hgap hball)
+
+theorem ax92_alignment_of_branch_estimate (h : SingleBranchEstimate)
+    (x k : avPairSpace) (hx : separation x ≠ 0)
+    (hk : (x,k)∈ax47Wavefront (avPairVacuum 0)) : Aligned (separation x) (avPairFirst k) := by
+  apply (ax92_pair_alignment_iff_radial x k hx hk).2
+  by_contra hi
+  exact hk.2 (ax92_radial_regular_of_branch_estimate h x k hx (ax86_wavefront_base_null x k hk) hi)
+
+theorem ax92_hadamard_of_branch_estimate (h : SingleBranchEstimate) :
+    ax47Wavefront (avPairVacuum 0)=HadamardRelation :=
+  ax91_hadamard_of_alignment_only (ax92_alignment_of_branch_estimate h)
+
+theorem ax92_conformal_hadamard_of_branch_estimate (h : SingleBranchEstimate)
+    (g gi : avSpaceTime → ℂ) (hg : Function.HasTemperateGrowth g)
+    (hgi : Function.HasTemperateGrowth gi) (hinv : ∀ z, g z*gi z=1) :
+    ax47Wavefront (avPairConformal g (avPairVacuum 0))=HadamardRelation :=
+  ax87_conformal_hadamard_of_reference g gi hg hgi hinv (ax92_hadamard_of_branch_estimate h)
+
+
+/-! Second route: quantitative ultraviolet removal. A fixed inverse power of
+   the regulator in a nonstationary estimate suffices; uniformity as e→0 is
+   not necessary. This avoids principal-value estimates in the phase proof. -/
+noncomputable def regulatedAmp (e : ℝ) (f : SchwartzMap avPairSpace ℂ) (q : avPairSpace) : ℂ :=
+  ax81ExpPairing 0 (e/2) (avLocalizedTest q f)
+
+theorem ax92_regulated_amp_configuration (e : ℝ) (he : 0<e)
+    (f : SchwartzMap avPairSpace ℂ) (q : avPairSpace) :
+    regulatedAmp e f q = ∫ y : avPairSpace, pairPole e y*avLocalizedTest q f y :=
+  ax86_exact_pairing e he (avLocalizedTest q f)
+
+theorem ax92_weight_error (e : ℝ) (he : 0≤e) (p : avPairSpace) :
+    ‖(1:ℂ)-(ax81ExpWeight (e/2) p:ℂ)‖ ≤ e*‖p‖ := by
+  have hnon : 0≤e/2 := div_nonneg he (by norm_num)
+  have hw := ax81_exp_weight_le_one (e/2) hnon p
+  have h := Real.add_one_le_exp (-(e/2)*‖p‖)
+  have heq : (1:ℂ)-(ax81ExpWeight (e/2) p:ℂ) = ((1-ax81ExpWeight (e/2) p : ℝ):ℂ) := by push_cast; ring
+  rw [heq,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg (sub_nonneg.mpr hw.2)]
+  unfold ax81ExpWeight
+  have hhalf : (e/2)*‖p‖≤e*‖p‖ := mul_le_mul_of_nonneg_right (by linarith) (norm_nonneg _)
+  linarith
+
+theorem ax92_moment_decay (p : avPairSpace) (L : ℕ) :
+    ‖p‖*avDecay (L+1) p ≤ avDecay L p := by
+  have h := ax89_decay_mul 1 L p
+  rw [Nat.add_comm 1 L,pow_one] at h
+  calc
+    _ ≤ (1+‖p‖)*avDecay (L+1) p :=
+      mul_le_mul_of_nonneg_right (by linarith) (av_decay_positive _ _).le
+    _ = _ := by rw [mul_comm]; exact h
+
+theorem ax92_error_majorant (f : SchwartzMap avPairSpace ℂ) (L : ℕ) :
+    ∃ A : ℝ, 0≤A ∧ ∀ e : ℝ, 0≤e → ∀ p q : avPairSpace,
+      ‖((1:ℂ)-(ax81ExpWeight (e/2) p:ℂ))*FT f (p-q)‖ ≤
+        (A*e*(1+‖q‖)^(L+1))*avDecay L p := by
+  obtain ⟨A,hA,hf⟩ := av_schwartz_decay_uniform (FT f) (L+1)
+  refine ⟨A,hA,?_⟩
+  intro e he p q
+  rw [norm_mul]
+  have hdec := av_translation_decay_bound q p (L+1)
+  have hp : 0≤e*‖p‖ := mul_nonneg he (norm_nonneg _)
+  calc
+    _ ≤ (e*‖p‖)*(A*avDecay (L+1) (p-q)) :=
+      mul_le_mul (ax92_weight_error e he p) (hf _) (norm_nonneg _) hp
+    _ ≤ (e*‖p‖)*(A*((1+‖q‖)^(L+1)*avDecay (L+1) p)) :=
+      mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hdec hA) hp
+    _ = (A*e*(1+‖q‖)^(L+1))*(‖p‖*avDecay (L+1) p) := by ring
+    _ ≤ _ := mul_le_mul_of_nonneg_left (ax92_moment_decay p L)
+      (mul_nonneg (mul_nonneg hA he) (pow_nonneg (by positivity) _))
+
+theorem ax92_regulator_error (f : SchwartzMap avPairSpace ℂ) :
+    ∃ M : ℕ, ∃ C : ℝ, 0≤C ∧ ∀ e : ℝ, 0≤e → ∀ q : avPairSpace,
+      ‖amp 0 f q-regulatedAmp e f q‖ ≤ C*e*(1+‖q‖)^M := by
+  let μ := avPairShell 0
+  letI : μ.HasTemperateGrowth := av_pair_shell_temperate 0
+  let L := μ.integrablePower
+  obtain ⟨A,hA,hbound⟩ := ax92_error_majorant f L
+  have hi : Integrable (avDecay L) μ := ax89_decay_integrable μ
+  let I : ℝ := ∫ p, avDecay L p ∂μ
+  have hI : 0≤I := integral_nonneg (fun p => (av_decay_positive L p).le)
+  refine ⟨L+1,A*I,mul_nonneg hA hI,?_⟩
+  intro e he q
+  have hfirst : Integrable (fun p => FT f (p-q)) μ := av_shell_translation_integrable μ (FT f) q
+  have hsecond : Integrable (fun p => (ax81ExpWeight (e/2) p:ℂ)*FT f (p-q)) μ := by
+    have h := ax81_exp_pairing_integrable 0 (e/2) (by linarith) (avLocalizedTest q f)
+    apply h.congr
+    exact Eventually.of_forall (fun p => by
+      change (ax81ExpWeight (e/2) p:ℂ)*FourierTransform.fourier (avLocalizedTest q f) p = _
+      rw [av_localized_fourier_shift]; rfl)
+  have heq : regulatedAmp e f q = ∫ p, (ax81ExpWeight (e/2) p:ℂ)*FT f (p-q) ∂μ := by
+    unfold regulatedAmp ax81ExpPairing
+    apply integral_congr_ae
+    exact Eventually.of_forall (fun p => by rw [av_localized_fourier_shift]; rfl)
+  have hsplit : amp 0 f q-regulatedAmp e f q =
+      ∫ p, ((1:ℂ)-(ax81ExpWeight (e/2) p:ℂ))*FT f (p-q) ∂μ := by
+    rw [amp,av_pair_localized_eval,heq,← integral_sub hfirst hsecond]
+    apply integral_congr_ae
+    exact Eventually.of_forall (fun p => by change _ = _; ring)
+  have herror : Integrable (fun p => ((1:ℂ)-(ax81ExpWeight (e/2) p:ℂ))*FT f (p-q)) μ := by
+    apply (hfirst.sub hsecond).congr
+    exact Eventually.of_forall (fun p => by change _ = _; ring)
+  rw [hsplit]
+  calc
+    _ ≤ ∫ p, ‖((1:ℂ)-(ax81ExpWeight (e/2) p:ℂ))*FT f (p-q)‖ ∂μ := norm_integral_le_integral_norm _
+    _ ≤ ∫ p, (A*e*(1+‖q‖)^(L+1))*avDecay L p ∂μ := by
+      apply integral_mono_ae herror.norm (hi.const_mul _)
+      exact Eventually.of_forall (fun p => hbound e he p q)
+    _ = _ := by rw [integral_const_mul]; change _ = _; ring
+
+-- A positive frequency-dependent regulator replaces a nonuniform limit.
+-- This theorem is exact for the actual mass-shell amplitude.
+theorem ax92_regulator_rapid_transfer (f : SchwartzMap avPairSpace ℂ) (S : Set avPairSpace)
+    (h : ∀ L : ℕ, ∃ A : ℝ, 0≤A ∧ ∀ q∈S, ∀ e : ℝ, 0<e →
+      ‖regulatedAmp e f q‖≤A*(e^2)⁻¹*avDecay L q) :
+    ax46Rapid (avPairVacuum 0) f S := by
+  obtain ⟨M,C,hC,herr⟩ := ax92_regulator_error f
+  intro N
+  obtain ⟨A,hA,hdec⟩ := h ((N+M)+(N+M)+N)
+  refine ⟨C+A,add_nonneg hC hA,?_⟩
+  intro q hq
+  let e := avDecay (N+M) q
+  have he : 0<e := av_decay_positive _ _
+  have h1 : e*(1+‖q‖)^M = avDecay N q := by
+    dsimp [e]
+    rw [Nat.add_comm N M]
+    exact ax89_decay_mul M N q
+  have h2 : (e^2)⁻¹*avDecay ((N+M)+(N+M)+N) q = avDecay N q := by
+    dsimp [e,avDecay]
+    rw [pow_add,pow_add]
+    have hbase : 1+‖q‖≠0 := by positivity
+    have hn : (1+‖q‖)^(N+M)≠0 := pow_ne_zero _ hbase
+    have hN : (1+‖q‖)^N≠0 := pow_ne_zero _ hbase
+    field_simp [hn,hN]
+  change ‖amp 0 f q‖ ≤ _
+  calc
+    _ = ‖(amp 0 f q-regulatedAmp e f q)+regulatedAmp e f q‖ := by rw [sub_add_cancel]
+    _ ≤ ‖amp 0 f q-regulatedAmp e f q‖+‖regulatedAmp e f q‖ := norm_add_le _ _
+    _ ≤ C*e*(1+‖q‖)^M+A*(e^2)⁻¹*avDecay ((N+M)+(N+M)+N) q :=
+      add_le_add (herr e he.le q) (hdec q hq e he)
+    _ = _ := by rw [mul_assoc C,h1,mul_assoc A,h2]; ring
+
+-- Compactification of the complex slopes. There is no singularity in the
+-- compactified denominator for scale a in [3/4,5/4] and |u|≤1.
+noncomputable def normalizedSlope (e b : ℝ) : ℂ := (e:ℂ)/(laplaceParameter e b)
+noncomputable def scaleDenominator (a : ℝ) (u : ℂ) : ℂ := (a:ℂ)+(1-(a:ℂ))*u
+noncomputable def scaleRatio (a : ℝ) (u : ℂ) : ℂ := u/scaleDenominator a u
+
+theorem ax92_laplace_real_lower (e b : ℝ) (he : 0≤e) : e≤‖laplaceParameter e b‖ := by
+  simpa only [ax81_laplace_real,abs_of_nonneg he] using Complex.abs_re_le_norm (laplaceParameter e b)
+
+theorem ax92_normalized_slope_bound (e b : ℝ) (he : 0<e) : ‖normalizedSlope e b‖≤1 := by
+  unfold normalizedSlope
+  rw [norm_div,Complex.norm_real,Real.norm_eq_abs,abs_of_pos he]
+  exact (div_le_iff₀ (norm_pos_iff.mpr (ax81_laplace_ne e b he))).2
+    (by simpa using ax92_laplace_real_lower e b he.le)
+
+theorem ax92_scale_denominator_identity (e b a : ℝ) (he : 0<e) :
+    scaleDenominator a (normalizedSlope e b) = laplaceParameter e (a*b)/laplaceParameter e b := by
+  unfold scaleDenominator normalizedSlope
+  have h := ax81_laplace_ne e b he
+  field_simp [h]
+  unfold laplaceParameter
+  push_cast
+  ring
+
+theorem ax92_scale_ratio_identity (e b a : ℝ) (he : 0<e) :
+    scaleRatio a (normalizedSlope e b) = normalizedSlope e (a*b) := by
+  unfold scaleRatio
+  rw [ax92_scale_denominator_identity e b a he]
+  unfold normalizedSlope
+  field_simp [ax81_laplace_ne e b he,ax81_laplace_ne e (a*b) he]
+
+theorem ax92_scale_denominator_lower (a : ℝ) (u : ℂ) (ha : 3/4≤a) (hb : a≤5/4)
+    (hu : ‖u‖≤1) : (1/2:ℝ)≤‖scaleDenominator a u‖ := by
+  have hpos : 0≤a := by linarith
+  have h1 : ‖((1:ℂ)-(a:ℂ))*u‖≤1/4 := by
+    rw [norm_mul,← Complex.ofReal_one,← Complex.ofReal_sub,Complex.norm_real,Real.norm_eq_abs]
+    have h2 : |1-a|≤1/4 := abs_le.mpr ⟨by linarith,by linarith⟩
+    calc
+      _ ≤ (1/4:ℝ)*1 := mul_le_mul h2 hu (norm_nonneg _) (by norm_num)
+      _ = _ := by ring
+  have htri := norm_add_le (scaleDenominator a u) (-((1-(a:ℂ))*u))
+  have heq : scaleDenominator a u + -((1-(a:ℂ))*u) = (a:ℂ) := by unfold scaleDenominator; ring
+  rw [heq,norm_neg,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hpos] at htri
+  linarith
+
+theorem ax92_scale_denominator_ne (a : ℝ) (u : ℂ) (ha : 3/4≤a) (hb : a≤5/4)
+    (hu : ‖u‖≤1) : scaleDenominator a u≠0 := by
+  intro h
+  have hh := ax92_scale_denominator_lower a u ha hb hu
+  rw [h,norm_zero] at hh
+  norm_num at hh
+
+theorem ax92_normalized_pair_scale (e a : ℝ) (he : 0<e) (ha : 0<a) (y : avPairSpace) :
+    (e:ℂ)^2*pairPole e (a • y) =
+      scaleRatio a (normalizedSlope e (branchArg 1 y))*
+      scaleRatio a (normalizedSlope e (branchArg (-1) y)) := by
+  rw [ax92_scale_ratio_identity e _ a he,ax92_scale_ratio_identity e _ a he]
+  unfold pairPole
+  rw [ax87b_separation_smul]
+  change (e:ℂ)^2*radialPole e (a*(separation y).ofLp.1) ‖a • (separation y).ofLp.2‖ = _
+  rw [norm_smul,Real.norm_eq_abs,abs_of_pos ha,ax81_radial_pole_factor _ _ _ he]
+  unfold branchArg pairTime pairRadius normalizedSlope
+  have h1 : a*(separation y).ofLp.1-a*‖(separation y).ofLp.2‖ =
+      a*((separation y).ofLp.1-1*‖(separation y).ofLp.2‖) := by ring
+  have h2 : a*(separation y).ofLp.1+a*‖(separation y).ofLp.2‖ =
+      a*((separation y).ofLp.1-(-1)*‖(separation y).ofLp.2‖) := by ring
+  rw [h1,h2]
+  field_simp [ax81_laplace_ne e _ he]
+  ring
+
+-- Exact Haar scaling, with the dimension supplied by the actual pair space.
+-- This is the first step of a scale-averaging proof of nonstationarity.
+theorem ax92_haar_dilation (F : avPairSpace → ℂ) (a : ℝ) (ha : 0<a) :
+    (∫ y : avPairSpace, (a:ℂ)^(Module.finrank ℝ avPairSpace)*F (a • y)) = ∫ y, F y := by
+  rw [integral_const_mul,Measure.integral_comp_smul_of_nonneg volume F a (hR:=ha.le)]
+  rw [Complex.real_smul]
+  push_cast
+  have ha' : (a:ℂ)≠0 := by exact_mod_cast ha.ne'
+  rw [← mul_assoc,mul_inv_cancel₀ (pow_ne_zero _ ha'),one_mul]
+
+noncomputable def scaleBump : ContDiffBump (1:ℝ) := ⟨1/8,1/4,by norm_num,by norm_num⟩
+noncomputable def scaleRho (a : ℝ) : ℝ := scaleBump.normed volume a
+
+theorem ax92_scale_rho_integral (z : ℂ) : ∫ a : ℝ, (scaleRho a:ℂ)*z = z := by
+  change (∫ a : ℝ, scaleBump.normed volume a • z) = z
+  exact scaleBump.integral_normed_smul volume z
+
+theorem ax92_scale_rho_support (a : ℝ) (ha : scaleRho a≠0) : 3/4<a ∧ a<5/4 := by
+  have h : a∈Function.support (scaleBump.normed (volume : Measure ℝ)) := ha
+  rw [scaleBump.support_normed_eq] at h
+  change dist a 1 < (1/4:ℝ) at h
+  rw [Real.dist_eq,abs_lt] at h
+  exact ⟨by linarith [h.1],by linarith [h.2]⟩
+
+-- Averaging over dilations does not change the integral. This removes the
+-- need for a variable-coefficient Euler integration-by-parts theorem.
+theorem ax92_haar_dilation_average (F : avPairSpace → ℂ) :
+    (∫ a : ℝ, ∫ y : avPairSpace,
+      (scaleRho a:ℂ)*((a:ℂ)^(Module.finrank ℝ avPairSpace)*F (a • y))) = ∫ y, F y := by
+  have hEq : (fun a : ℝ => ∫ y : avPairSpace,
+      (scaleRho a:ℂ)*((a:ℂ)^(Module.finrank ℝ avPairSpace)*F (a • y))) =
+      fun a : ℝ => (scaleRho a:ℂ)*(∫ y : avPairSpace, F y) := by
+    funext a
+    rw [integral_const_mul]
+    by_cases hz : scaleRho a=0
+    · simp [hz]
+    · have ha : 0<a := by linarith [(ax92_scale_rho_support a hz).1]
+      rw [ax92_haar_dilation F a ha]
+  rw [hEq,ax92_scale_rho_integral]
+
+-- Exact unconditioned polynomial radial phase relation.
+theorem ax92_scale_phase (a : ℝ) (y q : avPairSpace) :
+    avLocalPhase q (a • y) = avLocalPhase (inner ℝ y q) a := by
+  unfold avLocalPhase
+  rw [real_inner_smul_left,Real.inner_apply]
+  congr 2
+  ring
+
+-- The new route uses only a polynomial-cost estimate for the genuine
+-- regulated configuration integral. The next lemma closes the reference WF
+-- once that estimate has itself been formalized; there is no new axiom.
+def DilationEstimate : Prop :=
+  ∀ (x : avPairSpace) (c : ℝ) (f : SchwartzMap avPairSpace ℂ),
+    0<c → HasCompactSupport (f : avPairSpace → ℂ) →
+    (∀ y∈tsupport (f : avPairSpace → ℂ), dist y x≤c/2) →
+    ∀ L : ℕ, ∃ A : ℝ, 0≤A ∧ ∀ q∈radialCone x c, ∀ e : ℝ, 0<e →
+      ‖regulatedAmp e f q‖≤A*(e^2)⁻¹*avDecay L q
+
+theorem ax92_dilation_radial_cutoff (x : avPairSpace) (c : ℝ) (hc : 0<c) :
+    ∃ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace → ℂ) ∧ f x=1 ∧
+      ∀ y∈tsupport (f : avPairSpace → ℂ), dist y x≤c/2 := by
+  obtain ⟨f,hf,hfx,hfs⟩ := ax49_cutoff_exists x (c/2) (by linarith)
+  have hts : tsupport (f : avPairSpace → ℂ) ⊆ Metric.closedBall x (c/2) :=
+    closure_minimal (hfs.trans Metric.ball_subset_closedBall) Metric.isClosed_closedBall
+  exact ⟨f,hf,hfx,fun y hy => Metric.mem_closedBall.mp (hts hy)⟩
+
+theorem ax92_radial_regular_of_dilation (h : DilationEstimate) (x k : avPairSpace)
+    (hi : inner ℝ x k≠0) : ax47RegularDirection (avPairVacuum 0) x k := by
+  obtain ⟨c,hc,hk⟩ := ax92_radial_cone_exists x k hi
+  obtain ⟨f,hf,hfx,hball⟩ := ax92_dilation_radial_cutoff x c hc
+  refine ⟨f,hf,by rw [hfx]; exact one_ne_zero,radialCone x c,
+    ax92_radial_cone_open x c,hk,ax92_radial_cone_zero x c,?_,?_⟩
+  · intro q hq a ha
+    exact ax92_radial_cone_scale x q c a ha hq
+  · exact ax92_regulator_rapid_transfer f _ (h x c f hc hf hball)
+
+theorem ax92_hadamard_of_dilation (h : DilationEstimate) :
+    ax47Wavefront (avPairVacuum 0)=HadamardRelation := by
+  apply ax91_hadamard_of_alignment_only
+  intro x k hx hk
+  apply (ax92_pair_alignment_iff_radial x k hx hk).2
+  by_contra hi
+  exact hk.2 (ax92_radial_regular_of_dilation h x k hi)
+
+/- Remaining mathematical proof of DilationEstimate (not yet Lean-checked or
+   asserted as an unconditional theorem here).
+   1. Write F(y)=pairPole e y * avLocalPhase q y * f y and apply the exact
+      Haar dilation average. Fubini is legitimate: the dilation bump has
+      compact support inside [3/4,5/4]; f has compact support; hence the joint
+      integrand is continuous and supported in a fixed compact product.
+   2. For fixed y, put u=normalizedSlope e (branchArg 1 y),
+      v=normalizedSlope e (branchArg (-1) y). Their norms are at most 1.
+      Multiplying the scale profile by e^2 gives the smooth compactly
+      supported scalar family
+        rho(a) a^d f(a*y) scaleRatio(a,u) scaleRatio(a,v).
+      All parameters u,v,y range in a fixed compact set. Both denominators
+      stay >= 1/2 on the support, so every a-derivative has a uniform bound
+      independently of e (compactness and continuity of these derivatives).
+   3. The modulation is exp(2 pi i a <y,q>). The one-dimensional Fourier
+      transform of the above compact family is uniformly rapidly decreasing:
+      repeatedly integrate by parts in a. The support in y is bounded,
+      and if this profile is not identically zero, some a in [3/4,5/4]
+      satisfies f(a*y) != 0. The previously proved radial cone bound gives
+        |<y,q>| >= (2c/5) |q|.
+      Thus integrating the inner Fourier estimate over bounded y proves
+      the required e^(-2) decay of every order for regulatedAmp.
+   4. Choose e=(1+|q|)^(-N-M); ax92_regulator_rapid_transfer performs the
+      exact polynomial compensation and removes the regulator. The theorem
+      ax92_hadamard_of_dilation then closes both geometric inclusions,
+      using the already proved AX91 singularity theorem.
+   The missing Lean work is the compact smooth family Fourier estimate,
+   the joint Fubini realization and the final support/outer integral bound.
+   These are explicit obligations, not claims of completed formal proof. -/
+
+end AX92
+end EBP
+
+#print axioms EBP.AX92.ax92_null_inner_iff_aligned
+#print axioms EBP.AX92.ax92_wavefront_frequency
+#print axioms EBP.AX92.ax92_pair_alignment_iff_radial
+#print axioms EBP.AX92.ax92_radial_cone_open
+#print axioms EBP.AX92.ax92_radial_cone_zero
+#print axioms EBP.AX92.ax92_radial_cone_scale
+#print axioms EBP.AX92.ax92_radial_cone_exists
+#print axioms EBP.AX92.ax92_radial_cone_uniform
+#print axioms EBP.AX92.ax92_laplace_scale
+#print axioms EBP.AX92.ax92_pole_scale
+#print axioms EBP.AX92.ax92_pair_pole_scale
+#print axioms EBP.AX92.ax92_regulated_kernel_scale
+#print axioms EBP.AX92.ax92_laplace_difference
+#print axioms EBP.AX92.ax92_pole_partial_fraction
+#print axioms EBP.AX92.ax92_radius_continuous
+#print axioms EBP.AX92.ax92_time_continuous
+#print axioms EBP.AX92.ax92_arg_continuous
+#print axioms EBP.AX92.ax92_gap_continuous
+#print axioms EBP.AX92.ax92_offdiagonal_radius
+#print axioms EBP.AX92.ax92_branch_choice
+#print axioms EBP.AX92.ax92_pair_pole_split
+#print axioms EBP.AX92.ax92_signed_pole_split
+#print axioms EBP.AX92.ax92_branch_radial_cutoff
+#print axioms EBP.AX92.ax92_laplace_zero_ne
+#print axioms EBP.AX92.ax92_coeff_denominator_ne
+#print axioms EBP.AX92.ax92_radius_smooth_at
+#print axioms EBP.AX92.ax92_time_smooth
+#print axioms EBP.AX92.ax92_arg_smooth_at
+#print axioms EBP.AX92.ax92_coeff_smooth_at
+#print axioms EBP.AX92.ax92_branch_smooth_at
+#print axioms EBP.AX92.ax92_branch_zero_smooth_at
+#print axioms EBP.AX92.ax92_branch_cut_smooth
+#print axioms EBP.AX92.ax92_branch_cut_eval
+#print axioms EBP.AX92.ax92_gap_radius_ne
+#print axioms EBP.AX92.ax92_gap_arg_ne
+#print axioms EBP.AX92.ax92_gap_laplace_ne
+#print axioms EBP.AX92.ax92_branch_integral_fourier
+#print axioms EBP.AX92.ax92_branch_integrable
+#print axioms EBP.AX92.ax92_coeff_norm
+#print axioms EBP.AX92.ax92_branch_uniform_bound
+#print axioms EBP.AX92.ax92_branch_pointwise_limit
+#print axioms EBP.AX92.ax92_other_branch_boundary
+#print axioms EBP.AX92.ax92_other_branch_rapid
+#print axioms EBP.AX92.ax92_signed_integral_split
+#print axioms EBP.AX92.ax92_singular_branch_boundary
+#print axioms EBP.AX92.ax92_rapid_of_singular_branch
+#print axioms EBP.AX92.ax92_radial_regular_of_branch_estimate
+#print axioms EBP.AX92.ax92_alignment_of_branch_estimate
+#print axioms EBP.AX92.ax92_hadamard_of_branch_estimate
+#print axioms EBP.AX92.ax92_conformal_hadamard_of_branch_estimate
+#print axioms EBP.AX92.ax92_regulated_amp_configuration
+#print axioms EBP.AX92.ax92_weight_error
+#print axioms EBP.AX92.ax92_moment_decay
+#print axioms EBP.AX92.ax92_error_majorant
+#print axioms EBP.AX92.ax92_regulator_error
+#print axioms EBP.AX92.ax92_regulator_rapid_transfer
+#print axioms EBP.AX92.ax92_laplace_real_lower
+#print axioms EBP.AX92.ax92_normalized_slope_bound
+#print axioms EBP.AX92.ax92_scale_denominator_identity
+#print axioms EBP.AX92.ax92_scale_ratio_identity
+#print axioms EBP.AX92.ax92_scale_denominator_lower
+#print axioms EBP.AX92.ax92_scale_denominator_ne
+#print axioms EBP.AX92.ax92_normalized_pair_scale
+#print axioms EBP.AX92.ax92_haar_dilation
+#print axioms EBP.AX92.ax92_scale_rho_integral
+#print axioms EBP.AX92.ax92_scale_rho_support
+#print axioms EBP.AX92.ax92_haar_dilation_average
+#print axioms EBP.AX92.ax92_scale_phase
+#print axioms EBP.AX92.ax92_dilation_radial_cutoff
+#print axioms EBP.AX92.ax92_radial_regular_of_dilation
+#print axioms EBP.AX92.ax92_hadamard_of_dilation
