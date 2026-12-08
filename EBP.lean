@@ -26366,3 +26366,126 @@ end EBP
 #print axioms EBP.AX87B.ax87b_null_time_shift_offcone
 #print axioms EBP.AX87B.ax87b_null_offcone_approximation
 #print axioms EBP.AX87B.ax87b_no_continuous_extension
+
+/- AX88: distributional nonexistence of continuous localized densities.
+   The final conic localization and nonstationary phase estimates are not
+   asserted here. All statements below are intended as actual proofs. -/
+namespace EBP
+namespace AX88
+open MeasureTheory Filter Set
+open scoped SchwartzMap Topology InnerProductSpace FourierTransform
+open AX84 AX85 AX85B AX85C AX86 AX87 AX87B
+
+noncomputable def localProduct (f g : SchwartzMap avPairSpace ℂ) : SchwartzMap avPairSpace ℂ :=
+  SchwartzMap.smulLeftCLM ℂ (f : avPairSpace → ℂ) g
+
+theorem ax88_product_eval (f g : SchwartzMap avPairSpace ℂ) (x : avPairSpace) :
+    localProduct f g x = f x * g x := by
+  unfold localProduct
+  rw [SchwartzMap.smulLeftCLM_apply_apply f.hasTemperateGrowth, smul_eq_mul]
+
+theorem ax88_product_comm (f g : SchwartzMap avPairSpace ℂ) :
+    localProduct f g = localProduct g f := by
+  ext x
+  simp only [ax88_product_eval, mul_comm]
+
+theorem ax88_denominator_comm (f g : SchwartzMap avPairSpace ℂ) :
+    localProduct f (denominatorTest g) = denominatorTest (localProduct f g) := by
+  ext x
+  simp only [ax88_product_eval, ax87_denominator_test_eval]
+  ring
+
+theorem ax88_local_denominator (f g : SchwartzMap avPairSpace ℂ) :
+    avPairVacuum 0 (localProduct f (denominatorTest g)) =
+      ∫ x : avPairSpace, f x * g x := by
+  rw [ax88_denominator_comm, ax87_denominator_distribution]
+  apply integral_congr_ae
+  exact Eventually.of_forall (ax88_product_eval f g)
+
+-- Uniqueness of continuous densities tested against compact smooth real functions.
+-- Uses Mathlib.Analysis.Distribution.AEEqOfIntegralContDiff and OpenPos.
+theorem ax88_continuous_test_unique (H : avPairSpace → ℂ) (hH : Continuous H)
+    (h : ∀ g : avPairSpace → ℝ, ContDiff ℝ ⊤ g → HasCompactSupport g →
+      ∫ x, g x • H x = 0) : H = 0 := by
+  have hl : LocallyIntegrable H (volume : Measure avPairSpace) := hH.locallyIntegrable
+  have ha : H =ᵐ[(volume : Measure avPairSpace)] 0 :=
+    ae_eq_zero_of_integral_contDiff_smul_eq_zero hl h
+  exact Measure.eq_of_ae_eq ha hH continuous_const
+
+-- A real smooth compact test may be used as a complex Schwartz test.
+noncomputable def realTest (g : avPairSpace → ℝ) (hg : ContDiff ℝ ⊤ g)
+    (hc : HasCompactSupport g) : SchwartzMap avPairSpace ℂ := by
+  have hk : HasCompactSupport (fun x => (g x : ℂ)) := by
+    apply HasCompactSupport.of_support_subset_isCompact hc
+    intro x hx
+    apply subset_closure
+    intro hz
+    exact hx (by simp [hz])
+  exact hk.toSchwartzMap (Complex.ofRealCLM.contDiff.comp hg)
+
+-- The localized vacuum cannot be a continuous density at a null point.
+-- The density premise describes the proposed regular representation, which
+-- is contradicted, rather than a presumed Hadamard property.
+theorem ax88_no_localized_continuous_density (f : SchwartzMap avPairSpace ℂ)
+    (x : avPairSpace) (hx : minkowskiSquare (separation x) = 0)
+    (hf : f x ≠ 0) (F : avPairSpace → ℂ) (hF : Continuous F)
+    (hrep : ∀ g : SchwartzMap avPairSpace ℂ, HasCompactSupport (g : avPairSpace → ℂ) →
+      avPairVacuum 0 (localProduct f g) = ∫ y, g y * F y) : False := by
+  let H : avPairSpace → ℂ := fun y => pairDenominator y * F y - f y
+  have hH : Continuous H := (ax85c_pair_denominator_continuous.mul hF).sub f.continuous
+  have hz : H = 0 := by
+    apply ax88_continuous_test_unique H hH
+    intro g hg hc
+    let G := realTest g hg hc
+    have hG : ∀ y, G y = (g y : ℂ) := fun _ => rfl
+    have hcG : HasCompactSupport (G : avPairSpace → ℂ) := by
+      apply HasCompactSupport.of_support_subset_isCompact hc
+      intro y hy
+      apply subset_closure
+      intro hz
+      exact hy (by rw [hG,hz]; simp)
+    have hcD : HasCompactSupport (denominatorTest G : avPairSpace → ℂ) := by
+      have he : (denominatorTest G : avPairSpace → ℂ) = pairDenominator * (G : avPairSpace → ℂ) := by
+        funext y
+        exact ax87_denominator_test_eval G y
+      rw [he]
+      exact hcG.mul_left
+    have he := (hrep (denominatorTest G) hcD).symm.trans (ax88_local_denominator f G)
+    have h1 : HasCompactSupport (fun y => denominatorTest G y * F y) := hcD.mul_right
+    have h2 : HasCompactSupport (fun y => f y * G y) := hcG.mul_left
+    have hi1 := ((denominatorTest G).continuous.mul hF).integrable_of_hasCompactSupport h1 (μ:=volume)
+    have hi2 := (f.continuous.mul G.continuous).integrable_of_hasCompactSupport h2 (μ:=volume)
+    have hpt : (fun y => g y • H y) = (fun y => denominatorTest G y * F y - f y * G y) := by
+      funext y
+      rw [ax87_denominator_test_eval,hG]
+      change (g y : ℂ) * (pairDenominator y * F y - f y) = _
+      ring
+    rw [hpt,integral_sub hi1 hi2,he,sub_self]
+  have hD : pairDenominator x = 0 := (ax85_geometric_denominator_zero _).mpr hx
+  have h := congrFun hz x
+  change pairDenominator x * F x - f x = 0 at h
+  rw [hD,zero_mul,zero_sub,neg_eq_zero] at h
+  exact hf h
+
+-- Distributional identity for every modulated localized test.
+theorem ax88_modulated_denominator (f : SchwartzMap avPairSpace ℂ) (q : avPairSpace) :
+    avPairVacuum 0 (avLocalizedTest q (denominatorTest f)) =
+      FourierTransform.fourier (f : avPairSpace → ℂ) (-q) := by
+  have he : avLocalizedTest q (denominatorTest f) = denominatorTest (avLocalizedTest q f) := by
+    ext x
+    simp only [av_localized_test_eval,ax87_denominator_test_eval]
+    ring
+  rw [he,ax87_denominator_distribution,ax84_fourier_phase]
+  apply integral_congr_ae
+  exact Eventually.of_forall (fun x => by rw [av_localized_test_eval,neg_neg])
+
+end AX88
+end EBP
+
+#print axioms EBP.AX88.ax88_product_eval
+#print axioms EBP.AX88.ax88_product_comm
+#print axioms EBP.AX88.ax88_denominator_comm
+#print axioms EBP.AX88.ax88_local_denominator
+#print axioms EBP.AX88.ax88_continuous_test_unique
+#print axioms EBP.AX88.ax88_no_localized_continuous_density
+#print axioms EBP.AX88.ax88_modulated_denominator
