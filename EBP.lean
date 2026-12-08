@@ -25791,7 +25791,9 @@ theorem ax87_time_roots_null (a r : ℝ) :
       simp [this]
     · have : t=a-r := by linarith
       simp [this]
-  exact measure_mono_null hs (by simp)
+  apply measure_mono_null hs
+  rw [show ({a+r,a-r} : Set ℝ) = {a+r} ∪ {a-r} by ext t; simp]
+  exact measure_union_null (measure_singleton _) (measure_singleton _)
 
 theorem ax87_flat_cone_null (b : avSpaceTime) :
     (volume : Measure (ℝ × avSpatial))
@@ -25909,7 +25911,7 @@ theorem ax87_denominator_boundary (f : SchwartzMap avPairSpace ℂ) (e : ℕ →
   · filter_upwards [ax87_denominator_ae_nonzero] with x hx
     have hh := ((ax85b_pair_pole_limit x hx).comp he).mul_const (denominatorTest f x)
     rw [ax87_denominator_test_eval,offConeKernel,← mul_assoc,inv_mul_cancel₀ hx,one_mul] at hh
-    exact hh
+    simpa only [Function.comp_apply, ax87_denominator_test_eval] using hh
 
 -- Global distributional identity D W = 1, not merely the off-cone formula.
 theorem ax87_denominator_distribution (f : SchwartzMap avPairSpace ℂ) :
@@ -25951,7 +25953,7 @@ theorem ax87_antidiagonal_embed (k : avPairSpace) (h : avPairFirst k+avPairSecon
   apply ax87_pair_ext
   · rw [av_pair_first]
   · rw [av_pair_second]
-    exact eq_neg_of_add_eq_zero_left h
+    exact eq_neg_of_add_eq_zero_left (by rw [add_comm]; exact h)
 
 theorem ax87_antidiagonal_first_ne (k : avPairSpace) (hk : k≠0)
     (h : avPairFirst k+avPairSecond k=0) : avPairFirst k≠0 := by
@@ -25967,12 +25969,16 @@ theorem ax87_future_time_pos (q : avSpaceTime) (hq : FutureNull q) : 0<q.ofLp.1 
   intro hz
   apply hq.2
   apply ax87_spacetime_ext
-  · simp [hq.1,hz]
-  · simpa using hz
+  · change q.ofLp.1 = 0
+    rw [hq.1,hz,norm_zero]
+  · exact hz
 
 theorem ax87_null_time_ne (z : avSpaceTime) (hz : minkowskiSquare z=0) (hn : z≠0) : z.ofLp.1≠0 := by
   intro ht
-  have hs : ‖z.ofLp.2‖^2=0 := by unfold minkowskiSquare at hz; simpa [ht] using hz
+  have hs : ‖z.ofLp.2‖^2=0 := by
+    change ‖z.ofLp.2‖^2-z.ofLp.1^2=0 at hz
+    rw [ht, zero_pow (by decide : (2:ℕ) ≠ 0), sub_zero] at hz
+    exact hz
   have hs' : z.ofLp.2=0 := by
     apply norm_eq_zero.mp
     nlinarith [norm_nonneg z.ofLp.2]
@@ -26021,7 +26027,7 @@ theorem ax87_minkowski_variation (z v : avSpaceTime) (s : ℝ) :
   change ‖z.ofLp.2+s • v.ofLp.2‖^2-(z.ofLp.1+s*v.ofLp.1)^2 = _
   rw [← real_inner_self_eq_norm_sq (z.ofLp.2+s • v.ofLp.2),inner_add_left,inner_add_right,inner_add_right,
     real_inner_smul_left,real_inner_smul_right,real_inner_smul_right,real_inner_comm (v.ofLp.2) (z.ofLp.2),
-    real_inner_self_eq_norm_sq,real_inner_self_eq_norm_sq]
+    real_inner_self_eq_norm_sq,real_inner_smul_left,real_inner_self_eq_norm_sq]
   ring
 
 theorem ax87_minkowski_directional_deriv (z v : avSpaceTime) :
@@ -26033,7 +26039,7 @@ theorem ax87_minkowski_directional_deriv (z v : avSpaceTime) :
   rw [he]
   convert (((hasDerivAt_const (0:ℝ) (minkowskiSquare z)).sub
     (((hasDerivAt_id (0:ℝ)).const_mul (2:ℝ)).mul_const (inner ℝ (timeFlip z) v))).add
-    ((hasDerivAt_pow 2 (0:ℝ)).mul_const (minkowskiSquare v))) using 1 <;> simp <;> ring
+    ((hasDerivAt_pow 2 (0:ℝ)).mul_const (minkowskiSquare v))) using 1 <;> (try simp) <;> ring
 
 -- Reduction of the full wavefront theorem to precisely two microlocal
 -- statements away from the diagonal. The diagonal follows by closedness.
@@ -26049,10 +26055,11 @@ theorem ax87_hadamard_upper_of_alignment
     have h1 : Function.HasTemperateGrowth (fun _ : avSpaceTime => (1:ℂ)) := Function.HasTemperateGrowth.const 1
     have he : avPairConformal (fun _ : avSpaceTime => (1:ℂ)) (avPairVacuum 0)=avPairVacuum 0 := by
       ext f
-      rw [av_pair_conformal_eval _ _ h1]
+      rw [av_pair_conformal_eval]
       congr 1
       ext x
-      simp [avPairWeight,SchwartzMap.smulLeftCLM_apply_apply]
+      rw [SchwartzMap.smulLeftCLM_apply_apply (av_pair_weight_temperate _ h1)]
+      simp [avPairWeight]
     apply ax49_wavefront_future_null _ h1 p
     rwa [he]
   have hn : p.2≠0 := hp.1
@@ -26139,7 +26146,7 @@ theorem ax87b_flip_ne (q : avSpaceTime) (hq : FutureNull q) : timeFlip q≠0 := 
 theorem ax87b_scaled_flip_aligned (q : avSpaceTime) (s : ℝ) : Aligned (s • timeFlip q) q := by
   unfold Aligned
   change (s*q.ofLp.1) • q.ofLp.2 = -(q.ofLp.1 • (s • (-q.ofLp.2)))
-  rw [smul_smul,smul_neg,smul_neg,neg_neg,smul_smul,mul_comm s]
+  simp only [smul_smul, smul_neg, neg_neg, mul_comm s]
 
 -- Closure at nonzero covectors, rather than closure including the zero section.
 theorem ax87b_wavefront_limit (W : TemperedDistribution avPairSpace ℂ)
