@@ -25792,7 +25792,9 @@ theorem ax87_time_roots_null (a r : ℝ) :
     · have : t=a-r := by linarith
       simp [this]
   apply measure_mono_null hs
-  rw [show ({a+r,a-r} : Set ℝ) = {a+r} ∪ {a-r} by ext t; simp]
+  rw [show ({a+r,a-r} : Set ℝ) = {a+r} ∪ {a-r} by
+    ext t
+    simp [or_comm]]
   exact measure_union_null (measure_singleton _) (measure_singleton _)
 
 theorem ax87_flat_cone_null (b : avSpaceTime) :
@@ -26037,9 +26039,14 @@ theorem ax87_minkowski_directional_deriv (z v : avSpaceTime) :
     funext s
     exact ax87_minkowski_variation z v s
   rw [he]
-  convert (((hasDerivAt_const (0:ℝ) (minkowskiSquare z)).sub
-    (((hasDerivAt_id (0:ℝ)).const_mul (2:ℝ)).mul_const (inner ℝ (timeFlip z) v))).add
-    ((hasDerivAt_pow 2 (0:ℝ)).mul_const (minkowskiSquare v))) using 1 <;> (try simp) <;> ring
+  have hlin : HasDerivAt (fun s : ℝ => 2*s*inner ℝ (timeFlip z) v)
+      (2*inner ℝ (timeFlip z) v) 0 := by
+    simpa only [id_eq, mul_one] using
+      (((hasDerivAt_id (0:ℝ)).const_mul (2:ℝ)).mul_const (inner ℝ (timeFlip z) v))
+  have hquad : HasDerivAt (fun s : ℝ => s^2*minkowskiSquare v) 0 0 := by
+    simpa using ((hasDerivAt_pow 2 (0:ℝ)).mul_const (minkowskiSquare v))
+  have h := ((hasDerivAt_const (0:ℝ) (minkowskiSquare z)).sub hlin).add hquad
+  exact h.congr_deriv (by ring)
 
 -- Reduction of the full wavefront theorem to precisely two microlocal
 -- statements away from the diagonal. The diagonal follows by closedness.
