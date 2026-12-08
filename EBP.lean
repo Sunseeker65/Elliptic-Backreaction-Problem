@@ -26764,3 +26764,437 @@ end EBP
 #print axioms EBP.AX89.ax89_not_integrable_at_null
 #print axioms EBP.AX89.ax89_relocalization
 #print axioms EBP.AX89.ax89_amp_growth
+
+namespace EBP
+namespace AX90
+open MeasureTheory Filter Set
+open scoped SchwartzMap Topology InnerProductSpace FourierTransform
+open AX84 AX85 AX85C AX87 AX87B AX88 AX89
+
+-- Local finiteness of the actual spectral measure, extracted from AX89.
+theorem ax90_shell_locally_finite (m : ℝ) : IsLocallyFiniteMeasure (avPairShell m) := by
+  letI := av_pair_shell_temperate m
+  constructor
+  intro x
+  let n := (avPairShell m).integrablePower
+  let d : avPairSpace → ℝ := avDecay n
+  have hd : Continuous d := av_decay_continuous n
+  have hp : 0 < d x := av_decay_positive n x
+  have hi : Integrable d (avPairShell m) := ax89_decay_integrable _
+  refine ⟨{y | d x / 2 < d y}, ?_, ?_⟩
+  · exact (isOpen_lt continuous_const hd).mem_nhds (by change d x / 2 < d x; linarith)
+  · have hsub : {y : avPairSpace | d x / 2 < d y} ⊆ {y : avPairSpace | d x / 2 ≤ d y} := by
+      intro y hy
+      exact le_of_lt hy
+    have hfin : (avPairShell m) {y : avPairSpace | d x / 2 ≤ d y} < ⊤ :=
+      hi.measure_ge_lt_top (by linarith : 0 < d x / 2)
+    exact lt_of_le_of_lt (measure_mono hsub) hfin
+
+theorem ax90_amp_measurable (m : ℝ) (f : SchwartzMap avPairSpace ℂ) : Measurable (amp m f) := by
+  letI := ax90_shell_locally_finite m
+  letI : SigmaFinite (avPairShell m) := inferInstance
+  have he : amp m f = fun q => ∫ p, FT f (p-q) ∂(avPairShell m) := by
+    funext q
+    exact av_pair_localized_eval m q f
+  rw [he]
+  exact (FT f).continuous.comp (continuous_snd.sub continuous_fst) |>.measurable.integral_prod_right
+
+-- The Peetre inequality in exactly the orientation needed for re-localization.
+theorem ax90_decay_product (N L : ℕ) (q v : avPairSpace) :
+    avDecay (N+L) v * avDecay N (v-q) ≤ avDecay N q * avDecay L v := by
+  have h := av_translation_decay_bound v q N
+  have he : avDecay N (q-v) = avDecay N (v-q) := by
+    unfold avDecay
+    rw [norm_sub_rev]
+  rw [he] at h
+  calc
+    _ ≤ avDecay (N+L) v * ((1+‖v‖)^N * avDecay N q) :=
+      mul_le_mul_of_nonneg_left h (av_decay_positive _ _).le
+    _ = _ := by
+      calc
+        _ = (avDecay (N+L) v * (1+‖v‖)^N)*avDecay N q := by ring
+        _ = _ := by rw [ax89_decay_mul]; ring
+
+-- Convolution of a polynomially bounded amplitude with a Schwartz profile is
+-- absolutely integrable for every translation. No rapid-decay assumption.
+theorem ax90_convolution_integrable (m : ℝ) (f g : SchwartzMap avPairSpace ℂ) (q : avPairSpace) :
+    Integrable (fun v => amp m f v * FT g (v-q)) (volume : Measure avPairSpace) := by
+  obtain ⟨M,B,hB,hgrowth⟩ := ax89_amp_growth m f
+  let L := (volume : Measure avPairSpace).integrablePower
+  obtain ⟨A,hA,hg⟩ := av_schwartz_decay_uniform (FT g) (M+L)
+  have hi : Integrable (avDecay (E:=avPairSpace) L) volume := ax89_decay_integrable _
+  apply (hi.const_mul (B*A*(1+‖q‖)^(M+L))).mono'
+  · exact ((ax90_amp_measurable m f).mul ((FT g).continuous.comp (continuous_id.sub continuous_const)).measurable).aestronglyMeasurable
+  · apply Eventually.of_forall
+    intro v
+    rw [norm_mul]
+    calc
+      _ ≤ (B*(1+‖v‖)^M)*(A*avDecay (M+L) (v-q)) :=
+        mul_le_mul (hgrowth v) (hg _) (norm_nonneg _) (by positivity)
+      _ ≤ (B*(1+‖v‖)^M)*(A*((1+‖q‖)^(M+L)*avDecay (M+L) v)) := by
+        exact mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left (av_translation_decay_bound q v (M+L)) hA) (by positivity)
+      _ = _ := by
+        calc
+          _ = (B*A*(1+‖q‖)^(M+L))*(avDecay (M+L) v*(1+‖v‖)^M) := by ring
+          _ = _ := by rw [ax89_decay_mul]
+
+-- Uniform conic transfer, with all powers and the full volume integral.
+theorem ax90_relocalization_rapid (m : ℝ) (f g : SchwartzMap avPairSpace ℂ)
+    (S T : Set avPairSpace) (c : ℝ) (hc : 0<c) (hc1 : c≤1)
+    (hsep : ∀ q∈T, ∀ v∉S, c*(‖q‖+‖v‖)≤‖v-q‖)
+    (hr : ax46Rapid (avPairVacuum m) f S) :
+    ax46Rapid (avPairVacuum m) (localProduct f g) T := by
+  intro N
+  let L := (volume : Measure avPairSpace).integrablePower
+  obtain ⟨M,B,hB,hgrowth⟩ := ax89_amp_growth m f
+  obtain ⟨C,hC,hrapid⟩ := hr (N+L)
+  obtain ⟨A,hA,hg⟩ := av_schwartz_decay_uniform (FT g) N
+  obtain ⟨D,hD,hd⟩ := av_schwartz_decay_uniform (FT g) (N+(M+L))
+  let K := B*(D*(c^N)⁻¹*(c^(M+L))⁻¹)
+  have hK : 0≤K := by unfold K; positivity
+  let I := ∫ v : avPairSpace, avDecay L v
+  have hI : 0≤I := integral_nonneg (fun v => (av_decay_positive L v).le)
+  have hi : Integrable (avDecay (E:=avPairSpace) L) volume := ax89_decay_integrable _
+  refine ⟨(C*A+K)*I, mul_nonneg (add_nonneg (mul_nonneg hC hA) hK) hI, ?_⟩
+  intro q hq
+  change ‖amp m (localProduct f g) q‖ ≤ _
+  rw [ax89_relocalization]
+  calc
+    _ ≤ ∫ v : avPairSpace, ‖amp m f v * FT g (v-q)‖ := norm_integral_le_integral_norm _
+    _ ≤ ∫ v : avPairSpace, ((C*A+K)*avDecay N q)*avDecay L v := by
+      apply integral_mono_ae (ax90_convolution_integrable m f g q).norm (hi.const_mul _)
+      apply Eventually.of_forall
+      intro v
+      rw [norm_mul]
+      by_cases hv : v∈S
+      · have hvb : ‖amp m f v‖ ≤ C*avDecay (N+L) v := hrapid v hv
+        calc
+          _ ≤ (C*avDecay (N+L) v)*(A*avDecay N (v-q)) :=
+            mul_le_mul hvb (hg _) (norm_nonneg _) (by positivity)
+          _ = C*A*(avDecay (N+L) v*avDecay N (v-q)) := by ring
+          _ ≤ C*A*(avDecay N q*avDecay L v) :=
+            mul_le_mul_of_nonneg_left (ax90_decay_product N L q v) (mul_nonneg hC hA)
+          _ ≤ _ := by
+            nlinarith [mul_nonneg hK (mul_nonneg (av_decay_positive N q).le (av_decay_positive L v).le)]
+      · have hb := av_separated_profile_bound q v c D N (M+L) hc hc1 hD (hsep q hq v hv) (FT g) hd
+        calc
+          _ ≤ (B*(1+‖v‖)^M)*((D*(c^N)⁻¹*(c^(M+L))⁻¹)*avDecay N q*avDecay (M+L) v) :=
+            mul_le_mul (hgrowth v) hb (norm_nonneg _) (by positivity)
+          _ = K*avDecay N q*(avDecay (M+L) v*(1+‖v‖)^M) := by unfold K; ring
+          _ = K*avDecay N q*avDecay L v := by rw [ax89_decay_mul]
+          _ ≤ _ := by
+            nlinarith [mul_nonneg (mul_nonneg hC hA) (mul_nonneg (av_decay_positive N q).le (av_decay_positive L v).le)]
+    _ = _ := by rw [integral_const_mul]; change ((C*A+K)*avDecay N q)*I = _; ring
+
+-- Full angular decay contradicts the already proved light-cone singularity.
+theorem ax90_global_rapid_integrable (m : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (h : ax46Rapid (avPairVacuum m) f Set.univ) : Integrable (amp m f) volume := by
+  let L := (volume : Measure avPairSpace).integrablePower
+  obtain ⟨C,hC,hb⟩ := h L
+  have hi : Integrable (avDecay (E:=avPairSpace) L) volume := ax89_decay_integrable _
+  apply (hi.const_mul C).mono' (ax90_amp_measurable m f).aestronglyMeasurable
+  exact Eventually.of_forall (fun q => hb q (Set.mem_univ q))
+
+theorem ax90_null_not_global_rapid (f : SchwartzMap avPairSpace ℂ) (x : avPairSpace)
+    (hx : minkowskiSquare (separation x)=0) (hf : f x≠0) :
+    ¬ ax46Rapid (avPairVacuum 0) f Set.univ := by
+  intro h
+  exact ax89_not_integrable_at_null f x hx hf (ax90_global_rapid_integrable 0 f h)
+
+-- Finite unions preserve uniform rapid decay for a single localization.
+theorem ax90_rapid_union (m : ℝ) (f : SchwartzMap avPairSpace ℂ) (S T : Set avPairSpace)
+    (hS : ax46Rapid (avPairVacuum m) f S) (hT : ax46Rapid (avPairVacuum m) f T) :
+    ax46Rapid (avPairVacuum m) f (S ∪ T) := by
+  intro N
+  obtain ⟨A,hA,ha⟩ := hS N
+  obtain ⟨B,hB,hb⟩ := hT N
+  refine ⟨A+B,add_nonneg hA hB,?_⟩
+  intro q hq
+  rcases hq with hq|hq
+  · exact (ha q hq).trans (mul_le_mul_of_nonneg_right (by linarith) (av_decay_positive N q).le)
+  · exact (hb q hq).trans (mul_le_mul_of_nonneg_right (by linarith) (av_decay_positive N q).le)
+
+theorem ax90_rapid_singleton_zero (m : ℝ) (f : SchwartzMap avPairSpace ℂ) :
+    ax46Rapid (avPairVacuum m) f ({0} : Set avPairSpace) := by
+  intro N
+  refine ⟨‖amp m f 0‖,norm_nonneg _,?_⟩
+  intro q hq
+  have he : q=0 := Set.mem_singleton_iff.mp hq
+  subst q
+  simp [amp,avDecay]
+
+theorem ax90_rapid_nonzero_to_global (m : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (h : ax46Rapid (avPairVacuum m) f ({0}ᶜ : Set avPairSpace)) :
+    ax46Rapid (avPairVacuum m) f Set.univ := by
+  apply ax46_rapid_mono _ _ (ax90_rapid_union m f _ _ h (ax90_rapid_singleton_zero m f))
+  intro q _
+  by_cases hq : q=0
+  · exact Or.inr (Set.mem_singleton_iff.mpr hq)
+  · exact Or.inl (by simpa using hq)
+
+-- For a fixed test at a null point, not all nonzero frequencies can obey
+-- a uniform all-order decay estimate.
+theorem ax90_null_not_uniform_nonzero (f : SchwartzMap avPairSpace ℂ) (x : avPairSpace)
+    (hx : minkowskiSquare (separation x)=0) (hf : f x≠0) :
+    ¬ ax46Rapid (avPairVacuum 0) f ({0}ᶜ : Set avPairSpace) := by
+  intro h
+  exact ax90_null_not_global_rapid f x hx hf (ax90_rapid_nonzero_to_global 0 f h)
+
+end AX90
+end EBP
+
+#print axioms EBP.AX90.ax90_shell_locally_finite
+#print axioms EBP.AX90.ax90_amp_measurable
+#print axioms EBP.AX90.ax90_decay_product
+#print axioms EBP.AX90.ax90_convolution_integrable
+#print axioms EBP.AX90.ax90_relocalization_rapid
+#print axioms EBP.AX90.ax90_global_rapid_integrable
+#print axioms EBP.AX90.ax90_null_not_global_rapid
+#print axioms EBP.AX90.ax90_rapid_union
+#print axioms EBP.AX90.ax90_rapid_singleton_zero
+#print axioms EBP.AX90.ax90_rapid_nonzero_to_global
+#print axioms EBP.AX90.ax90_null_not_uniform_nonzero
+
+namespace EBP
+namespace AX91
+open MeasureTheory Filter Set
+open scoped SchwartzMap Topology InnerProductSpace FourierTransform
+open AX84 AX85 AX87 AX87B AX88 AX89 AX90
+
+-- Shrink an open cone around a specified direction, with quantitative separation.
+def narrowCone (k : avPairSpace) (r : ℝ) : Set avPairSpace :=
+  {q | ∃ t : ℝ, 0 < t ∧ t⁻¹ • q ∈ Metric.ball k r}
+
+theorem ax91_narrow_open (k : avPairSpace) (r : ℝ) : IsOpen (narrowCone k r) := by
+  have he : narrowCone k r = ⋃ t : {t : ℝ // 0 < t},
+      (fun q : avPairSpace => (t : ℝ)⁻¹ • q) ⁻¹' Metric.ball k r := by
+    ext q
+    constructor
+    · rintro ⟨t,ht,hq⟩
+      exact Set.mem_iUnion.mpr ⟨⟨t,ht⟩,hq⟩
+    · intro hq
+      obtain ⟨t,ht⟩ := Set.mem_iUnion.mp hq
+      exact ⟨t,t.property,ht⟩
+  rw [he]
+  exact isOpen_iUnion (fun t => Metric.isOpen_ball.preimage (continuous_const.smul continuous_id))
+
+theorem ax91_narrow_center (k : avPairSpace) (r : ℝ) (hr : 0<r) : k∈narrowCone k r := by
+  refine ⟨1,by norm_num,?_⟩
+  simpa using (Metric.mem_ball_self hr : k ∈ Metric.ball k r)
+
+theorem ax91_narrow_scale (k q : avPairSpace) (r s : ℝ) (hs : 0<s)
+    (hq : q∈narrowCone k r) : s • q∈narrowCone k r := by
+  obtain ⟨t,ht,h⟩ := hq
+  refine ⟨s*t,mul_pos hs ht,?_⟩
+  rw [smul_smul,show (s*t)⁻¹*s=t⁻¹ by field_simp]
+  exact h
+
+theorem ax91_narrow_subset (S : Set avPairSpace) (k : avPairSpace) (r : ℝ)
+    (hb : Metric.ball k r ⊆ S)
+    (hs : ∀ q∈S, ∀ t : ℝ, 0<t → t • q∈S) : narrowCone k r ⊆ S := by
+  rintro q ⟨t,ht,hq⟩
+  have h := hs _ (hb hq) t ht
+  rwa [smul_smul,mul_inv_cancel₀ (ne_of_gt ht),one_smul] at h
+
+theorem ax91_narrow_separation (S : Set avPairSpace) (k : avPairSpace) (r : ℝ)
+    (hr : 0<r) (hb : Metric.ball k r ⊆ S)
+    (hs : ∀ q∈S, ∀ t : ℝ, 0<t → t • q∈S) :
+    ∃ c : ℝ, 0<c ∧ c≤1 ∧ ∀ q∈narrowCone k (r/2), ∀ v∉S,
+      c*(‖q‖+‖v‖)≤‖v-q‖ := by
+  let K : ℝ := ‖k‖+r/2
+  let c : ℝ := r/(4*K+r)
+  have hK : 0<K := by unfold K; positivity
+  have hd : 0<4*K+r := by positivity
+  have hc : 0<c := div_pos hr hd
+  refine ⟨c,hc,?_,?_⟩
+  · dsimp [c]; apply (div_le_iff₀ hd).2; linarith
+  intro q hq v hv
+  obtain ⟨t,ht,hq⟩ := hq
+  have hnv : t⁻¹ • v ∉ Metric.ball k r := by
+    intro h
+    have h' := hs _ (hb h) t ht
+    rw [smul_smul,mul_inv_cancel₀ (ne_of_gt ht),one_smul] at h'
+    exact hv h'
+  have hq' : ‖t⁻¹ • q-k‖<r/2 := by simpa only [Metric.mem_ball,dist_eq_norm] using hq
+  have hv' : r≤‖t⁻¹ • v-k‖ := by
+    apply le_of_not_gt
+    intro h
+    exact hnv (by simpa only [Metric.mem_ball,dist_eq_norm] using h)
+  have htri := norm_add_le (t⁻¹ • (v-q)) (t⁻¹ • q-k)
+  rw [smul_sub,show (t⁻¹ • v-t⁻¹ • q)+(t⁻¹ • q-k)=t⁻¹ • v-k by abel] at htri
+  have htri' : ‖t⁻¹ • v-k‖ ≤ t⁻¹*‖v-q‖+‖t⁻¹ • q-k‖ := by
+    calc
+      _ ≤ ‖t⁻¹ • (v-q)‖+‖t⁻¹ • q-k‖ := by
+        rw [smul_sub]; exact htri
+      _ = _ := by rw [norm_smul,Real.norm_eq_abs,abs_of_pos (inv_pos.mpr ht)]
+  have hdist : r/2 ≤ t⁻¹*‖v-q‖ := by linarith
+  have hqnorm := norm_add_le (t⁻¹ • q-k) k
+  rw [sub_add_cancel,norm_smul,Real.norm_eq_abs,abs_of_pos (inv_pos.mpr ht)] at hqnorm
+  have hqK : t⁻¹*‖q‖≤K := by dsimp [K]; linarith
+  have htq : ‖q‖≤t*K := by
+    have h := mul_le_mul_of_nonneg_left hqK ht.le
+    rw [← mul_assoc,mul_inv_cancel₀ (ne_of_gt ht),one_mul] at h
+    exact h
+  have htd : t*(r/2)≤‖v-q‖ := by
+    have h := mul_le_mul_of_nonneg_left hdist ht.le
+    rw [← mul_assoc,mul_inv_cancel₀ (ne_of_gt ht),one_mul] at h
+    exact h
+  have hvnorm := norm_add_le (v-q) q
+  rw [sub_add_cancel] at hvnorm
+  have h1 := mul_le_mul_of_nonneg_left htq (show 0≤2*r by positivity)
+  have h2 := mul_le_mul_of_nonneg_left htd (show 0≤4*K by positivity)
+  have h3 := mul_le_mul_of_nonneg_left hvnorm hr.le
+  dsimp [c]
+  rw [div_mul_eq_mul_div]
+  apply (div_le_iff₀ hd).2
+  nlinarith
+
+theorem ax91_regular_shrink (m : ℝ) (x k : avPairSpace)
+    (h : ax47RegularDirection (avPairVacuum m) x k) :
+    ∃ (f : SchwartzMap avPairSpace ℂ) (T : Set avPairSpace),
+      f x≠0 ∧ IsOpen T ∧ k∈T ∧
+      (∀ q∈T, ∀ t : ℝ, 0<t → t • q∈T) ∧
+      ∀ g : SchwartzMap avPairSpace ℂ,
+        ax46Rapid (avPairVacuum m) (localProduct f g) T := by
+  obtain ⟨f,hf,hfx,S,ho,hk,hz,hs,hr⟩ := h
+  obtain ⟨r,hr,hb⟩ := Metric.isOpen_iff.mp ho k hk
+  obtain ⟨c,hc,hc1,hsep⟩ := ax91_narrow_separation S k r hr hb hs
+  refine ⟨f,narrowCone k (r/2),hfx,ax91_narrow_open _ _,
+    ax91_narrow_center _ _ (by positivity),?_,?_⟩
+  · intro q hq t ht
+    exact ax91_narrow_scale k q _ t ht hq
+  · intro g
+    exact ax90_relocalization_rapid m f g S _ c hc hc1 hsep hr
+
+theorem ax91_product_assoc (f g h : SchwartzMap avPairSpace ℂ) :
+    localProduct (localProduct f g) h = localProduct f (localProduct g h) := by
+  ext x
+  simp only [ax88_product_eval,mul_assoc]
+
+theorem ax91_product_nonzero (f g : SchwartzMap avPairSpace ℂ) (x : avPairSpace)
+    (hf : f x≠0) (hg : g x≠0) : localProduct f g x≠0 := by
+  rw [ax88_product_eval]
+  exact mul_ne_zero hf hg
+
+-- A finite family has a common Schwartz multiple, nonzero at the base point.
+theorem ax91_common_multiple {ι : Type*} (s : Finset ι)
+    (f : ι → SchwartzMap avPairSpace ℂ) (x : avPairSpace)
+    (hf : ∀ i∈s, f i x≠0) :
+    ∃ F : SchwartzMap avPairSpace ℂ, F x≠0 ∧
+      ∀ i∈s, ∃ g : SchwartzMap avPairSpace ℂ, F=localProduct (f i) g := by
+  classical
+  induction s using Finset.induction_on with
+  | empty =>
+    obtain ⟨F,_,hF,_⟩ := ax49_cutoff_exists x 1 (by norm_num)
+    exact ⟨F,by rw [hF]; norm_num,by simp⟩
+  | @insert i s hi ih =>
+    obtain ⟨F,hF,hfac⟩ := ih (fun j hj => hf j (Finset.mem_insert_of_mem hj))
+    refine ⟨localProduct (f i) F,ax91_product_nonzero _ _ _ (hf i (Finset.mem_insert_self _ _)) hF,?_⟩
+    intro j hj
+    rcases Finset.mem_insert.mp hj with rfl|hj
+    · exact ⟨F,rfl⟩
+    · obtain ⟨g,hg⟩ := hfac j hj
+      refine ⟨localProduct (f i) g,?_⟩
+      rw [hg,← ax91_product_assoc,ax88_product_comm (f i) (f j),ax91_product_assoc]
+
+theorem ax91_rapid_finite_union {ι : Type*} (m : ℝ) (F : SchwartzMap avPairSpace ℂ)
+    (s : Finset ι) (T : ι → Set avPairSpace)
+    (h : ∀ i∈s, ax46Rapid (avPairVacuum m) F (T i)) :
+    ax46Rapid (avPairVacuum m) F (⋃ i∈s, T i) := by
+  classical
+  induction s using Finset.induction_on with
+  | empty =>
+    intro N
+    refine ⟨0,le_rfl,?_⟩
+    simp
+  | @insert i s hi ih =>
+    have hT : (⋃ j∈insert i s, T j) = T i ∪ (⋃ j∈s, T j) := by
+      ext q
+      simp only [Set.mem_iUnion,Set.mem_union,Finset.mem_insert]
+      aesop
+    rw [hT]
+    exact ax90_rapid_union m F _ _ (h i (Finset.mem_insert_self _ _))
+      (ih (fun j hj => h j (Finset.mem_insert_of_mem hj)))
+
+-- Compactness of the unit sphere turns local directional information into
+-- a single test with uniform decay in every nonzero direction.
+theorem ax91_all_regular_common_test (m : ℝ) (x : avPairSpace)
+    (h : ∀ k : avPairSpace, k≠0 → ax47RegularDirection (avPairVacuum m) x k) :
+    ∃ F : SchwartzMap avPairSpace ℂ, F x≠0 ∧
+      ax46Rapid (avPairVacuum m) F ({0}ᶜ : Set avPairSpace) := by
+  classical
+  let U := Metric.sphere (0:avPairSpace) 1
+  have hu : ∀ k : U, (k : avPairSpace)≠0 := by
+    intro k hk
+    have hm := k.property
+    change (k : avPairSpace) ∈ Metric.sphere (0:avPairSpace) 1 at hm
+    rw [hk] at hm
+    simpa [Metric.mem_sphere] using hm
+  choose f T hf ho hk hs hr using
+    (fun k : U => ax91_regular_shrink m x k (h k (hu k)))
+  have hcover : U ⊆ ⋃ i : U, T i := by
+    intro q hq
+    exact Set.mem_iUnion.mpr ⟨⟨q,hq⟩,hk ⟨q,hq⟩⟩
+  have hcompact : IsCompact U := isCompact_sphere _ _
+  obtain ⟨s,hsub⟩ := hcompact.elim_finite_subcover T ho hcover
+  obtain ⟨F,hFx,hfac⟩ := ax91_common_multiple s f x (fun i _ => hf i)
+  refine ⟨F,hFx,?_⟩
+  apply ax46_rapid_mono _ _ (ax91_rapid_finite_union m F s T ?_)
+  · intro i hi
+    obtain ⟨g,hg⟩ := hfac i hi
+    rw [hg]
+    exact hr i g
+  · intro q hq
+    have hqn : q≠0 := by simpa using hq
+    have hp : 0<‖q‖ := norm_pos_iff.mpr hqn
+    let u : avPairSpace := ‖q‖⁻¹ • q
+    have hu' : u∈U := by
+      change dist u 0=1
+      rw [dist_zero_right]
+      dsimp [u]
+      rw [norm_smul,Real.norm_eq_abs,abs_of_pos (inv_pos.mpr hp),inv_mul_cancel₀ (ne_of_gt hp)]
+    have hc := hsub hu'
+    obtain ⟨i,hi⟩ := Set.mem_iUnion.mp hc
+    obtain ⟨his,hit⟩ := Set.mem_iUnion.mp hi
+    have he : ‖q‖ • u=q := by
+      dsimp [u]
+      rw [smul_smul,mul_inv_cancel₀ (ne_of_gt hp),one_smul]
+    exact Set.mem_iUnion.mpr ⟨i,Set.mem_iUnion.mpr ⟨his,he ▸ hs i u hit ‖q‖ hp⟩⟩
+
+-- Unconditional existence of a wavefront covector at every null pair,
+-- including the diagonal. The previous nonintegrability theorem supplies
+-- the contradiction; no wavefront projection theorem is assumed.
+theorem ax91_null_wavefront_exists (x : avPairSpace)
+    (hx : minkowskiSquare (separation x)=0) :
+    ∃ k : avPairSpace, (x,k)∈ax47Wavefront (avPairVacuum 0) := by
+  by_contra hn
+  have h : ∀ k : avPairSpace, k≠0 → ax47RegularDirection (avPairVacuum 0) x k := by
+    intro k hk
+    by_contra hr
+    exact hn ⟨k,⟨hk,hr⟩⟩
+  obtain ⟨F,hF,hr⟩ := ax91_all_regular_common_test 0 x h
+  exact ax90_null_not_uniform_nonzero F x hx hF hr
+
+theorem ax91_hadamard_of_alignment_only
+    (ha : ∀ x k : avPairSpace, separation x≠0 → (x,k)∈ax47Wavefront (avPairVacuum 0) →
+      Aligned (separation x) (avPairFirst k)) :
+    ax47Wavefront (avPairVacuum 0)=HadamardRelation := by
+  exact ax87b_hadamard_of_offdiagonal_alignment_and_singularity ha
+    (fun x _ hx => ax91_null_wavefront_exists x hx)
+
+end AX91
+end EBP
+
+#print axioms EBP.AX91.ax91_narrow_open
+#print axioms EBP.AX91.ax91_narrow_center
+#print axioms EBP.AX91.ax91_narrow_scale
+#print axioms EBP.AX91.ax91_narrow_subset
+#print axioms EBP.AX91.ax91_narrow_separation
+#print axioms EBP.AX91.ax91_regular_shrink
+#print axioms EBP.AX91.ax91_product_assoc
+#print axioms EBP.AX91.ax91_product_nonzero
+#print axioms EBP.AX91.ax91_common_multiple
+#print axioms EBP.AX91.ax91_rapid_finite_union
+#print axioms EBP.AX91.ax91_all_regular_common_test
+#print axioms EBP.AX91.ax91_null_wavefront_exists
+#print axioms EBP.AX91.ax91_hadamard_of_alignment_only
