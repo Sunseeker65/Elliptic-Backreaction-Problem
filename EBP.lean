@@ -25767,3 +25767,588 @@ end EBP
 #print axioms EBP.AX86.ax86_wavefront_base_null
 #print axioms EBP.AX86.ax86_conformal_wavefront_base_null
 #print axioms EBP.AX86.ax86_conformal_candidate_upper
+
+/-! AX87: global denominator identity and geometric conormal reduction.
+The microlocal conormal estimate and existence of a singular direction at
+an off-diagonal null pair are distinct remaining analytic obligations.
+No assertion of the full Hadamard equality is made on their behalf. -/
+namespace EBP
+namespace AX87
+open MeasureTheory Set Filter Topology AX79 AX80 AX81 AX82 AX82B AX83 AX84 AX85 AX85B AX85C AX86
+open scoped SchwartzMap InnerProductSpace ENNReal
+
+set_option maxHeartbeats 4000000
+
+-- A direct product-measure proof that the light cone has Lebesgue measure zero.
+theorem ax87_time_roots_null (a r : ℝ) :
+    (volume : Measure ℝ) {t | r^2-(t-a)^2=0} = 0 := by
+  have hs : {t : ℝ | r^2-(t-a)^2=0} ⊆ {a+r,a-r} := by
+    intro t ht
+    change r^2-(t-a)^2=0 at ht
+    have hh : (t-a-r)*(t-a+r)=0 := by nlinarith
+    rcases mul_eq_zero.mp hh with h|h
+    · have : t=a+r := by linarith
+      simp [this]
+    · have : t=a-r := by linarith
+      simp [this]
+  exact measure_mono_null hs (by simp)
+
+theorem ax87_flat_cone_null (b : avSpaceTime) :
+    (volume : Measure (ℝ × avSpatial))
+      {v | ‖v.2-b.ofLp.2‖^2-(v.1-b.ofLp.1)^2=0} = 0 := by
+  let S : Set (ℝ × avSpatial) := {v | ‖v.2-b.ofLp.2‖^2-(v.1-b.ofLp.1)^2=0}
+  have hc : Continuous (fun v : ℝ × avSpatial => ‖v.2-b.ofLp.2‖^2-(v.1-b.ofLp.1)^2) := by fun_prop
+  have hm : MeasurableSet S := (isClosed_eq hc continuous_const).measurableSet
+  change ((volume : Measure ℝ).prod (volume : Measure avSpatial)) S=0
+  rw [Measure.prod_apply_symm hm]
+  have h : (fun y : avSpatial => (volume : Measure ℝ) ((fun t : ℝ => (t,y)) ⁻¹' S)) = fun _ => 0 := by
+    funext y
+    exact ax87_time_roots_null b.ofLp.1 ‖y-b.ofLp.2‖
+  rw [h,lintegral_zero]
+
+theorem ax87_translated_cone_null (b : avSpaceTime) :
+    (volume : Measure avSpaceTime) {a | minkowskiSquare (a-b)=0} = 0 := by
+  let S : Set (ℝ × avSpatial) := {v | ‖v.2-b.ofLp.2‖^2-(v.1-b.ofLp.1)^2=0}
+  have hc : Continuous (fun v : ℝ × avSpatial => ‖v.2-b.ofLp.2‖^2-(v.1-b.ofLp.1)^2) := by fun_prop
+  have hm : MeasurableSet S := (isClosed_eq hc continuous_const).measurableSet
+  have hp := WithLp.volume_preserving_ofLp ℝ avSpatial
+  have h := ax87_flat_cone_null b
+  change (volume : Measure (ℝ × avSpatial)) S=0 at h
+  rw [← hp.map_eq,Measure.map_apply hp.measurable hm] at h
+  exact h
+
+theorem ax87_flat_pair_cone_null :
+    (volume : Measure (avSpaceTime × avSpaceTime)) {v | minkowskiSquare (v.2-v.1)=0} = 0 := by
+  let S : Set (avSpaceTime × avSpaceTime) := {v | minkowskiSquare (v.2-v.1)=0}
+  have hc : Continuous (fun v : avSpaceTime × avSpaceTime => minkowskiSquare (v.2-v.1)) :=
+    ax85c_minkowski_smooth.continuous.comp (continuous_snd.sub continuous_fst)
+  have hm : MeasurableSet S := (isClosed_eq hc continuous_const).measurableSet
+  change ((volume : Measure avSpaceTime).prod (volume : Measure avSpaceTime)) S=0
+  apply Measure.measure_prod_null_of_ae_null hm
+  exact Eventually.of_forall (fun a => ax87_translated_cone_null a)
+
+theorem ax87_minkowski_neg (z : avSpaceTime) : minkowskiSquare (-z)=minkowskiSquare z := by
+  unfold minkowskiSquare
+  change ‖-z.ofLp.2‖^2-(-z.ofLp.1)^2= _
+  rw [norm_neg,neg_sq]
+
+theorem ax87_pair_cone_null :
+    (volume : Measure avPairSpace) {x | minkowskiSquare (separation x)=0} = 0 := by
+  let S : Set (avSpaceTime × avSpaceTime) := {v | minkowskiSquare (v.2-v.1)=0}
+  have hc : Continuous (fun v : avSpaceTime × avSpaceTime => minkowskiSquare (v.2-v.1)) :=
+    ax85c_minkowski_smooth.continuous.comp (continuous_snd.sub continuous_fst)
+  have hm : MeasurableSet S := (isClosed_eq hc continuous_const).measurableSet
+  have hp := WithLp.volume_preserving_ofLp avSpaceTime avSpaceTime
+  have h := ax87_flat_pair_cone_null
+  change (volume : Measure (avSpaceTime × avSpaceTime)) S=0 at h
+  rw [← hp.map_eq,Measure.map_apply hp.measurable hm] at h
+  have he : WithLp.ofLp ⁻¹' S = {x : avPairSpace | minkowskiSquare (separation x)=0} := by
+    ext x
+    change minkowskiSquare (avPairSecond x-avPairFirst x)=0 ↔ minkowskiSquare (avPairFirst x-avPairSecond x)=0
+    rw [← neg_sub,ax87_minkowski_neg]
+  rw [he] at h
+  exact h
+
+theorem ax87_denominator_ae_nonzero : ∀ᵐ x : avPairSpace ∂volume, pairDenominator x≠0 := by
+  have h := ax87_pair_cone_null
+  rw [ae_iff]
+  simpa only [not_not, pairDenominator, ax85_geometric_denominator_zero] using h
+
+-- The regulator multiplied by the actual geometric denominator is bounded
+-- by one, including on the null cone itself.
+theorem ax87_denominator_pole_bound (e : ℝ) (he : 0<e) (x : avPairSpace) :
+    ‖pairDenominator x * pairPole e x‖ ≤ 1 := by
+  let z := separation x
+  let t := z.ofLp.1
+  let r := ‖z.ofLp.2‖
+  change ‖geometricDenominator z * radialPole e t r‖≤1
+  rw [norm_mul,ax81_radial_pole_factor e t r he,norm_inv]
+  have hh : ‖geometricDenominator z‖≤‖laplaceParameter e (t-r)*laplaceParameter e (t+r)‖ := by
+    unfold geometricDenominator minkowskiSquare
+    rw [Complex.norm_real,Real.norm_eq_abs]
+    exact ax85b_pole_factor_lower e t r
+  have hn : 0<‖laplaceParameter e (t-r)*laplaceParameter e (t+r)‖ :=
+    norm_pos_iff.mpr (mul_ne_zero (ax81_laplace_ne _ _ he) (ax81_laplace_ne _ _ he))
+  rw [← div_eq_mul_inv]
+  exact (div_le_iff₀ hn).2 (by simpa using hh)
+
+theorem ax87_denominator_growth : Function.HasTemperateGrowth pairDenominator := by
+  let s : avPairSpace →L[ℝ] avSpaceTime := avPairFirst-avPairSecond
+  have ht := (timeProjection.comp s).hasTemperateGrowth.fun_pow 2
+  have hs := (Function.hasTemperateGrowth_norm_sq avSpatial).comp (spaceProjection.comp s).hasTemperateGrowth
+  have h := (Function.HasTemperateGrowth.const (4*Real.pi^2)).fun_mul (hs.fun_sub ht)
+  exact Function.Complex.hasTemperateGrowth_ofReal.comp h
+
+noncomputable def denominatorTest (f : SchwartzMap avPairSpace ℂ) : SchwartzMap avPairSpace ℂ :=
+  SchwartzMap.smulLeftCLM ℂ pairDenominator f
+
+theorem ax87_denominator_test_eval (f : SchwartzMap avPairSpace ℂ) (x : avPairSpace) :
+    denominatorTest f x=pairDenominator x*f x := by
+  unfold denominatorTest
+  simp [SchwartzMap.smulLeftCLM_apply_apply ax87_denominator_growth,smul_eq_mul]
+
+theorem ax87_denominator_boundary (f : SchwartzMap avPairSpace ℂ) (e : ℕ → ℝ)
+    (hp : ∀ n,0<e n) (he : Tendsto e atTop (𝓝 0)) :
+    Tendsto (fun n => ∫ x : avPairSpace, pairPole (e n) x*denominatorTest f x) atTop
+      (𝓝 (∫ x : avPairSpace, f x)) := by
+  apply tendsto_integral_of_dominated_convergence (fun x : avPairSpace => ‖f x‖)
+  · intro n
+    have hc : Continuous (pairPole (e n)) := by
+      have hh : pairPole (e n)=regulatedKernel (e n) := by
+        funext x
+        exact (ax86_exact_pair_kernel (e n) (hp n) x).symm
+      rw [hh]
+      exact ax84_kernel_continuous (e n) (hp n)
+    exact (hc.mul (denominatorTest f).continuous).aestronglyMeasurable
+  · exact (f.integrable (μ:=volume)).norm
+  · intro n
+    apply Eventually.of_forall
+    intro x
+    rw [ax87_denominator_test_eval,← mul_assoc,mul_comm (pairPole (e n) x) (pairDenominator x),norm_mul]
+    exact mul_le_of_le_one_left (norm_nonneg _) (ax87_denominator_pole_bound (e n) (hp n) x)
+  · filter_upwards [ax87_denominator_ae_nonzero] with x hx
+    have hh := ((ax85b_pair_pole_limit x hx).comp he).mul_const (denominatorTest f x)
+    rw [ax87_denominator_test_eval,offConeKernel,← mul_assoc,inv_mul_cancel₀ hx,one_mul] at hh
+    exact hh
+
+-- Global distributional identity D W = 1, not merely the off-cone formula.
+theorem ax87_denominator_distribution (f : SchwartzMap avPairSpace ℂ) :
+    avPairVacuum 0 (denominatorTest f)=∫ x : avPairSpace, f x := by
+  let e : ℕ → ℝ := fun n => ((n:ℝ)+1)⁻¹
+  have hp : ∀ n,0<e n := fun n => by dsimp [e]; positivity
+  exact tendsto_nhds_unique
+    (ax86_pole_boundary (denominatorTest f) e hp ax85c_regulator_sequence)
+    (ax87_denominator_boundary f e hp ax85c_regulator_sequence)
+
+-- Geometry of conormals in the Euclidean identification of the cotangent
+-- coordinates used by avLocalizedTest (positive modulation convention).
+noncomputable def timeFlip (z : avSpaceTime) : avSpaceTime :=
+  WithLp.toLp 2 (z.ofLp.1,-z.ofLp.2)
+
+noncomputable def rayDirection (z : avSpaceTime) : avPairSpace := avPairEmbed (timeFlip z)
+
+def FutureNull (q : avSpaceTime) : Prop := q.ofLp.1=‖q.ofLp.2‖ ∧ q≠0
+
+def Aligned (z q : avSpaceTime) : Prop := z.ofLp.1 • q.ofLp.2 = -(q.ofLp.1 • z.ofLp.2)
+
+def HadamardRelation : Set (avPairSpace × avPairSpace) :=
+  {p | p.2≠0 ∧ minkowskiSquare (separation p.1)=0 ∧
+    avPairFirst p.2+avPairSecond p.2=0 ∧ FutureNull (avPairFirst p.2) ∧
+    Aligned (separation p.1) (avPairFirst p.2)}
+
+theorem ax87_pair_ext (a b : avPairSpace) (h₁ : avPairFirst a=avPairFirst b)
+    (h₂ : avPairSecond a=avPairSecond b) : a=b := by
+  apply (WithLp.equiv 2 (avSpaceTime × avSpaceTime)).injective
+  exact Prod.ext h₁ h₂
+
+theorem ax87_spacetime_ext (a b : avSpaceTime) (h₁ : a.ofLp.1=b.ofLp.1)
+    (h₂ : a.ofLp.2=b.ofLp.2) : a=b := by
+  apply (WithLp.equiv 2 (ℝ × avSpatial)).injective
+  exact Prod.ext h₁ h₂
+
+theorem ax87_antidiagonal_embed (k : avPairSpace) (h : avPairFirst k+avPairSecond k=0) :
+    k=avPairEmbed (avPairFirst k) := by
+  apply ax87_pair_ext
+  · rw [av_pair_first]
+  · rw [av_pair_second]
+    exact eq_neg_of_add_eq_zero_left h
+
+theorem ax87_antidiagonal_first_ne (k : avPairSpace) (hk : k≠0)
+    (h : avPairFirst k+avPairSecond k=0) : avPairFirst k≠0 := by
+  intro hz
+  have he := ax87_antidiagonal_embed k h
+  rw [hz] at he
+  apply hk
+  exact he.trans (by simp [avPairEmbed])
+
+theorem ax87_future_time_pos (q : avSpaceTime) (hq : FutureNull q) : 0<q.ofLp.1 := by
+  rw [hq.1]
+  apply norm_pos_iff.mpr
+  intro hz
+  apply hq.2
+  apply ax87_spacetime_ext
+  · simp [hq.1,hz]
+  · simpa using hz
+
+theorem ax87_null_time_ne (z : avSpaceTime) (hz : minkowskiSquare z=0) (hn : z≠0) : z.ofLp.1≠0 := by
+  intro ht
+  have hs : ‖z.ofLp.2‖^2=0 := by unfold minkowskiSquare at hz; simpa [ht] using hz
+  have hs' : z.ofLp.2=0 := by
+    apply norm_eq_zero.mp
+    nlinarith [norm_nonneg z.ofLp.2]
+  apply hn
+  exact ax87_spacetime_ext z 0 ht hs'
+
+theorem ax87_aligned_iff_ray (z q : avSpaceTime) (ht : z.ofLp.1≠0) :
+    Aligned z q ↔ q=(q.ofLp.1/z.ofLp.1) • timeFlip z := by
+  constructor
+  · intro h
+    apply ax87_spacetime_ext
+    · change q.ofLp.1=q.ofLp.1/z.ofLp.1*z.ofLp.1
+      field_simp
+    · change q.ofLp.2=(q.ofLp.1/z.ofLp.1) • (-z.ofLp.2)
+      unfold Aligned at h
+      calc
+        q.ofLp.2 = z.ofLp.1⁻¹ • (z.ofLp.1 • q.ofLp.2) := by rw [smul_smul,inv_mul_cancel₀ ht,one_smul]
+        _ = z.ofLp.1⁻¹ • (-(q.ofLp.1 • z.ofLp.2)) := by rw [h]
+        _ = (q.ofLp.1/z.ofLp.1) • (-z.ofLp.2) := by
+          rw [smul_neg,smul_smul,smul_neg,div_eq_mul_inv,mul_comm q.ofLp.1]
+  · intro h
+    unfold Aligned
+    nth_rw 1 [h]
+    change z.ofLp.1 • ((q.ofLp.1/z.ofLp.1) • (-z.ofLp.2)) = -(q.ofLp.1 • z.ofLp.2)
+    rw [smul_smul,show z.ofLp.1*(q.ofLp.1/z.ofLp.1)=q.ofLp.1 by field_simp,smul_neg]
+
+theorem ax87_aligned_zero (q : avSpaceTime) : Aligned 0 q := by simp [Aligned]
+
+theorem ax87_null_norm_match (z : avSpaceTime) (hz : minkowskiSquare z=0) : ‖z.ofLp.2‖=|z.ofLp.1| := by
+  unfold minkowskiSquare at hz
+  have hh := sq_abs z.ofLp.1
+  nlinarith [norm_nonneg z.ofLp.2,abs_nonneg z.ofLp.1]
+
+theorem ax87_direction_inner (z v : avSpaceTime) :
+    inner ℝ (timeFlip z) v = z.ofLp.1*v.ofLp.1-inner ℝ z.ofLp.2 v.ofLp.2 := by
+  rw [WithLp.prod_inner_apply]
+  change inner ℝ z.ofLp.1 v.ofLp.1+inner ℝ (-z.ofLp.2) v.ofLp.2 = _
+  rw [inner_neg_left,Real.inner_apply]
+  ring
+
+-- First variation of the actual quadratic denominator, with all factors.
+theorem ax87_minkowski_variation (z v : avSpaceTime) (s : ℝ) :
+    minkowskiSquare (z+s • v)=minkowskiSquare z-2*s*inner ℝ (timeFlip z) v+s^2*minkowskiSquare v := by
+  rw [ax87_direction_inner]
+  unfold minkowskiSquare
+  change ‖z.ofLp.2+s • v.ofLp.2‖^2-(z.ofLp.1+s*v.ofLp.1)^2 = _
+  rw [← real_inner_self_eq_norm_sq (z.ofLp.2+s • v.ofLp.2),inner_add_left,inner_add_right,inner_add_right,
+    real_inner_smul_left,real_inner_smul_right,real_inner_smul_right,real_inner_comm (v.ofLp.2) (z.ofLp.2),
+    real_inner_self_eq_norm_sq,real_inner_self_eq_norm_sq]
+  ring
+
+theorem ax87_minkowski_directional_deriv (z v : avSpaceTime) :
+    HasDerivAt (fun s : ℝ => minkowskiSquare (z+s • v)) (-2*inner ℝ (timeFlip z) v) 0 := by
+  have he : (fun s : ℝ => minkowskiSquare (z+s • v)) =
+      fun s => minkowskiSquare z-2*s*inner ℝ (timeFlip z) v+s^2*minkowskiSquare v := by
+    funext s
+    exact ax87_minkowski_variation z v s
+  rw [he]
+  convert (((hasDerivAt_const (0:ℝ) (minkowskiSquare z)).sub
+    (((hasDerivAt_id (0:ℝ)).const_mul (2:ℝ)).mul_const (inner ℝ (timeFlip z) v))).add
+    ((hasDerivAt_pow 2 (0:ℝ)).mul_const (minkowskiSquare v))) using 1 <;> simp <;> ring
+
+-- Reduction of the full wavefront theorem to precisely two microlocal
+-- statements away from the diagonal. The diagonal follows by closedness.
+-- These premises are NOT established by the geometric calculations above.
+theorem ax87_hadamard_upper_of_alignment
+    (ha : ∀ x k : avPairSpace, (x,k)∈ax47Wavefront (avPairVacuum 0) →
+      Aligned (separation x) (avPairFirst k)) :
+    ax47Wavefront (avPairVacuum 0) ⊆ HadamardRelation := by
+  intro p hp
+  have hb := ax86_wavefront_base_null p.1 p.2 hp
+  have hfreq : avPairFirst p.2+avPairSecond p.2=0 ∧
+      (avPairFirst p.2).ofLp.1=‖(avPairFirst p.2).ofLp.2‖ := by
+    have h1 : Function.HasTemperateGrowth (fun _ : avSpaceTime => (1:ℂ)) := Function.HasTemperateGrowth.const 1
+    have he : avPairConformal (fun _ : avSpaceTime => (1:ℂ)) (avPairVacuum 0)=avPairVacuum 0 := by
+      ext f
+      rw [av_pair_conformal_eval _ _ h1]
+      congr 1
+      ext x
+      simp [avPairWeight,SchwartzMap.smulLeftCLM_apply_apply]
+    apply ax49_wavefront_future_null _ h1 p
+    rwa [he]
+  have hn : p.2≠0 := hp.1
+  exact ⟨hn,hb,hfreq.1,⟨hfreq.2,ax87_antidiagonal_first_ne p.2 hn hfreq.1⟩,ha p.1 p.2 hp⟩
+
+theorem ax87_conformal_hadamard_of_reference (g gi : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (hgi : Function.HasTemperateGrowth gi)
+    (hinv : ∀ z, g z*gi z=1)
+    (href : ax47Wavefront (avPairVacuum 0)=HadamardRelation) :
+    ax47Wavefront (avPairConformal g (avPairVacuum 0))=HadamardRelation := by
+  rw [ax49_conformal_wavefront g gi hg hgi hinv,href]
+
+end AX87
+end EBP
+
+#print axioms EBP.AX87.ax87_time_roots_null
+#print axioms EBP.AX87.ax87_flat_cone_null
+#print axioms EBP.AX87.ax87_translated_cone_null
+#print axioms EBP.AX87.ax87_flat_pair_cone_null
+#print axioms EBP.AX87.ax87_minkowski_neg
+#print axioms EBP.AX87.ax87_pair_cone_null
+#print axioms EBP.AX87.ax87_denominator_ae_nonzero
+#print axioms EBP.AX87.ax87_denominator_pole_bound
+#print axioms EBP.AX87.ax87_denominator_growth
+#print axioms EBP.AX87.ax87_denominator_test_eval
+#print axioms EBP.AX87.ax87_denominator_boundary
+#print axioms EBP.AX87.ax87_denominator_distribution
+#print axioms EBP.AX87.ax87_pair_ext
+#print axioms EBP.AX87.ax87_spacetime_ext
+#print axioms EBP.AX87.ax87_antidiagonal_embed
+#print axioms EBP.AX87.ax87_antidiagonal_first_ne
+#print axioms EBP.AX87.ax87_future_time_pos
+#print axioms EBP.AX87.ax87_null_time_ne
+#print axioms EBP.AX87.ax87_aligned_iff_ray
+#print axioms EBP.AX87.ax87_aligned_zero
+#print axioms EBP.AX87.ax87_null_norm_match
+#print axioms EBP.AX87.ax87_direction_inner
+#print axioms EBP.AX87.ax87_minkowski_variation
+#print axioms EBP.AX87.ax87_minkowski_directional_deriv
+#print axioms EBP.AX87.ax87_hadamard_upper_of_alignment
+#print axioms EBP.AX87.ax87_conformal_hadamard_of_reference
+
+namespace EBP
+namespace AX87B
+open MeasureTheory Set Filter Topology AX80 AX84 AX85 AX85B AX85C AX86 AX87
+open scoped SchwartzMap InnerProductSpace
+set_option maxHeartbeats 4000000
+
+-- Geometry of the closure of the off-diagonal null relation.
+theorem ax87b_separation_add (x y : avPairSpace) :
+    separation (x+y)=separation x+separation y := by
+  unfold separation
+  simp only [map_add]
+  abel
+
+theorem ax87b_separation_smul (a : ℝ) (x : avPairSpace) :
+    separation (a • x)=a • separation x := by
+  unfold separation
+  simp only [map_smul,smul_sub]
+
+theorem ax87b_separation_embed (q : avSpaceTime) :
+    separation (avPairEmbed q)= (2:ℝ) • q := by
+  rw [separation,av_pair_first,av_pair_second,sub_neg_eq_add,two_smul]
+
+theorem ax87b_separation_shift (x : avPairSpace) (q : avSpaceTime) (s : ℝ) :
+    separation (x+s • avPairEmbed q)=separation x+(2*s) • q := by
+  rw [ax87b_separation_add,ax87b_separation_smul,ax87b_separation_embed,smul_smul,mul_comm s]
+
+theorem ax87b_flip_time (q : avSpaceTime) : (timeFlip q).ofLp.1=q.ofLp.1 := rfl
+
+theorem ax87b_flip_space (q : avSpaceTime) : (timeFlip q).ofLp.2= -q.ofLp.2 := rfl
+
+theorem ax87b_flip_null (q : avSpaceTime) (hq : FutureNull q) :
+    minkowskiSquare (timeFlip q)=0 := by
+  unfold minkowskiSquare
+  rw [ax87b_flip_time,ax87b_flip_space,norm_neg,hq.1,sub_self]
+
+theorem ax87b_flip_ne (q : avSpaceTime) (hq : FutureNull q) : timeFlip q≠0 := by
+  intro h
+  have ht := congrArg (fun z : avSpaceTime => z.ofLp.1) h
+  change q.ofLp.1=0 at ht
+  exact (ne_of_gt (ax87_future_time_pos q hq)) ht
+
+theorem ax87b_scaled_flip_aligned (q : avSpaceTime) (s : ℝ) : Aligned (s • timeFlip q) q := by
+  unfold Aligned
+  change (s*q.ofLp.1) • q.ofLp.2 = -(q.ofLp.1 • (s • (-q.ofLp.2)))
+  rw [smul_smul,smul_neg,smul_neg,neg_neg,smul_smul,mul_comm s]
+
+-- Closure at nonzero covectors, rather than closure including the zero section.
+theorem ax87b_wavefront_limit (W : TemperedDistribution avPairSpace ℂ)
+    (x : ℕ → avPairSpace) (a k : avPairSpace) (hk : k≠0)
+    (hx : Tendsto x atTop (𝓝 a))
+    (h : ∀ n, (x n,k)∈ax47Wavefront W) : (a,k)∈ax47Wavefront W := by
+  have hp : Tendsto (fun n => (x n,k)) atTop (𝓝 (a,k)) := hx.prodMk_nhds tendsto_const_nhds
+  refine ⟨hk,?_⟩
+  exact (ax80_singular_direction_closed W).mem_of_tendsto hp
+    (Eventually.of_forall (fun n => (h n).2))
+
+-- Every diagonal null covector is approached by explicit off-diagonal
+-- geometrically aligned null covectors at the same fixed frequency.
+theorem ax87b_diagonal_approximation (x k : avPairSpace)
+    (hx : separation x=0) (hk : (x,k)∈HadamardRelation) :
+    ∃ a : ℕ → avPairSpace, Tendsto a atTop (𝓝 x) ∧
+      (∀ n, separation (a n)≠0) ∧ (∀ n, (a n,k)∈HadamardRelation) := by
+  rcases hk with ⟨hn,_,ha,hq,_⟩
+  let q := avPairFirst k
+  let e : ℕ → ℝ := fun n => ((n:ℝ)+1)⁻¹
+  let a : ℕ → avPairSpace := fun n => x+e n • avPairEmbed (timeFlip q)
+  have he : ∀ n, 0<e n := fun n => by dsimp [e]; positivity
+  have hs : ∀ n, separation (a n)=(2*e n) • timeFlip q := by
+    intro n
+    dsimp only [a]
+    rw [ax87b_separation_shift,hx,zero_add]
+  refine ⟨a,?_,?_,?_⟩
+  · have h := (tendsto_const_nhds (x:=x)).add
+        (ax85c_regulator_sequence.smul (tendsto_const_nhds (x:=avPairEmbed (timeFlip q))))
+    simpa [a,e] using h
+  · intro n
+    rw [hs]
+    exact smul_ne_zero (by positivity) (ax87b_flip_ne q hq)
+  · intro n
+    refine ⟨hn,?_,ha,hq,?_⟩
+    · rw [hs,ax85_minkowski_square_smul,ax87b_flip_null q hq,mul_zero]
+    · rw [hs]
+      exact ax87b_scaled_flip_aligned q _
+
+-- A single off-diagonal lower inclusion suffices: no diagonal assumption.
+theorem ax87b_lower_from_offdiagonal (W : TemperedDistribution avPairSpace ℂ)
+    (h : ∀ x k : avPairSpace, separation x≠0 → (x,k)∈HadamardRelation →
+      (x,k)∈ax47Wavefront W) : HadamardRelation ⊆ ax47Wavefront W := by
+  intro p hp
+  by_cases hz : separation p.1=0
+  · obtain ⟨a,ha,hn,hr⟩ := ax87b_diagonal_approximation p.1 p.2 hz hp
+    exact ax87b_wavefront_limit W a p.1 p.2 hp.1 ha (fun n => h _ _ (hn n) (hr n))
+  · exact h _ _ hz hp
+
+-- The remaining alignment premise need only be proved off the diagonal.
+theorem ax87b_upper_from_offdiagonal
+    (h : ∀ x k : avPairSpace, separation x≠0 → (x,k)∈ax47Wavefront (avPairVacuum 0) →
+      Aligned (separation x) (avPairFirst k)) :
+    ax47Wavefront (avPairVacuum 0) ⊆ HadamardRelation := by
+  apply ax87_hadamard_upper_of_alignment
+  intro x k hk
+  by_cases hx : separation x=0
+  · rw [hx]
+    exact ax87_aligned_zero _
+  · exact h x k hx hk
+
+-- The positive null ray is unique at each non-diagonal base point.
+theorem ax87b_aligned_positive_multiple (z p q : avSpaceTime)
+    (hz : minkowskiSquare z=0) (hn : z≠0)
+    (hp : FutureNull p) (hq : FutureNull q)
+    (hap : Aligned z p) (haq : Aligned z q) :
+    ∃ c : ℝ, 0<c ∧ q=c • p := by
+  have ht := ax87_null_time_ne z hz hn
+  have hpt := ax87_future_time_pos p hp
+  have hqt := ax87_future_time_pos q hq
+  have ep := (ax87_aligned_iff_ray z p ht).mp hap
+  have eq := (ax87_aligned_iff_ray z q ht).mp haq
+  refine ⟨q.ofLp.1/p.ofLp.1,div_pos hqt hpt,?_⟩
+  calc
+    q = (q.ofLp.1/z.ofLp.1) • timeFlip z := eq
+    _ = (q.ofLp.1/p.ofLp.1) • ((p.ofLp.1/z.ofLp.1) • timeFlip z) := by
+      rw [smul_smul,show q.ofLp.1/z.ofLp.1 = q.ofLp.1/p.ofLp.1*(p.ofLp.1/z.ofLp.1) by field_simp]
+    _ = (q.ofLp.1/p.ofLp.1) • p := by rw [← ep]
+
+theorem ax87b_embed_smul (s : ℝ) (q : avSpaceTime) : avPairEmbed (s • q)=s • avPairEmbed q := by
+  apply ax87_pair_ext
+  · rw [av_pair_first,map_smul,av_pair_first]
+  · rw [av_pair_second,map_smul,av_pair_second,smul_neg]
+
+theorem ax87b_unique_pair_ray (x k l : avPairSpace) (hx : separation x≠0)
+    (hk : (x,k)∈HadamardRelation) (hl : (x,l)∈HadamardRelation) :
+    ∃ c : ℝ, 0<c ∧ l=c • k := by
+  rcases hk with ⟨_,hz,hak,hqk,halk⟩
+  rcases hl with ⟨_,_,hal,hql,hall⟩
+  obtain ⟨c,hc,he⟩ := ax87b_aligned_positive_multiple _ _ _ hz hx hqk hql halk hall
+  refine ⟨c,hc,?_⟩
+  calc
+    l = avPairEmbed (avPairFirst l) := ax87_antidiagonal_embed l hal
+    _ = avPairEmbed (c • avPairFirst k) := by rw [he]
+    _ = c • k := by rw [ax87b_embed_smul,← ax87_antidiagonal_embed k hak]
+
+-- Once conormal alignment is established, one singular direction at each
+-- off-diagonal null point yields the entire positive ray by homogeneity.
+theorem ax87b_offdiagonal_lower_from_one
+    (hu : ax47Wavefront (avPairVacuum 0) ⊆ HadamardRelation)
+    (hs : ∀ x : avPairSpace, separation x≠0 → minkowskiSquare (separation x)=0 →
+      ∃ k : avPairSpace, (x,k)∈ax47Wavefront (avPairVacuum 0)) :
+    ∀ x k : avPairSpace, separation x≠0 → (x,k)∈HadamardRelation →
+      (x,k)∈ax47Wavefront (avPairVacuum 0) := by
+  intro x k hx hk
+  obtain ⟨l,hl⟩ := hs x hx hk.2.1
+  obtain ⟨c,hc,he⟩ := ax87b_unique_pair_ray x l k hx (hu hl) hk
+  rw [he]
+  exact (ax80_wavefront_scale (avPairVacuum 0) x l c hc).mp hl
+
+-- This is an explicitly conditional reduction, not a claim that the two
+-- remaining analytic premises have already been proved.
+theorem ax87b_hadamard_of_offdiagonal_alignment_and_singularity
+    (ha : ∀ x k : avPairSpace, separation x≠0 → (x,k)∈ax47Wavefront (avPairVacuum 0) →
+      Aligned (separation x) (avPairFirst k))
+    (hs : ∀ x : avPairSpace, separation x≠0 → minkowskiSquare (separation x)=0 →
+      ∃ k : avPairSpace, (x,k)∈ax47Wavefront (avPairVacuum 0)) :
+    ax47Wavefront (avPairVacuum 0)=HadamardRelation := by
+  have hu := ax87b_upper_from_offdiagonal ha
+  exact Set.Subset.antisymm hu (ax87b_lower_from_offdiagonal _ (ax87b_offdiagonal_lower_from_one hu hs))
+
+-- Direct configuration-space obstruction to a continuous extension.
+-- The perturbation changes time away from the null cone, on either branch.
+noncomputable def timeAxis : avSpaceTime := WithLp.toLp 2 ((1:ℝ),(0:avSpatial))
+
+theorem ax87b_time_shift_square (z : avSpaceTime) (s : ℝ) :
+    minkowskiSquare (z+s • timeAxis)=‖z.ofLp.2‖^2-(z.ofLp.1+s)^2 := by
+  unfold minkowskiSquare
+  change ‖z.ofLp.2+s • (0:avSpatial)‖^2-(z.ofLp.1+s*1)^2= _
+  rw [smul_zero,add_zero,mul_one]
+
+theorem ax87b_null_time_shift_offcone (z : avSpaceTime) (hz : minkowskiSquare z=0)
+    (s : ℝ) (hs : 0<s) :
+    minkowskiSquare (z+(if 0≤z.ofLp.1 then s else -s) • timeAxis)≠0 := by
+  rw [ax87b_time_shift_square]
+  unfold minkowskiSquare at hz
+  by_cases ht : 0≤z.ofLp.1
+  · rw [if_pos ht]
+    intro h
+    nlinarith [mul_nonneg ht hs.le, sq_pos_of_pos hs]
+  · rw [if_neg ht]
+    intro h
+    have ht' : z.ofLp.1<0 := lt_of_not_ge ht
+    nlinarith [mul_nonpos_of_nonpos_of_nonneg ht'.le hs.le, sq_pos_of_pos hs]
+
+theorem ax87b_null_offcone_approximation (x : avPairSpace)
+    (hx : minkowskiSquare (separation x)=0) :
+    ∃ a : ℕ → avPairSpace, Tendsto a atTop (𝓝 x) ∧ ∀ n, pairDenominator (a n)≠0 := by
+  let e : ℕ → ℝ := fun n => ((n:ℝ)+1)⁻¹
+  let b : ℝ := if 0≤(separation x).ofLp.1 then 1 else -1
+  let a : ℕ → avPairSpace := fun n => x+(b*e n/2) • avPairEmbed timeAxis
+  refine ⟨a,?_,?_⟩
+  · have h := (tendsto_const_nhds (x:=b)).mul ax85c_regulator_sequence
+    have h' := h.div_const (2:ℝ)
+    have h'' := (tendsto_const_nhds (x:=x)).add (h'.smul (tendsto_const_nhds (x:=avPairEmbed timeAxis)))
+    simpa [a,e] using h''
+  · intro n hn
+    have he : 0<e n := by dsimp [e]; positivity
+    have hz := (ax85_geometric_denominator_zero _).mp hn
+    change minkowskiSquare (separation (a n))=0 at hz
+    dsimp only [a] at hz
+    rw [ax87b_separation_shift,show 2*(b*e n/2)=b*e n by ring] at hz
+    have h := ax87b_null_time_shift_offcone (separation x) hx (e n) he
+    apply h
+    by_cases ht : 0≤(separation x).ofLp.1
+    · simpa [b,ht] using hz
+    · simpa [b,ht] using hz
+
+-- This theorem is unconditional once the earlier geometric lemmas compile.
+-- It establishes genuine nonextendibility of the off-cone kernel, NOT by
+-- itself a theorem about the projection of the distributional wavefront.
+theorem ax87b_no_continuous_extension (x : avPairSpace)
+    (hx : minkowskiSquare (separation x)=0) (F : avPairSpace → ℂ)
+    (hF : ContinuousAt F x)
+    (heq : ∀ᶠ y in 𝓝 x, pairDenominator y≠0 → F y=offConeKernel y) : False := by
+  obtain ⟨a,ha,hn⟩ := ax87b_null_offcone_approximation x hx
+  have hD : pairDenominator x=0 := (ax85_geometric_denominator_zero _).mpr hx
+  have hlim : Tendsto (fun n => pairDenominator (a n)*F (a n)) atTop (𝓝 0) := by
+    have h := (ax85c_pair_denominator_continuous.continuousAt.tendsto.comp ha).mul (hF.tendsto.comp ha)
+    simpa [hD] using h
+  have hEq : (fun n => pairDenominator (a n)*F (a n)) =ᶠ[atTop] (fun _ : ℕ => (1:ℂ)) := by
+    filter_upwards [ha.eventually heq] with n h
+    rw [h (hn n),offConeKernel,mul_inv_cancel₀ (hn n)]
+  have hOne : Tendsto (fun n => pairDenominator (a n)*F (a n)) atTop (𝓝 (1:ℂ)) :=
+    tendsto_const_nhds.congr' hEq.symm
+  exact zero_ne_one (tendsto_nhds_unique hlim hOne)
+
+end AX87B
+end EBP
+
+#print axioms EBP.AX87B.ax87b_separation_add
+#print axioms EBP.AX87B.ax87b_separation_smul
+#print axioms EBP.AX87B.ax87b_separation_embed
+#print axioms EBP.AX87B.ax87b_separation_shift
+#print axioms EBP.AX87B.ax87b_flip_time
+#print axioms EBP.AX87B.ax87b_flip_space
+#print axioms EBP.AX87B.ax87b_flip_null
+#print axioms EBP.AX87B.ax87b_flip_ne
+#print axioms EBP.AX87B.ax87b_scaled_flip_aligned
+#print axioms EBP.AX87B.ax87b_wavefront_limit
+#print axioms EBP.AX87B.ax87b_diagonal_approximation
+#print axioms EBP.AX87B.ax87b_lower_from_offdiagonal
+#print axioms EBP.AX87B.ax87b_upper_from_offdiagonal
+#print axioms EBP.AX87B.ax87b_aligned_positive_multiple
+#print axioms EBP.AX87B.ax87b_embed_smul
+#print axioms EBP.AX87B.ax87b_unique_pair_ray
+#print axioms EBP.AX87B.ax87b_offdiagonal_lower_from_one
+#print axioms EBP.AX87B.ax87b_hadamard_of_offdiagonal_alignment_and_singularity
+#print axioms EBP.AX87B.ax87b_time_shift_square
+#print axioms EBP.AX87B.ax87b_null_time_shift_offcone
+#print axioms EBP.AX87B.ax87b_null_offcone_approximation
+#print axioms EBP.AX87B.ax87b_no_continuous_extension
