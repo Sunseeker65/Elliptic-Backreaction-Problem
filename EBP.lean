@@ -27243,7 +27243,6 @@ theorem ax92_null_inner_iff_aligned (z q : avSpaceTime)
     rw [WithLp.prod_inner_apply]
     change inner ℝ z.ofLp.1 q.ofLp.1 + inner ℝ z.ofLp.2 q.ofLp.2 = _
     rw [Real.inner_apply]
-    ring
   rw [hi]
   constructor
   · intro h
@@ -27252,7 +27251,9 @@ theorem ax92_null_inner_iff_aligned (z q : avSpaceTime)
       rw [← real_inner_self_eq_norm_sq]
       simp only [inner_add_left, inner_add_right, real_inner_smul_left, real_inner_smul_right,
         real_inner_self_eq_norm_sq]
-      rw [real_inner_comm q.ofLp.2 z.ofLp.2, hq2, hz2, hsp]
+      rw [norm_smul, norm_smul, Real.norm_eq_abs, Real.norm_eq_abs,
+        mul_pow, mul_pow, sq_abs, sq_abs, hq2, hz2,
+        real_inner_comm q.ofLp.2 z.ofLp.2, hsp]
       ring
     have hv0 : z.ofLp.1 • q.ofLp.2 + q.ofLp.1 • z.ofLp.2 = 0 := by
       apply norm_eq_zero.mp
@@ -27323,7 +27324,7 @@ theorem ax92_radial_cone_exists (x k : avPairSpace) (h : inner ℝ x k ≠ 0) :
   have hk : k ≠ 0 := by intro hz; apply h; simp [hz]
   have hp := norm_pos_iff.mpr hk
   let c := |inner ℝ x k|/(2*‖k‖)
-  have hpos : 0<|inner ℝ x k| := abs_pos.mpr h
+  have hpos : 0 < |inner ℝ x k| := abs_pos.mpr h
   refine ⟨c,div_pos hpos (by positivity),?_⟩
   change c*‖k‖ < |inner ℝ x k|
   have he : c*‖k‖ = |inner ℝ x k|/2 := by dsimp [c]; field_simp
@@ -27331,7 +27332,7 @@ theorem ax92_radial_cone_exists (x k : avPairSpace) (h : inner ℝ x k ≠ 0) :
   linarith
 
 theorem ax92_radial_cone_uniform (x y q : avPairSpace) (c : ℝ)
-    (hc : 0<c) (hy : dist y x ≤ c/2) (hq : q ∈ radialCone x c) :
+    (_hc : 0<c) (hy : dist y x ≤ c/2) (hq : q ∈ radialCone x c) :
     (c/2)*‖q‖ ≤ |inner ℝ y q| := by
   change c*‖q‖ < |inner ℝ x q| at hq
   have hd : ‖x-y‖ ≤ c/2 := by
@@ -27398,7 +27399,7 @@ theorem ax92_pole_partial_fraction (e t r : ℝ) (he : 0<e) (hr : r ≠ 0) :
   have hBA : B-A=C := ax92_laplace_difference e t r
   rw [ax81_radial_pole_factor e t r he]
   change (A*B)⁻¹ = C⁻¹*(A⁻¹-B⁻¹)
-  field_simp [hA,hB,hC] <;> linear_combination -hBA
+  field_simp [hA,hB,hC]; linear_combination -hBA
 
 noncomputable def pairRadius (x : avPairSpace) : ℝ := ‖(separation x).ofLp.2‖
 noncomputable def pairTime (x : avPairSpace) : ℝ := (separation x).ofLp.1
@@ -27562,7 +27563,7 @@ theorem ax92_branch_smooth_at (e s : ℝ) (x : avPairSpace) (hr : pairRadius x �
 theorem ax92_branch_zero_smooth_at (s : ℝ) (x : avPairSpace) (hg : 0<branchGap s x) :
     ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat) (branchDensity 0 s) x := by
   have hr : 0<pairRadius x := hg.trans_le (min_le_left _ _)
-  have ha : 0<|branchArg s x| := hg.trans_le (min_le_right _ _)
+  have ha : 0 < |branchArg s x| := hg.trans_le (min_le_right _ _)
   exact ax92_branch_smooth_at 0 s x hr.ne' (ax92_laplace_zero_ne _ (abs_pos.mp ha))
 
 -- FHT smooth-remainder mechanism, adapted to local support rather than a
@@ -27651,7 +27652,7 @@ theorem ax92_coeff_norm (x : avPairSpace) : ‖poleCoeff x‖ = (4*Real.pi*pairR
   have hr : 0≤pairRadius x := norm_nonneg _
   unfold poleCoeff
   rw [norm_inv]
-  simp [norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hr,abs_of_pos Real.pi_pos]
+  simp [Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hr,abs_of_pos Real.pi_pos]
 
 theorem ax92_branch_uniform_bound (e s : ℝ) (y : avPairSpace) (δ : ℝ)
     (hδ : 0<δ) (hg : δ≤branchGap s y) :
@@ -27911,15 +27912,19 @@ theorem ax92_regulator_error (f : SchwartzMap avPairSpace ℂ) :
   have heq : regulatedAmp e f q = ∫ p, (ax81ExpWeight (e/2) p:ℂ)*FT f (p-q) ∂μ := by
     unfold regulatedAmp ax81ExpPairing
     apply integral_congr_ae
-    exact Eventually.of_forall (fun p => by rw [av_localized_fourier_shift]; rfl)
+    exact Eventually.of_forall (fun p => by
+      change (ax81ExpWeight (e/2) p:ℂ)*FourierTransform.fourier (avLocalizedTest q f) p = _
+      rw [av_localized_fourier_shift]; rfl)
   have hsplit : amp 0 f q-regulatedAmp e f q =
       ∫ p, ((1:ℂ)-(ax81ExpWeight (e/2) p:ℂ))*FT f (p-q) ∂μ := by
-    rw [amp,av_pair_localized_eval,heq,← integral_sub hfirst hsecond]
+    rw [amp,av_pair_localized_eval,heq]
+    change (∫ p, FT f (p-q) ∂μ) - (∫ p, (ax81ExpWeight (e/2) p:ℂ)*FT f (p-q) ∂μ) = _
+    rw [← integral_sub hfirst hsecond]
     apply integral_congr_ae
-    exact Eventually.of_forall (fun p => by change _ = _; ring)
+    exact Eventually.of_forall (fun p => by simp only [Pi.sub_apply]; ring)
   have herror : Integrable (fun p => ((1:ℂ)-(ax81ExpWeight (e/2) p:ℂ))*FT f (p-q)) μ := by
     apply (hfirst.sub hsecond).congr
-    exact Eventually.of_forall (fun p => by change _ = _; ring)
+    exact Eventually.of_forall (fun p => by simp only [Pi.sub_apply]; ring)
   rw [hsplit]
   calc
     _ ≤ ∫ p, ‖((1:ℂ)-(ax81ExpWeight (e/2) p:ℂ))*FT f (p-q)‖ ∂μ := norm_integral_le_integral_norm _
@@ -27947,7 +27952,8 @@ theorem ax92_regulator_rapid_transfer (f : SchwartzMap avPairSpace ℂ) (S : Set
     exact ax89_decay_mul M N q
   have h2 : (e^2)⁻¹*avDecay ((N+M)+(N+M)+N) q = avDecay N q := by
     dsimp [e,avDecay]
-    rw [pow_add,pow_add]
+    rw [pow_add ((1:ℝ)+‖q‖) ((N+M)+(N+M)) N,
+      pow_add ((1:ℝ)+‖q‖) (N+M) (N+M)]
     have hbase : 1+‖q‖≠0 := by positivity
     have hn : (1+‖q‖)^(N+M)≠0 := pow_ne_zero _ hbase
     have hN : (1+‖q‖)^N≠0 := pow_ne_zero _ hbase
@@ -28028,7 +28034,6 @@ theorem ax92_normalized_pair_scale (e a : ℝ) (he : 0<e) (ha : 0<a) (y : avPair
       a*((separation y).ofLp.1-(-1)*‖(separation y).ofLp.2‖) := by ring
   rw [h1,h2]
   field_simp [ax81_laplace_ne e _ he]
-  ring
 
 -- Exact Haar scaling, with the dimension supplied by the actual pair space.
 -- This is the first step of a scale-averaging proof of nonstationarity.
@@ -28076,7 +28081,6 @@ theorem ax92_scale_phase (a : ℝ) (y q : avPairSpace) :
   unfold avLocalPhase
   rw [real_inner_smul_left,Real.inner_apply]
   congr 2
-  ring
 
 -- The new route uses only a polynomial-cost estimate for the genuine
 -- regulated configuration integral. The next lemma closes the reference WF
