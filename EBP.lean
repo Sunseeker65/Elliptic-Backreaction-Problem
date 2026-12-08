@@ -27247,13 +27247,17 @@ theorem ax92_null_inner_iff_aligned (z q : avSpaceTime)
   constructor
   · intro h
     have hsp : inner ℝ z.ofLp.2 q.ofLp.2 = -(z.ofLp.1*q.ofLp.1) := by linarith
+    have hsp' : inner ℝ q.ofLp.2 z.ofLp.2 = -(z.ofLp.1*q.ofLp.1) := by
+      calc
+        _ = inner ℝ z.ofLp.2 q.ofLp.2 := real_inner_comm _ _
+        _ = _ := hsp
     have hv : ‖z.ofLp.1 • q.ofLp.2 + q.ofLp.1 • z.ofLp.2‖^2 = 0 := by
       rw [← real_inner_self_eq_norm_sq]
       simp only [inner_add_left, inner_add_right, real_inner_smul_left, real_inner_smul_right,
         real_inner_self_eq_norm_sq]
       rw [norm_smul, norm_smul, Real.norm_eq_abs, Real.norm_eq_abs,
         mul_pow, mul_pow, sq_abs, sq_abs, hq2, hz2,
-        real_inner_comm q.ofLp.2 z.ofLp.2, hsp]
+        hsp']
       ring
     have hv0 : z.ofLp.1 • q.ofLp.2 + q.ofLp.1 • z.ofLp.2 = 0 := by
       apply norm_eq_zero.mp
@@ -27921,7 +27925,7 @@ theorem ax92_regulator_error (f : SchwartzMap avPairSpace ℂ) :
     change (∫ p, FT f (p-q) ∂μ) - (∫ p, (ax81ExpWeight (e/2) p:ℂ)*FT f (p-q) ∂μ) = _
     rw [← integral_sub hfirst hsecond]
     apply integral_congr_ae
-    exact Eventually.of_forall (fun p => by simp only [Pi.sub_apply]; ring)
+    exact Eventually.of_forall (fun p => by change FT f (p-q) - (ax81ExpWeight (e/2) p:ℂ)*FT f (p-q) = _; ring)
   have herror : Integrable (fun p => ((1:ℂ)-(ax81ExpWeight (e/2) p:ℂ))*FT f (p-q)) μ := by
     apply (hfirst.sub hsecond).congr
     exact Eventually.of_forall (fun p => by simp only [Pi.sub_apply]; ring)
@@ -27931,7 +27935,7 @@ theorem ax92_regulator_error (f : SchwartzMap avPairSpace ℂ) :
     _ ≤ ∫ p, (A*e*(1+‖q‖)^(L+1))*avDecay L p ∂μ := by
       apply integral_mono_ae herror.norm (hi.const_mul _)
       exact Eventually.of_forall (fun p => hbound e he p q)
-    _ = _ := by rw [integral_const_mul]; change _ = _; ring
+    _ = _ := by rw [integral_const_mul]; ring
 
 -- A positive frequency-dependent regulator replaces a nonuniform limit.
 -- This theorem is exact for the actual mass-shell amplitude.
@@ -28080,7 +28084,6 @@ theorem ax92_scale_phase (a : ℝ) (y q : avPairSpace) :
     avLocalPhase q (a • y) = avLocalPhase (inner ℝ y q) a := by
   unfold avLocalPhase
   rw [real_inner_smul_left,Real.inner_apply]
-  congr 2
 
 -- The new route uses only a polynomial-cost estimate for the genuine
 -- regulated configuration integral. The next lemma closes the reference WF
