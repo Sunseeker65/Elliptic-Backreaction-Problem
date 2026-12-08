@@ -26785,6 +26785,8 @@ theorem ax90_shell_locally_finite (m : ℝ) : IsLocallyFiniteMeasure (avPairShel
   · exact (isOpen_lt continuous_const hd).mem_nhds (by change d x / 2 < d x; linarith)
   · have hsub : {y : avPairSpace | d x / 2 < d y} ⊆ {y : avPairSpace | d x / 2 ≤ d y} := by
       intro y hy
+      change d x / 2 < d y at hy
+      change d x / 2 ≤ d y
       exact le_of_lt hy
     have hfin : (avPairShell m) {y : avPairSpace | d x / 2 ≤ d y} < ⊤ :=
       hi.measure_ge_lt_top (by linarith : 0 < d x / 2)
@@ -26797,7 +26799,12 @@ theorem ax90_amp_measurable (m : ℝ) (f : SchwartzMap avPairSpace ℂ) : Measur
     funext q
     exact av_pair_localized_eval m q f
   rw [he]
-  exact (FT f).continuous.comp (continuous_snd.sub continuous_fst) |>.measurable.integral_prod_right
+  letI : SFinite (avPairShell m) := inferInstance
+  have hc : Continuous (fun z : avPairSpace × avPairSpace => FT f (z.2-z.1)) :=
+    (FT f).continuous.comp (continuous_snd.sub continuous_fst)
+  have hm : StronglyMeasurable (Function.uncurry (fun q p : avPairSpace => FT f (p-q))) :=
+    hc.measurable.stronglyMeasurable
+  exact (hm.integral_prod_right (ν := avPairShell m)).measurable
 
 -- The Peetre inequality in exactly the orientation needed for re-localization.
 theorem ax90_decay_product (N L : ℕ) (q v : avPairSpace) :
@@ -26827,6 +26834,7 @@ theorem ax90_convolution_integrable (m : ℝ) (f g : SchwartzMap avPairSpace ℂ
   · exact ((ax90_amp_measurable m f).mul ((FT g).continuous.comp (continuous_id.sub continuous_const)).measurable).aestronglyMeasurable
   · apply Eventually.of_forall
     intro v
+    change ‖amp m f v * FT g (v-q)‖ ≤ _
     rw [norm_mul]
     calc
       _ ≤ (B*(1+‖v‖)^M)*(A*avDecay (M+L) (v-q)) :=
@@ -26865,6 +26873,7 @@ theorem ax90_relocalization_rapid (m : ℝ) (f g : SchwartzMap avPairSpace ℂ)
       apply integral_mono_ae (ax90_convolution_integrable m f g q).norm (hi.const_mul _)
       apply Eventually.of_forall
       intro v
+      change ‖amp m f v * FT g (v-q)‖ ≤ ((C*A+K)*avDecay N q)*avDecay L v
       rw [norm_mul]
       by_cases hv : v∈S
       · have hvb : ‖amp m f v‖ ≤ C*avDecay (N+L) v := hrapid v hv
@@ -26965,6 +26974,7 @@ open AX84 AX85 AX87 AX87B AX88 AX89 AX90
 def narrowCone (k : avPairSpace) (r : ℝ) : Set avPairSpace :=
   {q | ∃ t : ℝ, 0 < t ∧ t⁻¹ • q ∈ Metric.ball k r}
 
+set_option maxHeartbeats 2000000 in
 theorem ax91_narrow_open (k : avPairSpace) (r : ℝ) : IsOpen (narrowCone k r) := by
   have he : narrowCone k r = ⋃ t : {t : ℝ // 0 < t},
       (fun q : avPairSpace => (t : ℝ)⁻¹ • q) ⁻¹' Metric.ball k r := by
@@ -26976,7 +26986,11 @@ theorem ax91_narrow_open (k : avPairSpace) (r : ℝ) : IsOpen (narrowCone k r) :
       obtain ⟨t,ht⟩ := Set.mem_iUnion.mp hq
       exact ⟨t,t.property,ht⟩
   rw [he]
-  exact isOpen_iUnion (fun t => Metric.isOpen_ball.preimage (continuous_const.smul continuous_id))
+  apply isOpen_iUnion
+  intro t
+  have hc : Continuous (fun q : avPairSpace => (t : ℝ)⁻¹ • q) :=
+    continuous_const.smul continuous_id
+  exact Metric.isOpen_ball.preimage hc
 
 theorem ax91_narrow_center (k : avPairSpace) (r : ℝ) (hr : 0<r) : k∈narrowCone k r := by
   refine ⟨1,by norm_num,?_⟩
@@ -27056,7 +27070,7 @@ theorem ax91_regular_shrink (m : ℝ) (x k : avPairSpace)
       (∀ q∈T, ∀ t : ℝ, 0<t → t • q∈T) ∧
       ∀ g : SchwartzMap avPairSpace ℂ,
         ax46Rapid (avPairVacuum m) (localProduct f g) T := by
-  obtain ⟨f,hf,hfx,S,ho,hk,hz,hs,hr⟩ := h
+  obtain ⟨f,hf,hfx,S,ho,hk,hz,hs,hrapid⟩ := h
   obtain ⟨r,hr,hb⟩ := Metric.isOpen_iff.mp ho k hk
   obtain ⟨c,hc,hc1,hsep⟩ := ax91_narrow_separation S k r hr hb hs
   refine ⟨f,narrowCone k (r/2),hfx,ax91_narrow_open _ _,
@@ -27064,7 +27078,7 @@ theorem ax91_regular_shrink (m : ℝ) (x k : avPairSpace)
   · intro q hq t ht
     exact ax91_narrow_scale k q _ t ht hq
   · intro g
-    exact ax90_relocalization_rapid m f g S _ c hc hc1 hsep hr
+    exact ax90_relocalization_rapid m f g S _ c hc hc1 hsep hrapid
 
 theorem ax91_product_assoc (f g h : SchwartzMap avPairSpace ℂ) :
     localProduct (localProduct f g) h = localProduct f (localProduct g h) := by
@@ -27129,7 +27143,7 @@ theorem ax91_all_regular_common_test (m : ℝ) (x : avPairSpace)
     have hm := k.property
     change (k : avPairSpace) ∈ Metric.sphere (0:avPairSpace) 1 at hm
     rw [hk] at hm
-    simpa [Metric.mem_sphere] using hm
+    simp [Metric.mem_sphere] at hm
   choose f T hf ho hk hs hr using
     (fun k : U => ax91_regular_shrink m x k (h k (hu k)))
   have hcover : U ⊆ ⋃ i : U, T i := by
@@ -27139,13 +27153,15 @@ theorem ax91_all_regular_common_test (m : ℝ) (x : avPairSpace)
   obtain ⟨s,hsub⟩ := hcompact.elim_finite_subcover T ho hcover
   obtain ⟨F,hFx,hfac⟩ := ax91_common_multiple s f x (fun i _ => hf i)
   refine ⟨F,hFx,?_⟩
-  apply ax46_rapid_mono _ _ (ax91_rapid_finite_union m F s T ?_)
-  · intro i hi
+  have hrapid : ∀ i∈s, ax46Rapid (avPairVacuum m) F (T i) := by
+    intro i hi
     obtain ⟨g,hg⟩ := hfac i hi
     rw [hg]
     exact hr i g
+  apply ax46_rapid_mono _ _ (ax91_rapid_finite_union m F s T hrapid)
   · intro q hq
-    have hqn : q≠0 := by simpa using hq
+    have hqn : q≠0 := by
+      simpa only [Set.mem_compl_iff,Set.mem_singleton_iff] using hq
     have hp : 0<‖q‖ := norm_pos_iff.mpr hqn
     let u : avPairSpace := ‖q‖⁻¹ • q
     have hu' : u∈U := by
@@ -27159,7 +27175,9 @@ theorem ax91_all_regular_common_test (m : ℝ) (x : avPairSpace)
     have he : ‖q‖ • u=q := by
       dsimp [u]
       rw [smul_smul,mul_inv_cancel₀ (ne_of_gt hp),one_smul]
-    exact Set.mem_iUnion.mpr ⟨i,Set.mem_iUnion.mpr ⟨his,he ▸ hs i u hit ‖q‖ hp⟩⟩
+    have hscaled : ‖q‖ • u ∈ T i := hs i u hit ‖q‖ hp
+    rw [he] at hscaled
+    exact Set.mem_iUnion.mpr ⟨i,Set.mem_iUnion.mpr ⟨his,hscaled⟩⟩
 
 -- Unconditional existence of a wavefront covector at every null pair,
 -- including the diagonal. The previous nonintegrability theorem supplies
