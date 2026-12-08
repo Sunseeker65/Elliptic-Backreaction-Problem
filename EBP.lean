@@ -26879,7 +26879,7 @@ theorem ax90_relocalization_rapid (m : ℝ) (f g : SchwartzMap avPairSpace ℂ)
       · have hvb : ‖amp m f v‖ ≤ C*avDecay (N+L) v := hrapid v hv
         calc
           _ ≤ (C*avDecay (N+L) v)*(A*avDecay N (v-q)) :=
-            mul_le_mul hvb (hg _) (norm_nonneg _) (by positivity)
+            mul_le_mul hvb (hg _) (norm_nonneg _) (mul_nonneg hC (av_decay_positive (N+L) v).le)
           _ = C*A*(avDecay (N+L) v*avDecay N (v-q)) := by ring
           _ ≤ C*A*(avDecay N q*avDecay L v) :=
             mul_le_mul_of_nonneg_left (ax90_decay_product N L q v) (mul_nonneg hC hA)
@@ -26888,7 +26888,7 @@ theorem ax90_relocalization_rapid (m : ℝ) (f g : SchwartzMap avPairSpace ℂ)
       · have hb := av_separated_profile_bound q v c D N (M+L) hc hc1 hD (hsep q hq v hv) (FT g) hd
         calc
           _ ≤ (B*(1+‖v‖)^M)*((D*(c^N)⁻¹*(c^(M+L))⁻¹)*avDecay N q*avDecay (M+L) v) :=
-            mul_le_mul (hgrowth v) hb (norm_nonneg _) (by positivity)
+            mul_le_mul (hgrowth v) hb (norm_nonneg _) (mul_nonneg hB (pow_nonneg (add_nonneg zero_le_one (norm_nonneg v)) M))
           _ = K*avDecay N q*(avDecay (M+L) v*(1+‖v‖)^M) := by unfold K; ring
           _ = K*avDecay N q*avDecay L v := by rw [ax89_decay_mul]
           _ ≤ _ := by
@@ -26989,7 +26989,7 @@ theorem ax91_narrow_open (k : avPairSpace) (r : ℝ) : IsOpen (narrowCone k r) :
   apply isOpen_iUnion
   intro t
   have hc : Continuous (fun q : avPairSpace => (t : ℝ)⁻¹ • q) :=
-    continuous_const.smul continuous_id
+    (continuous_id : Continuous (fun q : avPairSpace => q)).const_smul ((t : ℝ)⁻¹)
   exact Metric.isOpen_ball.preimage hc
 
 theorem ax91_narrow_center (k : avPairSpace) (r : ℝ) (hr : 0<r) : k∈narrowCone k r := by
@@ -27143,7 +27143,7 @@ theorem ax91_all_regular_common_test (m : ℝ) (x : avPairSpace)
     have hm := k.property
     change (k : avPairSpace) ∈ Metric.sphere (0:avPairSpace) 1 at hm
     rw [hk] at hm
-    simp [Metric.mem_sphere] at hm
+    simp at hm
   choose f T hf ho hk hs hr using
     (fun k : U => ax91_regular_shrink m x k (h k (hu k)))
   have hcover : U ⊆ ⋃ i : U, T i := by
