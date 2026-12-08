@@ -27257,7 +27257,7 @@ theorem ax92_null_inner_iff_aligned (z q : avSpaceTime)
         real_inner_self_eq_norm_sq]
       rw [norm_smul, norm_smul, Real.norm_eq_abs, Real.norm_eq_abs,
         mul_pow, mul_pow, sq_abs, sq_abs, hq2, hz2,
-        hsp']
+        hsp', hsp]
       ring
     have hv0 : z.ofLp.1 • q.ofLp.2 + q.ofLp.1 • z.ofLp.2 = 0 := by
       apply norm_eq_zero.mp
