@@ -26545,7 +26545,9 @@ theorem ax89_inner_fourier_product (f g : SchwartzMap avPairSpace ℂ) (p : avPa
   calc
     _ = ∫ q : avPairSpace, IFT (avLocalizedTest (-p) f) q * FT g q := by
       apply integral_congr_ae
-      exact Eventually.of_forall (fun q => by rw [ax89_inverse_shift])
+      exact Eventually.of_forall (fun q => by
+        change FT f (p-q) * FT g q = IFT (avLocalizedTest (-p) f) q * FT g q
+        rw [ax89_inverse_shift])
     _ = ∫ q : avPairSpace, avLocalizedTest (-p) f q * g q := by
       change (∫ q : avPairSpace, FourierTransformInv.fourierInv (avLocalizedTest (-p) f) q *
         FourierTransform.fourier g q) = _
@@ -26556,6 +26558,7 @@ theorem ax89_inner_fourier_product (f g : SchwartzMap avPairSpace ℂ) (p : avPa
       rw [ax84_fourier_phase]
       apply integral_congr_ae
       exact Eventually.of_forall (fun q => by
+        change avLocalizedTest (-p) f q * g q = avLocalPhase (-p) q * localProduct f g q
         rw [av_localized_test_eval,ax88_product_eval]; ring)
 
 theorem ax89_decay_mul (n k : ℕ) (q : avPairSpace) :
@@ -26585,9 +26588,10 @@ theorem ax89_joint_majorant (f g : SchwartzMap avPairSpace ℂ) (n k : ℕ) :
   have h1 := av_translation_decay_bound q p n
   calc
     _ ≤ (A*avDecay n (p-q))*(B*avDecay (n+k) q) :=
-      mul_le_mul (ha _) (hb _) (norm_nonneg _) (by positivity)
+      mul_le_mul (ha _) (hb _) (norm_nonneg _) (mul_nonneg hA (av_decay_positive n _).le)
     _ ≤ (A*((1+‖q‖)^n*avDecay n p))*(B*avDecay (n+k) q) := by
-      gcongr
+      exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left h1 hA)
+        (mul_nonneg hB (av_decay_positive (n+k) q).le)
     _ = _ := by
       calc
         _ = A*B*avDecay n p*(avDecay (n+k) q*(1+‖q‖)^n) := by ring
@@ -26614,14 +26618,18 @@ theorem ax89_amp_duality (m : ℝ) (f g : SchwartzMap avPairSpace ℂ) :
     _ = ∫ q : avPairSpace, ∫ p, FT f (p-q) * FT g q ∂(avPairShell m) := by
       apply integral_congr_ae
       exact Eventually.of_forall (fun q => by
+        change amp m f q * FT g q = ∫ p, FT f (p-q) * FT g q ∂(avPairShell m)
         unfold amp
-        rw [av_pair_localized_eval,integral_mul_const])
-    _ = ∫ p, ∫ q : avPairSpace, FT f (p-q) * FT g q ∂(avPairShell m) :=
-      (integral_integral_swap (ax89_joint_integrable m f g)).symm
+        rw [av_pair_localized_eval,integral_mul_const] <;> rfl)
+    _ = ∫ p : avPairSpace, (∫ q : avPairSpace, FT f (p-q) * FT g q) ∂(avPairShell m) :=
+      by
+        have h := integral_integral_swap (ax89_joint_integrable m f g)
+        exact h.symm
     _ = _ := by
       rw [av_pair_vacuum_eval]
-      apply integral_congr_ae
-      exact Eventually.of_forall (ax89_inner_fourier_product f g)
+      change (∫ p : avPairSpace, (∫ q : avPairSpace, FT f (p-q) * FT g q) ∂(avPairShell m)) =
+        ∫ p : avPairSpace, FT (localProduct f g) p ∂(avPairShell m)
+      exact integral_congr_ae (Eventually.of_forall (ax89_inner_fourier_product f g))
 
 -- If the actual localized amplitude were L1, its Fourier transform would
 -- furnish a continuous density. This is incompatible with AX88 at a null point.
@@ -26629,9 +26637,16 @@ theorem ax89_density_of_integrable (m : ℝ) (f : SchwartzMap avPairSpace ℂ)
     (hi : Integrable (amp m f) (volume : Measure avPairSpace)) :
     ∃ F : avPairSpace → ℂ, Continuous F ∧
       ∀ g : SchwartzMap avPairSpace ℂ, avPairVacuum m (localProduct f g) = ∫ x, g x * F x := by
-  let F := FourierTransform.fourier (amp m f)
+  let F : avPairSpace → ℂ := fun x => ∫ q : avPairSpace, amp m f q * avLocalPhase (-q) x
   refine ⟨F,?_,?_⟩
-  · exact Real.continuous_fourier hi
+  · change Continuous (fun x : avPairSpace => ∫ q : avPairSpace, amp m f q * avLocalPhase (-q) x)
+    apply continuous_of_dominated (bound := fun q : avPairSpace => ‖amp m f q‖)
+    · intro x
+      exact hi.aestronglyMeasurable.mul ((ax84_phase_joint.comp (continuous_const.prodMk continuous_id)).aestronglyMeasurable)
+    · intro x
+      exact Eventually.of_forall (fun q => by rw [norm_mul,ax84_phase_norm,mul_one])
+    · exact hi.norm
+    · exact Eventually.of_forall (fun q => continuous_const.mul (ax84_phase_continuous q))
   · intro g
     rw [← ax89_amp_duality]
     have h : Integrable (fun z : avPairSpace × avPairSpace =>
@@ -26644,35 +26659,27 @@ theorem ax89_density_of_integrable (m : ℝ) (f : SchwartzMap avPairSpace ℂ)
         exact (hi.aestronglyMeasurable.comp_fst.mul
           (hp.aestronglyMeasurable.mul (g.continuous.comp continuous_snd).aestronglyMeasurable))
       · exact Eventually.of_forall (fun z => by
-          rw [norm_mul,norm_mul,ax84_phase_norm,one_mul]; rfl)
+          rw [norm_mul,norm_mul,ax84_phase_norm,one_mul])
     calc
       _ = ∫ q : avPairSpace, ∫ x : avPairSpace, amp m f q * (avLocalPhase (-q) x * g x) := by
         apply integral_congr_ae
         exact Eventually.of_forall (fun q => by
-          change amp m f q * FourierTransform.fourier g q = _
+          change amp m f q * FourierTransform.fourier g q =
+            ∫ x : avPairSpace, amp m f q * (avLocalPhase (-q) x * g x)
           rw [ax84_fourier_phase,integral_const_mul])
       _ = ∫ x : avPairSpace, ∫ q : avPairSpace, amp m f q * (avLocalPhase (-q) x * g x) :=
         integral_integral_swap h
       _ = _ := by
         apply integral_congr_ae
         exact Eventually.of_forall (fun x => by
+          change (∫ q : avPairSpace, amp m f q * (avLocalPhase (-q) x * g x)) = g x * F x
           have he : (fun q : avPairSpace => amp m f q * (avLocalPhase (-q) x * g x)) =
-              (fun q => (avLocalPhase (-x) q * amp m f q)*g x) := by
+              (fun q => (amp m f q * avLocalPhase (-q) x)*g x) := by
             funext q
-            have hp : avLocalPhase (-q) x = avLocalPhase (-x) q := by
-              unfold avLocalPhase
-              rw [inner_neg_right,inner_neg_right,real_inner_comm x q]
-            rw [hp]; ring
-          rw [he,integral_mul_const,mul_comm]
-          unfold F
-          rw [Real.fourier_eq']
-          apply congrArg (fun z : ℂ => g x * z)
-          apply integral_congr_ae
-          exact Eventually.of_forall (fun q => by
-            unfold avLocalPhase
-            rw [inner_neg_right]
-            simp only [smul_eq_mul]
-            congr 2 <;> ring))
+            ring
+          rw [he,integral_mul_const]
+          change F x * g x = g x * F x
+          exact mul_comm _ _)
 
 theorem ax89_not_integrable_at_null (f : SchwartzMap avPairSpace ℂ) (x : avPairSpace)
     (hx : minkowskiSquare (separation x)=0) (hf : f x≠0) :
