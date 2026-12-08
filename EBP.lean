@@ -26623,8 +26623,9 @@ theorem ax89_amp_duality (m : ℝ) (f g : SchwartzMap avPairSpace ℂ) :
         rw [av_pair_localized_eval,integral_mul_const] <;> rfl)
     _ = ∫ p : avPairSpace, (∫ q : avPairSpace, FT f (p-q) * FT g q) ∂(avPairShell m) :=
       by
-        have h := integral_integral_swap (ax89_joint_integrable m f g)
-        exact h.symm
+        symm
+        apply integral_integral_swap
+        exact ax89_joint_integrable m f g
     _ = _ := by
       rw [av_pair_vacuum_eval]
       change (∫ p : avPairSpace, (∫ q : avPairSpace, FT f (p-q) * FT g q) ∂(avPairShell m)) =
