@@ -25290,12 +25290,11 @@ noncomputable def axialSplit : avSpatial ≃ᵐ ℝ × Transverse :=
 theorem ax86_axial_split_apply (x : avSpatial) : axialSplit x = (x 0,transversePart x) := rfl
 
 theorem ax86_axial_split_preserving : MeasurePreserving axialSplit := by
-  unfold axialSplit
-  apply MeasurePreserving.comp
-  · exact (MeasurePreserving.id (μ := (volume : Measure ℝ))).prod
-      (PiLp.volume_preserving_toLp (Fin 2))
-  · exact (volume_preserving_piFinSuccAbove (fun _ : Fin 3 => ℝ) 0).comp
+  have h₁ := (volume_preserving_piFinSuccAbove (fun _ : Fin 3 => ℝ) 0).comp
       (PiLp.volume_preserving_ofLp (Fin 3))
+  have h₂ := (MeasurePreserving.id (μ := (volume : Measure ℝ))).prod
+      (PiLp.volume_preserving_toLp (Fin 2))
+  exact h₂.comp h₁
 
 theorem ax86_axial_inner (x y : avSpatial) :
     inner ℝ x y = x 0 * y 0 + inner ℝ (transversePart x) (transversePart y) := by
@@ -25543,7 +25542,8 @@ theorem ax86_positive_closed_cap (p : UnitSphere) (c : ℝ) (hc : 0 < c) (hc1 : 
     rw [← ax86_positive_cap_real p s hs0 ((show s < c from hs).le.trans hc1)]
     exact measureReal_mono (fun u hu => lt_of_lt_of_le (show s < c from hs) hu)
   · rw [← ax86_positive_cap_real p c hc hc1]
-    exact measureReal_mono (fun u hu => le_of_lt hu)
+    exact measureReal_mono (fun u hu => by
+      exact le_of_lt (show c < sphereHeight (p : avSpatial) u from hu))
 
 theorem ax86_cap_complement (p : UnitSphere) (c : ℝ) :
     sphereMeasure.real {u : UnitSphere | c ≤ sphereHeight (p:avSpatial) u} +
@@ -25568,7 +25568,8 @@ theorem ax86_closed_cap (p : UnitSphere) (c : ℝ) (hc : -1 ≤ c) (hc1 : c≤1)
     have h2 := ax86_hemisphere_lower (antipode p)
     have h3 : sphereMeasure.real {u : UnitSphere | 0 < sphereHeight (p:avSpatial) u}≤
         sphereMeasure.real {u : UnitSphere | 0 ≤ sphereHeight (p:avSpatial) u} :=
-      measureReal_mono (fun u hu => le_of_lt hu)
+      measureReal_mono (fun u hu => by
+        exact le_of_lt (show 0 < sphereHeight (p : avSpatial) u from hu))
     simp only [neg_zero,sub_zero,mul_one] at he ⊢
     linarith
   · exact ax86_positive_closed_cap p c h hc1
@@ -25586,7 +25587,7 @@ theorem ax86_height_law (p : UnitSphere) :
     ENNReal.ofReal (2*Real.pi) * volume (Ici c ∩ Icc (-1:ℝ) 1)
   have hI : Ici c ∩ Icc (-1:ℝ) 1 = Icc (max c (-1)) 1 := by
     ext z
-    simp [and_assoc,and_left_comm,and_comm]
+    simp [and_left_comm,and_comm]
   rw [hI,Real.volume_Icc,← ENNReal.ofReal_mul (by positivity : 0≤2*Real.pi),
     ← ENNReal.ofReal_toReal (measure_ne_top sphereMeasure {u : UnitSphere | c ≤ sphereHeight (p:avSpatial) u})]
   by_cases hlow : c < -1
