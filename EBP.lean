@@ -26614,6 +26614,19 @@ theorem ax89_joint_integrable (m : ℝ) (f g : SchwartzMap avPairSpace ℂ) :
 theorem ax89_amp_duality (m : ℝ) (f g : SchwartzMap avPairSpace ℂ) :
     (∫ q : avPairSpace, amp m f q * FT g q) = avPairVacuum m (localProduct f g) := by
   letI := av_pair_shell_temperate m
+  letI : IsLocallyFiniteMeasure (avPairShell m) := by
+    constructor
+    intro x
+    let n := (avPairShell m).integrablePower
+    let d : avPairSpace → ℝ := avDecay n
+    have hd : Continuous d := av_decay_continuous n
+    have hp : 0 < d x := av_decay_positive n x
+    have hi : Integrable d (avPairShell m) := ax89_decay_integrable _
+    refine ⟨{y | d x / 2 < d y}, ?_, ?_⟩
+    · exact (isOpen_lt continuous_const hd).mem_nhds (by change d x / 2 < d x; linarith)
+    · exact lt_of_le_of_lt (measure_mono (fun y hy => le_of_lt hy)) (hi.measure_ge_lt_top (by linarith : 0 < d x / 2))
+  letI : SigmaFinite (avPairShell m) := inferInstance
+  letI : SFinite (avPairShell m) := inferInstance
   calc
     _ = ∫ q : avPairSpace, ∫ p, FT f (p-q) * FT g q ∂(avPairShell m) := by
       apply integral_congr_ae
