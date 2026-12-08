@@ -26492,3 +26492,247 @@ end EBP
 #print axioms EBP.AX88.ax88_continuous_test_unique
 #print axioms EBP.AX88.ax88_no_localized_continuous_density
 #print axioms EBP.AX88.ax88_modulated_denominator
+
+/-! AX89: actual Fourier duality, integrable majorants and localization.
+The mass-shell measure is the one already constructed in EBP. No external
+microlocal theorem or Hadamard premise is used. The full angular alignment
+and simultaneous conic localization are not asserted as completed. -/
+namespace EBP
+namespace AX89
+open MeasureTheory Filter Set
+open scoped SchwartzMap Topology InnerProductSpace FourierTransform
+open AX84 AX85 AX85B AX85C AX86 AX87 AX87B AX88
+
+noncomputable def amp (m : ℝ) (f : SchwartzMap avPairSpace ℂ) (q : avPairSpace) : ℂ :=
+  avPairVacuum m (avLocalizedTest q f)
+
+noncomputable def FT (f : SchwartzMap avPairSpace ℂ) : SchwartzMap avPairSpace ℂ :=
+  FourierTransform.fourier f
+
+noncomputable def IFT (f : SchwartzMap avPairSpace ℂ) : SchwartzMap avPairSpace ℂ :=
+  FourierTransformInv.fourierInv f
+
+theorem ax89_inverse_eval (f : SchwartzMap avPairSpace ℂ) (q : avPairSpace) :
+    IFT f q = FT f (-q) := by
+  change FourierTransformInv.fourierInv f q = FourierTransform.fourier f (-q)
+  rw [SchwartzMap.fourierInv_apply_eq]
+  rfl
+
+theorem ax89_inverse_inversion (f : SchwartzMap avPairSpace ℂ) : IFT (FT f) = f := by
+  unfold IFT FT
+  simp
+
+theorem ax89_forward_inversion (f : SchwartzMap avPairSpace ℂ) : FT (IFT f) = f := by
+  unfold IFT FT
+  simp
+
+theorem ax89_inverse_shift (f : SchwartzMap avPairSpace ℂ) (p q : avPairSpace) :
+    IFT (avLocalizedTest (-p) f) q = FT f (p-q) := by
+  rw [ax89_inverse_eval]
+  change FourierTransform.fourier (avLocalizedTest (-p) f) (-q) = _
+  rw [av_localized_fourier_shift]
+  congr 1
+  abel
+
+theorem ax89_local_product_mod (f g : SchwartzMap avPairSpace ℂ) (q : avPairSpace) :
+    localProduct (avLocalizedTest q f) g = avLocalizedTest q (localProduct f g) := by
+  ext x
+  simp only [ax88_product_eval,av_localized_test_eval]
+  ring
+
+theorem ax89_inner_fourier_product (f g : SchwartzMap avPairSpace ℂ) (p : avPairSpace) :
+    (∫ q : avPairSpace, FT f (p-q) * FT g q) = FT (localProduct f g) p := by
+  calc
+    _ = ∫ q : avPairSpace, IFT (avLocalizedTest (-p) f) q * FT g q := by
+      apply integral_congr_ae
+      exact Eventually.of_forall (fun q => by rw [ax89_inverse_shift])
+    _ = ∫ q : avPairSpace, avLocalizedTest (-p) f q * g q := by
+      change (∫ q : avPairSpace, FourierTransformInv.fourierInv (avLocalizedTest (-p) f) q *
+        FourierTransform.fourier g q) = _
+      rw [SchwartzMap.integral_fourierInv_mul_eq]
+      simp
+    _ = _ := by
+      change _ = FourierTransform.fourier (localProduct f g) p
+      rw [ax84_fourier_phase]
+      apply integral_congr_ae
+      exact Eventually.of_forall (fun q => by
+        rw [av_localized_test_eval,ax88_product_eval]; ring)
+
+theorem ax89_decay_mul (n k : ℕ) (q : avPairSpace) :
+    avDecay (n+k) q * (1+‖q‖)^n = avDecay k q := by
+  unfold avDecay
+  rw [pow_add]
+  have hn : (1+‖q‖)^n ≠ 0 := by positivity
+  have hk : (1+‖q‖)^k ≠ 0 := by positivity
+  field_simp
+
+theorem ax89_decay_integrable (μ : Measure avPairSpace) [μ.HasTemperateGrowth] :
+    Integrable (avDecay (E:=avPairSpace) μ.integrablePower) μ := by
+  have he : avDecay (E:=avPairSpace) μ.integrablePower =
+      (fun q : avPairSpace => (1+‖q‖)^(-(μ.integrablePower:ℝ))) :=
+    funext (av_decay_eq_rpow μ.integrablePower)
+  rw [he]
+  exact μ.integrable_pow_neg_integrablePower
+
+theorem ax89_joint_majorant (f g : SchwartzMap avPairSpace ℂ) (n k : ℕ) :
+    ∃ C : ℝ, 0≤C ∧ ∀ p q : avPairSpace,
+      ‖FT f (p-q) * FT g q‖ ≤ C * avDecay n p * avDecay k q := by
+  obtain ⟨A,hA,ha⟩ := av_schwartz_decay_uniform (FT f) n
+  obtain ⟨B,hB,hb⟩ := av_schwartz_decay_uniform (FT g) (n+k)
+  refine ⟨A*B,mul_nonneg hA hB,?_⟩
+  intro p q
+  rw [norm_mul]
+  have h1 := av_translation_decay_bound q p n
+  calc
+    _ ≤ (A*avDecay n (p-q))*(B*avDecay (n+k) q) :=
+      mul_le_mul (ha _) (hb _) (norm_nonneg _) (by positivity)
+    _ ≤ (A*((1+‖q‖)^n*avDecay n p))*(B*avDecay (n+k) q) := by
+      gcongr
+    _ = _ := by
+      calc
+        _ = A*B*avDecay n p*(avDecay (n+k) q*(1+‖q‖)^n) := by ring
+        _ = _ := by rw [ax89_decay_mul]
+
+theorem ax89_joint_integrable (m : ℝ) (f g : SchwartzMap avPairSpace ℂ) :
+    Integrable (fun z : avPairSpace × avPairSpace => FT f (z.1-z.2) * FT g z.2)
+      ((avPairShell m).prod volume) := by
+  letI := av_pair_shell_temperate m
+  let n := (avPairShell m).integrablePower
+  let k := (volume : Measure avPairSpace).integrablePower
+  obtain ⟨C,hC,h⟩ := ax89_joint_majorant f g n k
+  have h1 : Integrable (avDecay (E:=avPairSpace) n) (avPairShell m) := ax89_decay_integrable _
+  have h2 : Integrable (avDecay (E:=avPairSpace) k) (volume : Measure avPairSpace) := ax89_decay_integrable _
+  apply ((h1.const_mul C).mul_prod h2).mono'
+  · exact (((FT f).continuous.comp (continuous_fst.sub continuous_snd)).mul
+      ((FT g).continuous.comp continuous_snd)).aestronglyMeasurable
+  · exact Eventually.of_forall (fun z => h z.1 z.2)
+
+theorem ax89_amp_duality (m : ℝ) (f g : SchwartzMap avPairSpace ℂ) :
+    (∫ q : avPairSpace, amp m f q * FT g q) = avPairVacuum m (localProduct f g) := by
+  letI := av_pair_shell_temperate m
+  calc
+    _ = ∫ q : avPairSpace, ∫ p, FT f (p-q) * FT g q ∂(avPairShell m) := by
+      apply integral_congr_ae
+      exact Eventually.of_forall (fun q => by
+        unfold amp
+        rw [av_pair_localized_eval,integral_mul_const])
+    _ = ∫ p, ∫ q : avPairSpace, FT f (p-q) * FT g q ∂(avPairShell m) :=
+      (integral_integral_swap (ax89_joint_integrable m f g)).symm
+    _ = _ := by
+      rw [av_pair_vacuum_eval]
+      apply integral_congr_ae
+      exact Eventually.of_forall (ax89_inner_fourier_product f g)
+
+-- If the actual localized amplitude were L1, its Fourier transform would
+-- furnish a continuous density. This is incompatible with AX88 at a null point.
+theorem ax89_density_of_integrable (m : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (hi : Integrable (amp m f) (volume : Measure avPairSpace)) :
+    ∃ F : avPairSpace → ℂ, Continuous F ∧
+      ∀ g : SchwartzMap avPairSpace ℂ, avPairVacuum m (localProduct f g) = ∫ x, g x * F x := by
+  let F := FourierTransform.fourier (amp m f)
+  refine ⟨F,?_,?_⟩
+  · exact Real.continuous_fourier hi
+  · intro g
+    rw [← ax89_amp_duality]
+    have h : Integrable (fun z : avPairSpace × avPairSpace =>
+        amp m f z.1 * (avLocalPhase (-z.1) z.2 * g z.2))
+        ((volume : Measure avPairSpace).prod volume) := by
+      apply (hi.norm.mul_prod (g.integrable (μ:=volume)).norm).mono'
+      · have hp : Continuous (fun z : avPairSpace × avPairSpace => avLocalPhase (-z.1) z.2) := by
+          unfold avLocalPhase
+          fun_prop
+        exact (hi.aestronglyMeasurable.comp_fst.mul
+          (hp.aestronglyMeasurable.mul (g.continuous.comp continuous_snd).aestronglyMeasurable))
+      · exact Eventually.of_forall (fun z => by
+          rw [norm_mul,norm_mul,ax84_phase_norm,one_mul]; rfl)
+    calc
+      _ = ∫ q : avPairSpace, ∫ x : avPairSpace, amp m f q * (avLocalPhase (-q) x * g x) := by
+        apply integral_congr_ae
+        exact Eventually.of_forall (fun q => by
+          change amp m f q * FourierTransform.fourier g q = _
+          rw [ax84_fourier_phase,integral_const_mul])
+      _ = ∫ x : avPairSpace, ∫ q : avPairSpace, amp m f q * (avLocalPhase (-q) x * g x) :=
+        integral_integral_swap h
+      _ = _ := by
+        apply integral_congr_ae
+        exact Eventually.of_forall (fun x => by
+          have he : (fun q : avPairSpace => amp m f q * (avLocalPhase (-q) x * g x)) =
+              (fun q => (avLocalPhase (-x) q * amp m f q)*g x) := by
+            funext q
+            have hp : avLocalPhase (-q) x = avLocalPhase (-x) q := by
+              unfold avLocalPhase
+              rw [inner_neg_right,inner_neg_right,real_inner_comm x q]
+            rw [hp]; ring
+          rw [he,integral_mul_const,mul_comm]
+          unfold F
+          rw [Real.fourier_eq']
+          apply congrArg (fun z : ℂ => g x * z)
+          apply integral_congr_ae
+          exact Eventually.of_forall (fun q => by
+            unfold avLocalPhase
+            rw [inner_neg_right]
+            simp only [smul_eq_mul]
+            congr 2 <;> ring))
+
+theorem ax89_not_integrable_at_null (f : SchwartzMap avPairSpace ℂ) (x : avPairSpace)
+    (hx : minkowskiSquare (separation x)=0) (hf : f x≠0) :
+    ¬ Integrable (amp 0 f) (volume : Measure avPairSpace) := by
+  intro hi
+  obtain ⟨F,hF,hrep⟩ := ax89_density_of_integrable 0 f hi
+  exact ax88_no_localized_continuous_density f x hx hf F hF (fun g _ => hrep g)
+
+-- A convolution identity with a second localization, obtained by duality,
+-- not by assuming convolution of general distributions.
+theorem ax89_relocalization (m : ℝ) (f g : SchwartzMap avPairSpace ℂ) (k : avPairSpace) :
+    amp m (localProduct f g) k = ∫ q : avPairSpace, amp m f q * FT g (q-k) := by
+  unfold amp
+  have he : avLocalizedTest k (localProduct f g) = localProduct f (avLocalizedTest k g) := by
+    ext x
+    simp only [ax88_product_eval,av_localized_test_eval]
+    ring
+  rw [he,← ax89_amp_duality]
+  apply integral_congr_ae
+  exact Eventually.of_forall (fun q => by
+    change amp m f q * FourierTransform.fourier (avLocalizedTest k g) q = _
+    rw [av_localized_fourier_shift]; rfl)
+
+theorem ax89_amp_growth (m : ℝ) (f : SchwartzMap avPairSpace ℂ) :
+    ∃ n : ℕ, ∃ C : ℝ, 0≤C ∧ ∀ q : avPairSpace, ‖amp m f q‖ ≤ C*(1+‖q‖)^n := by
+  letI := av_pair_shell_temperate m
+  let n := (avPairShell m).integrablePower
+  obtain ⟨A,hA,hf⟩ := av_schwartz_decay_uniform (FT f) n
+  let I := ∫ p, avDecay n p ∂(avPairShell m)
+  have hI : 0≤I := integral_nonneg (fun p => (av_decay_positive n p).le)
+  refine ⟨n,A*I,mul_nonneg hA hI,?_⟩
+  intro q
+  unfold amp
+  rw [av_pair_localized_eval]
+  calc
+    _ ≤ ∫ p, ‖FT f (p-q)‖ ∂(avPairShell m) := norm_integral_le_integral_norm _
+    _ ≤ ∫ p, (A*(1+‖q‖)^n)*avDecay n p ∂(avPairShell m) := by
+      apply integral_mono_ae (av_shell_translation_integrable (avPairShell m) (FT f) q).norm
+        ((ax89_decay_integrable (avPairShell m)).const_mul _)
+      exact Eventually.of_forall (fun p => calc
+        _ ≤ A*avDecay n (p-q) := hf _
+        _ ≤ A*((1+‖q‖)^n*avDecay n p) := mul_le_mul_of_nonneg_left (av_translation_decay_bound q p n) hA
+        _ = _ := by ring)
+    _ = _ := by rw [integral_const_mul]; change (A*(1+‖q‖)^n)*I = _; ring
+
+end AX89
+end EBP
+
+#print axioms EBP.AX89.ax89_inverse_eval
+#print axioms EBP.AX89.ax89_inverse_inversion
+#print axioms EBP.AX89.ax89_forward_inversion
+#print axioms EBP.AX89.ax89_inverse_shift
+#print axioms EBP.AX89.ax89_local_product_mod
+#print axioms EBP.AX89.ax89_inner_fourier_product
+#print axioms EBP.AX89.ax89_decay_mul
+#print axioms EBP.AX89.ax89_decay_integrable
+#print axioms EBP.AX89.ax89_joint_majorant
+#print axioms EBP.AX89.ax89_joint_integrable
+#print axioms EBP.AX89.ax89_amp_duality
+#print axioms EBP.AX89.ax89_density_of_integrable
+#print axioms EBP.AX89.ax89_not_integrable_at_null
+#print axioms EBP.AX89.ax89_relocalization
+#print axioms EBP.AX89.ax89_amp_growth
