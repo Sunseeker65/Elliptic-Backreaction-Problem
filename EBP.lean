@@ -25283,9 +25283,9 @@ noncomputable def transversePart (x : avSpatial) : Transverse :=
   (WithLp.equiv 2 _).symm (fun j : Fin 2 => x j.succ)
 
 noncomputable def axialSplit : avSpatial ≃ᵐ ℝ × Transverse :=
-  ((EuclideanSpace.measurableEquiv (Fin 3)).trans
+  (((MeasurableEquiv.toLp 2 (Fin 3 → ℝ)).symm).trans
     (MeasurableEquiv.piFinSuccAbove (fun _ : Fin 3 => ℝ) 0)).trans
-    ((MeasurableEquiv.refl ℝ).prodCongr (EuclideanSpace.measurableEquiv (Fin 2)).symm)
+    ((MeasurableEquiv.refl ℝ).prodCongr (MeasurableEquiv.toLp 2 (Fin 2 → ℝ)))
 
 theorem ax86_axial_split_apply (x : avSpatial) : axialSplit x = (x 0,transversePart x) := rfl
 
@@ -25293,9 +25293,9 @@ theorem ax86_axial_split_preserving : MeasurePreserving axialSplit := by
   unfold axialSplit
   apply MeasurePreserving.comp
   · exact (MeasurePreserving.id (μ := (volume : Measure ℝ))).prod
-      (EuclideanSpace.volume_preserving_measurableEquiv (Fin 2)).symm
+      (PiLp.volume_preserving_toLp (Fin 2))
   · exact (volume_preserving_piFinSuccAbove (fun _ : Fin 3 => ℝ) 0).comp
-      (EuclideanSpace.volume_preserving_measurableEquiv (Fin 3))
+      (PiLp.volume_preserving_ofLp (Fin 3))
 
 theorem ax86_axial_inner (x y : avSpatial) :
     inner ℝ x y = x 0 * y 0 + inner ℝ (transversePart x) (transversePart y) := by
@@ -25360,7 +25360,7 @@ theorem ax86_cap_cone (p : avSpatial) (c : ℝ) :
     rw [norm_smul,Real.norm_eq_abs,abs_of_pos ha.1,ax85_unit_norm u,mul_one,real_inner_smul_right]
     exact ⟨ha.2,by nlinarith [mul_pos ha.1 (sub_pos.mpr hu)]⟩
   · intro hx
-    change ‖x‖<1 ∧ c*‖x‖<inner ℝ p x at hx
+    change ‖x‖<1 ∧ c*‖x‖ < inner ℝ p x at hx
     have hn : x ≠ 0 := by
       intro h
       rw [h] at hx
@@ -25374,22 +25374,22 @@ theorem ax86_cap_cone (p : avSpatial) (c : ℝ) :
 
 noncomputable def axialSection (c z : ℝ) : ℝ := min (1-z^2) ((z/c)^2-z^2)
 
-theorem ax86_axial_section_nonnegative (c z : ℝ) (hc : 0<c) (hc1 : c≤1)
-    (hz : 0≤z) (hz1 : z≤1) : 0≤axialSection c z := by
-  have hdiv : z≤z/c := (le_div_iff₀ hc).mpr (by nlinarith [mul_nonneg hz (sub_nonneg.mpr hc1)])
+theorem ax86_axial_section_nonnegative (c z : ℝ) (hc : 0 < c) (hc1 : c≤1)
+    (hz : 0 ≤ z) (hz1 : z≤1) : 0 ≤ axialSection c z := by
+  have hdiv : z ≤ z/c := (le_div_iff₀ hc).mpr (by nlinarith [mul_nonneg hz (sub_nonneg.mpr hc1)])
   have hsq : z^2≤(z/c)^2 := (sq_le_sq₀ hz (div_nonneg hz hc.le)).mpr hdiv
   have hsq1 : z^2≤(1:ℝ)^2 := (sq_le_sq₀ hz zero_le_one).mpr hz1
   unfold axialSection
   exact le_min (by nlinarith) (sub_nonneg.mpr hsq)
 
-theorem ax86_axial_slice_ball (c z : ℝ) (hc : 0<c) (hz : 0<z) :
-    {v : Transverse | z^2+‖v‖^2<1 ∧ c*Real.sqrt (z^2+‖v‖^2)<z} =
+theorem ax86_axial_slice_ball (c z : ℝ) (hc : 0 < c) (hz : 0 < z) :
+    {v : Transverse | z^2+‖v‖^2<1 ∧ c*Real.sqrt (z^2+‖v‖^2) < z} =
       ball 0 (Real.sqrt (axialSection c z)) := by
   ext v
   rw [mem_ball_zero_iff]
-  have hs : 0≤z^2+‖v‖^2 := by positivity
-  have hzdiv : 0<z/c := div_pos hz hc
-  have he : c*Real.sqrt (z^2+‖v‖^2)<z ↔ z^2+‖v‖^2<(z/c)^2 := by
+  have hs : 0 ≤ z^2+‖v‖^2 := by positivity
+  have hzdiv : 0 < z/c := div_pos hz hc
+  have he : c*Real.sqrt (z^2+‖v‖^2) < z ↔ z^2+‖v‖^2<(z/c)^2 := by
     rw [mul_comm c,← lt_div_iff₀ hc,← sq_lt_sq₀ (Real.sqrt_nonneg _) hzdiv.le,Real.sq_sqrt hs]
   simp only [mem_setOf_eq,he,Real.lt_sqrt (norm_nonneg v),axialSection,lt_min_iff]
   constructor
@@ -25398,24 +25398,25 @@ theorem ax86_axial_slice_ball (c z : ℝ) (hc : 0<c) (hz : 0<z) :
   · rintro ⟨h1,h2⟩
     exact ⟨by linarith,by linarith⟩
 
-theorem ax86_axial_slice_volume (c z : ℝ) (hc : 0<c) (hc1 : c≤1) (hz : z∈Ioo (0:ℝ) 1) :
-    (volume : Measure Transverse) {v | z^2+‖v‖^2<1 ∧ c*Real.sqrt (z^2+‖v‖^2)<z} =
+theorem ax86_axial_slice_volume (c z : ℝ) (hc : 0 < c) (hc1 : c≤1) (hz : z∈Ioo (0:ℝ) 1) :
+    (volume : Measure Transverse) {v | z^2+‖v‖^2<1 ∧ c*Real.sqrt (z^2+‖v‖^2) < z} =
       ENNReal.ofReal (Real.pi * axialSection c z) := by
   rw [ax86_axial_slice_ball c z hc hz.1,EuclideanSpace.volume_ball_fin_two]
   have h := ax86_axial_section_nonnegative c z hc hc1 hz.1.le hz.2.le
   rw [← ENNReal.ofReal_pow (Real.sqrt_nonneg _),Real.sq_sqrt h,mul_comm Real.pi,ENNReal.ofReal_mul h]
 
-theorem ax86_axial_slice_empty (c z : ℝ) (hc : 0<c) (hz : z∉Ioo (0:ℝ) 1) :
-    {v : Transverse | z^2+‖v‖^2<1 ∧ c*Real.sqrt (z^2+‖v‖^2)<z} = ∅ := by
-  apply eq_empty_iff_forall_not_mem.mpr
-  intro v hv
-  change z^2+‖v‖^2<1 ∧ c*Real.sqrt (z^2+‖v‖^2)<z at hv
-  have hz0 : 0<z := lt_of_le_of_lt (by positivity) hv.2
+theorem ax86_axial_slice_empty (c z : ℝ) (hc : 0 < c) (hz : z∉Ioo (0:ℝ) 1) :
+    {v : Transverse | z^2+‖v‖^2<1 ∧ c*Real.sqrt (z^2+‖v‖^2) < z} = ∅ := by
+  ext v
+  simp only [Set.mem_empty_iff_false, iff_false]
+  intro hv
+  change z^2+‖v‖^2<1 ∧ c*Real.sqrt (z^2+‖v‖^2) < z at hv
+  have hz0 : 0 < z := lt_of_le_of_lt (by positivity) hv.2
   have hz1 : z<1 := by nlinarith [sq_nonneg ‖v‖,sq_nonneg (z-1)]
   exact hz ⟨hz0,hz1⟩
 
 -- Haar-preserving rotation followed by a genuine product decomposition.
-theorem ax86_solid_slices (p : UnitSphere) (c : ℝ) (hc : 0<c) (hc1 : c≤1) :
+theorem ax86_solid_slices (p : UnitSphere) (c : ℝ) (hc : 0 < c) (hc1 : c≤1) :
     (volume : Measure avSpatial) (solidCap (p:avSpatial) c) =
       ∫⁻ z in Ioo (0:ℝ) 1, ENNReal.ofReal (Real.pi*axialSection c z) := by
   obtain ⟨R,hR⟩ := ax86_align_unit p
@@ -25427,7 +25428,7 @@ theorem ax86_solid_slices (p : UnitSphere) (c : ℝ) (hc : 0<c) (hc1 : c≤1) :
   apply lintegral_congr
   intro z
   have hs (v : Transverse) : (z,v) ∈ (R.symm ∘ G) ⁻¹' solidCap (p:avSpatial) c ↔
-      z^2+‖v‖^2<1 ∧ c*Real.sqrt (z^2+‖v‖^2)<z := by
+      z^2+‖v‖^2<1 ∧ c*Real.sqrt (z^2+‖v‖^2) < z := by
     have hg : axialSplit (G (z,v)) = (z,v) := axialSplit.apply_symm_apply _
     rw [ax86_axial_split_apply] at hg
     have h0 : G (z,v) 0 = z := congrArg Prod.fst hg
@@ -25439,29 +25440,29 @@ theorem ax86_solid_slices (p : UnitSphere) (c : ℝ) (hc : 0<c) (hc1 : c≤1) :
     have hi : inner ℝ (p:avSpatial) (R.symm (G (z,v))) = z := by
       rw [← R.inner_map_map,R.apply_symm_apply,hR,EuclideanSpace.inner_single_left,h0]
       simp
-    change (‖R.symm (G (z,v))‖<1 ∧ c*‖R.symm (G (z,v))‖<inner ℝ (p:avSpatial) (R.symm (G (z,v)))) ↔ _
+    change (‖R.symm (G (z,v))‖<1 ∧ c*‖R.symm (G (z,v))‖ < inner ℝ (p:avSpatial) (R.symm (G (z,v)))) ↔ _
     rw [R.symm.norm_map,hi,hroot,← hn]
     simp [sq_lt_one_iff_abs_lt_one,abs_of_nonneg (norm_nonneg (G (z,v)))]
   change (volume : Measure Transverse) {v | (z,v) ∈ (R.symm ∘ G) ⁻¹' solidCap (p:avSpatial) c} = _
   simp_rw [hs]
   by_cases hz : z∈Ioo (0:ℝ) 1
-  · rw [indicator_of_mem hz,ax86_axial_slice_volume c z hc hc1 hz]
-  · rw [indicator_of_not_mem hz,ax86_axial_slice_empty c z hc hz,measure_empty]
+  · rw [Set.indicator_of_mem hz,ax86_axial_slice_volume c z hc hc1 hz]
+  · rw [Set.indicator_of_notMem hz,ax86_axial_slice_empty c z hc hz,measure_empty]
 
-theorem ax86_axial_section_low (c z : ℝ) (hc : 0<c) (hz : 0≤z) (hzc : z≤c) :
+theorem ax86_axial_section_low (c z : ℝ) (hc : 0 < c) (hz : 0 ≤ z) (hzc : z ≤ c) :
     axialSection c z = (c⁻¹^2-1)*z^2 := by
   have hdiv : z/c≤1 := (div_le_one hc).mpr hzc
   have hs : (z/c)^2≤(1:ℝ)^2 := (sq_le_sq₀ (div_nonneg hz hc.le) zero_le_one).mpr hdiv
   rw [axialSection,min_eq_right (by linarith),div_eq_mul_inv]
   ring
 
-theorem ax86_axial_section_high (c z : ℝ) (hc : 0<c) (hcz : c≤z) :
+theorem ax86_axial_section_high (c z : ℝ) (hc : 0 < c) (hcz : c ≤ z) :
     axialSection c z = 1-z^2 := by
-  have hdiv : 1≤z/c := (one_le_div hc).mpr hcz
+  have hdiv : 1 ≤ z/c := (one_le_div hc).mpr hcz
   have hs : (1:ℝ)^2≤(z/c)^2 := (sq_le_sq₀ zero_le_one (zero_le_one.trans hdiv)).mpr hdiv
   exact min_eq_left (by linarith)
 
-theorem ax86_axial_section_integral (c : ℝ) (hc : 0<c) (hc1 : c≤1) :
+theorem ax86_axial_section_integral (c : ℝ) (hc : 0 < c) (hc1 : c≤1) :
     (∫ z in (0:ℝ)..1, axialSection c z) = (2/3)*(1-c) := by
   have H : Continuous (axialSection c) := by unfold axialSection; fun_prop
   have ha : (∫ z in (0:ℝ)..c, axialSection c z) = (c⁻¹^2-1)*(c^3/3) := by
@@ -25485,10 +25486,10 @@ theorem ax86_axial_section_integral (c : ℝ) (hc : 0<c) (hc1 : c≤1) :
         norm_num
   rw [← intervalIntegral.integral_add_adjacent_intervals (H.intervalIntegrable 0 c) (H.intervalIntegrable c 1),ha,hb]
   field_simp [hc.ne']
-  <;> ring
+  all_goals ring
 
 -- The cap area is computed rather than introduced as a hypothesis.
-theorem ax86_positive_cap_area (p : UnitSphere) (c : ℝ) (hc : 0<c) (hc1 : c≤1) :
+theorem ax86_positive_cap_area (p : UnitSphere) (c : ℝ) (hc : 0 < c) (hc1 : c≤1) :
     sphereMeasure (positiveCap (p:avSpatial) c) = ENNReal.ofReal (2*Real.pi*(1-c)) := by
   unfold sphereMeasure
   rw [Measure.toSphere_apply' _ (ax86_cap_measurable _ _),ax86_cap_cone,ax86_solid_slices p c hc hc1]
@@ -25503,8 +25504,8 @@ theorem ax86_positive_cap_area (p : UnitSphere) (c : ℝ) (hc : 0<c) (hc1 : c≤
   · filter_upwards [ae_restrict_mem measurableSet_Ioc] with z hz
     exact mul_nonneg Real.pi_pos.le (ax86_axial_section_nonnegative c z hc hc1 hz.1.le hz.2)
 
-theorem ax86_positive_cap_real (p : UnitSphere) (c : ℝ) (hc : 0<c) (hc1 : c≤1) :
-    sphereMeasure.real {u : UnitSphere | c<sphereHeight (p:avSpatial) u} = 2*Real.pi*(1-c) := by
+theorem ax86_positive_cap_real (p : UnitSphere) (c : ℝ) (hc : 0 < c) (hc1 : c≤1) :
+    sphereMeasure.real {u : UnitSphere | c < sphereHeight (p:avSpatial) u} = 2*Real.pi*(1-c) := by
   change (sphereMeasure (positiveCap (p:avSpatial) c)).toReal = _
   rw [ax86_positive_cap_area p c hc hc1,ENNReal.toReal_ofReal (mul_nonneg (by positivity) (sub_nonneg.mpr hc1))]
 
@@ -25519,7 +25520,7 @@ theorem ax86_height_antipode (p u : UnitSphere) :
 -- The equator is not discarded by assumption; its area is controlled by
 -- one-sided limits of genuine positive-height caps.
 theorem ax86_hemisphere_lower (p : UnitSphere) :
-    2*Real.pi≤sphereMeasure.real {u : UnitSphere | 0<sphereHeight (p:avSpatial) u} := by
+    2*Real.pi ≤ sphereMeasure.real {u : UnitSphere | 0 < sphereHeight (p:avSpatial) u} := by
   letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
   have hc : Continuous (fun s : ℝ => 2*Real.pi*(1-s)) := by fun_prop
   have hl : Tendsto (fun s : ℝ => 2*Real.pi*(1-s)) (𝓝[>] (0:ℝ)) (𝓝 (2*Real.pi)) := by
@@ -25527,11 +25528,11 @@ theorem ax86_hemisphere_lower (p : UnitSphere) :
     simpa using ht.tendsto.mono_left (nhdsWithin_le_nhds : 𝓝[>] (0:ℝ)≤𝓝 0)
   apply le_of_tendsto hl
   filter_upwards [self_mem_nhdsWithin,mem_nhdsWithin_of_mem_nhds (gt_mem_nhds (zero_lt_one : (0:ℝ)<1))] with s hs h1
-  rw [← ax86_positive_cap_real p s (show 0<s from hs) h1.le]
-  exact measureReal_mono (fun u hu => lt_trans (show 0<s from hs) hu)
+  rw [← ax86_positive_cap_real p s (show 0 < s from hs) h1.le]
+  exact measureReal_mono (fun u hu => lt_trans (show 0 < s from hs) hu)
 
-theorem ax86_positive_closed_cap (p : UnitSphere) (c : ℝ) (hc : 0<c) (hc1 : c≤1) :
-    sphereMeasure.real {u : UnitSphere | c≤sphereHeight (p:avSpatial) u} = 2*Real.pi*(1-c) := by
+theorem ax86_positive_closed_cap (p : UnitSphere) (c : ℝ) (hc : 0 < c) (hc1 : c≤1) :
+    sphereMeasure.real {u : UnitSphere | c ≤ sphereHeight (p:avSpatial) u} = 2*Real.pi*(1-c) := by
   letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
   apply le_antisymm
   · have hcont : Continuous (fun s : ℝ => 2*Real.pi*(1-s)) := by fun_prop
@@ -25539,23 +25540,23 @@ theorem ax86_positive_closed_cap (p : UnitSphere) (c : ℝ) (hc : 0<c) (hc1 : c�
       (hcont.continuousAt (x:=c)).tendsto.mono_left nhdsWithin_le_nhds
     apply ge_of_tendsto hlim
     filter_upwards [self_mem_nhdsWithin,mem_nhdsWithin_of_mem_nhds (lt_mem_nhds hc)] with s hs hs0
-    rw [← ax86_positive_cap_real p s hs0 ((show s<c from hs).le.trans hc1)]
-    exact measureReal_mono (fun u hu => lt_of_lt_of_le (show s<c from hs) hu)
+    rw [← ax86_positive_cap_real p s hs0 ((show s < c from hs).le.trans hc1)]
+    exact measureReal_mono (fun u hu => lt_of_lt_of_le (show s < c from hs) hu)
   · rw [← ax86_positive_cap_real p c hc hc1]
     exact measureReal_mono (fun u hu => le_of_lt hu)
 
 theorem ax86_cap_complement (p : UnitSphere) (c : ℝ) :
-    sphereMeasure.real {u : UnitSphere | c≤sphereHeight (p:avSpatial) u} +
-      sphereMeasure.real {u : UnitSphere | -c<sphereHeight (antipode p:avSpatial) u} = 4*Real.pi := by
+    sphereMeasure.real {u : UnitSphere | c ≤ sphereHeight (p:avSpatial) u} +
+      sphereMeasure.real {u : UnitSphere | -c < sphereHeight (antipode p:avSpatial) u} = 4*Real.pi := by
   letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
-  have he : {u : UnitSphere | -c<sphereHeight (antipode p:avSpatial) u} =
-      {u : UnitSphere | c≤sphereHeight (p:avSpatial) u}ᶜ := by
+  have he : {u : UnitSphere | -c < sphereHeight (antipode p:avSpatial) u} =
+      {u : UnitSphere | c ≤ sphereHeight (p:avSpatial) u}ᶜ := by
     ext u
     simp [ax86_height_antipode]
   rw [he,measureReal_add_measureReal_compl (measurableSet_le measurable_const (ax86_height_continuous _).measurable),ax85b_sphere_mass_real]
 
-theorem ax86_closed_cap (p : UnitSphere) (c : ℝ) (hc : -1≤c) (hc1 : c≤1) :
-    sphereMeasure.real {u : UnitSphere | c≤sphereHeight (p:avSpatial) u} = 2*Real.pi*(1-c) := by
+theorem ax86_closed_cap (p : UnitSphere) (c : ℝ) (hc : -1 ≤ c) (hc1 : c≤1) :
+    sphereMeasure.real {u : UnitSphere | c ≤ sphereHeight (p:avSpatial) u} = 2*Real.pi*(1-c) := by
   letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
   rcases lt_trichotomy c 0 with h|h|h
   · have he := ax86_cap_complement p c
@@ -25565,8 +25566,8 @@ theorem ax86_closed_cap (p : UnitSphere) (c : ℝ) (hc : -1≤c) (hc1 : c≤1) :
     have he := ax86_cap_complement p 0
     have h1 := ax86_hemisphere_lower p
     have h2 := ax86_hemisphere_lower (antipode p)
-    have h3 : sphereMeasure.real {u : UnitSphere | 0<sphereHeight (p:avSpatial) u}≤
-        sphereMeasure.real {u : UnitSphere | 0≤sphereHeight (p:avSpatial) u} :=
+    have h3 : sphereMeasure.real {u : UnitSphere | 0 < sphereHeight (p:avSpatial) u}≤
+        sphereMeasure.real {u : UnitSphere | 0 ≤ sphereHeight (p:avSpatial) u} :=
       measureReal_mono (fun u hu => le_of_lt hu)
     simp only [neg_zero,sub_zero,mul_one] at he ⊢
     linarith
@@ -25581,26 +25582,27 @@ theorem ax86_height_law (p : UnitSphere) :
   intro c
   rw [Measure.map_apply (ax86_height_continuous _).measurable measurableSet_Ici,
     Measure.smul_apply,Measure.restrict_apply measurableSet_Ici]
-  change sphereMeasure {u : UnitSphere | c≤sphereHeight (p:avSpatial) u} =
+  change sphereMeasure {u : UnitSphere | c ≤ sphereHeight (p:avSpatial) u} =
     ENNReal.ofReal (2*Real.pi) * volume (Ici c ∩ Icc (-1:ℝ) 1)
   have hI : Ici c ∩ Icc (-1:ℝ) 1 = Icc (max c (-1)) 1 := by
     ext z
     simp [and_assoc,and_left_comm,and_comm]
   rw [hI,Real.volume_Icc,← ENNReal.ofReal_mul (by positivity : 0≤2*Real.pi),
-    ← ENNReal.ofReal_toReal (measure_ne_top sphereMeasure {u : UnitSphere | c≤sphereHeight (p:avSpatial) u})]
+    ← ENNReal.ofReal_toReal (measure_ne_top sphereMeasure {u : UnitSphere | c ≤ sphereHeight (p:avSpatial) u})]
   by_cases hlow : c < -1
-  · have hU : {u : UnitSphere | c≤sphereHeight (p:avSpatial) u} = univ :=
+  · have hU : {u : UnitSphere | c ≤ sphereHeight (p:avSpatial) u} = univ :=
       eq_univ_of_forall (fun u => hlow.le.trans (abs_le.mp (ax86_height_bound p u)).1)
     rw [hU,← measureReal_def,ax85b_sphere_mass_real,max_eq_right hlow.le]
     congr 1
     ring
-  · have hc : -1≤c := le_of_not_gt hlow
+  · have hc : -1 ≤ c := le_of_not_gt hlow
     rw [max_eq_left hc]
     by_cases hhi : c≤1
     · rw [← measureReal_def,ax86_closed_cap p c hc hhi]
-    · have hE : {u : UnitSphere | c≤sphereHeight (p:avSpatial) u} = ∅ := by
-        apply eq_empty_iff_forall_not_mem.mpr
-        intro u hu
+    · have hE : {u : UnitSphere | c ≤ sphereHeight (p:avSpatial) u} = ∅ := by
+        ext u
+        simp only [Set.mem_empty_iff_false, iff_false]
+        intro hu
         exact hhi (hu.trans (abs_le.mp (ax86_height_bound p u)).2)
       have hnon : 2*Real.pi*(1-c)≤0 := mul_nonpos_of_nonneg_of_nonpos (by positivity) (by linarith)
       simp [hE,ENNReal.ofReal_eq_zero.mpr hnon]
@@ -25648,31 +25650,31 @@ theorem ax86_scalar_angular_marginal : ScalarAngularMarginal := by
   have hpi : (Real.pi:ℂ)≠0 := by exact_mod_cast Real.pi_pos.ne'
   have hcoef : (4*(Real.pi:ℂ))⁻¹ * (2*(Real.pi:ℂ)) = (1:ℂ)/2 := by
     field_simp [hpi]
-    <;> ring
+    all_goals ring
   rw [← mul_assoc,hcoef]
 
 -- All of the previously conditional physical endpoints now use the
 -- constructed angular theorem, with no angular premise in their signatures.
-theorem ax86_exact_difference (e t : ℝ) (he : 0<e) (y : avSpatial) :
+theorem ax86_exact_difference (e t : ℝ) (he : 0 < e) (y : avSpatial) :
     differenceKernel e (WithLp.toLp 2 (t,y)) = radialPole e t ‖y‖ :=
   ax85b_exact_difference ax86_scalar_angular_marginal e t he y
 
-theorem ax86_exact_pair_kernel (e : ℝ) (he : 0<e) (x : avPairSpace) :
+theorem ax86_exact_pair_kernel (e : ℝ) (he : 0 < e) (x : avPairSpace) :
     regulatedKernel e x = pairPole e x :=
   ax85b_exact_pair_kernel ax86_scalar_angular_marginal e he x
 
-theorem ax86_exact_pairing (e : ℝ) (he : 0<e) (f : SchwartzMap avPairSpace ℂ) :
+theorem ax86_exact_pairing (e : ℝ) (he : 0 < e) (f : SchwartzMap avPairSpace ℂ) :
     ax81ExpPairing 0 (e/2) f = ∫ x : avPairSpace, pairPole e x * f x :=
   ax85b_exact_pairing ax86_scalar_angular_marginal e he f
 
 theorem ax86_pole_boundary (f : SchwartzMap avPairSpace ℂ) (e : ℕ → ℝ)
-    (hp : ∀ n, 0<e n) (he : Tendsto e atTop (𝓝 0)) :
+    (hp : ∀ n, 0 < e n) (he : Tendsto e atTop (𝓝 0)) :
     Tendsto (fun n => ∫ x : avPairSpace, pairPole (e n) x * f x) atTop
       (𝓝 (avPairVacuum 0 f)) :=
   ax85b_pole_distribution_boundary ax86_scalar_angular_marginal f e hp he
 
 theorem ax86_conformal_boundary (g : avSpaceTime → ℂ) (hg : Function.HasTemperateGrowth g)
-    (f : SchwartzMap avPairSpace ℂ) (e : ℕ → ℝ) (hp : ∀ n, 0<e n) (he : Tendsto e atTop (𝓝 0)) :
+    (f : SchwartzMap avPairSpace ℂ) (e : ℕ → ℝ) (hp : ∀ n, 0 < e n) (he : Tendsto e atTop (𝓝 0)) :
     Tendsto (fun n => ∫ x : avPairSpace, (avPairWeight g x*pairPole (e n) x)*f x)
       atTop (𝓝 (avPairConformal g (avPairVacuum 0) f)) :=
   ax85b_conformal_pole_boundary ax86_scalar_angular_marginal g hg f e hp he
