@@ -29825,7 +29825,6 @@ theorem ax94_poledivision_coeff_1 (A B C D t r : ℝ) :
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
   all_goals (try norm_num [Polynomial.coeff_one, Polynomial.coeff_C])
-  all_goals ring
 
 theorem ax94_poledivision_coeff_2 (A B C D t r : ℝ) :
     (poleDivisionPolynomial A B C D t r).coeff 2=0 := by
@@ -30509,7 +30508,6 @@ theorem ax94_null_velocity_derivative (a ap eta : ℝ → ℝ) (p l : ℝ) (ha :
   apply h.congr_deriv
   simp [Pi.pow_apply, Function.comp_apply]
   field_simp [ha]
-  all_goals ring
 
 theorem ax94_null_affine_parameter (a eta L : ℝ → ℝ) (p l : ℝ) (ha : a (eta l)≠0)
     (hL : HasDerivAt L ((a (eta l))^2) (eta l)) (he : HasDerivAt eta (p/(a (eta l))^2) l) :
@@ -30880,6 +30878,7 @@ end EBP
 namespace EBP
 namespace AX95
 open AX94
+open scoped Topology
 
 noncomputable def properAxisSigma (T : ℝ → ℝ) (x y : ℝ) : ℝ :=
   -(T y - T x)^2 / 2
@@ -30900,6 +30899,7 @@ theorem ax95_axis_endpoint_derivative (T a : ℝ → ℝ) (x y : ℝ)
   change HasDerivAt (fun z => -(T z - T x)^2 / 2) _ y at hd
   unfold properAxisSigma
   apply hd.congr_deriv
+  simp only [Pi.sub_apply]
   ring
 
 theorem ax95_axis_eikonal (T a : ℝ → ℝ) (x y : ℝ) (ha : a y ≠ 0)
@@ -30908,7 +30908,6 @@ theorem ax95_axis_eikonal (T a : ℝ → ℝ) (x y : ℝ) (ha : a y ≠ 0)
   rw [(ax95_axis_endpoint_derivative T a x y h).deriv]
   unfold properAxisSigma
   field_simp [ha]
-  all_goals ring
 
 theorem ax95_axis_velocity (a ap eta : ℝ → ℝ) (l : ℝ) (ha : a (eta l) ≠ 0)
     (hA : HasDerivAt a (ap (eta l)) (eta l))
@@ -30939,7 +30938,8 @@ theorem ax95_axis_inverse_velocity (T a eta : ℝ → ℝ) (l : ℝ)
     (he : HasDerivAt eta (deriv eta l) l)
     (hinv : (fun s => T (eta s)) =ᶠ[𝓝 l] fun s => s) :
     deriv eta l = 1/a (eta l) := by
-  have h := (hT.comp l he).congr_of_eventuallyEq hinv.symm
+  have h : HasDerivAt (fun s : ℝ => s) (a (eta l) * deriv eta l) l :=
+    (hT.comp l he).congr_of_eventuallyEq hinv.symm
   have hh := h.deriv.symm.trans (hasDerivAt_id l).deriv
   apply (eq_div_iff ha).2
   simpa [mul_comm] using hh
@@ -30953,6 +30953,7 @@ theorem ax95_axis_jet_connection (A B C D t : ℝ) :
   unfold properAxisSigma
   have hz : properTimePrimitive A B C D 0 0 = 0 := by
     norm_num [properTimePrimitive]
+  change 2*sigma6 A B C D t 0 - 2*(-(properTimePrimitive A B C D t 0 - properTimePrimitive A B C D 0 0)^2/2) = _
   rw [hz, sub_zero]
   linear_combination h
 
@@ -30961,7 +30962,8 @@ theorem ax95_null_inverse_velocity (L a eta : ℝ → ℝ) (p l : ℝ)
     (he : HasDerivAt eta (deriv eta l) l)
     (hinv : (fun s => L (eta s)) =ᶠ[𝓝 l] fun s => p*s) :
     deriv eta l = p/(a (eta l))^2 := by
-  have h := (hL.comp l he).congr_of_eventuallyEq hinv.symm
+  have h : HasDerivAt (fun s : ℝ => p*s) (a (eta l)^2 * deriv eta l) l :=
+    (hL.comp l he).congr_of_eventuallyEq hinv.symm
   have hp := (hasDerivAt_id l).const_mul p
   have hh := h.deriv.symm.trans hp.deriv
   apply (eq_div_iff (pow_ne_zero 2 ha)).2
