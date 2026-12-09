@@ -28820,8 +28820,8 @@ theorem ax93c_averaged_integral (e : ℝ) (he : 0<e) (f : SchwartzMap avPairSpac
       exact integral_integral_swap (ax93c_joint_integrable e he f x q c hc hb)
     _ = _ := by
       unfold joint
-      simp only [integral_const_mul]
-      rw [ax93_average_identity e he f q]
+      have h := congrArg (fun z : ℂ => (e:ℂ)^2 * z) (ax93_average_identity e he f q)
+      simpa only [integral_const_mul] using h
 
 -- The inner Fourier estimate is uniform in the regulator. If a profile
 -- vanishes identically, no division by the phase frequency is needed.
