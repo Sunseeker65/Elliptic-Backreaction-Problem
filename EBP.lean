@@ -28497,7 +28497,7 @@ theorem ax93_jets_joint (f : SchwartzMap avPairSpace ℂ) (n : ℕ) :
         have hleft : HasDerivAt (fun a : ℝ => a) 1 w.1 := hasDerivAt_id w.1
         have hright : HasDerivAt (fun _ : ℝ => w.2) (0 : Params) w.1 :=
           hasDerivAt_const w.1 w.2
-        exact hleft.prod hright
+        exact hleft.prodMk hright
       exact (hw.hasFDerivAt.comp_hasDerivAt w.1 hline).deriv
   intro z hz
   exact (H n z hz.2).contDiffWithinAt
@@ -28559,7 +28559,7 @@ theorem ax93_uniform_jet_bound (f : SchwartzMap avPairSpace ℂ) (R : ℝ) (n : 
 theorem ax93_compact_integral_bound {E : Type*} [NormedAddCommGroup E]
     [MeasurableSpace E] [BorelSpace E] (μ : Measure E) [IsLocallyFiniteMeasure μ]
     (K : Set E) (hK : IsCompact K) (F : E → ℂ) (hF : Integrable F μ)
-    (C : ℝ) (hC : 0 ≤ C) (hb : ∀ x, ‖F x‖ ≤ C) (hz : ∀ x ∉ K, F x = 0) :
+    (C : ℝ) (_hC : 0 ≤ C) (hb : ∀ x, ‖F x‖ ≤ C) (hz : ∀ x ∉ K, F x = 0) :
     (∫ x, ‖F x‖ ∂μ) ≤ C * (μ K).toReal := by
   have hm : MeasurableSet K := hK.measurableSet
   have hfin : μ K < ⊤ := hK.measure_lt_top
@@ -28630,14 +28630,19 @@ theorem ax93_support_outer (f : SchwartzMap avPairSpace ℂ) (x : avPairSpace) (
     (a : ℝ) (y : avPairSpace) (ha : scaleRho a ≠ 0) (hf : f (a • y) ≠ 0) :
     ‖y‖ ≤ 2*(‖x‖+c/2) := by
   have hpos : 0 < a := by linarith [(ax92_scale_rho_support a ha).1]
-  have h1 := hball (a • y) (subset_closure (show a • y ∈ Function.support (f : avPairSpace → ℂ) from hf))
-  have h2 : ‖a • y‖ ≤ ‖x‖+c/2 := by
-    calc
-      _ ≤ ‖a • y-x‖+‖x‖ := norm_le_insert' _ _
-      _ ≤ _ := by rw [← dist_eq_norm]; linarith
-  rw [norm_smul,Real.norm_eq_abs,abs_of_pos hpos] at h2
-  have hh : (1/2:ℝ)*‖y‖ ≤ a*‖y‖ := mul_le_mul_of_nonneg_right (by linarith [(ax92_scale_rho_support a ha).1]) (norm_nonneg _)
-  linarith
+  have hs : a • y ∈ Function.support (f : avPairSpace → ℂ) := hf
+  have ht : a • y ∈ tsupport (f : avPairSpace → ℂ) := subset_closure hs
+  have h1 : dist (a • y) x ≤ c/2 := hball (a • y) ht
+  have htri : dist (a • y) (0 : avPairSpace) ≤ dist (a • y) x + dist x 0 :=
+    dist_triangle (a • y) x 0
+  simp only [dist_zero_right] at htri
+  have h2 : ‖a • y‖ ≤ ‖x‖+c/2 := by linarith only [htri,h1]
+  have hy : ‖a • y‖ = a * ‖y‖ := by
+    rw [norm_smul,Real.norm_eq_abs,abs_of_pos hpos]
+  rw [hy] at h2
+  have hh : (1/2:ℝ)*‖y‖ ≤ a*‖y‖ :=
+    mul_le_mul_of_nonneg_right (by linarith [(ax92_scale_rho_support a ha).1]) (norm_nonneg y)
+  linarith only [h2,hh]
 
 theorem ax93_support_frequency (f : SchwartzMap avPairSpace ℂ) (x y q : avPairSpace) (c a : ℝ)
     (hc : 0 < c) (hball : ∀ z ∈ tsupport (f : avPairSpace → ℂ), dist z x ≤ c/2)
@@ -28713,3 +28718,210 @@ end EBP
 #print axioms EBP.AX93.ax93_support_frequency
 #print axioms EBP.AX93.ax93_two_order_decay
 #print axioms EBP.AX93.ax93_average_identity
+
+/-! AX93C: actual normalized dilation integral, compact Fubini and the
+reference wavefront equality. All analytic estimates are proved on the
+actual kernel; the conformal transfer retains its geometric hypotheses. -/
+namespace EBP
+namespace AX93C
+open MeasureTheory Filter Set
+open scoped SchwartzMap Topology InnerProductSpace FourierTransform
+open AX84 AX85B AX86 AX87 AX89 AX92 AX93 AX93IBP
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 300000
+
+noncomputable def joint (e : ℝ) (f : SchwartzMap avPairSpace ℂ) (q : avPairSpace)
+    (z : ℝ × avPairSpace) : ℂ :=
+  (e:ℂ)^2 * ((scaleRho z.1:ℂ) * ((z.1:ℂ)^(Module.finrank ℝ avPairSpace) *
+    (pairPole e (z.1 • z.2) * avLocalizedTest q f (z.1 • z.2))))
+
+theorem ax93c_joint_continuous (e : ℝ) (he : 0<e) (f : SchwartzMap avPairSpace ℂ)
+    (q : avPairSpace) : Continuous (joint e f q) := by
+  have hk : Continuous (pairPole e) := by
+    have h : pairPole e = regulatedKernel e := funext (fun y => (ax86_exact_pair_kernel e he y).symm)
+    rw [h]
+    exact ax84_kernel_continuous e he
+  have hs : Continuous (fun z : ℝ × avPairSpace => z.1 • z.2) := continuous_fst.smul continuous_snd
+  have hr : Continuous (fun z : ℝ × avPairSpace => (scaleRho z.1:ℂ)) :=
+    Complex.continuous_ofReal.comp (ax93_rho_smooth.continuous.comp continuous_fst)
+  have hp : Continuous (fun z : ℝ × avPairSpace => (z.1:ℂ)^(Module.finrank ℝ avPairSpace)) :=
+    (Complex.continuous_ofReal.comp continuous_fst).pow _
+  exact continuous_const.mul (hr.mul (hp.mul ((hk.comp hs).mul ((avLocalizedTest q f).continuous.comp hs))))
+
+theorem ax93c_joint_profile (e : ℝ) (he : 0<e) (f : SchwartzMap avPairSpace ℂ)
+    (q y : avPairSpace) (a : ℝ) :
+    joint e f q (a,y) = profile f a (actualParams e y) * osc id (2*Real.pi*inner ℝ y q) a := by
+  unfold joint
+  rw [ax93_actual_profile_identity e he f a y, av_localized_test_eval, ax92_scale_phase]
+  have h : avLocalPhase (inner ℝ y q) a = osc id (2*Real.pi*inner ℝ y q) a := by
+    unfold avLocalPhase osc
+    rw [Real.inner_apply]
+    congr 1 <;> simp only [id_eq,Complex.ofReal_mul] <;> ring
+  rw [h]
+  ring
+
+theorem ax93c_joint_zero (e : ℝ) (f : SchwartzMap avPairSpace ℂ) (q y : avPairSpace) (a : ℝ)
+    (h : scaleRho a = 0 ∨ f (a • y) = 0) : joint e f q (a,y) = 0 := by
+  rcases h with h|h
+  · simp [joint,h]
+  · simp [joint,av_localized_test_eval,h]
+
+theorem ax93c_joint_support (e : ℝ) (f : SchwartzMap avPairSpace ℂ) (x q : avPairSpace)
+    (c : ℝ) (hc : 0<c)
+    (hb : ∀ z ∈ tsupport (f : avPairSpace → ℂ), dist z x ≤ c/2) :
+    Function.support (joint e f q) ⊆ Icc (3/4:ℝ) (5/4) ×ˢ
+      Metric.closedBall (0:avPairSpace) (2*(‖x‖+c/2)) := by
+  rintro ⟨a,y⟩ hz
+  have ha : scaleRho a ≠ 0 := fun h => hz (ax93c_joint_zero e f q y a (Or.inl h))
+  have hf : f (a • y) ≠ 0 := fun h => hz (ax93c_joint_zero e f q y a (Or.inr h))
+  obtain ⟨hl,hu⟩ := ax92_scale_rho_support a ha
+  refine ⟨⟨hl.le,hu.le⟩,?_⟩
+  rw [Metric.mem_closedBall,dist_zero_right]
+  exact ax93_support_outer f x c hc hb a y ha hf
+
+theorem ax93c_joint_integrable (e : ℝ) (he : 0<e) (f : SchwartzMap avPairSpace ℂ)
+    (x q : avPairSpace) (c : ℝ) (hc : 0<c)
+    (hb : ∀ z ∈ tsupport (f : avPairSpace → ℂ), dist z x ≤ c/2) :
+    Integrable (joint e f q) ((volume : Measure ℝ).prod (volume : Measure avPairSpace)) := by
+  have hK : IsCompact (Icc (3/4:ℝ) (5/4) ×ˢ Metric.closedBall (0:avPairSpace) (2*(‖x‖+c/2))) :=
+    isCompact_Icc.prod (isCompact_closedBall _ _)
+  have hs : HasCompactSupport (joint e f q) :=
+    HasCompactSupport.of_support_subset_isCompact hK (ax93c_joint_support e f x q c hc hb)
+  exact (ax93c_joint_continuous e he f q).integrable_of_hasCompactSupport hs
+
+noncomputable def averaged (e : ℝ) (f : SchwartzMap avPairSpace ℂ) (q y : avPairSpace) : ℂ :=
+  ∫ a : ℝ, joint e f q (a,y)
+
+theorem ax93c_averaged_identity (e : ℝ) (he : 0<e) (f : SchwartzMap avPairSpace ℂ)
+    (q y : avPairSpace) : averaged e f q y =
+      oscillatoryIntegral id (2*Real.pi*inner ℝ y q) (fun a => profile f a (actualParams e y)) := by
+  unfold averaged oscillatoryIntegral
+  exact integral_congr_ae (Eventually.of_forall (fun a => ax93c_joint_profile e he f q y a))
+
+theorem ax93c_averaged_outside (e : ℝ) (f : SchwartzMap avPairSpace ℂ) (x q y : avPairSpace)
+    (c : ℝ) (hc : 0<c)
+    (hb : ∀ z ∈ tsupport (f : avPairSpace → ℂ), dist z x ≤ c/2)
+    (hy : y ∉ Metric.closedBall (0:avPairSpace) (2*(‖x‖+c/2))) : averaged e f q y = 0 := by
+  unfold averaged
+  have hz : ∀ a : ℝ, joint e f q (a,y) = 0 := by
+    intro a
+    by_contra h
+    exact hy (ax93c_joint_support e f x q c hc hb h).2
+  simp only [hz,integral_zero]
+
+theorem ax93c_averaged_integral (e : ℝ) (he : 0<e) (f : SchwartzMap avPairSpace ℂ)
+    (x q : avPairSpace) (c : ℝ) (hc : 0<c)
+    (hb : ∀ z ∈ tsupport (f : avPairSpace → ℂ), dist z x ≤ c/2) :
+    (∫ y : avPairSpace, averaged e f q y) = (e:ℂ)^2 * regulatedAmp e f q := by
+  unfold averaged
+  calc
+    _ = ∫ a : ℝ, ∫ y : avPairSpace, joint e f q (a,y) := by
+      symm
+      exact integral_integral_swap (ax93c_joint_integrable e he f x q c hc hb)
+    _ = _ := by
+      unfold joint
+      simp only [integral_const_mul]
+      rw [ax93_average_identity e he f q]
+
+-- The inner Fourier estimate is uniform in the regulator. If a profile
+-- vanishes identically, no division by the phase frequency is needed.
+theorem ax93c_averaged_decay (f : SchwartzMap avPairSpace ℂ) (x : avPairSpace) (c : ℝ) (hc : 0<c)
+    (hb : ∀ z ∈ tsupport (f : avPairSpace → ℂ), dist z x ≤ c/2) (n : ℕ) :
+    ∃ B : ℝ, 0≤B ∧ ∀ q ∈ radialCone x c, ∀ e : ℝ, 0<e → ∀ y : avPairSpace,
+      ‖averaged e f q y‖ ≤ B*avDecay n q := by
+  let R : ℝ := 2*(‖x‖+c/2)
+  let d : ℝ := 2*Real.pi*(2*c/5)
+  have hd : 0<d := by dsimp [d]; positivity
+  obtain ⟨B,hB,hzero⟩ := ax93_uniform_oscillation f R 0
+  obtain ⟨C,hC,hn⟩ := ax93_uniform_oscillation f R n
+  let D : ℝ := 2^n*(B+C/d^n)
+  have hD : 0≤D := by dsimp [D]; positivity
+  refine ⟨D,hD,?_⟩
+  intro q hq e he y
+  by_cases hy : y ∈ Metric.closedBall (0:avPairSpace) R
+  · have hyr : ‖y‖≤R := by
+      simpa only [Metric.mem_closedBall,dist_zero_right] using hy
+    have hp := ax93_actual_params_mem e he y R hyr
+    let lam : ℝ := 2*Real.pi*inner ℝ y q
+    have h0 : ‖averaged e f q y‖≤B := by
+      rw [ax93c_averaged_identity e he f q y]
+      simpa only [pow_zero,one_mul] using hzero _ hp lam
+    by_cases hnon : ∃ a : ℝ, scaleRho a ≠ 0 ∧ f (a • y) ≠ 0
+    · obtain ⟨a,ha,hf⟩ := hnon
+      have hfreq := ax93_support_frequency f x y q c a hc hb hq ha hf
+      have hl : d*‖q‖≤|lam| := by
+        dsimp [d,lam]
+        rw [abs_mul,abs_of_pos (by positivity : 0<2*Real.pi)]
+        calc
+          _ = (2*Real.pi)*((2*c/5)*‖q‖) := by ring
+          _ ≤ _ := mul_le_mul_of_nonneg_left hfreq (by positivity)
+      have hpow : (d*‖q‖)^n≤|lam|^n := pow_le_pow_left₀ (mul_nonneg hd.le (norm_nonneg _)) hl _
+      have hn' : (d*‖q‖)^n*‖averaged e f q y‖≤C := by
+        calc
+          _ ≤ |lam|^n*‖averaged e f q y‖ := mul_le_mul_of_nonneg_right hpow (norm_nonneg _)
+          _ ≤ C := by rw [ax93c_averaged_identity e he f q y]; exact hn _ hp lam
+      exact ax93_two_order_decay B C d ‖q‖ ‖averaged e f q y‖ n hB hC hd
+        (norm_nonneg _) (norm_nonneg _) h0 hn'
+    · have hz : ∀ a : ℝ, joint e f q (a,y)=0 := by
+        intro a
+        by_cases ha : scaleRho a = 0
+        · exact ax93c_joint_zero e f q y a (Or.inl ha)
+        · have hf : f (a • y)=0 := by
+            by_contra h
+            exact hnon ⟨a,ha,h⟩
+          exact ax93c_joint_zero e f q y a (Or.inr hf)
+      have hz' : averaged e f q y=0 := by unfold averaged; simp only [hz,integral_zero]
+      rw [hz',norm_zero]
+      exact mul_nonneg hD (av_decay_positive n q).le
+  · rw [ax93c_averaged_outside e f x q y c hc hb hy,norm_zero]
+    exact mul_nonneg hD (av_decay_positive n q).le
+
+-- The actual DilationEstimate is discharged, not assumed.
+theorem ax93c_dilation_estimate : DilationEstimate := by
+  intro x c f hc hf hb n
+  obtain ⟨B,hB,hdec⟩ := ax93c_averaged_decay f x c hc hb n
+  let K := Metric.closedBall (0:avPairSpace) (2*(‖x‖+c/2))
+  let V : ℝ := ((volume : Measure avPairSpace) K).toReal
+  have hV : 0≤V := ENNReal.toReal_nonneg
+  refine ⟨B*V,mul_nonneg hB hV,?_⟩
+  intro q hq e he
+  have hi : Integrable (averaged e f q) volume :=
+    (ax93c_joint_integrable e he f x q c hc hb).integral_prod_right
+  have hnorm : ‖(e:ℂ)^2*regulatedAmp e f q‖≤B*avDecay n q*V := by
+    rw [← ax93c_averaged_integral e he f x q c hc hb]
+    calc
+      _ ≤ ∫ y : avPairSpace, ‖averaged e f q y‖ := norm_integral_le_integral_norm _
+      _ ≤ _ := ax93_compact_integral_bound volume K (isCompact_closedBall _ _) _ hi
+        (B*avDecay n q) (mul_nonneg hB (av_decay_positive n q).le)
+        (hdec q hq e he) (fun y hy => ax93c_averaged_outside e f x q y c hc hb hy)
+  rw [norm_mul,norm_pow,Complex.norm_real,Real.norm_eq_abs,abs_of_pos he] at hnorm
+  have hpos : 0<e^2 := pow_pos he _
+  calc
+    _ ≤ (B*avDecay n q*V)/(e^2) := (le_div_iff₀ hpos).2 (by simpa [mul_comm] using hnorm)
+    _ = _ := by rw [div_eq_mul_inv]; ring
+
+-- No additional microlocal estimate is a premise of this theorem.
+theorem ax93c_reference_hadamard : ax47Wavefront (avPairVacuum 0)=HadamardRelation :=
+  ax92_hadamard_of_dilation ax93c_dilation_estimate
+
+theorem ax93c_conformal_hadamard (g gi : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (hgi : Function.HasTemperateGrowth gi)
+    (hinv : ∀ z, g z*gi z=1) :
+    ax47Wavefront (avPairConformal g (avPairVacuum 0))=HadamardRelation :=
+  ax87_conformal_hadamard_of_reference g gi hg hgi hinv ax93c_reference_hadamard
+
+end AX93C
+end EBP
+
+#print axioms EBP.AX93C.ax93c_joint_continuous
+#print axioms EBP.AX93C.ax93c_joint_profile
+#print axioms EBP.AX93C.ax93c_joint_zero
+#print axioms EBP.AX93C.ax93c_joint_support
+#print axioms EBP.AX93C.ax93c_joint_integrable
+#print axioms EBP.AX93C.ax93c_averaged_identity
+#print axioms EBP.AX93C.ax93c_averaged_outside
+#print axioms EBP.AX93C.ax93c_averaged_integral
+#print axioms EBP.AX93C.ax93c_averaged_decay
+#print axioms EBP.AX93C.ax93c_dilation_estimate
+#print axioms EBP.AX93C.ax93c_reference_hadamard
+#print axioms EBP.AX93C.ax93c_conformal_hadamard
