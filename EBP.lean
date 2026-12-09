@@ -29629,7 +29629,7 @@ theorem ax94_eikonal_coeff_3 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals (simp <;> ring)
+  all_goals (try norm_num [Polynomial.coeff_one, Polynomial.coeff_C]) <;> ring
 
 theorem ax94_eikonal_coeff_4 (A B C D t r : ℝ) :
     (eikonalPolynomial A B C D t r).coeff 4=0 := by
@@ -29637,7 +29637,7 @@ theorem ax94_eikonal_coeff_4 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals (simp <;> ring)
+  all_goals (try norm_num [Polynomial.coeff_one, Polynomial.coeff_C]) <;> ring
 
 theorem ax94_eikonal_coeff_5 (A B C D t r : ℝ) :
     (eikonalPolynomial A B C D t r).coeff 5=0 := by
@@ -29645,7 +29645,7 @@ theorem ax94_eikonal_coeff_5 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals (simp <;> ring)
+  all_goals (try norm_num [Polynomial.coeff_one, Polynomial.coeff_C]) <;> ring
 
 theorem ax94_eikonal_coeff_6 (A B C D t r : ℝ) :
     (eikonalPolynomial A B C D t r).coeff 6=0 := by
@@ -29653,7 +29653,7 @@ theorem ax94_eikonal_coeff_6 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals (simp <;> ring)
+  all_goals (try norm_num [Polynomial.coeff_one, Polynomial.coeff_C]) <;> ring
 
 theorem ax94_eikonal_divisible (A B C D t r : ℝ) :
     (Polynomial.X : Polynomial ℝ)^7 ∣ eikonalPolynomial A B C D t r := by
@@ -29698,7 +29698,7 @@ theorem ax94_poletransport_coeff_1 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals (simp <;> ring)
+  all_goals (try norm_num [Polynomial.coeff_one, Polynomial.coeff_C]) <;> ring
 
 theorem ax94_poletransport_coeff_2 (A B C D t r : ℝ) :
     (poleTransportPolynomial A B C D t r).coeff 2=0 := by
@@ -29706,7 +29706,7 @@ theorem ax94_poletransport_coeff_2 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals (simp <;> ring)
+  all_goals (try norm_num [Polynomial.coeff_one, Polynomial.coeff_C]) <;> ring
 
 theorem ax94_poletransport_coeff_3 (A B C D t r : ℝ) :
     (poleTransportPolynomial A B C D t r).coeff 3=0 := by
@@ -29714,7 +29714,7 @@ theorem ax94_poletransport_coeff_3 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals (simp <;> ring)
+  all_goals (try norm_num [Polynomial.coeff_one, Polynomial.coeff_C]) <;> ring
 
 theorem ax94_poletransport_coeff_4 (A B C D t r : ℝ) :
     (poleTransportPolynomial A B C D t r).coeff 4=0 := by
@@ -29722,7 +29722,7 @@ theorem ax94_poletransport_coeff_4 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals (simp <;> ring)
+  all_goals (try norm_num [Polynomial.coeff_one, Polynomial.coeff_C]) <;> ring
 
 theorem ax94_poletransport_divisible (A B C D t r : ℝ) :
     (Polynomial.X : Polynomial ℝ)^5 ∣ poleTransportPolynomial A B C D t r := by
@@ -29774,7 +29774,7 @@ theorem ax94_logtransport_coeff_2 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals (simp <;> ring)
+  all_goals (try norm_num [Polynomial.coeff_one, Polynomial.coeff_C]) <;> ring
 
 theorem ax94_logtransport_divisible (A B C D t r : ℝ) :
     (Polynomial.X : Polynomial ℝ)^3 ∣ logTransportPolynomial A B C D t r := by
@@ -29815,7 +29815,7 @@ theorem ax94_poledivision_coeff_1 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals (simp <;> ring)
+  all_goals (try norm_num [Polynomial.coeff_one, Polynomial.coeff_C]) <;> ring
 
 theorem ax94_poledivision_coeff_2 (A B C D t r : ℝ) :
     (poleDivisionPolynomial A B C D t r).coeff 2=0 := by
@@ -29823,7 +29823,7 @@ theorem ax94_poledivision_coeff_2 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals (simp <;> ring)
+  all_goals (try norm_num [Polynomial.coeff_one, Polynomial.coeff_C]) <;> ring
 
 theorem ax94_poledivision_coeff_3 (A B C D t r : ℝ) :
     (poleDivisionPolynomial A B C D t r).coeff 3=0 := by
@@ -29831,7 +29831,7 @@ theorem ax94_poledivision_coeff_3 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals (simp <;> ring)
+  all_goals (try norm_num [Polynomial.coeff_one, Polynomial.coeff_C]) <;> ring
 
 theorem ax94_poledivision_coeff_4 (A B C D t r : ℝ) :
     (poleDivisionPolynomial A B C D t r).coeff 4=0 := by
@@ -29839,7 +29839,7 @@ theorem ax94_poledivision_coeff_4 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals (simp <;> ring)
+  all_goals (try norm_num [Polynomial.coeff_one, Polynomial.coeff_C]) <;> ring
 
 theorem ax94_poledivision_divisible (A B C D t r : ℝ) :
     (Polynomial.X : Polynomial ℝ)^5 ∣ poleDivisionPolynomial A B C D t r := by
@@ -29881,7 +29881,7 @@ theorem ax94_regulardivision_coeff_1 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals (simp <;> ring)
+  all_goals (try norm_num [Polynomial.coeff_one, Polynomial.coeff_C]) <;> ring
 
 theorem ax94_regulardivision_coeff_2 (A B C D t r : ℝ) :
     (regularDivisionPolynomial A B C D t r).coeff 2=0 := by
@@ -29889,7 +29889,7 @@ theorem ax94_regulardivision_coeff_2 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals (simp <;> ring)
+  all_goals (try norm_num [Polynomial.coeff_one, Polynomial.coeff_C]) <;> ring
 
 theorem ax94_regulardivision_divisible (A B C D t r : ℝ) :
     (Polynomial.X : Polynomial ℝ)^3 ∣ regularDivisionPolynomial A B C D t r := by
@@ -30196,7 +30196,7 @@ theorem ax94_actual_wick_first (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
   have h := (hW.neg.div ((hA.pow 3).const_mul 12) (mul_ne_zero (by norm_num) (pow_ne_zero 3 ha)))
   apply h.congr_deriv
   unfold actualWickD
-  simp [Pi.pow_apply, Pi.mul_apply, Pi.neg_apply, Pi.add_apply, Function.comp_apply]
+  simp [Pi.pow_apply, Pi.neg_apply]
   field_simp [ha]
   all_goals ring
 
@@ -30208,7 +30208,7 @@ theorem ax94_actual_wick_second (a v w z d : ℝ → ℝ) (t : ℝ) (ha : a t≠
   have h2 := (hW.mul hV).div ((hA.pow 4).const_mul 4) (mul_ne_zero (by norm_num) (pow_ne_zero 4 ha))
   apply (h1.add h2).congr_deriv
   unfold actualWickDD
-  simp [Pi.pow_apply, Pi.mul_apply, Pi.neg_apply, Pi.add_apply, Function.comp_apply]
+  simp [Pi.pow_apply, Pi.mul_apply, Pi.neg_apply]
   field_simp [ha]
   all_goals ring
 
@@ -30228,7 +30228,7 @@ theorem ax94_actual_ricci_first (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
   have h := (hW.const_mul 6).div (hA.pow 3) (pow_ne_zero 3 ha)
   apply h.congr_deriv
   unfold actualRicciCosmicD
-  simp [Pi.pow_apply, Pi.mul_apply, Pi.neg_apply, Pi.add_apply, Function.comp_apply]
+  simp [Pi.pow_apply]
   field_simp [ha]
   all_goals ring
 
@@ -30238,9 +30238,7 @@ theorem ax94_actual_ricci_second (a v w z d : ℝ → ℝ) (t : ℝ) (ha : a t�
     HasDerivAt (actualRicciCosmicD a v w z) (a t*actualRicciCosmicDD a v w z d t) t := by
   have h1 := (hZ.const_mul 6).div (hA.pow 4) (pow_ne_zero 4 ha)
   have h2 := ((hW.mul hV).const_mul 18).div (hA.pow 5) (pow_ne_zero 5 ha)
-  have hh : HasDerivAt (actualRicciCosmicD a v w z) _ t := by
-    simpa [actualRicciCosmicD, mul_assoc, mul_left_comm, mul_comm] using h1.sub h2
-  apply hh.congr_deriv
+  apply (h1.sub h2).congr_deriv
   unfold actualRicciCosmicDD
   simp [Pi.pow_apply, Pi.mul_apply, Pi.neg_apply, Pi.add_apply, Function.comp_apply]
   field_simp [ha]
@@ -30458,25 +30456,25 @@ noncomputable def radialEnergy (a : ℝ → ℝ) (eta v w : ℝ → ℝ) (l : �
 noncomputable def radialMomentum (a : ℝ → ℝ) (eta w : ℝ → ℝ) (l : ℝ) : ℝ :=
   (a (eta l))^2*w l
 
-theorem ax94_geodesic_energy_derivative (a ap eta v w : ℝ → ℝ) (l : ℝ) (ha : a (eta l)≠0)
+theorem ax94_geodesic_energy_derivative (a ap eta v w : ℝ → ℝ) (l : ℝ) (_ha : a (eta l)≠0)
     (hA : HasDerivAt a (ap (eta l)) (eta l)) (he : HasDerivAt eta (v l) l)
     (hv : HasDerivAt v (-(ap (eta l)/a (eta l))*((v l)^2+(w l)^2)) l)
     (hw : HasDerivAt w (-2*(ap (eta l)/a (eta l))*v l*w l) l) :
     HasDerivAt (radialEnergy a eta v w) 0 l := by
   have h := ((hA.comp l he).pow 2).mul ((hv.pow 2).neg.add (hw.pow 2))
   apply h.congr_deriv
-  simp [Pi.pow_apply, Pi.mul_apply, Pi.neg_apply, Pi.add_apply, Function.comp_apply]
-  field_simp [ha]
+  simp [Pi.pow_apply, Pi.neg_apply, Pi.add_apply, Function.comp_apply]
+  field_simp [_ha]
   all_goals ring
 
-theorem ax94_geodesic_momentum_derivative (a ap eta v w : ℝ → ℝ) (l : ℝ) (ha : a (eta l)≠0)
+theorem ax94_geodesic_momentum_derivative (a ap eta v w : ℝ → ℝ) (l : ℝ) (_ha : a (eta l)≠0)
     (hA : HasDerivAt a (ap (eta l)) (eta l)) (he : HasDerivAt eta (v l) l)
     (hw : HasDerivAt w (-2*(ap (eta l)/a (eta l))*v l*w l) l) :
     HasDerivAt (radialMomentum a eta w) 0 l := by
   have h := ((hA.comp l he).pow 2).mul hw
   apply h.congr_deriv
-  simp [Pi.pow_apply, Pi.mul_apply, Pi.neg_apply, Pi.add_apply, Function.comp_apply]
-  field_simp [ha]
+  simp [Pi.pow_apply, Function.comp_apply]
+  field_simp [_ha]
   all_goals ring
 
 theorem ax94_null_velocity_derivative (a ap eta : ℝ → ℝ) (p l : ℝ) (ha : a (eta l)≠0)
@@ -30485,9 +30483,8 @@ theorem ax94_null_velocity_derivative (a ap eta : ℝ → ℝ) (p l : ℝ) (ha :
       (-2*(ap (eta l)/a (eta l))*(p/(a (eta l))^2)^2) l := by
   have h := (hasDerivAt_const l p).div ((hA.comp l he).pow 2) (pow_ne_zero 2 ha)
   apply h.congr_deriv
-  simp [Pi.pow_apply, Pi.mul_apply, Pi.neg_apply, Pi.add_apply, Function.comp_apply]
-  field_simp [ha]
-  all_goals ring
+  simp [Pi.pow_apply, Function.comp_apply]
+  field_simp [ha] <;> ring
 
 theorem ax94_null_affine_parameter (a eta L : ℝ → ℝ) (p l : ℝ) (ha : a (eta l)≠0)
     (hL : HasDerivAt L ((a (eta l))^2) (eta l)) (he : HasDerivAt eta (p/(a (eta l))^2) l) :
