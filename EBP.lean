@@ -28448,7 +28448,8 @@ theorem ax93_profile_joint_at (f : SchwartzMap avPairSpace ℂ) (z : ScaleSpace)
       f.smooth'.comp (by fun_prop)
     have hu : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun z : ScaleSpace => z.2.1) := by fun_prop
     have hv : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun z : ScaleSpace => z.2.2.1) := by fun_prop
-    unfold Function.uncurry profile scaleRatio div_eq_mul_inv
+    unfold Function.uncurry profile scaleRatio
+    simp only [div_eq_mul_inv]
     exact (((hr.mul hp).mul hf).contDiffAt.mul (hu.contDiffAt.mul (ax93_den_smooth.contDiffAt.inv h1))).mul
       (hv.contDiffAt.mul (ax93_den_second_smooth.contDiffAt.inv h2))
   · have ho : IsOpen {z : ScaleSpace | z.1 ∉ Icc (3/4:ℝ) (5/4)} :=
@@ -28468,6 +28469,8 @@ noncomputable def jets (f : SchwartzMap avPairSpace ℂ) (n : ℕ) : ℝ → Par
   | 0 => profile f
   | n+1 => fun a p => deriv (fun b => jets f n b p) a
 
+set_option synthInstance.maxHeartbeats 1000000 in
+set_option maxHeartbeats 32000000 in
 theorem ax93_jets_joint (f : SchwartzMap avPairSpace ℂ) (n : ℕ) :
     ContDiffOn ℝ ((⊤ : ENat) : WithTop ENat) (Function.uncurry (jets f n))
       ((univ : Set ℝ) ×ˢ unitParams) := by
@@ -28485,11 +28488,16 @@ theorem ax93_jets_joint (f : SchwartzMap avPairSpace ℂ) (n : ℕ) :
       have hG := hF.clm_apply (contDiffAt_const (c := ((1:ℝ), (0:Params))))
       apply hG.congr_of_eventuallyEq
       have hnear : ∀ᶠ w in 𝓝 z, DifferentiableAt ℝ (Function.uncurry (jets f j)) w := by
-        exact (hd.eventually (by simp : (1 : WithTop ENat) ≤ ⊤)).mono
+        have hd1 : ContDiffAt ℝ (1 : WithTop ENat) (Function.uncurry (jets f j)) z :=
+          hd.of_le (by simp)
+        exact (hd1.eventually (by norm_num)).mono
           (fun w hw => hw.differentiableAt (by simp))
       filter_upwards [hnear] with w hw
       have hline : HasDerivAt (fun a : ℝ => (a,w.2)) ((1:ℝ),(0:Params)) w.1 := by
-        simpa using (hasDerivAt_id w.1).prod (hasDerivAt_const w.1 w.2)
+        have hleft : HasDerivAt (fun a : ℝ => a) 1 w.1 := hasDerivAt_id w.1
+        have hright : HasDerivAt (fun _ : ℝ => w.2) (0 : Params) w.1 :=
+          hasDerivAt_const w.1 w.2
+        exact hleft.prod hright
       exact (hw.hasFDerivAt.comp_hasDerivAt w.1 hline).deriv
   intro z hz
   exact (H n z hz.2).contDiffWithinAt
