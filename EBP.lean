@@ -29142,7 +29142,7 @@ noncomputable def log2Scaled (A B C D t r : ℝ) : Polynomial ℝ :=
 
 theorem ax94_log2_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
     (log2Scaled A B C D t r).eval e = log2 A B C D (e*t) (e^2*r) := by
-  simp only [log2Scaled, Polynomial.eval_add, Polynomial.eval_monomial, log2]
+  simp only [log2Scaled, Polynomial.eval_monomial, log2]
   all_goals ring
 
 noncomputable def factor4Scaled (A B C D t r : ℝ) : Polynomial ℝ :=
@@ -29172,7 +29172,7 @@ noncomputable def vOneScaled (A B C D _t _r : ℝ) : Polynomial ℝ :=
 
 theorem ax94_vone_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
     (vOneScaled A B C D t r).eval e = vOne A B C D (e*t) (e^2*r) := by
-  simp only [vOneScaled, Polynomial.eval_add, Polynomial.eval_monomial, vOne]
+  simp only [vOneScaled, Polynomial.eval_monomial, vOne]
   all_goals ring
 
 noncomputable def regularTaylor2Scaled (A B C D t r : ℝ) : Polynomial ℝ :=
@@ -29266,7 +29266,7 @@ noncomputable def poleRRScaled (A B C _D _t _r : ℝ) : Polynomial ℝ :=
 
 theorem ax94_polerr_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
     (poleRRScaled A B C D t r).eval e = poleRR A B C D (e*t) (e^2*r) := by
-  simp only [poleRRScaled, Polynomial.eval_add, Polynomial.eval_monomial, poleRR]
+  simp only [poleRRScaled, Polynomial.eval_monomial, poleRR]
   all_goals ring
 
 noncomputable def logTScaled (A B C D t _r : ℝ) : Polynomial ℝ :=
@@ -29274,7 +29274,7 @@ noncomputable def logTScaled (A B C D t _r : ℝ) : Polynomial ℝ :=
 
 theorem ax94_logt_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
     (logTScaled A B C D t r).eval e = logT A B C D (e*t) (e^2*r) := by
-  simp only [logTScaled, Polynomial.eval_add, Polynomial.eval_monomial, logT]
+  simp only [logTScaled, Polynomial.eval_monomial, logT]
   all_goals ring
 
 noncomputable def logTTScaled (A B C D _t _r : ℝ) : Polynomial ℝ :=
@@ -29282,7 +29282,7 @@ noncomputable def logTTScaled (A B C D _t _r : ℝ) : Polynomial ℝ :=
 
 theorem ax94_logtt_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
     (logTTScaled A B C D t r).eval e = logTT A B C D (e*t) (e^2*r) := by
-  simp only [logTTScaled, Polynomial.eval_add, Polynomial.eval_monomial, logTT]
+  simp only [logTTScaled, Polynomial.eval_monomial, logTT]
   all_goals ring
 
 noncomputable def logRScaled (A B C D _t _r : ℝ) : Polynomial ℝ :=
@@ -29290,7 +29290,7 @@ noncomputable def logRScaled (A B C D _t _r : ℝ) : Polynomial ℝ :=
 
 theorem ax94_logr_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
     (logRScaled A B C D t r).eval e = logR A B C D (e*t) (e^2*r) := by
-  simp only [logRScaled, Polynomial.eval_add, Polynomial.eval_monomial, logR]
+  simp only [logRScaled, Polynomial.eval_monomial, logR]
   all_goals ring
 
 noncomputable def logRRScaled (_A _B _C _D _t _r : ℝ) : Polynomial ℝ :=
@@ -29298,8 +29298,7 @@ noncomputable def logRRScaled (_A _B _C _D _t _r : ℝ) : Polynomial ℝ :=
 
 theorem ax94_logrr_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
     (logRRScaled A B C D t r).eval e = logRR A B C D (e*t) (e^2*r) := by
-  simp only [logRRScaled, Polynomial.eval_add, Polynomial.eval_monomial, logRR]
-  all_goals ring
+  simp [logRRScaled, logRR]
 
 noncomputable def scaleTScaled (A B C D t _r : ℝ) : Polynomial ℝ :=
   Polynomial.monomial 0 (A) +
@@ -29334,11 +29333,11 @@ theorem ax94_sigma6_deriv_t (A B C D t r : ℝ) :
   have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => sigma6 A B C D s r) := by
     funext s
     dsimp only [P, sigma6]
-    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial]
     all_goals ring
   have hval : P.derivative.eval t = sigmaT A B C D t r := by
     dsimp only [P, sigmaT]
-    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial]
     norm_num
     all_goals ring
   have h := P.hasDerivAt t
@@ -29356,11 +29355,11 @@ theorem ax94_sigmat_deriv_t (A B C D t r : ℝ) :
   have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => sigmaT A B C D s r) := by
     funext s
     dsimp only [P, sigmaT]
-    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial]
     all_goals ring
   have hval : P.derivative.eval t = sigmaTT A B C D t r := by
     dsimp only [P, sigmaTT]
-    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial]
     norm_num
     all_goals ring
   have h := P.hasDerivAt t
@@ -29376,11 +29375,11 @@ theorem ax94_sigma6_deriv_r (A B C D t r : ℝ) :
   have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => sigma6 A B C D t s) := by
     funext s
     dsimp only [P, sigma6]
-    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial]
     all_goals ring
   have hval : P.derivative.eval r = sigmaR A B C D t r := by
     dsimp only [P, sigmaR]
-    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial]
     norm_num
     all_goals ring
   have h := P.hasDerivAt r
@@ -29395,11 +29394,11 @@ theorem ax94_sigmar_deriv_r (A B C D t r : ℝ) :
   have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => sigmaR A B C D t s) := by
     funext s
     dsimp only [P, sigmaR]
-    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial]
     all_goals ring
   have hval : P.derivative.eval r = sigmaRR A B C D t r := by
     dsimp only [P, sigmaRR]
-    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial]
     norm_num
     all_goals ring
   have h := P.hasDerivAt r
@@ -29416,11 +29415,11 @@ theorem ax94_pole4_deriv_t (A B C D t r : ℝ) :
   have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => pole4 A B C D s r) := by
     funext s
     dsimp only [P, pole4]
-    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial]
     all_goals ring
   have hval : P.derivative.eval t = poleT A B C D t r := by
     dsimp only [P, poleT]
-    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial]
     norm_num
     all_goals ring
   have h := P.hasDerivAt t
@@ -29436,11 +29435,11 @@ theorem ax94_polet_deriv_t (A B C D t r : ℝ) :
   have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => poleT A B C D s r) := by
     funext s
     dsimp only [P, poleT]
-    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial]
     all_goals ring
   have hval : P.derivative.eval t = poleTT A B C D t r := by
     dsimp only [P, poleTT]
-    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial]
     norm_num
     all_goals ring
   have h := P.hasDerivAt t
@@ -29455,11 +29454,11 @@ theorem ax94_pole4_deriv_r (A B C D t r : ℝ) :
   have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => pole4 A B C D t s) := by
     funext s
     dsimp only [P, pole4]
-    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial]
     all_goals ring
   have hval : P.derivative.eval r = poleR A B C D t r := by
     dsimp only [P, poleR]
-    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial]
     norm_num
     all_goals ring
   have h := P.hasDerivAt r
@@ -29473,13 +29472,12 @@ theorem ax94_poler_deriv_r (A B C D t r : ℝ) :
   have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => poleR A B C D t s) := by
     funext s
     dsimp only [P, poleR]
-    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial]
     all_goals ring
   have hval : P.derivative.eval r = poleRR A B C D t r := by
     dsimp only [P, poleRR]
-    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial]
     norm_num
-    all_goals ring
   have h := P.hasDerivAt r
   rw [hfun,hval] at h
   exact h
@@ -29491,11 +29489,11 @@ theorem ax94_log2_deriv_t (A B C D t r : ℝ) :
   have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => log2 A B C D s r) := by
     funext s
     dsimp only [P, log2]
-    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial]
     all_goals ring
   have hval : P.derivative.eval t = logT A B C D t r := by
     dsimp only [P, logT]
-    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial]
     norm_num
     all_goals ring
   have h := P.hasDerivAt t
@@ -29508,13 +29506,12 @@ theorem ax94_logt_deriv_t (A B C D t r : ℝ) :
   have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => logT A B C D s r) := by
     funext s
     dsimp only [P, logT]
-    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.eval_monomial]
     all_goals ring
   have hval : P.derivative.eval t = logTT A B C D t r := by
     dsimp only [P, logTT]
-    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.derivative_monomial, Polynomial.eval_monomial]
     norm_num
-    all_goals ring
   have h := P.hasDerivAt t
   rw [hfun,hval] at h
   exact h
@@ -29526,13 +29523,12 @@ theorem ax94_log2_deriv_r (A B C D t r : ℝ) :
   have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => log2 A B C D t s) := by
     funext s
     dsimp only [P, log2]
-    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial]
     all_goals ring
   have hval : P.derivative.eval r = logR A B C D t r := by
     dsimp only [P, logR]
-    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial]
     norm_num
-    all_goals ring
   have h := P.hasDerivAt r
   rw [hfun,hval] at h
   exact h
@@ -29543,13 +29539,12 @@ theorem ax94_logr_deriv_r (A B C D t r : ℝ) :
   have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => logR A B C D t s) := by
     funext s
     dsimp only [P, logR]
-    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.eval_monomial]
     all_goals ring
   have hval : P.derivative.eval r = logRR A B C D t r := by
     dsimp only [P, logRR]
-    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.derivative_monomial, Polynomial.eval_monomial]
     norm_num
-    all_goals ring
   have h := P.hasDerivAt r
   rw [hfun,hval] at h
   exact h
@@ -29564,11 +29559,11 @@ theorem ax94_scale4_deriv_t (A B C D t r : ℝ) :
   have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => scale4 A B C D s r) := by
     funext s
     dsimp only [P, scale4]
-    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial]
     all_goals ring
   have hval : P.derivative.eval t = scaleT A B C D t r := by
     dsimp only [P, scaleT]
-    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial]
     norm_num
     all_goals ring
   have h := P.hasDerivAt t
@@ -29584,11 +29579,11 @@ theorem ax94_scalet_deriv_t (A B C D t r : ℝ) :
   have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => scaleT A B C D s r) := by
     funext s
     dsimp only [P, scaleT]
-    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial]
     all_goals ring
   have hval : P.derivative.eval t = scaleTT A B C D t r := by
     dsimp only [P, scaleTT]
-    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial]
     norm_num
     all_goals ring
   have h := P.hasDerivAt t
@@ -29612,7 +29607,6 @@ theorem ax94_eikonal_coeff_0 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
 
 theorem ax94_eikonal_coeff_1 (A B C D t r : ℝ) :
     (eikonalPolynomial A B C D t r).coeff 1=0 := by
@@ -29620,7 +29614,6 @@ theorem ax94_eikonal_coeff_1 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
 
 theorem ax94_eikonal_coeff_2 (A B C D t r : ℝ) :
     (eikonalPolynomial A B C D t r).coeff 2=0 := by
@@ -29636,7 +29629,7 @@ theorem ax94_eikonal_coeff_3 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
+  all_goals (simp <;> ring)
 
 theorem ax94_eikonal_coeff_4 (A B C D t r : ℝ) :
     (eikonalPolynomial A B C D t r).coeff 4=0 := by
@@ -29644,7 +29637,7 @@ theorem ax94_eikonal_coeff_4 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
+  all_goals (simp <;> ring)
 
 theorem ax94_eikonal_coeff_5 (A B C D t r : ℝ) :
     (eikonalPolynomial A B C D t r).coeff 5=0 := by
@@ -29652,7 +29645,7 @@ theorem ax94_eikonal_coeff_5 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
+  all_goals (simp <;> ring)
 
 theorem ax94_eikonal_coeff_6 (A B C D t r : ℝ) :
     (eikonalPolynomial A B C D t r).coeff 6=0 := by
@@ -29660,7 +29653,7 @@ theorem ax94_eikonal_coeff_6 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
+  all_goals (simp <;> ring)
 
 theorem ax94_eikonal_divisible (A B C D t r : ℝ) :
     (Polynomial.X : Polynomial ℝ)^7 ∣ eikonalPolynomial A B C D t r := by
@@ -29698,7 +29691,6 @@ theorem ax94_poletransport_coeff_0 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
 
 theorem ax94_poletransport_coeff_1 (A B C D t r : ℝ) :
     (poleTransportPolynomial A B C D t r).coeff 1=0 := by
@@ -29706,7 +29698,7 @@ theorem ax94_poletransport_coeff_1 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
+  all_goals (simp <;> ring)
 
 theorem ax94_poletransport_coeff_2 (A B C D t r : ℝ) :
     (poleTransportPolynomial A B C D t r).coeff 2=0 := by
@@ -29714,7 +29706,7 @@ theorem ax94_poletransport_coeff_2 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
+  all_goals (simp <;> ring)
 
 theorem ax94_poletransport_coeff_3 (A B C D t r : ℝ) :
     (poleTransportPolynomial A B C D t r).coeff 3=0 := by
@@ -29722,7 +29714,7 @@ theorem ax94_poletransport_coeff_3 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
+  all_goals (simp <;> ring)
 
 theorem ax94_poletransport_coeff_4 (A B C D t r : ℝ) :
     (poleTransportPolynomial A B C D t r).coeff 4=0 := by
@@ -29730,7 +29722,7 @@ theorem ax94_poletransport_coeff_4 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
+  all_goals (simp <;> ring)
 
 theorem ax94_poletransport_divisible (A B C D t r : ℝ) :
     (Polynomial.X : Polynomial ℝ)^5 ∣ poleTransportPolynomial A B C D t r := by
@@ -29782,7 +29774,7 @@ theorem ax94_logtransport_coeff_2 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
+  all_goals (simp <;> ring)
 
 theorem ax94_logtransport_divisible (A B C D t r : ℝ) :
     (Polynomial.X : Polynomial ℝ)^3 ∣ logTransportPolynomial A B C D t r := by
@@ -29807,7 +29799,7 @@ noncomputable def poleDivisionPolynomial (A B C D t r : ℝ) : Polynomial ℝ :=
 
 theorem ax94_poledivision_eval (A B C D t r : ℝ) (e : ℝ) :
     (poleDivisionPolynomial A B C D t r).eval e = poleDivisionResidual A B C D (e*t) (e^2*r) := by
-  simp only [poleDivisionPolynomial, poleDivisionResidual, Polynomial.eval_add, Polynomial.eval_sub, Polynomial.eval_neg, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_monomial, ax94_scale4_scaled_eval, ax94_pole4_scaled_eval, ax94_factor4_scaled_eval, ax94_quotient2_scaled_eval]
+  simp only [poleDivisionPolynomial, poleDivisionResidual, Polynomial.eval_sub, Polynomial.eval_mul, Polynomial.eval_monomial, ax94_scale4_scaled_eval, ax94_pole4_scaled_eval, ax94_factor4_scaled_eval, ax94_quotient2_scaled_eval]
   all_goals ring
 
 theorem ax94_poledivision_coeff_0 (A B C D t r : ℝ) :
@@ -29816,7 +29808,6 @@ theorem ax94_poledivision_coeff_0 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
 
 theorem ax94_poledivision_coeff_1 (A B C D t r : ℝ) :
     (poleDivisionPolynomial A B C D t r).coeff 1=0 := by
@@ -29824,7 +29815,7 @@ theorem ax94_poledivision_coeff_1 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
+  all_goals (simp <;> ring)
 
 theorem ax94_poledivision_coeff_2 (A B C D t r : ℝ) :
     (poleDivisionPolynomial A B C D t r).coeff 2=0 := by
@@ -29832,7 +29823,7 @@ theorem ax94_poledivision_coeff_2 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
+  all_goals (simp <;> ring)
 
 theorem ax94_poledivision_coeff_3 (A B C D t r : ℝ) :
     (poleDivisionPolynomial A B C D t r).coeff 3=0 := by
@@ -29840,7 +29831,7 @@ theorem ax94_poledivision_coeff_3 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
+  all_goals (simp <;> ring)
 
 theorem ax94_poledivision_coeff_4 (A B C D t r : ℝ) :
     (poleDivisionPolynomial A B C D t r).coeff 4=0 := by
@@ -29848,7 +29839,7 @@ theorem ax94_poledivision_coeff_4 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
+  all_goals (simp <;> ring)
 
 theorem ax94_poledivision_divisible (A B C D t r : ℝ) :
     (Polynomial.X : Polynomial ℝ)^5 ∣ poleDivisionPolynomial A B C D t r := by
@@ -29875,8 +29866,7 @@ noncomputable def regularDivisionPolynomial (A B C D t r : ℝ) : Polynomial ℝ
 
 theorem ax94_regulardivision_eval (A B C D t r : ℝ) (e : ℝ) :
     (regularDivisionPolynomial A B C D t r).eval e = regularDivisionResidual A B C D (e*t) (e^2*r) := by
-  simp only [regularDivisionPolynomial, regularDivisionResidual, Polynomial.eval_add, Polynomial.eval_sub, Polynomial.eval_neg, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_monomial, ax94_scale4_scaled_eval, ax94_factor4_scaled_eval, ax94_quotient2_scaled_eval, ax94_regulartaylor2_scaled_eval]
-  all_goals ring
+  simp only [regularDivisionPolynomial, regularDivisionResidual, Polynomial.eval_add, Polynomial.eval_mul, ax94_scale4_scaled_eval, ax94_factor4_scaled_eval, ax94_quotient2_scaled_eval, ax94_regulartaylor2_scaled_eval]
 
 theorem ax94_regulardivision_coeff_0 (A B C D t r : ℝ) :
     (regularDivisionPolynomial A B C D t r).coeff 0=0 := by
@@ -29884,7 +29874,6 @@ theorem ax94_regulardivision_coeff_0 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
 
 theorem ax94_regulardivision_coeff_1 (A B C D t r : ℝ) :
     (regularDivisionPolynomial A B C D t r).coeff 1=0 := by
@@ -29892,7 +29881,7 @@ theorem ax94_regulardivision_coeff_1 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
+  all_goals (simp <;> ring)
 
 theorem ax94_regulardivision_coeff_2 (A B C D t r : ℝ) :
     (regularDivisionPolynomial A B C D t r).coeff 2=0 := by
@@ -29900,7 +29889,7 @@ theorem ax94_regulardivision_coeff_2 (A B C D t r : ℝ) :
       Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
       Polynomial.coeff_C, Polynomial.coeff_monomial,
       Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  all_goals ring
+  all_goals (simp <;> ring)
 
 theorem ax94_regulardivision_divisible (A B C D t r : ℝ) :
     (Polynomial.X : Polynomial ℝ)^3 ∣ regularDivisionPolynomial A B C D t r := by
@@ -29965,11 +29954,9 @@ theorem ax94_regular_jet_error (A B C D t r : ℝ) :
 
 theorem ax94_scale4_origin (A B C D : ℝ) : scale4 A B C D 0 0 = 1 := by
   norm_num [scale4, scale4, factor4, quotient2]
-  all_goals ring
 
 theorem ax94_factor4_origin (A B C D : ℝ) : factor4 A B C D 0 0 = 1 := by
   norm_num [factor4, scale4, factor4, quotient2]
-  all_goals ring
 
 theorem ax94_quotient2_origin (A B C D : ℝ) : quotient2 A B C D 0 0 = B/6 := by
   norm_num [quotient2, scale4, factor4, quotient2]
@@ -30028,10 +30015,10 @@ theorem ax94_propertimeprimitive_derivative (A B C D t r : ℝ) : HasDerivAt (fu
       Polynomial.monomial 5 (((1/5) * D))
   have hfun : (fun x : ℝ => P.eval x) = (fun x : ℝ => properTimePrimitive A B C D x r) := by
     funext x
-    simp only [P,properTimePrimitive,Polynomial.eval_add,Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [P,properTimePrimitive,Polynomial.eval_add,Polynomial.eval_monomial]
     all_goals ring
   have hval : P.derivative.eval t = scale4 A B C D t r := by
-    simp only [P,scale4,Polynomial.derivative_add,Polynomial.derivative_monomial,Polynomial.eval_add,Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [P,scale4,Polynomial.derivative_add,Polynomial.derivative_monomial,Polynomial.eval_add,Polynomial.eval_monomial]
     norm_num
     all_goals ring
   have h := P.hasDerivAt t
@@ -30053,10 +30040,10 @@ theorem ax94_affinenullprimitive_derivative (A B C D t r : ℝ) : HasDerivAt (fu
       Polynomial.monomial 9 (((1/9) * (D)^2))
   have hfun : (fun x : ℝ => P.eval x) = (fun x : ℝ => affineNullPrimitive A B C D x r) := by
     funext x
-    simp only [P,affineNullPrimitive,Polynomial.eval_add,Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [P,affineNullPrimitive,Polynomial.eval_add,Polynomial.eval_monomial]
     all_goals ring
   have hval : P.derivative.eval t = (scale4 A B C D t r)^2 := by
-    simp only [P,scale4,Polynomial.derivative_add,Polynomial.derivative_monomial,Polynomial.eval_add,Polynomial.eval_monomial,Polynomial.eval_zero]
+    simp only [P,scale4,Polynomial.derivative_add,Polynomial.derivative_monomial,Polynomial.eval_add,Polynomial.eval_monomial]
     norm_num
     all_goals ring
   have h := P.hasDerivAt t
@@ -30065,12 +30052,12 @@ theorem ax94_affinenullprimitive_derivative (A B C D t r : ℝ) : HasDerivAt (fu
 
 theorem ax94_proper_axis_exact_error (A B C D : ℝ) (t : ℝ) :
     2*sigma6 A B C D t 0+(properTimePrimitive A B C D t 0)^2 = t^7*((((1/5) * A * D) + ((1/6) * B * C) + ((2/15) * B * D * t) + ((1/16) * t * (C)^2) + ((1/10) * C * D * (t)^2) + ((1/25) * (D)^2 * (t)^3))) := by
-  unfold sigma6 properTimePrimitive affineNullPrimitive factor4
+  unfold sigma6 properTimePrimitive
   all_goals ring
 
 theorem ax94_null_affine_exact_error (A B C D : ℝ) (t : ℝ) :
     affineNullPrimitive A B C D t 0-t*factor4 A B C D t (t^2) = t^6*((((1/3) * A * D) + ((1/3) * B * C) + ((2/7) * B * D * t) + ((1/7) * t * (C)^2) + ((1/4) * C * D * (t)^2) + ((1/9) * (D)^2 * (t)^3))) := by
-  unfold sigma6 properTimePrimitive affineNullPrimitive factor4
+  unfold affineNullPrimitive factor4
   all_goals ring
 
 theorem ax94_vone_from_actual_log_jet (A B C D : ℝ) :
@@ -30079,7 +30066,7 @@ theorem ax94_vone_from_actual_log_jet (A B C D : ℝ) :
   norm_num [scale4,logTT,logR,scaleT,logT,scaleTT,log2,vOne]
   all_goals ring
 
-noncomputable def diagFirst (A B C D : ℝ) : ℝ := A*B/2-C/2
+noncomputable def diagFirst (A B C _D : ℝ) : ℝ := A*B/2-C/2
 noncomputable def diagSecond (A B C D : ℝ) : ℝ := -2*D+3*A*C+B^2-2*A^2*B
 noncomputable def hessTime (A B C D : ℝ) : ℝ :=
   2*regularTT A B C D 0 0-A*regularT A B C D 0 0
@@ -30102,40 +30089,40 @@ noncomputable def correctedDensity (A B C D : ℝ) : ℝ :=
   (rawDensity A B C D-vOne A B C D 0 0)/(4*Real.pi^2)
 noncomputable def correctedPressure (A B C D : ℝ) : ℝ :=
   (rawPressure A B C D+vOne A B C D 0 0)/(4*Real.pi^2)
-noncomputable def geomR (A B C D : ℝ) : ℝ := 12*B
-noncomputable def geomDR (A B C D : ℝ) : ℝ := 36*C-36*A*B
+noncomputable def geomR (_A B _C _D : ℝ) : ℝ := 12*B
+noncomputable def geomDR (A B C _D : ℝ) : ℝ := 36*C-36*A*B
 noncomputable def geomDDR (A B C D : ℝ) : ℝ := 144*D-252*A*C-72*B^2+180*A^2*B
 
 theorem ax94_hesstime_formula (A B C D : ℝ) : hessTime A B C D = (((1/240) * (A)^4) + ((-13/15) * B * (A)^2) + ((21/20) * A * C) + ((29/60) * (B)^2) + ((-3/5) * D)) := by
-  simp only [rawDensity,rawPressure,boxJet,crossJet,hessTime,hessSpace,mixedTime,mixedSpace,diagSecond,regular0,regularT,regularTT,regularR]
+  simp only [hessTime,regularT,regularTT]
   all_goals ring
 
 theorem ax94_hessspace_formula (A B C D : ℝ) : hessSpace A B C D = (((-11/720) * (A)^4) + ((-7/45) * B * (A)^2) + ((3/20) * A * C) + ((-1/20) * (B)^2)) := by
-  simp only [rawDensity,rawPressure,boxJet,crossJet,hessTime,hessSpace,mixedTime,mixedSpace,diagSecond,regular0,regularT,regularTT,regularR]
+  simp only [hessSpace,regularT,regularR]
   all_goals ring
 
 theorem ax94_mixedtime_formula (A B C D : ℝ) : mixedTime A B C D = (((-1/240) * (A)^4) + ((-23/60) * B * (A)^2) + ((7/10) * A * C) + ((1/60) * (B)^2) + ((-2/5) * D)) := by
-  simp only [rawDensity,rawPressure,boxJet,crossJet,hessTime,hessSpace,mixedTime,mixedSpace,diagSecond,regular0,regularT,regularTT,regularR]
+  simp only [mixedTime,diagSecond,regularTT]
   all_goals ring
 
 theorem ax94_mixedspace_formula (A B C D : ℝ) : mixedSpace A B C D = (((11/720) * (A)^4) + ((-17/180) * B * (A)^2) + ((1/10) * A * C) + ((1/20) * (B)^2)) := by
-  simp only [rawDensity,rawPressure,boxJet,crossJet,hessTime,hessSpace,mixedTime,mixedSpace,diagSecond,regular0,regularT,regularTT,regularR]
+  simp only [mixedSpace,regularR]
   all_goals ring
 
 theorem ax94_boxjet_formula (A B C D : ℝ) : boxJet A B C D = (((-1/20) * (A)^4) + ((2/5) * B * (A)^2) + ((-3/5) * A * C) + ((-19/30) * (B)^2) + ((3/5) * D)) := by
-  simp only [rawDensity,rawPressure,boxJet,crossJet,hessTime,hessSpace,mixedTime,mixedSpace,diagSecond,regular0,regularT,regularTT,regularR]
+  simp only [boxJet,hessTime,hessSpace,regularT,regularTT,regularR]
   all_goals ring
 
 theorem ax94_crossjet_formula (A B C D : ℝ) : crossJet A B C D = (((1/20) * (A)^4) + ((1/10) * B * (A)^2) + ((-2/5) * A * C) + ((2/15) * (B)^2) + ((2/5) * D)) := by
-  simp only [rawDensity,rawPressure,boxJet,crossJet,hessTime,hessSpace,mixedTime,mixedSpace,diagSecond,regular0,regularT,regularTT,regularR]
+  simp only [crossJet,mixedTime,mixedSpace,diagSecond,regularTT,regularR]
   all_goals ring
 
 theorem ax94_rawdensity_formula (A B C D : ℝ) : rawDensity A B C D = (((1/48) * (A)^4) + ((-1/6) * B * (A)^2) + ((1/4) * A * C) + ((1/12) * (B)^2) + ((-1/5) * D)) := by
-  simp only [rawDensity,rawPressure,boxJet,crossJet,hessTime,hessSpace,mixedTime,mixedSpace,diagSecond,regular0,regularT,regularTT,regularR]
+  simp only [rawDensity,boxJet,crossJet,hessTime,hessSpace,mixedTime,mixedSpace,diagSecond,regular0,regularT,regularTT,regularR]
   all_goals ring
 
 theorem ax94_rawpressure_formula (A B C D : ℝ) : rawPressure A B C D = (((-7/720) * (A)^4) + ((7/90) * B * (A)^2) + ((-7/60) * A * C) + ((-13/180) * (B)^2) + ((2/15) * D)) := by
-  simp only [rawDensity,rawPressure,boxJet,crossJet,hessTime,hessSpace,mixedTime,mixedSpace,diagSecond,regular0,regularT,regularTT,regularR]
+  simp only [rawPressure,boxJet,crossJet,hessTime,hessSpace,mixedTime,mixedSpace,diagSecond,regular0,regularT,regularTT,regularR]
   all_goals ring
 
 theorem ax94_diagonal_first_match (A B C D : ℝ) : diagFirst A B C D = 2*regularT A B C D 0 0 := by
@@ -30209,6 +30196,7 @@ theorem ax94_actual_wick_first (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
   have h := (hW.neg.div ((hA.pow 3).const_mul 12) (mul_ne_zero (by norm_num) (pow_ne_zero 3 ha)))
   apply h.congr_deriv
   unfold actualWickD
+  simp [Pi.pow_apply, Pi.mul_apply, Pi.neg_apply, Pi.add_apply, Function.comp_apply]
   field_simp [ha]
   all_goals ring
 
@@ -30220,6 +30208,7 @@ theorem ax94_actual_wick_second (a v w z d : ℝ → ℝ) (t : ℝ) (ha : a t≠
   have h2 := (hW.mul hV).div ((hA.pow 4).const_mul 4) (mul_ne_zero (by norm_num) (pow_ne_zero 4 ha))
   apply (h1.add h2).congr_deriv
   unfold actualWickDD
+  simp [Pi.pow_apply, Pi.mul_apply, Pi.neg_apply, Pi.add_apply, Function.comp_apply]
   field_simp [ha]
   all_goals ring
 
@@ -30231,7 +30220,7 @@ theorem ax94_actual_wick_second_deriv (a v w z d : ℝ → ℝ) (U : Set ℝ) (h
   have he : actualWickD a v w z =ᶠ[𝓝 t] deriv (actualWick a w) := by
     filter_upwards [hU.mem_nhds ht] with s hs
     exact (ax94_actual_wick_first a v w z s (ha s hs) (hA s hs) (hW s hs)).deriv.symm
-  exact ((ax94_actual_wick_second a v w z d t (ha t ht) (hA t ht) (hV t ht) (hW t ht) (hZ t ht)).congr_of_eventuallyEq he).deriv
+  exact ((ax94_actual_wick_second a v w z d t (ha t ht) (hA t ht) (hV t ht) (hW t ht) (hZ t ht)).congr_of_eventuallyEq he.symm).deriv
 
 theorem ax94_actual_ricci_first (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t) (hW : HasDerivAt w (z t) t) :
@@ -30239,6 +30228,7 @@ theorem ax94_actual_ricci_first (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
   have h := (hW.const_mul 6).div (hA.pow 3) (pow_ne_zero 3 ha)
   apply h.congr_deriv
   unfold actualRicciCosmicD
+  simp [Pi.pow_apply, Pi.mul_apply, Pi.neg_apply, Pi.add_apply, Function.comp_apply]
   field_simp [ha]
   all_goals ring
 
@@ -30248,8 +30238,11 @@ theorem ax94_actual_ricci_second (a v w z d : ℝ → ℝ) (t : ℝ) (ha : a t�
     HasDerivAt (actualRicciCosmicD a v w z) (a t*actualRicciCosmicDD a v w z d t) t := by
   have h1 := (hZ.const_mul 6).div (hA.pow 4) (pow_ne_zero 4 ha)
   have h2 := ((hW.mul hV).const_mul 18).div (hA.pow 5) (pow_ne_zero 5 ha)
-  apply (h1.sub h2).congr_deriv
+  have hh : HasDerivAt (actualRicciCosmicD a v w z) _ t := by
+    simpa [actualRicciCosmicD, mul_assoc, mul_left_comm, mul_comm] using h1.sub h2
+  apply hh.congr_deriv
   unfold actualRicciCosmicDD
+  simp [Pi.pow_apply, Pi.mul_apply, Pi.neg_apply, Pi.add_apply, Function.comp_apply]
   field_simp [ha]
   all_goals ring
 
@@ -30441,7 +30434,7 @@ theorem ax94_local_rational_extension (A B C D : ℝ) (x : avSpaceTime) :
       exact (Complex.ofRealCLM.contDiff.comp b.contDiff).contDiffAt.mul (ax94_pair_remainder_smooth_at A B C D q ha hF)
     · apply (contDiff_const (c := (0:ℂ))).contDiffAt.congr_of_eventuallyEq
       filter_upwards [isClosed_closure.isOpen_compl.mem_nhds hq] with y hy
-      have hz : (b y:ℂ)=0 := image_eq_zero_of_notMem_tsupport hy
+      have hz : (b y:ℂ)=0 := image_eq_zero_of_notMem_tsupport (f := fun y : avPairSpace => (b y:ℂ)) hy
       simp [K,hz]
   refine ⟨K,R/4,by positivity,hKc.hasTemperateGrowth hKs,?_⟩
   intro q hq
@@ -30472,6 +30465,7 @@ theorem ax94_geodesic_energy_derivative (a ap eta v w : ℝ → ℝ) (l : ℝ) (
     HasDerivAt (radialEnergy a eta v w) 0 l := by
   have h := ((hA.comp l he).pow 2).mul ((hv.pow 2).neg.add (hw.pow 2))
   apply h.congr_deriv
+  simp [Pi.pow_apply, Pi.mul_apply, Pi.neg_apply, Pi.add_apply, Function.comp_apply]
   field_simp [ha]
   all_goals ring
 
@@ -30481,6 +30475,7 @@ theorem ax94_geodesic_momentum_derivative (a ap eta v w : ℝ → ℝ) (l : ℝ)
     HasDerivAt (radialMomentum a eta w) 0 l := by
   have h := ((hA.comp l he).pow 2).mul hw
   apply h.congr_deriv
+  simp [Pi.pow_apply, Pi.mul_apply, Pi.neg_apply, Pi.add_apply, Function.comp_apply]
   field_simp [ha]
   all_goals ring
 
@@ -30490,6 +30485,7 @@ theorem ax94_null_velocity_derivative (a ap eta : ℝ → ℝ) (p l : ℝ) (ha :
       (-2*(ap (eta l)/a (eta l))*(p/(a (eta l))^2)^2) l := by
   have h := (hasDerivAt_const l p).div ((hA.comp l he).pow 2) (pow_ne_zero 2 ha)
   apply h.congr_deriv
+  simp [Pi.pow_apply, Pi.mul_apply, Pi.neg_apply, Pi.add_apply, Function.comp_apply]
   field_simp [ha]
   all_goals ring
 
