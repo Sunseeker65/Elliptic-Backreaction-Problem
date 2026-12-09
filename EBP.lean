@@ -28625,7 +28625,7 @@ theorem ax93_actual_profile_identity (e : ℝ) (he : 0 < e) (f : SchwartzMap avP
     ring
 
 set_option maxHeartbeats 24000000 in
-theorem ax93_support_outer (f : SchwartzMap avPairSpace ℂ) (x : avPairSpace) (c : ℝ) (hc : 0 < c)
+theorem ax93_support_outer (f : SchwartzMap avPairSpace ℂ) (x : avPairSpace) (c : ℝ) (_hc : 0 < c)
     (hball : ∀ z ∈ tsupport (f : avPairSpace → ℂ), dist z x ≤ c/2)
     (a : ℝ) (y : avPairSpace) (ha : scaleRho a ≠ 0) (hf : f (a • y) ≠ 0) :
     ‖y‖ ≤ 2*(‖x‖+c/2) := by
@@ -28756,7 +28756,9 @@ theorem ax93c_joint_profile (e : ℝ) (he : 0<e) (f : SchwartzMap avPairSpace �
   have h : avLocalPhase (inner ℝ y q) a = osc id (2*Real.pi*inner ℝ y q) a := by
     unfold avLocalPhase osc
     rw [Real.inner_apply]
-    congr 1 <;> simp only [id_eq,Complex.ofReal_mul] <;> ring
+    congr 1
+    simp only [id_eq,Complex.ofReal_mul]
+    ring
   rw [h]
   ring
 
