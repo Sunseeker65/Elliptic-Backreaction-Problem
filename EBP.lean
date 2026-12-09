@@ -30982,3 +30982,188 @@ end EBP
 #print axioms EBP.AX95.ax95_axis_inverse_velocity
 #print axioms EBP.AX95.ax95_axis_jet_connection
 #print axioms EBP.AX95.ax95_null_inverse_velocity
+
+/-! AX96: non-axial radial geodesic first integrals on a monotone time branch.
+The inverse-primitive hypotheses are explicit; no global normal-neighbourhood
+or geometric Van Vleck identification is asserted. -/
+namespace EBP
+namespace AX96
+open AX94
+open scoped Topology
+
+noncomputable def branchQ (a E p : ℝ) : ℝ := Real.sqrt (p^2-E*a^2)
+noncomputable def branchV (a E p : ℝ) : ℝ := branchQ a E p/a^2
+noncomputable def branchW (a p : ℝ) : ℝ := p/a^2
+
+theorem ax96_q_sq (a E p : ℝ) (h : 0 ≤ p^2-E*a^2) :
+    branchQ a E p ^ 2 = p^2-E*a^2 := Real.sq_sqrt h
+
+theorem ax96_q_pos (a E p : ℝ) (h : 0 < p^2-E*a^2) :
+    0 < branchQ a E p := Real.sqrt_pos.2 h
+
+theorem ax96_energy (a E p : ℝ) (ha : a ≠ 0) (h : 0 ≤ p^2-E*a^2) :
+    a^2*(-branchV a E p ^ 2+branchW a p ^ 2)=E := by
+  unfold branchV branchW
+  field_simp [ha]
+  rw [ax96_q_sq a E p h]
+  <;> ring
+
+theorem ax96_momentum (a p : ℝ) (ha : a ≠ 0) : a^2*branchW a p=p := by
+  unfold branchW
+  field_simp [ha]
+
+theorem ax96_velocity_pos (a E p : ℝ) (ha : a ≠ 0) (h : 0 < p^2-E*a^2) :
+    0 < branchV a E p := div_pos (ax96_q_pos a E p h) (sq_pos_of_ne_zero ha)
+
+theorem ax96_q_derivative (a : ℝ → ℝ) (E p t d : ℝ)
+    (h : 0 < p^2-E*(a t)^2) (hd : HasDerivAt a d t) :
+    HasDerivAt (fun s => branchQ (a s) E p) (-E*a t*d/branchQ (a t) E p) t := by
+  have hh := (hasDerivAt_const t (p^2)).sub ((hd.pow 2).const_mul E)
+  have hs := hh.sqrt (ne_of_gt h)
+  unfold branchQ
+  apply hs.congr_deriv
+  simp only [Pi.sub_apply, Pi.pow_apply]
+  field_simp [ne_of_gt (Real.sqrt_pos.2 h)]
+  <;> ring
+
+theorem ax96_w_derivative (a : ℝ → ℝ) (p t d : ℝ) (ha : a t ≠ 0)
+    (hd : HasDerivAt a d t) :
+    HasDerivAt (fun s => branchW (a s) p) (-2*d*p/(a t)^3) t := by
+  unfold branchW
+  apply ((hasDerivAt_const t p).div (hd.pow 2) (pow_ne_zero 2 ha)).congr_deriv
+  field_simp [ha]
+  <;> ring
+
+theorem ax96_v_derivative (a : ℝ → ℝ) (E p t d : ℝ) (ha : a t ≠ 0)
+    (h : 0 < p^2-E*(a t)^2) (hd : HasDerivAt a d t) :
+    HasDerivAt (fun s => branchV (a s) E p)
+      ((-E*a t*d/branchQ (a t) E p)/(a t)^2-2*d*branchQ (a t) E p/(a t)^3) t := by
+  unfold branchV
+  apply ((ax96_q_derivative a E p t d h hd).div (hd.pow 2) (pow_ne_zero 2 ha)).congr_deriv
+  field_simp [ha, ne_of_gt (ax96_q_pos (a t) E p h)]
+  <;> ring
+
+theorem ax96_time_acceleration (a ap eta : ℝ → ℝ) (E p l : ℝ)
+    (ha : a (eta l) ≠ 0) (h : 0 < p^2-E*(a (eta l))^2)
+    (hd : HasDerivAt a (ap (eta l)) (eta l))
+    (he : HasDerivAt eta (branchV (a (eta l)) E p) l) :
+    HasDerivAt (fun s => branchV (a (eta s)) E p)
+      (-(ap (eta l)/a (eta l))*(branchV (a (eta l)) E p ^ 2+branchW (a (eta l)) p ^ 2)) l := by
+  have hh := (ax96_v_derivative a E p (eta l) (ap (eta l)) ha h hd).comp l he
+  apply hh.congr_deriv
+  simp only [Function.comp_apply]
+  unfold branchV branchW
+  field_simp [ha, ne_of_gt (ax96_q_pos (a (eta l)) E p h)]
+  <;> ring_nf
+  <;> nlinarith [ax96_q_sq (a (eta l)) E p h.le]
+
+theorem ax96_space_acceleration (a ap eta : ℝ → ℝ) (E p l : ℝ)
+    (ha : a (eta l) ≠ 0) (hd : HasDerivAt a (ap (eta l)) (eta l))
+    (he : HasDerivAt eta (branchV (a (eta l)) E p) l) :
+    HasDerivAt (fun s => branchW (a (eta s)) p)
+      (-2*(ap (eta l)/a (eta l))*branchV (a (eta l)) E p*branchW (a (eta l)) p) l := by
+  apply ((ax96_w_derivative a p (eta l) (ap (eta l)) ha hd).comp l he).congr_deriv
+  simp only [Function.comp_apply]
+  unfold branchW
+  field_simp [ha]
+  <;> ring
+
+theorem ax96_inverse_time (L a eta : ℝ → ℝ) (E p l : ℝ)
+    (ha : a (eta l) ≠ 0) (h : 0 < p^2-E*(a (eta l))^2)
+    (hL : HasDerivAt L ((a (eta l))^2/branchQ (a (eta l)) E p) (eta l))
+    (he : HasDerivAt eta (deriv eta l) l)
+    (hi : (fun s => L (eta s)) =ᶠ[𝓝 l] fun s => s) :
+    deriv eta l=branchV (a (eta l)) E p := by
+  have hh := (hL.comp l he).congr_of_eventuallyEq hi.symm
+  have hh' := hh.deriv.symm.trans (hasDerivAt_id l).deriv
+  unfold branchV
+  apply (eq_div_iff (pow_ne_zero 2 ha)).2
+  field_simp [ne_of_gt (ax96_q_pos (a (eta l)) E p h)] at hh'
+  nlinarith
+
+theorem ax96_space_primitive (R a eta : ℝ → ℝ) (E p l : ℝ)
+    (ha : a (eta l) ≠ 0) (h : 0 < p^2-E*(a (eta l))^2)
+    (hR : HasDerivAt R (p/branchQ (a (eta l)) E p) (eta l))
+    (he : HasDerivAt eta (branchV (a (eta l)) E p) l) :
+    HasDerivAt (fun s => R (eta s)) (branchW (a (eta l)) p) l := by
+  apply (hR.comp l he).congr_deriv
+  unfold branchV branchW
+  field_simp [ha, ne_of_gt (ax96_q_pos (a (eta l)) E p h)]
+
+theorem ax96_branch_geodesic (a ap eta : ℝ → ℝ) (E p l : ℝ)
+    (ha : a (eta l) ≠ 0) (h : 0 < p^2-E*(a (eta l))^2)
+    (hd : HasDerivAt a (ap (eta l)) (eta l))
+    (he : HasDerivAt eta (branchV (a (eta l)) E p) l) :
+    radialEnergy a eta (fun s => branchV (a (eta s)) E p)
+      (fun s => branchW (a (eta s)) p) l = E ∧
+    radialMomentum a eta (fun s => branchW (a (eta s)) p) l = p ∧
+    HasDerivAt (fun s => branchV (a (eta s)) E p)
+      (-(ap (eta l)/a (eta l))*(branchV (a (eta l)) E p ^ 2+branchW (a (eta l)) p ^ 2)) l ∧
+    HasDerivAt (fun s => branchW (a (eta s)) p)
+      (-2*(ap (eta l)/a (eta l))*branchV (a (eta l)) E p*branchW (a (eta l)) p) l := by
+  exact ⟨ax96_energy _ E p ha h.le, ax96_momentum _ p ha,
+    ax96_time_acceleration a ap eta E p l ha h hd he,
+    ax96_space_acceleration a ap eta E p l ha hd he⟩
+
+noncomputable def branchSigma (L : ℝ → ℝ) (E x y : ℝ) : ℝ := E*(L y-L x)^2/2
+
+theorem ax96_sigma_symm (L : ℝ → ℝ) (E x y : ℝ) :
+    branchSigma L E x y=branchSigma L E y x := by
+  unfold branchSigma
+  ring
+
+theorem ax96_sigma_diagonal (L : ℝ → ℝ) (E x : ℝ) : branchSigma L E x x=0 := by
+  simp [branchSigma]
+
+theorem ax96_sigma_null (L : ℝ → ℝ) (x y : ℝ) : branchSigma L 0 x y=0 := by
+  simp [branchSigma]
+
+-- Endpoint action identity, with momentum included. This is algebraic,
+-- not a claim of differentiability of the boundary-value momentum map.
+theorem ax96_endpoint_eikonal (a E p d : ℝ) (ha : a ≠ 0)
+    (h : 0 ≤ p^2-E*a^2) :
+    (-(d*branchQ a E p)^2+(d*p)^2)/a^2=E*d^2 := by
+  field_simp [ha]
+  ring_nf
+  rw [ax96_q_sq a E p h]
+  <;> ring
+
+theorem ax96_q_momentum_derivative (a E p : ℝ) (h : 0 < p^2-E*a^2) :
+    HasDerivAt (fun z => branchQ a E z) (p/branchQ a E p) p := by
+  have hd := ((hasDerivAt_id p).pow 2).sub (hasDerivAt_const p (E*a^2))
+  unfold branchQ
+  apply (hd.sqrt (ne_of_gt h)).congr_deriv
+  simp only [Pi.sub_apply, Pi.pow_apply, id_eq]
+  field_simp [ne_of_gt (Real.sqrt_pos.2 h)]
+  <;> ring
+
+theorem ax96_radial_jacobian_integrand (a E p : ℝ) (h : 0 < p^2-E*a^2) :
+    HasDerivAt (fun z => z/branchQ a E z) (-E*a^2/(branchQ a E p)^3) p := by
+  have hq := ne_of_gt (ax96_q_pos a E p h)
+  apply ((hasDerivAt_id p).div (ax96_q_momentum_derivative a E p h) hq).congr_deriv
+  field_simp [hq]
+  <;> ring_nf
+  <;> nlinarith [ax96_q_sq a E p h.le]
+
+end AX96
+end EBP
+
+#print axioms EBP.AX96.ax96_q_sq
+#print axioms EBP.AX96.ax96_q_pos
+#print axioms EBP.AX96.ax96_energy
+#print axioms EBP.AX96.ax96_momentum
+#print axioms EBP.AX96.ax96_velocity_pos
+#print axioms EBP.AX96.ax96_q_derivative
+#print axioms EBP.AX96.ax96_w_derivative
+#print axioms EBP.AX96.ax96_v_derivative
+#print axioms EBP.AX96.ax96_time_acceleration
+#print axioms EBP.AX96.ax96_space_acceleration
+#print axioms EBP.AX96.ax96_inverse_time
+#print axioms EBP.AX96.ax96_space_primitive
+#print axioms EBP.AX96.ax96_branch_geodesic
+#print axioms EBP.AX96.ax96_sigma_symm
+#print axioms EBP.AX96.ax96_sigma_diagonal
+#print axioms EBP.AX96.ax96_sigma_null
+#print axioms EBP.AX96.ax96_endpoint_eikonal
+#print axioms EBP.AX96.ax96_q_momentum_derivative
+#print axioms EBP.AX96.ax96_radial_jacobian_integrand
