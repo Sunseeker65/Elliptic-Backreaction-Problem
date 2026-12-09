@@ -30872,3 +30872,111 @@ end EBP
 #print axioms EBP.AX94.ax94_null_curve_geodesic
 
 #print axioms EBP.AX94.ax94_stress_reconstruction
+
+
+/-! AX95: exact radial geometry for an arbitrary nonvanishing scale factor.
+    The primitive and inverse-parameter hypotheses are explicit. This does not
+    yet identify the general two-point Synge function or Van Vleck determinant. -/
+namespace EBP
+namespace AX95
+open AX94
+
+noncomputable def properAxisSigma (T : ℝ → ℝ) (x y : ℝ) : ℝ :=
+  -(T y - T x)^2 / 2
+
+theorem ax95_axis_symm (T : ℝ → ℝ) (x y : ℝ) :
+    properAxisSigma T x y = properAxisSigma T y x := by
+  unfold properAxisSigma
+  ring
+
+theorem ax95_axis_diagonal (T : ℝ → ℝ) (x : ℝ) :
+    properAxisSigma T x x = 0 := by
+  simp [properAxisSigma]
+
+theorem ax95_axis_endpoint_derivative (T a : ℝ → ℝ) (x y : ℝ)
+    (h : HasDerivAt T (a y) y) :
+    HasDerivAt (properAxisSigma T x) (-(T y-T x)*a y) y := by
+  have hd := (((h.sub (hasDerivAt_const y (T x))).pow 2).neg).div_const 2
+  change HasDerivAt (fun z => -(T z - T x)^2 / 2) _ y at hd
+  unfold properAxisSigma
+  apply hd.congr_deriv
+  ring
+
+theorem ax95_axis_eikonal (T a : ℝ → ℝ) (x y : ℝ) (ha : a y ≠ 0)
+    (h : HasDerivAt T (a y) y) :
+    -(deriv (properAxisSigma T x) y)^2/(a y)^2 = 2*properAxisSigma T x y := by
+  rw [(ax95_axis_endpoint_derivative T a x y h).deriv]
+  unfold properAxisSigma
+  field_simp [ha]
+  all_goals ring
+
+theorem ax95_axis_velocity (a ap eta : ℝ → ℝ) (l : ℝ) (ha : a (eta l) ≠ 0)
+    (hA : HasDerivAt a (ap (eta l)) (eta l))
+    (he : HasDerivAt eta (1/a (eta l)) l) :
+    HasDerivAt (fun s => 1/a (eta s))
+      (-(ap (eta l)/a (eta l))*(1/a (eta l))^2) l := by
+  have h := (hasDerivAt_const l (1 : ℝ)).div (hA.comp l he) ha
+  apply h.congr_deriv
+  simp only [Function.comp_apply]
+  field_simp [ha]
+  all_goals ring
+
+theorem ax95_axis_unit_energy (a eta : ℝ → ℝ) (l : ℝ) (ha : a (eta l) ≠ 0) :
+    radialEnergy a eta (fun s => 1/a (eta s)) (fun _ => 0) l = -1 := by
+  unfold radialEnergy
+  field_simp [ha]
+  all_goals ring
+
+theorem ax95_axis_proper_parameter (T a eta : ℝ → ℝ) (l : ℝ)
+    (ha : a (eta l) ≠ 0) (hT : HasDerivAt T (a (eta l)) (eta l))
+    (he : HasDerivAt eta (1/a (eta l)) l) :
+    HasDerivAt (fun s => T (eta s)) 1 l := by
+  apply (hT.comp l he).congr_deriv
+  field_simp [ha]
+
+theorem ax95_axis_inverse_velocity (T a eta : ℝ → ℝ) (l : ℝ)
+    (ha : a (eta l) ≠ 0) (hT : HasDerivAt T (a (eta l)) (eta l))
+    (he : HasDerivAt eta (deriv eta l) l)
+    (hinv : (fun s => T (eta s)) =ᶠ[𝓝 l] fun s => s) :
+    deriv eta l = 1/a (eta l) := by
+  have h := (hT.comp l he).congr_of_eventuallyEq hinv.symm
+  have hh := h.deriv.symm.trans (hasDerivAt_id l).deriv
+  apply (eq_div_iff ha).2
+  simpa [mul_comm] using hh
+
+theorem ax95_axis_jet_connection (A B C D t : ℝ) :
+    2*sigma6 A B C D t 0 -
+      2*properAxisSigma (fun s => properTimePrimitive A B C D s 0) 0 t =
+      t^7*((1/5)*A*D+(1/6)*B*C+(2/15)*B*D*t+(1/16)*t*C^2+
+        (1/10)*C*D*t^2+(1/25)*D^2*t^3) := by
+  have h := ax94_proper_axis_exact_error A B C D t
+  unfold properAxisSigma
+  have hz : properTimePrimitive A B C D 0 0 = 0 := by
+    norm_num [properTimePrimitive]
+  rw [hz, sub_zero]
+  linear_combination h
+
+theorem ax95_null_inverse_velocity (L a eta : ℝ → ℝ) (p l : ℝ)
+    (ha : a (eta l) ≠ 0) (hL : HasDerivAt L ((a (eta l))^2) (eta l))
+    (he : HasDerivAt eta (deriv eta l) l)
+    (hinv : (fun s => L (eta s)) =ᶠ[𝓝 l] fun s => p*s) :
+    deriv eta l = p/(a (eta l))^2 := by
+  have h := (hL.comp l he).congr_of_eventuallyEq hinv.symm
+  have hp := (hasDerivAt_id l).const_mul p
+  have hh := h.deriv.symm.trans hp.deriv
+  apply (eq_div_iff (pow_ne_zero 2 ha)).2
+  simpa [mul_comm] using hh
+
+end AX95
+end EBP
+
+#print axioms EBP.AX95.ax95_axis_symm
+#print axioms EBP.AX95.ax95_axis_diagonal
+#print axioms EBP.AX95.ax95_axis_endpoint_derivative
+#print axioms EBP.AX95.ax95_axis_eikonal
+#print axioms EBP.AX95.ax95_axis_velocity
+#print axioms EBP.AX95.ax95_axis_unit_energy
+#print axioms EBP.AX95.ax95_axis_proper_parameter
+#print axioms EBP.AX95.ax95_axis_inverse_velocity
+#print axioms EBP.AX95.ax95_axis_jet_connection
+#print axioms EBP.AX95.ax95_null_inverse_velocity
