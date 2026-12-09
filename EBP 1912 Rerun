@@ -28235,7 +28235,7 @@ set_option maxHeartbeats 8000000
 abbrev SmoothC (a : ℝ → ℂ) := ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a
 abbrev SmoothR (a : ℝ → ℝ) := ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a
 
-def osc (φ : ℝ → ℝ) (lam : ℝ) (x : ℝ) : ℂ := Complex.exp (Complex.I * ↑(lam * φ x))
+noncomputable def osc (φ : ℝ → ℝ) (lam : ℝ) (x : ℝ) : ℂ := Complex.exp (Complex.I * ↑(lam * φ x))
 
 theorem osc_norm (φ : ℝ → ℝ) (lam x : ℝ) : ‖osc φ lam x‖ = 1 := by
   rw [osc, Complex.norm_exp]
@@ -28255,9 +28255,9 @@ theorem osc_derivative (φ : ℝ → ℝ) (lam x : ℝ) (hφ : DifferentiableAt 
 theorem osc_smooth (φ : ℝ → ℝ) (lam : ℝ) (hφ : SmoothR φ) : SmoothC (osc φ lam) := by
   exact Complex.contDiff_exp.comp (contDiff_const.mul (Complex.ofRealCLM.contDiff.comp (contDiff_const.mul hφ)))
 
-def step (b a : ℝ → ℂ) : ℝ → ℂ := deriv (fun x => b x*a x)
+noncomputable def step (b a : ℝ → ℂ) : ℝ → ℂ := deriv (fun x => b x*a x)
 
-def iterate (b : ℝ → ℂ) : ℕ → (ℝ → ℂ) → (ℝ → ℂ)
+noncomputable def iterate (b : ℝ → ℂ) : ℕ → (ℝ → ℂ) → (ℝ → ℂ)
   | 0, a => a
   | n+1, a => step b (iterate b n a)
 
@@ -28300,7 +28300,7 @@ theorem step_const_mul (b a : ℝ → ℂ) (hb : Differentiable ℝ b) (ha : Dif
   change deriv b x * (c * a x) + b x * (c * deriv a x) = _
   ring
 
-def oscillatoryIntegral (φ : ℝ → ℝ) (lam : ℝ) (a : ℝ → ℂ) : ℂ := ∫ x, a x*osc φ lam x
+noncomputable def oscillatoryIntegral (φ : ℝ → ℝ) (lam : ℝ) (a : ℝ → ℂ) : ℂ := ∫ x, a x*osc φ lam x
 
 theorem oscillatory_integrable (φ : ℝ → ℝ) (lam : ℝ) (a : ℝ → ℂ) (hφ : SmoothR φ) (ha : SmoothC a)
     (hc : HasCompactSupport a) : Integrable (fun x => a x*osc φ lam x) volume :=
@@ -28387,7 +28387,7 @@ namespace EBP
 namespace AX93
 open MeasureTheory Filter Set
 open scoped SchwartzMap Topology InnerProductSpace FourierTransform
-open AX84 AX85 AX85C AX86 AX87 AX87B AX89 AX91 AX92 AX93IBP
+open AX84 AX85 AX85B AX85C AX86 AX87 AX87B AX89 AX91 AX92 AX93IBP
 set_option maxHeartbeats 8000000
 
 abbrev Params := ℂ × (ℂ × avPairSpace)
@@ -28420,12 +28420,16 @@ theorem ax93_profile_compact (f : SchwartzMap avPairSpace ℂ) (p : Params) :
 theorem ax93_den_smooth : ContDiff ℝ ((⊤ : ENat) : WithTop ENat)
     (fun z : ScaleSpace => scaleDenominator z.1 z.2.1) := by
   unfold scaleDenominator
-  fun_prop
+  have h : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun z : ScaleSpace => (z.1 : ℂ)) :=
+    Complex.ofRealCLM.contDiff.comp contDiff_fst
+  exact h.add ((contDiff_const.sub h).mul (by fun_prop))
 
 theorem ax93_den_second_smooth : ContDiff ℝ ((⊤ : ENat) : WithTop ENat)
     (fun z : ScaleSpace => scaleDenominator z.1 z.2.2.1) := by
   unfold scaleDenominator
-  fun_prop
+  have h : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun z : ScaleSpace => (z.1 : ℂ)) :=
+    Complex.ofRealCLM.contDiff.comp contDiff_fst
+  exact h.add ((contDiff_const.sub h).mul (by fun_prop))
 
 theorem ax93_profile_joint_at (f : SchwartzMap avPairSpace ℂ) (z : ScaleSpace)
     (hz : z.2 ∈ unitParams) : ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat)
@@ -28438,13 +28442,15 @@ theorem ax93_profile_joint_at (f : SchwartzMap avPairSpace ℂ) (z : ScaleSpace)
     have hr : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun z : ScaleSpace => (scaleRho z.1 : ℂ)) :=
       Complex.ofRealCLM.contDiff.comp (ax93_rho_smooth.comp contDiff_fst)
     have hp : ContDiff ℝ ((⊤ : ENat) : WithTop ENat)
-        (fun z : ScaleSpace => (z.1 : ℂ)^(Module.finrank ℝ avPairSpace)) := by fun_prop
+        (fun z : ScaleSpace => (z.1 : ℂ)^(Module.finrank ℝ avPairSpace)) :=
+      (Complex.ofRealCLM.contDiff.comp contDiff_fst).pow _
     have hf : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun z : ScaleSpace => f (z.1 • z.2.2.2)) :=
       f.smooth'.comp (by fun_prop)
     have hu : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun z : ScaleSpace => z.2.1) := by fun_prop
     have hv : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun z : ScaleSpace => z.2.2.1) := by fun_prop
-    exact (((hr.mul hp).mul hf).contDiffAt.mul (hu.contDiffAt.div ax93_den_smooth.contDiffAt h1)).mul
-      (hv.contDiffAt.div ax93_den_second_smooth.contDiffAt h2)
+    unfold Function.uncurry profile scaleRatio div_eq_mul_inv
+    exact (((hr.mul hp).mul hf).contDiffAt.mul (hu.contDiffAt.mul (ax93_den_smooth.contDiffAt.inv h1))).mul
+      (hv.contDiffAt.mul (ax93_den_second_smooth.contDiffAt.inv h2))
   · have ho : IsOpen {z : ScaleSpace | z.1 ∉ Icc (3/4:ℝ) (5/4)} :=
       isClosed_Icc.isOpen_compl.preimage continuous_fst
     apply (contDiff_const (c := (0:ℂ))).contDiffAt.congr_of_eventuallyEq
@@ -28457,7 +28463,7 @@ theorem ax93_profile_joint (f : SchwartzMap avPairSpace ℂ) :
   intro z hz
   exact (ax93_profile_joint_at f z hz.2).contDiffWithinAt
 
-def jets (f : SchwartzMap avPairSpace ℂ) (n : ℕ) : ℝ → Params → ℂ :=
+noncomputable def jets (f : SchwartzMap avPairSpace ℂ) (n : ℕ) : ℝ → Params → ℂ :=
   match n with
   | 0 => profile f
   | n+1 => fun a p => deriv (fun b => jets f n b p) a
@@ -28465,18 +28471,32 @@ def jets (f : SchwartzMap avPairSpace ℂ) (n : ℕ) : ℝ → Params → ℂ :=
 theorem ax93_jets_joint (f : SchwartzMap avPairSpace ℂ) (n : ℕ) :
     ContDiffOn ℝ ((⊤ : ENat) : WithTop ENat) (Function.uncurry (jets f n))
       ((univ : Set ℝ) ×ˢ unitParams) := by
-  induction n with
-  | zero => exact ax93_profile_joint f
-  | succ n ih =>
-    have h : ContDiffOn ℝ ((⊤ : ENat) : WithTop ENat)
-        (fun z : ScaleSpace => fderiv ℝ (fun a => jets f n a z.2) z.1)
-        ((univ : Set ℝ) ×ˢ unitParams) :=
-      ContDiffOn.fderiv_left isOpen_univ (by simpa using ih)
-    have h' := h.clm_apply (contDiffOn_const (c := (1:ℝ)))
-    exact h'
+  have H : ∀ j : ℕ, ∀ z : ScaleSpace, z.2 ∈ unitParams →
+      ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat) (Function.uncurry (jets f j)) z := by
+    intro j
+    induction j with
+    | zero => exact ax93_profile_joint_at f
+    | succ j ih =>
+      intro z hz
+      have hd := ih z hz
+      have hF : ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat)
+          (fderiv ℝ (Function.uncurry (jets f j))) z :=
+        hd.fderiv_right (by simp)
+      have hG := hF.clm_apply (contDiffAt_const (c := ((1:ℝ), (0:Params))))
+      apply hG.congr_of_eventuallyEq
+      have hnear : ∀ᶠ w in 𝓝 z, DifferentiableAt ℝ (Function.uncurry (jets f j)) w := by
+        exact (hd.eventually (by simp : (1 : WithTop ENat) ≤ ⊤)).mono
+          (fun w hw => hw.differentiableAt (by simp))
+      filter_upwards [hnear] with w hw
+      have hline : HasDerivAt (fun a : ℝ => (a,w.2)) ((1:ℝ),(0:Params)) w.1 := by
+        simpa using (hasDerivAt_id w.1).prod (hasDerivAt_const w.1 w.2)
+      exact (hw.hasFDerivAt.comp_hasDerivAt w.1 hline).deriv
+  intro z hz
+  exact (H n z hz.2).contDiffWithinAt
 
 theorem ax93_profile_slice_smooth (f : SchwartzMap avPairSpace ℂ) (p : Params) (hp : p ∈ unitParams) :
     SmoothC (fun a => profile f a p) := by
+  unfold SmoothC
   rw [contDiff_iff_contDiffAt]
   intro a
   have h := ax93_profile_joint_at f (a,p) hp
@@ -28537,7 +28557,7 @@ theorem ax93_compact_integral_bound {E : Type*} [NormedAddCommGroup E]
   have hfin : μ K < ⊤ := hK.measure_lt_top
   have hi : Integrable (K.indicator (fun _ : E => C)) μ := by
     rw [integrable_indicator_iff hm]
-    exact integrableOn_const.2 (Or.inr hfin.ne)
+    exact integrableOn_const hfin.ne (by simp)
   calc
     _ ≤ ∫ x, K.indicator (fun _ : E => C) x ∂μ := by
       apply integral_mono hF.norm hi
@@ -28596,12 +28616,13 @@ theorem ax93_actual_profile_identity (e : ℝ) (he : 0 < e) (f : SchwartzMap avP
       ← ax92_normalized_pair_scale e a he ha y]
     ring
 
+set_option maxHeartbeats 24000000 in
 theorem ax93_support_outer (f : SchwartzMap avPairSpace ℂ) (x : avPairSpace) (c : ℝ) (hc : 0 < c)
     (hball : ∀ z ∈ tsupport (f : avPairSpace → ℂ), dist z x ≤ c/2)
     (a : ℝ) (y : avPairSpace) (ha : scaleRho a ≠ 0) (hf : f (a • y) ≠ 0) :
     ‖y‖ ≤ 2*(‖x‖+c/2) := by
   have hpos : 0 < a := by linarith [(ax92_scale_rho_support a ha).1]
-  have h1 := hball (a • y) (subset_closure hf)
+  have h1 := hball (a • y) (subset_closure (show a • y ∈ Function.support (f : avPairSpace → ℂ) from hf))
   have h2 : ‖a • y‖ ≤ ‖x‖+c/2 := by
     calc
       _ ≤ ‖a • y-x‖+‖x‖ := norm_le_insert' _ _
@@ -28616,7 +28637,7 @@ theorem ax93_support_frequency (f : SchwartzMap avPairSpace ℂ) (x y q : avPair
     (2*c/5)*‖q‖ ≤ |inner ℝ y q| := by
   obtain ⟨hl,hu⟩ := ax92_scale_rho_support a ha
   have hpos : 0<a := by linarith
-  have hh := ax92_radial_cone_uniform x (a • y) q c hc (hball _ (subset_closure hf)) hq
+  have hh := ax92_radial_cone_uniform x (a • y) q c hc (hball _ (subset_closure (show a • y ∈ Function.support (f : avPairSpace → ℂ) from hf))) hq
   rw [real_inner_smul_left,abs_mul,abs_of_pos hpos] at hh
   have hm := mul_le_mul_of_nonneg_right hu.le (abs_nonneg (inner ℝ y q))
   linarith
@@ -28630,7 +28651,7 @@ theorem ax93_two_order_decay (B C d t v : ℝ) (n : ℕ) (hB : 0≤B) (hC : 0≤
   change v * (1+t)^n ≤ _
   by_cases h : t≤1
   · have hpow : (1+t)^n ≤ (2:ℝ)^n := pow_le_pow_left₀ (by positivity) (by linarith) _
-    have hbc : B ≤ B+C/d^n := by positivity
+    have hbc : B ≤ B+C/d^n := le_add_of_nonneg_right (div_nonneg hC (pow_nonneg hd.le _))
     calc
       _ ≤ B * 2^n := mul_le_mul h0 hpow (pow_nonneg (by positivity) _) hB
       _ ≤ _ := by rw [mul_comm B]; exact mul_le_mul_of_nonneg_left hbc (by positivity)
