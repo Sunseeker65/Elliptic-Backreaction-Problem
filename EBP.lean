@@ -28927,3 +28927,1930 @@ end EBP
 #print axioms EBP.AX93C.ax93c_dilation_estimate
 #print axioms EBP.AX93C.ax93c_reference_hadamard
 #print axioms EBP.AX93C.ax93c_conformal_hadamard
+
+
+/-! AX94: exact weighted transport residuals, light-cone factorization,
+regular distributional subtraction and the improved scalar stress jet.
+Here t is conformal time separation and r is *squared* spatial separation.
+The explicit polynomial/rational realization is a finite-jet model, not an
+identification of the actual Synge world function with its Taylor polynomial.
+The geometric geodesic-flow realization remains a separate obligation.
+No external project imports, additional axioms, or proof placeholders.
+-/
+namespace EBP
+namespace AX94
+open MeasureTheory Filter Topology Set
+open AX79 AX80 AX81 AX84 AX85 AX85B AX85C AX87 AX87B AX93C
+open scoped SchwartzMap InnerProductSpace
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 2000000
+
+noncomputable def scale4 (A B C D t _r : ℝ) : ℝ :=
+  ((A * t) + (B * (t)^2) + (C * (t)^3) + (D * (t)^4) + 1)
+
+noncomputable def sigma6 (A B C D t r : ℝ) : ℝ :=
+  (((-1/360) * (A)^4 * (r)^3) + ((1/180) * (A)^4 * (r)^2 * (t)^2) + ((-1/360) * r * (A)^4 * (t)^4) + ((1/120) * B * (A)^2 * (r)^3) + ((-1/60) * B * (A)^2 * (r)^2 * (t)^2) + ((1/120) * B * r * (A)^2 * (t)^4) + ((1/24) * (A)^2 * (r)^2) + ((1/12) * r * (A)^2 * (t)^2) + ((-1/8) * (A)^2 * (t)^4) + ((1/12) * A * B * t * (r)^2) + ((1/12) * A * B * r * (t)^3) + ((-1/6) * A * B * (t)^5) + ((3/40) * A * C * (r)^2 * (t)^2) + ((1/20) * A * C * r * (t)^4) + ((-1/8) * A * C * (t)^6) + ((1/2) * A * r * t) + ((-1/2) * A * (t)^3) + ((2/45) * (B)^2 * (r)^2 * (t)^2) + ((1/90) * r * (B)^2 * (t)^4) + ((-1/18) * (B)^2 * (t)^6) + ((1/3) * B * r * (t)^2) + ((-1/3) * B * (t)^4) + ((1/4) * C * r * (t)^3) + ((-1/4) * C * (t)^5) + ((1/5) * D * r * (t)^4) + ((-1/5) * D * (t)^6) + ((1/2) * r) + ((-1/2) * (t)^2))
+
+noncomputable def pole4 (A B C D t r : ℝ) : ℝ :=
+  (((1/480) * (A)^4 * (r)^2) + ((19/240) * r * (A)^4 * (t)^2) + ((121/480) * (A)^4 * (t)^4) + ((-1/12) * r * t * (A)^3) + ((-1/4) * (A)^3 * (t)^3) + ((-1/60) * B * (A)^2 * (r)^2) + ((-2/15) * B * r * (A)^2 * (t)^2) + ((-61/60) * B * (A)^2 * (t)^4) + ((1/12) * r * (A)^2) + ((1/4) * (A)^2 * (t)^2) + ((1/12) * A * B * r * t) + ((3/4) * A * B * (t)^3) + ((1/20) * A * C * (r)^2) + ((-1/20) * A * C * r * (t)^2) + ((9/10) * A * C * (t)^4) + ((1/40) * (B)^2 * (r)^2) + ((-1/15) * r * (B)^2 * (t)^2) + ((23/40) * (B)^2 * (t)^4) + ((1/6) * B * r) + ((-1/2) * B * (t)^2) + ((1/4) * C * r * t) + ((-3/4) * C * (t)^3) + ((3/10) * D * r * (t)^2) + ((-9/10) * D * (t)^4) + 1)
+
+noncomputable def log2 (A B C D t r : ℝ) : ℝ :=
+  (((-1/120) * r * (A)^4) + ((1/120) * (A)^4 * (t)^2) + ((1/15) * B * r * (A)^2) + ((-1/15) * B * (A)^2 * (t)^2) + ((-1/10) * A * C * r) + ((1/10) * A * C * (t)^2) + ((-1/20) * r * (B)^2) + ((1/20) * (B)^2 * (t)^2) + ((1/10) * D * r) + ((-1/10) * D * (t)^2))
+
+noncomputable def factor4 (A B C D t r : ℝ) : ℝ :=
+  (((-1/180) * (A)^4 * (r)^2) + ((1/180) * r * (A)^4 * (t)^2) + ((1/60) * B * (A)^2 * (r)^2) + ((-1/60) * B * r * (A)^2 * (t)^2) + ((1/12) * r * (A)^2) + ((1/4) * (A)^2 * (t)^2) + ((1/6) * A * B * r * t) + ((1/3) * A * B * (t)^3) + ((3/20) * A * C * r * (t)^2) + ((1/4) * A * C * (t)^4) + (A * t) + ((4/45) * r * (B)^2 * (t)^2) + ((1/9) * (B)^2 * (t)^4) + ((2/3) * B * (t)^2) + ((1/2) * C * (t)^3) + ((2/5) * D * (t)^4) + 1)
+
+noncomputable def quotient2 (A B C D t r : ℝ) : ℝ :=
+  (((11/1440) * r * (A)^4) + ((-1/480) * (A)^4 * (t)^2) + ((-1/30) * B * r * (A)^2) + ((1/60) * B * (A)^2 * (t)^2) + ((1/12) * A * B * t) + ((1/20) * A * C * r) + ((1/10) * A * C * (t)^2) + ((1/40) * r * (B)^2) + ((13/360) * (B)^2 * (t)^2) + ((1/6) * B) + ((1/4) * C * t) + ((3/10) * D * (t)^2))
+
+noncomputable def vOne (A B C D _t _r : ℝ) : ℝ :=
+  (((1/60) * (A)^4) + ((-2/15) * B * (A)^2) + ((1/5) * A * C) + ((1/10) * (B)^2) + ((-1/5) * D))
+
+noncomputable def regular0 (_A B _C _D _t _r : ℝ) : ℝ :=
+  ((-1/6) * B)
+
+noncomputable def regularT (A B C _D _t _r : ℝ) : ℝ :=
+  (((1/4) * A * B) + ((-1/4) * C))
+
+noncomputable def regularTT (A B C D _t _r : ℝ) : ℝ :=
+  (((1/480) * (A)^4) + ((-37/120) * B * (A)^2) + ((2/5) * A * C) + ((29/120) * (B)^2) + ((-3/10) * D))
+
+noncomputable def regularR (A B C _D _t _r : ℝ) : ℝ :=
+  (((-11/1440) * (A)^4) + ((17/360) * B * (A)^2) + ((-1/20) * A * C) + ((-1/40) * (B)^2))
+
+noncomputable def regularTaylor2 (A B C D t r : ℝ) : ℝ :=
+  (((-11/1440) * r * (A)^4) + ((1/480) * (A)^4 * (t)^2) + ((17/360) * B * r * (A)^2) + ((-37/120) * B * (A)^2 * (t)^2) + ((1/4) * A * B * t) + ((-1/20) * A * C * r) + ((2/5) * A * C * (t)^2) + ((-1/40) * r * (B)^2) + ((29/120) * (B)^2 * (t)^2) + ((-1/6) * B) + ((-1/4) * C * t) + ((-3/10) * D * (t)^2))
+
+noncomputable def jetSigma (J : TransportJet) (t r : ℝ) : ℝ :=
+  (r-t^2)/2 + J.s30*t^3+J.s11*t*r+J.s40*t^4+J.s21*t^2*r+J.s02*r^2+
+  J.s50*t^5+J.s31*t^3*r+J.s12*t*r^2+J.s60*t^6+J.s41*t^4*r+J.s22*t^2*r^2+J.s03*r^3
+noncomputable def jetPole (J : TransportJet) (t r : ℝ) : ℝ :=
+  1+J.u10*t+J.u20*t^2+J.u01*r+J.u30*t^3+J.u11*t*r+J.u40*t^4+J.u21*t^2*r+J.u02*r^2
+noncomputable def jetLog (J : TransportJet) (t r : ℝ) : ℝ :=
+  J.v00+J.v10*t+J.v20*t^2+J.v01*r
+
+theorem ax94_sigma_transport_identification (A B C D t r : ℝ) (J : TransportJet) (h : TransportEquations A B C D J) :
+    jetSigma J t r = sigma6 A B C D t r := by
+  unfold jetSigma sigma6
+  rw [ax80_unique_s30 A B C D J h,
+      ax80_unique_s11 A B C D J h,
+      ax80_unique_s40 A B C D J h,
+      ax80_unique_s21 A B C D J h,
+      ax80_unique_s02 A B C D J h,
+      ax80_unique_s50 A B C D J h,
+      ax80_unique_s31 A B C D J h,
+      ax80_unique_s12 A B C D J h,
+      ax80_unique_s60 A B C D J h,
+      ax80_unique_s41 A B C D J h,
+      ax80_unique_s22 A B C D J h,
+      ax80_unique_s03 A B C D J h]
+  all_goals ring
+
+theorem ax94_pole_transport_identification (A B C D t r : ℝ) (J : TransportJet) (h : TransportEquations A B C D J) :
+    jetPole J t r = pole4 A B C D t r := by
+  unfold jetPole pole4
+  rw [ax80_unique_u10 A B C D J h,
+      ax80_unique_u20 A B C D J h,
+      ax80_unique_u01 A B C D J h,
+      ax80_unique_u30 A B C D J h,
+      ax80_unique_u11 A B C D J h,
+      ax80_unique_u40 A B C D J h,
+      ax80_unique_u21 A B C D J h,
+      ax80_unique_u02 A B C D J h]
+  all_goals ring
+
+theorem ax94_log_transport_identification (A B C D t r : ℝ) (J : TransportJet) (h : TransportEquations A B C D J) :
+    jetLog J t r = log2 A B C D t r := by
+  unfold jetLog log2
+  rw [ax80_unique_v00 A B C D J h,
+      ax80_unique_v10 A B C D J h,
+      ax80_unique_v20 A B C D J h,
+      ax80_unique_v01 A B C D J h]
+  all_goals ring
+
+theorem ax94_vone_transport_identification (A B C D t r : ℝ) (J : TransportJet) (h : TransportEquations A B C D J) :
+    J.v1 = vOne A B C D t r := by
+  rw [ax80_unique_v1 A B C D J h]
+  unfold vOne
+  all_goals ring
+
+theorem ax94_sigma_factor (A B C D t r : ℝ) :
+    2*sigma6 A B C D t r = (r-t^2)*factor4 A B C D t r := by
+  unfold sigma6 factor4
+  all_goals ring
+
+theorem ax94_sigma_null (A B C D : ℝ) (t : ℝ) : sigma6 A B C D t (t^2)=0 := by
+  have h := ax94_sigma_factor A B C D t (t^2)
+  rw [sub_self,zero_mul] at h
+  linarith
+
+theorem ax94_sigma_factor_transport (A B C D t r : ℝ) (J : TransportJet) (h : TransportEquations A B C D J) :
+    2*jetSigma J t r = (r-t^2)*factor4 A B C D t r := by
+  rw [ax94_sigma_transport_identification A B C D t r J h]
+  exact ax94_sigma_factor A B C D t r
+
+theorem ax94_log_factor (A B C D t r : ℝ) : log2 A B C D t r = -(vOne A B C D t r)*(r-t^2)/2 := by
+  unfold log2 vOne
+  all_goals ring
+
+theorem ax94_log_total_quadratic_cancellation (A B C D t r : ℝ) : log2 A B C D t r+vOne A B C D t r*((r-t^2)/2)=0 := by
+  rw [ax94_log_factor]
+  all_goals ring
+
+theorem ax94_log_null (A B C D : ℝ) (t : ℝ) : log2 A B C D t (t^2)=0 := by
+  rw [ax94_log_factor,sub_self,mul_zero,zero_div]
+
+noncomputable def sigmaT (A B C D t r : ℝ) : ℝ :=
+  (((1/90) * t * (A)^4 * (r)^2) + ((-1/90) * r * (A)^4 * (t)^3) + ((-1/30) * B * t * (A)^2 * (r)^2) + ((1/30) * B * r * (A)^2 * (t)^3) + ((1/6) * r * t * (A)^2) + ((-1/2) * (A)^2 * (t)^3) + ((1/12) * A * B * (r)^2) + ((1/4) * A * B * r * (t)^2) + ((-5/6) * A * B * (t)^4) + ((3/20) * A * C * t * (r)^2) + ((1/5) * A * C * r * (t)^3) + ((-3/4) * A * C * (t)^5) + ((1/2) * A * r) + ((-3/2) * A * (t)^2) + ((4/45) * t * (B)^2 * (r)^2) + ((2/45) * r * (B)^2 * (t)^3) + ((-1/3) * (B)^2 * (t)^5) + ((2/3) * B * r * t) + ((-4/3) * B * (t)^3) + ((3/4) * C * r * (t)^2) + ((-5/4) * C * (t)^4) + ((4/5) * D * r * (t)^3) + ((-6/5) * D * (t)^5) + (-1 * t))
+
+noncomputable def sigmaTT (A B C D t r : ℝ) : ℝ :=
+  (((1/90) * (A)^4 * (r)^2) + ((-1/30) * r * (A)^4 * (t)^2) + ((-1/30) * B * (A)^2 * (r)^2) + ((1/10) * B * r * (A)^2 * (t)^2) + ((1/6) * r * (A)^2) + ((-3/2) * (A)^2 * (t)^2) + ((1/2) * A * B * r * t) + ((-10/3) * A * B * (t)^3) + ((3/20) * A * C * (r)^2) + ((3/5) * A * C * r * (t)^2) + ((-15/4) * A * C * (t)^4) + (-3 * A * t) + ((4/45) * (B)^2 * (r)^2) + ((2/15) * r * (B)^2 * (t)^2) + ((-5/3) * (B)^2 * (t)^4) + ((2/3) * B * r) + (-4 * B * (t)^2) + ((3/2) * C * r * t) + (-5 * C * (t)^3) + ((12/5) * D * r * (t)^2) + (-6 * D * (t)^4) + -1)
+
+noncomputable def sigmaR (A B C D t r : ℝ) : ℝ :=
+  (((-1/120) * (A)^4 * (r)^2) + ((1/90) * r * (A)^4 * (t)^2) + ((-1/360) * (A)^4 * (t)^4) + ((1/40) * B * (A)^2 * (r)^2) + ((-1/30) * B * r * (A)^2 * (t)^2) + ((1/120) * B * (A)^2 * (t)^4) + ((1/12) * r * (A)^2) + ((1/12) * (A)^2 * (t)^2) + ((1/6) * A * B * r * t) + ((1/12) * A * B * (t)^3) + ((3/20) * A * C * r * (t)^2) + ((1/20) * A * C * (t)^4) + ((1/2) * A * t) + ((4/45) * r * (B)^2 * (t)^2) + ((1/90) * (B)^2 * (t)^4) + ((1/3) * B * (t)^2) + ((1/4) * C * (t)^3) + ((1/5) * D * (t)^4) + (1/2))
+
+noncomputable def sigmaRR (A B C _D t r : ℝ) : ℝ :=
+  (((-1/60) * r * (A)^4) + ((1/90) * (A)^4 * (t)^2) + ((1/20) * B * r * (A)^2) + ((-1/30) * B * (A)^2 * (t)^2) + ((1/12) * (A)^2) + ((1/6) * A * B * t) + ((3/20) * A * C * (t)^2) + ((4/45) * (B)^2 * (t)^2))
+
+noncomputable def poleT (A B C D t r : ℝ) : ℝ :=
+  (((19/120) * r * t * (A)^4) + ((121/120) * (A)^4 * (t)^3) + ((-1/12) * r * (A)^3) + ((-3/4) * (A)^3 * (t)^2) + ((-4/15) * B * r * t * (A)^2) + ((-61/15) * B * (A)^2 * (t)^3) + ((1/2) * t * (A)^2) + ((1/12) * A * B * r) + ((9/4) * A * B * (t)^2) + ((-1/10) * A * C * r * t) + ((18/5) * A * C * (t)^3) + ((-2/15) * r * t * (B)^2) + ((23/10) * (B)^2 * (t)^3) + (-1 * B * t) + ((1/4) * C * r) + ((-9/4) * C * (t)^2) + ((3/5) * D * r * t) + ((-18/5) * D * (t)^3))
+
+noncomputable def poleTT (A B C D t r : ℝ) : ℝ :=
+  (((19/120) * r * (A)^4) + ((121/40) * (A)^4 * (t)^2) + ((-3/2) * t * (A)^3) + ((-4/15) * B * r * (A)^2) + ((-61/5) * B * (A)^2 * (t)^2) + ((1/2) * (A)^2) + ((9/2) * A * B * t) + ((-1/10) * A * C * r) + ((54/5) * A * C * (t)^2) + ((-2/15) * r * (B)^2) + ((69/10) * (B)^2 * (t)^2) + (-1 * B) + ((-9/2) * C * t) + ((3/5) * D * r) + ((-54/5) * D * (t)^2))
+
+noncomputable def poleR (A B C D t r : ℝ) : ℝ :=
+  (((1/240) * r * (A)^4) + ((19/240) * (A)^4 * (t)^2) + ((-1/12) * t * (A)^3) + ((-1/30) * B * r * (A)^2) + ((-2/15) * B * (A)^2 * (t)^2) + ((1/12) * (A)^2) + ((1/12) * A * B * t) + ((1/10) * A * C * r) + ((-1/20) * A * C * (t)^2) + ((1/20) * r * (B)^2) + ((-1/15) * (B)^2 * (t)^2) + ((1/6) * B) + ((1/4) * C * t) + ((3/10) * D * (t)^2))
+
+noncomputable def poleRR (A B C _D _t _r : ℝ) : ℝ :=
+  (((1/240) * (A)^4) + ((-1/30) * B * (A)^2) + ((1/10) * A * C) + ((1/20) * (B)^2))
+
+noncomputable def logT (A B C D t _r : ℝ) : ℝ :=
+  (((1/60) * t * (A)^4) + ((-2/15) * B * t * (A)^2) + ((1/5) * A * C * t) + ((1/10) * t * (B)^2) + ((-1/5) * D * t))
+
+noncomputable def logTT (A B C D _t _r : ℝ) : ℝ :=
+  (((1/60) * (A)^4) + ((-2/15) * B * (A)^2) + ((1/5) * A * C) + ((1/10) * (B)^2) + ((-1/5) * D))
+
+noncomputable def logR (A B C D _t _r : ℝ) : ℝ :=
+  (((-1/120) * (A)^4) + ((1/15) * B * (A)^2) + ((-1/10) * A * C) + ((-1/20) * (B)^2) + ((1/10) * D))
+
+noncomputable def logRR (_A _B _C _D _t _r : ℝ) : ℝ :=
+  0
+
+noncomputable def scaleT (A B C D t _r : ℝ) : ℝ :=
+  (A + (2 * B * t) + (3 * C * (t)^2) + (4 * D * (t)^3))
+
+noncomputable def scaleTT (_A B C D t _r : ℝ) : ℝ :=
+  ((2 * B) + (6 * C * t) + (12 * D * (t)^2))
+
+noncomputable def scale4Scaled (A B C D t _r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 0 (1) +
+  Polynomial.monomial 1 ((A * t)) +
+  Polynomial.monomial 2 ((B * (t)^2)) +
+  Polynomial.monomial 3 ((C * (t)^3)) +
+  Polynomial.monomial 4 ((D * (t)^4))
+
+theorem ax94_scale4_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (scale4Scaled A B C D t r).eval e = scale4 A B C D (e*t) (e^2*r) := by
+  simp only [scale4Scaled, Polynomial.eval_add, Polynomial.eval_monomial, scale4]
+  all_goals ring
+
+noncomputable def sigma6Scaled (A B C D t r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 2 ((((1/2) * r) + ((-1/2) * (t)^2))) +
+  Polynomial.monomial 3 ((((1/2) * A * r * t) + ((-1/2) * A * (t)^3))) +
+  Polynomial.monomial 4 ((((1/24) * (A)^2 * (r)^2) + ((1/12) * r * (A)^2 * (t)^2) + ((-1/8) * (A)^2 * (t)^4) + ((1/3) * B * r * (t)^2) + ((-1/3) * B * (t)^4))) +
+  Polynomial.monomial 5 ((((1/12) * A * B * t * (r)^2) + ((1/12) * A * B * r * (t)^3) + ((-1/6) * A * B * (t)^5) + ((1/4) * C * r * (t)^3) + ((-1/4) * C * (t)^5))) +
+  Polynomial.monomial 6 ((((-1/360) * (A)^4 * (r)^3) + ((1/180) * (A)^4 * (r)^2 * (t)^2) + ((-1/360) * r * (A)^4 * (t)^4) + ((1/120) * B * (A)^2 * (r)^3) + ((-1/60) * B * (A)^2 * (r)^2 * (t)^2) + ((1/120) * B * r * (A)^2 * (t)^4) + ((3/40) * A * C * (r)^2 * (t)^2) + ((1/20) * A * C * r * (t)^4) + ((-1/8) * A * C * (t)^6) + ((2/45) * (B)^2 * (r)^2 * (t)^2) + ((1/90) * r * (B)^2 * (t)^4) + ((-1/18) * (B)^2 * (t)^6) + ((1/5) * D * r * (t)^4) + ((-1/5) * D * (t)^6)))
+
+theorem ax94_sigma6_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (sigma6Scaled A B C D t r).eval e = sigma6 A B C D (e*t) (e^2*r) := by
+  simp only [sigma6Scaled, Polynomial.eval_add, Polynomial.eval_monomial, sigma6]
+  all_goals ring
+
+noncomputable def pole4Scaled (A B C D t r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 0 (1) +
+  Polynomial.monomial 2 ((((1/12) * r * (A)^2) + ((1/4) * (A)^2 * (t)^2) + ((1/6) * B * r) + ((-1/2) * B * (t)^2))) +
+  Polynomial.monomial 3 ((((-1/12) * r * t * (A)^3) + ((-1/4) * (A)^3 * (t)^3) + ((1/12) * A * B * r * t) + ((3/4) * A * B * (t)^3) + ((1/4) * C * r * t) + ((-3/4) * C * (t)^3))) +
+  Polynomial.monomial 4 ((((1/480) * (A)^4 * (r)^2) + ((19/240) * r * (A)^4 * (t)^2) + ((121/480) * (A)^4 * (t)^4) + ((-1/60) * B * (A)^2 * (r)^2) + ((-2/15) * B * r * (A)^2 * (t)^2) + ((-61/60) * B * (A)^2 * (t)^4) + ((1/20) * A * C * (r)^2) + ((-1/20) * A * C * r * (t)^2) + ((9/10) * A * C * (t)^4) + ((1/40) * (B)^2 * (r)^2) + ((-1/15) * r * (B)^2 * (t)^2) + ((23/40) * (B)^2 * (t)^4) + ((3/10) * D * r * (t)^2) + ((-9/10) * D * (t)^4)))
+
+theorem ax94_pole4_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (pole4Scaled A B C D t r).eval e = pole4 A B C D (e*t) (e^2*r) := by
+  simp only [pole4Scaled, Polynomial.eval_add, Polynomial.eval_monomial, pole4]
+  all_goals ring
+
+noncomputable def log2Scaled (A B C D t r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 2 ((((-1/120) * r * (A)^4) + ((1/120) * (A)^4 * (t)^2) + ((1/15) * B * r * (A)^2) + ((-1/15) * B * (A)^2 * (t)^2) + ((-1/10) * A * C * r) + ((1/10) * A * C * (t)^2) + ((-1/20) * r * (B)^2) + ((1/20) * (B)^2 * (t)^2) + ((1/10) * D * r) + ((-1/10) * D * (t)^2)))
+
+theorem ax94_log2_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (log2Scaled A B C D t r).eval e = log2 A B C D (e*t) (e^2*r) := by
+  simp only [log2Scaled, Polynomial.eval_add, Polynomial.eval_monomial, log2]
+  all_goals ring
+
+noncomputable def factor4Scaled (A B C D t r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 0 (1) +
+  Polynomial.monomial 1 ((A * t)) +
+  Polynomial.monomial 2 ((((1/12) * r * (A)^2) + ((1/4) * (A)^2 * (t)^2) + ((2/3) * B * (t)^2))) +
+  Polynomial.monomial 3 ((((1/6) * A * B * r * t) + ((1/3) * A * B * (t)^3) + ((1/2) * C * (t)^3))) +
+  Polynomial.monomial 4 ((((-1/180) * (A)^4 * (r)^2) + ((1/180) * r * (A)^4 * (t)^2) + ((1/60) * B * (A)^2 * (r)^2) + ((-1/60) * B * r * (A)^2 * (t)^2) + ((3/20) * A * C * r * (t)^2) + ((1/4) * A * C * (t)^4) + ((4/45) * r * (B)^2 * (t)^2) + ((1/9) * (B)^2 * (t)^4) + ((2/5) * D * (t)^4)))
+
+theorem ax94_factor4_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (factor4Scaled A B C D t r).eval e = factor4 A B C D (e*t) (e^2*r) := by
+  simp only [factor4Scaled, Polynomial.eval_add, Polynomial.eval_monomial, factor4]
+  all_goals ring
+
+noncomputable def quotient2Scaled (A B C D t r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 0 (((1/6) * B)) +
+  Polynomial.monomial 1 ((((1/12) * A * B * t) + ((1/4) * C * t))) +
+  Polynomial.monomial 2 ((((11/1440) * r * (A)^4) + ((-1/480) * (A)^4 * (t)^2) + ((-1/30) * B * r * (A)^2) + ((1/60) * B * (A)^2 * (t)^2) + ((1/20) * A * C * r) + ((1/10) * A * C * (t)^2) + ((1/40) * r * (B)^2) + ((13/360) * (B)^2 * (t)^2) + ((3/10) * D * (t)^2)))
+
+theorem ax94_quotient2_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (quotient2Scaled A B C D t r).eval e = quotient2 A B C D (e*t) (e^2*r) := by
+  simp only [quotient2Scaled, Polynomial.eval_add, Polynomial.eval_monomial, quotient2]
+  all_goals ring
+
+noncomputable def vOneScaled (A B C D _t _r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 0 ((((1/60) * (A)^4) + ((-2/15) * B * (A)^2) + ((1/5) * A * C) + ((1/10) * (B)^2) + ((-1/5) * D)))
+
+theorem ax94_vone_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (vOneScaled A B C D t r).eval e = vOne A B C D (e*t) (e^2*r) := by
+  simp only [vOneScaled, Polynomial.eval_add, Polynomial.eval_monomial, vOne]
+  all_goals ring
+
+noncomputable def regularTaylor2Scaled (A B C D t r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 0 (((-1/6) * B)) +
+  Polynomial.monomial 1 ((((1/4) * A * B * t) + ((-1/4) * C * t))) +
+  Polynomial.monomial 2 ((((-11/1440) * r * (A)^4) + ((1/480) * (A)^4 * (t)^2) + ((17/360) * B * r * (A)^2) + ((-37/120) * B * (A)^2 * (t)^2) + ((-1/20) * A * C * r) + ((2/5) * A * C * (t)^2) + ((-1/40) * r * (B)^2) + ((29/120) * (B)^2 * (t)^2) + ((-3/10) * D * (t)^2)))
+
+theorem ax94_regulartaylor2_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (regularTaylor2Scaled A B C D t r).eval e = regularTaylor2 A B C D (e*t) (e^2*r) := by
+  simp only [regularTaylor2Scaled, Polynomial.eval_add, Polynomial.eval_monomial, regularTaylor2]
+  all_goals ring
+
+noncomputable def sigmaTScaled (A B C D t r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 1 ((-1 * t)) +
+  Polynomial.monomial 2 ((((1/2) * A * r) + ((-3/2) * A * (t)^2))) +
+  Polynomial.monomial 3 ((((1/6) * r * t * (A)^2) + ((-1/2) * (A)^2 * (t)^3) + ((2/3) * B * r * t) + ((-4/3) * B * (t)^3))) +
+  Polynomial.monomial 4 ((((1/12) * A * B * (r)^2) + ((1/4) * A * B * r * (t)^2) + ((-5/6) * A * B * (t)^4) + ((3/4) * C * r * (t)^2) + ((-5/4) * C * (t)^4))) +
+  Polynomial.monomial 5 ((((1/90) * t * (A)^4 * (r)^2) + ((-1/90) * r * (A)^4 * (t)^3) + ((-1/30) * B * t * (A)^2 * (r)^2) + ((1/30) * B * r * (A)^2 * (t)^3) + ((3/20) * A * C * t * (r)^2) + ((1/5) * A * C * r * (t)^3) + ((-3/4) * A * C * (t)^5) + ((4/45) * t * (B)^2 * (r)^2) + ((2/45) * r * (B)^2 * (t)^3) + ((-1/3) * (B)^2 * (t)^5) + ((4/5) * D * r * (t)^3) + ((-6/5) * D * (t)^5)))
+
+theorem ax94_sigmat_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (sigmaTScaled A B C D t r).eval e = sigmaT A B C D (e*t) (e^2*r) := by
+  simp only [sigmaTScaled, Polynomial.eval_add, Polynomial.eval_monomial, sigmaT]
+  all_goals ring
+
+noncomputable def sigmaTTScaled (A B C D t r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 0 (-1) +
+  Polynomial.monomial 1 ((-3 * A * t)) +
+  Polynomial.monomial 2 ((((1/6) * r * (A)^2) + ((-3/2) * (A)^2 * (t)^2) + ((2/3) * B * r) + (-4 * B * (t)^2))) +
+  Polynomial.monomial 3 ((((1/2) * A * B * r * t) + ((-10/3) * A * B * (t)^3) + ((3/2) * C * r * t) + (-5 * C * (t)^3))) +
+  Polynomial.monomial 4 ((((1/90) * (A)^4 * (r)^2) + ((-1/30) * r * (A)^4 * (t)^2) + ((-1/30) * B * (A)^2 * (r)^2) + ((1/10) * B * r * (A)^2 * (t)^2) + ((3/20) * A * C * (r)^2) + ((3/5) * A * C * r * (t)^2) + ((-15/4) * A * C * (t)^4) + ((4/45) * (B)^2 * (r)^2) + ((2/15) * r * (B)^2 * (t)^2) + ((-5/3) * (B)^2 * (t)^4) + ((12/5) * D * r * (t)^2) + (-6 * D * (t)^4)))
+
+theorem ax94_sigmatt_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (sigmaTTScaled A B C D t r).eval e = sigmaTT A B C D (e*t) (e^2*r) := by
+  simp only [sigmaTTScaled, Polynomial.eval_add, Polynomial.eval_monomial, sigmaTT]
+  all_goals ring
+
+noncomputable def sigmaRScaled (A B C D t r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 0 ((1/2)) +
+  Polynomial.monomial 1 (((1/2) * A * t)) +
+  Polynomial.monomial 2 ((((1/12) * r * (A)^2) + ((1/12) * (A)^2 * (t)^2) + ((1/3) * B * (t)^2))) +
+  Polynomial.monomial 3 ((((1/6) * A * B * r * t) + ((1/12) * A * B * (t)^3) + ((1/4) * C * (t)^3))) +
+  Polynomial.monomial 4 ((((-1/120) * (A)^4 * (r)^2) + ((1/90) * r * (A)^4 * (t)^2) + ((-1/360) * (A)^4 * (t)^4) + ((1/40) * B * (A)^2 * (r)^2) + ((-1/30) * B * r * (A)^2 * (t)^2) + ((1/120) * B * (A)^2 * (t)^4) + ((3/20) * A * C * r * (t)^2) + ((1/20) * A * C * (t)^4) + ((4/45) * r * (B)^2 * (t)^2) + ((1/90) * (B)^2 * (t)^4) + ((1/5) * D * (t)^4)))
+
+theorem ax94_sigmar_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (sigmaRScaled A B C D t r).eval e = sigmaR A B C D (e*t) (e^2*r) := by
+  simp only [sigmaRScaled, Polynomial.eval_add, Polynomial.eval_monomial, sigmaR]
+  all_goals ring
+
+noncomputable def sigmaRRScaled (A B C _D t r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 0 (((1/12) * (A)^2)) +
+  Polynomial.monomial 1 (((1/6) * A * B * t)) +
+  Polynomial.monomial 2 ((((-1/60) * r * (A)^4) + ((1/90) * (A)^4 * (t)^2) + ((1/20) * B * r * (A)^2) + ((-1/30) * B * (A)^2 * (t)^2) + ((3/20) * A * C * (t)^2) + ((4/45) * (B)^2 * (t)^2)))
+
+theorem ax94_sigmarr_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (sigmaRRScaled A B C D t r).eval e = sigmaRR A B C D (e*t) (e^2*r) := by
+  simp only [sigmaRRScaled, Polynomial.eval_add, Polynomial.eval_monomial, sigmaRR]
+  all_goals ring
+
+noncomputable def poleTScaled (A B C D t r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 1 ((((1/2) * t * (A)^2) + (-1 * B * t))) +
+  Polynomial.monomial 2 ((((-1/12) * r * (A)^3) + ((-3/4) * (A)^3 * (t)^2) + ((1/12) * A * B * r) + ((9/4) * A * B * (t)^2) + ((1/4) * C * r) + ((-9/4) * C * (t)^2))) +
+  Polynomial.monomial 3 ((((19/120) * r * t * (A)^4) + ((121/120) * (A)^4 * (t)^3) + ((-4/15) * B * r * t * (A)^2) + ((-61/15) * B * (A)^2 * (t)^3) + ((-1/10) * A * C * r * t) + ((18/5) * A * C * (t)^3) + ((-2/15) * r * t * (B)^2) + ((23/10) * (B)^2 * (t)^3) + ((3/5) * D * r * t) + ((-18/5) * D * (t)^3)))
+
+theorem ax94_polet_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (poleTScaled A B C D t r).eval e = poleT A B C D (e*t) (e^2*r) := by
+  simp only [poleTScaled, Polynomial.eval_add, Polynomial.eval_monomial, poleT]
+  all_goals ring
+
+noncomputable def poleTTScaled (A B C D t r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 0 ((((1/2) * (A)^2) + (-1 * B))) +
+  Polynomial.monomial 1 ((((-3/2) * t * (A)^3) + ((9/2) * A * B * t) + ((-9/2) * C * t))) +
+  Polynomial.monomial 2 ((((19/120) * r * (A)^4) + ((121/40) * (A)^4 * (t)^2) + ((-4/15) * B * r * (A)^2) + ((-61/5) * B * (A)^2 * (t)^2) + ((-1/10) * A * C * r) + ((54/5) * A * C * (t)^2) + ((-2/15) * r * (B)^2) + ((69/10) * (B)^2 * (t)^2) + ((3/5) * D * r) + ((-54/5) * D * (t)^2)))
+
+theorem ax94_polett_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (poleTTScaled A B C D t r).eval e = poleTT A B C D (e*t) (e^2*r) := by
+  simp only [poleTTScaled, Polynomial.eval_add, Polynomial.eval_monomial, poleTT]
+  all_goals ring
+
+noncomputable def poleRScaled (A B C D t r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 0 ((((1/12) * (A)^2) + ((1/6) * B))) +
+  Polynomial.monomial 1 ((((-1/12) * t * (A)^3) + ((1/12) * A * B * t) + ((1/4) * C * t))) +
+  Polynomial.monomial 2 ((((1/240) * r * (A)^4) + ((19/240) * (A)^4 * (t)^2) + ((-1/30) * B * r * (A)^2) + ((-2/15) * B * (A)^2 * (t)^2) + ((1/10) * A * C * r) + ((-1/20) * A * C * (t)^2) + ((1/20) * r * (B)^2) + ((-1/15) * (B)^2 * (t)^2) + ((3/10) * D * (t)^2)))
+
+theorem ax94_poler_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (poleRScaled A B C D t r).eval e = poleR A B C D (e*t) (e^2*r) := by
+  simp only [poleRScaled, Polynomial.eval_add, Polynomial.eval_monomial, poleR]
+  all_goals ring
+
+noncomputable def poleRRScaled (A B C _D _t _r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 0 ((((1/240) * (A)^4) + ((-1/30) * B * (A)^2) + ((1/10) * A * C) + ((1/20) * (B)^2)))
+
+theorem ax94_polerr_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (poleRRScaled A B C D t r).eval e = poleRR A B C D (e*t) (e^2*r) := by
+  simp only [poleRRScaled, Polynomial.eval_add, Polynomial.eval_monomial, poleRR]
+  all_goals ring
+
+noncomputable def logTScaled (A B C D t _r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 1 ((((1/60) * t * (A)^4) + ((-2/15) * B * t * (A)^2) + ((1/5) * A * C * t) + ((1/10) * t * (B)^2) + ((-1/5) * D * t)))
+
+theorem ax94_logt_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (logTScaled A B C D t r).eval e = logT A B C D (e*t) (e^2*r) := by
+  simp only [logTScaled, Polynomial.eval_add, Polynomial.eval_monomial, logT]
+  all_goals ring
+
+noncomputable def logTTScaled (A B C D _t _r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 0 ((((1/60) * (A)^4) + ((-2/15) * B * (A)^2) + ((1/5) * A * C) + ((1/10) * (B)^2) + ((-1/5) * D)))
+
+theorem ax94_logtt_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (logTTScaled A B C D t r).eval e = logTT A B C D (e*t) (e^2*r) := by
+  simp only [logTTScaled, Polynomial.eval_add, Polynomial.eval_monomial, logTT]
+  all_goals ring
+
+noncomputable def logRScaled (A B C D _t _r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 0 ((((-1/120) * (A)^4) + ((1/15) * B * (A)^2) + ((-1/10) * A * C) + ((-1/20) * (B)^2) + ((1/10) * D)))
+
+theorem ax94_logr_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (logRScaled A B C D t r).eval e = logR A B C D (e*t) (e^2*r) := by
+  simp only [logRScaled, Polynomial.eval_add, Polynomial.eval_monomial, logR]
+  all_goals ring
+
+noncomputable def logRRScaled (_A _B _C _D _t _r : ℝ) : Polynomial ℝ :=
+  0
+
+theorem ax94_logrr_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (logRRScaled A B C D t r).eval e = logRR A B C D (e*t) (e^2*r) := by
+  simp only [logRRScaled, Polynomial.eval_add, Polynomial.eval_monomial, logRR]
+  all_goals ring
+
+noncomputable def scaleTScaled (A B C D t _r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 0 (A) +
+  Polynomial.monomial 1 ((2 * B * t)) +
+  Polynomial.monomial 2 ((3 * C * (t)^2)) +
+  Polynomial.monomial 3 ((4 * D * (t)^3))
+
+theorem ax94_scalet_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (scaleTScaled A B C D t r).eval e = scaleT A B C D (e*t) (e^2*r) := by
+  simp only [scaleTScaled, Polynomial.eval_add, Polynomial.eval_monomial, scaleT]
+  all_goals ring
+
+noncomputable def scaleTTScaled (_A B C D t _r : ℝ) : Polynomial ℝ :=
+  Polynomial.monomial 0 ((2 * B)) +
+  Polynomial.monomial 1 ((6 * C * t)) +
+  Polynomial.monomial 2 ((12 * D * (t)^2))
+
+theorem ax94_scalett_scaled_eval (A B C D t r : ℝ) (e : ℝ) :
+    (scaleTTScaled A B C D t r).eval e = scaleTT A B C D (e*t) (e^2*r) := by
+  simp only [scaleTTScaled, Polynomial.eval_add, Polynomial.eval_monomial, scaleTT]
+  all_goals ring
+
+theorem ax94_sigma6_deriv_t (A B C D t r : ℝ) :
+    HasDerivAt (fun s : ℝ => sigma6 A B C D s r) (sigmaT A B C D t r) t := by
+  let P : Polynomial ℝ := Polynomial.monomial 0 ((((-1/360) * (A)^4 * (r)^3) + ((1/120) * B * (A)^2 * (r)^3) + ((1/24) * (A)^2 * (r)^2) + ((1/2) * r))) +
+  Polynomial.monomial 1 ((((1/12) * A * B * (r)^2) + ((1/2) * A * r))) +
+  Polynomial.monomial 2 ((((1/180) * (A)^4 * (r)^2) + ((-1/60) * B * (A)^2 * (r)^2) + ((1/12) * r * (A)^2) + ((3/40) * A * C * (r)^2) + ((2/45) * (B)^2 * (r)^2) + ((1/3) * B * r) + (-1/2))) +
+  Polynomial.monomial 3 ((((1/12) * A * B * r) + ((-1/2) * A) + ((1/4) * C * r))) +
+  Polynomial.monomial 4 ((((-1/360) * r * (A)^4) + ((1/120) * B * r * (A)^2) + ((-1/8) * (A)^2) + ((1/20) * A * C * r) + ((1/90) * r * (B)^2) + ((-1/3) * B) + ((1/5) * D * r))) +
+  Polynomial.monomial 5 ((((-1/6) * A * B) + ((-1/4) * C))) +
+  Polynomial.monomial 6 ((((-1/8) * A * C) + ((-1/18) * (B)^2) + ((-1/5) * D)))
+  have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => sigma6 A B C D s r) := by
+    funext s
+    dsimp only [P, sigma6]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    all_goals ring
+  have hval : P.derivative.eval t = sigmaT A B C D t r := by
+    dsimp only [P, sigmaT]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    norm_num
+    all_goals ring
+  have h := P.hasDerivAt t
+  rw [hfun,hval] at h
+  exact h
+
+theorem ax94_sigmat_deriv_t (A B C D t r : ℝ) :
+    HasDerivAt (fun s : ℝ => sigmaT A B C D s r) (sigmaTT A B C D t r) t := by
+  let P : Polynomial ℝ := Polynomial.monomial 0 ((((1/12) * A * B * (r)^2) + ((1/2) * A * r))) +
+  Polynomial.monomial 1 ((((1/90) * (A)^4 * (r)^2) + ((-1/30) * B * (A)^2 * (r)^2) + ((1/6) * r * (A)^2) + ((3/20) * A * C * (r)^2) + ((4/45) * (B)^2 * (r)^2) + ((2/3) * B * r) + -1)) +
+  Polynomial.monomial 2 ((((1/4) * A * B * r) + ((-3/2) * A) + ((3/4) * C * r))) +
+  Polynomial.monomial 3 ((((-1/90) * r * (A)^4) + ((1/30) * B * r * (A)^2) + ((-1/2) * (A)^2) + ((1/5) * A * C * r) + ((2/45) * r * (B)^2) + ((-4/3) * B) + ((4/5) * D * r))) +
+  Polynomial.monomial 4 ((((-5/6) * A * B) + ((-5/4) * C))) +
+  Polynomial.monomial 5 ((((-3/4) * A * C) + ((-1/3) * (B)^2) + ((-6/5) * D)))
+  have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => sigmaT A B C D s r) := by
+    funext s
+    dsimp only [P, sigmaT]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    all_goals ring
+  have hval : P.derivative.eval t = sigmaTT A B C D t r := by
+    dsimp only [P, sigmaTT]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    norm_num
+    all_goals ring
+  have h := P.hasDerivAt t
+  rw [hfun,hval] at h
+  exact h
+
+theorem ax94_sigma6_deriv_r (A B C D t r : ℝ) :
+    HasDerivAt (fun s : ℝ => sigma6 A B C D t s) (sigmaR A B C D t r) r := by
+  let P : Polynomial ℝ := Polynomial.monomial 0 ((((-1/8) * (A)^2 * (t)^4) + ((-1/6) * A * B * (t)^5) + ((-1/8) * A * C * (t)^6) + ((-1/2) * A * (t)^3) + ((-1/18) * (B)^2 * (t)^6) + ((-1/3) * B * (t)^4) + ((-1/4) * C * (t)^5) + ((-1/5) * D * (t)^6) + ((-1/2) * (t)^2))) +
+  Polynomial.monomial 1 ((((-1/360) * (A)^4 * (t)^4) + ((1/120) * B * (A)^2 * (t)^4) + ((1/12) * (A)^2 * (t)^2) + ((1/12) * A * B * (t)^3) + ((1/20) * A * C * (t)^4) + ((1/2) * A * t) + ((1/90) * (B)^2 * (t)^4) + ((1/3) * B * (t)^2) + ((1/4) * C * (t)^3) + ((1/5) * D * (t)^4) + (1/2))) +
+  Polynomial.monomial 2 ((((1/180) * (A)^4 * (t)^2) + ((-1/60) * B * (A)^2 * (t)^2) + ((1/24) * (A)^2) + ((1/12) * A * B * t) + ((3/40) * A * C * (t)^2) + ((2/45) * (B)^2 * (t)^2))) +
+  Polynomial.monomial 3 ((((-1/360) * (A)^4) + ((1/120) * B * (A)^2)))
+  have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => sigma6 A B C D t s) := by
+    funext s
+    dsimp only [P, sigma6]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    all_goals ring
+  have hval : P.derivative.eval r = sigmaR A B C D t r := by
+    dsimp only [P, sigmaR]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    norm_num
+    all_goals ring
+  have h := P.hasDerivAt r
+  rw [hfun,hval] at h
+  exact h
+
+theorem ax94_sigmar_deriv_r (A B C D t r : ℝ) :
+    HasDerivAt (fun s : ℝ => sigmaR A B C D t s) (sigmaRR A B C D t r) r := by
+  let P : Polynomial ℝ := Polynomial.monomial 0 ((((-1/360) * (A)^4 * (t)^4) + ((1/120) * B * (A)^2 * (t)^4) + ((1/12) * (A)^2 * (t)^2) + ((1/12) * A * B * (t)^3) + ((1/20) * A * C * (t)^4) + ((1/2) * A * t) + ((1/90) * (B)^2 * (t)^4) + ((1/3) * B * (t)^2) + ((1/4) * C * (t)^3) + ((1/5) * D * (t)^4) + (1/2))) +
+  Polynomial.monomial 1 ((((1/90) * (A)^4 * (t)^2) + ((-1/30) * B * (A)^2 * (t)^2) + ((1/12) * (A)^2) + ((1/6) * A * B * t) + ((3/20) * A * C * (t)^2) + ((4/45) * (B)^2 * (t)^2))) +
+  Polynomial.monomial 2 ((((-1/120) * (A)^4) + ((1/40) * B * (A)^2)))
+  have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => sigmaR A B C D t s) := by
+    funext s
+    dsimp only [P, sigmaR]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    all_goals ring
+  have hval : P.derivative.eval r = sigmaRR A B C D t r := by
+    dsimp only [P, sigmaRR]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    norm_num
+    all_goals ring
+  have h := P.hasDerivAt r
+  rw [hfun,hval] at h
+  exact h
+
+theorem ax94_pole4_deriv_t (A B C D t r : ℝ) :
+    HasDerivAt (fun s : ℝ => pole4 A B C D s r) (poleT A B C D t r) t := by
+  let P : Polynomial ℝ := Polynomial.monomial 0 ((((1/480) * (A)^4 * (r)^2) + ((-1/60) * B * (A)^2 * (r)^2) + ((1/12) * r * (A)^2) + ((1/20) * A * C * (r)^2) + ((1/40) * (B)^2 * (r)^2) + ((1/6) * B * r) + 1)) +
+  Polynomial.monomial 1 ((((-1/12) * r * (A)^3) + ((1/12) * A * B * r) + ((1/4) * C * r))) +
+  Polynomial.monomial 2 ((((19/240) * r * (A)^4) + ((-2/15) * B * r * (A)^2) + ((1/4) * (A)^2) + ((-1/20) * A * C * r) + ((-1/15) * r * (B)^2) + ((-1/2) * B) + ((3/10) * D * r))) +
+  Polynomial.monomial 3 ((((-1/4) * (A)^3) + ((3/4) * A * B) + ((-3/4) * C))) +
+  Polynomial.monomial 4 ((((121/480) * (A)^4) + ((-61/60) * B * (A)^2) + ((9/10) * A * C) + ((23/40) * (B)^2) + ((-9/10) * D)))
+  have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => pole4 A B C D s r) := by
+    funext s
+    dsimp only [P, pole4]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    all_goals ring
+  have hval : P.derivative.eval t = poleT A B C D t r := by
+    dsimp only [P, poleT]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    norm_num
+    all_goals ring
+  have h := P.hasDerivAt t
+  rw [hfun,hval] at h
+  exact h
+
+theorem ax94_polet_deriv_t (A B C D t r : ℝ) :
+    HasDerivAt (fun s : ℝ => poleT A B C D s r) (poleTT A B C D t r) t := by
+  let P : Polynomial ℝ := Polynomial.monomial 0 ((((-1/12) * r * (A)^3) + ((1/12) * A * B * r) + ((1/4) * C * r))) +
+  Polynomial.monomial 1 ((((19/120) * r * (A)^4) + ((-4/15) * B * r * (A)^2) + ((1/2) * (A)^2) + ((-1/10) * A * C * r) + ((-2/15) * r * (B)^2) + (-1 * B) + ((3/5) * D * r))) +
+  Polynomial.monomial 2 ((((-3/4) * (A)^3) + ((9/4) * A * B) + ((-9/4) * C))) +
+  Polynomial.monomial 3 ((((121/120) * (A)^4) + ((-61/15) * B * (A)^2) + ((18/5) * A * C) + ((23/10) * (B)^2) + ((-18/5) * D)))
+  have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => poleT A B C D s r) := by
+    funext s
+    dsimp only [P, poleT]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    all_goals ring
+  have hval : P.derivative.eval t = poleTT A B C D t r := by
+    dsimp only [P, poleTT]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    norm_num
+    all_goals ring
+  have h := P.hasDerivAt t
+  rw [hfun,hval] at h
+  exact h
+
+theorem ax94_pole4_deriv_r (A B C D t r : ℝ) :
+    HasDerivAt (fun s : ℝ => pole4 A B C D t s) (poleR A B C D t r) r := by
+  let P : Polynomial ℝ := Polynomial.monomial 0 ((((121/480) * (A)^4 * (t)^4) + ((-1/4) * (A)^3 * (t)^3) + ((-61/60) * B * (A)^2 * (t)^4) + ((1/4) * (A)^2 * (t)^2) + ((3/4) * A * B * (t)^3) + ((9/10) * A * C * (t)^4) + ((23/40) * (B)^2 * (t)^4) + ((-1/2) * B * (t)^2) + ((-3/4) * C * (t)^3) + ((-9/10) * D * (t)^4) + 1)) +
+  Polynomial.monomial 1 ((((19/240) * (A)^4 * (t)^2) + ((-1/12) * t * (A)^3) + ((-2/15) * B * (A)^2 * (t)^2) + ((1/12) * (A)^2) + ((1/12) * A * B * t) + ((-1/20) * A * C * (t)^2) + ((-1/15) * (B)^2 * (t)^2) + ((1/6) * B) + ((1/4) * C * t) + ((3/10) * D * (t)^2))) +
+  Polynomial.monomial 2 ((((1/480) * (A)^4) + ((-1/60) * B * (A)^2) + ((1/20) * A * C) + ((1/40) * (B)^2)))
+  have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => pole4 A B C D t s) := by
+    funext s
+    dsimp only [P, pole4]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    all_goals ring
+  have hval : P.derivative.eval r = poleR A B C D t r := by
+    dsimp only [P, poleR]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    norm_num
+    all_goals ring
+  have h := P.hasDerivAt r
+  rw [hfun,hval] at h
+  exact h
+
+theorem ax94_poler_deriv_r (A B C D t r : ℝ) :
+    HasDerivAt (fun s : ℝ => poleR A B C D t s) (poleRR A B C D t r) r := by
+  let P : Polynomial ℝ := Polynomial.monomial 0 ((((19/240) * (A)^4 * (t)^2) + ((-1/12) * t * (A)^3) + ((-2/15) * B * (A)^2 * (t)^2) + ((1/12) * (A)^2) + ((1/12) * A * B * t) + ((-1/20) * A * C * (t)^2) + ((-1/15) * (B)^2 * (t)^2) + ((1/6) * B) + ((1/4) * C * t) + ((3/10) * D * (t)^2))) +
+  Polynomial.monomial 1 ((((1/240) * (A)^4) + ((-1/30) * B * (A)^2) + ((1/10) * A * C) + ((1/20) * (B)^2)))
+  have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => poleR A B C D t s) := by
+    funext s
+    dsimp only [P, poleR]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    all_goals ring
+  have hval : P.derivative.eval r = poleRR A B C D t r := by
+    dsimp only [P, poleRR]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    norm_num
+    all_goals ring
+  have h := P.hasDerivAt r
+  rw [hfun,hval] at h
+  exact h
+
+theorem ax94_log2_deriv_t (A B C D t r : ℝ) :
+    HasDerivAt (fun s : ℝ => log2 A B C D s r) (logT A B C D t r) t := by
+  let P : Polynomial ℝ := Polynomial.monomial 0 ((((-1/120) * r * (A)^4) + ((1/15) * B * r * (A)^2) + ((-1/10) * A * C * r) + ((-1/20) * r * (B)^2) + ((1/10) * D * r))) +
+  Polynomial.monomial 2 ((((1/120) * (A)^4) + ((-1/15) * B * (A)^2) + ((1/10) * A * C) + ((1/20) * (B)^2) + ((-1/10) * D)))
+  have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => log2 A B C D s r) := by
+    funext s
+    dsimp only [P, log2]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    all_goals ring
+  have hval : P.derivative.eval t = logT A B C D t r := by
+    dsimp only [P, logT]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    norm_num
+    all_goals ring
+  have h := P.hasDerivAt t
+  rw [hfun,hval] at h
+  exact h
+
+theorem ax94_logt_deriv_t (A B C D t r : ℝ) :
+    HasDerivAt (fun s : ℝ => logT A B C D s r) (logTT A B C D t r) t := by
+  let P : Polynomial ℝ := Polynomial.monomial 1 ((((1/60) * (A)^4) + ((-2/15) * B * (A)^2) + ((1/5) * A * C) + ((1/10) * (B)^2) + ((-1/5) * D)))
+  have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => logT A B C D s r) := by
+    funext s
+    dsimp only [P, logT]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    all_goals ring
+  have hval : P.derivative.eval t = logTT A B C D t r := by
+    dsimp only [P, logTT]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    norm_num
+    all_goals ring
+  have h := P.hasDerivAt t
+  rw [hfun,hval] at h
+  exact h
+
+theorem ax94_log2_deriv_r (A B C D t r : ℝ) :
+    HasDerivAt (fun s : ℝ => log2 A B C D t s) (logR A B C D t r) r := by
+  let P : Polynomial ℝ := Polynomial.monomial 0 ((((1/120) * (A)^4 * (t)^2) + ((-1/15) * B * (A)^2 * (t)^2) + ((1/10) * A * C * (t)^2) + ((1/20) * (B)^2 * (t)^2) + ((-1/10) * D * (t)^2))) +
+  Polynomial.monomial 1 ((((-1/120) * (A)^4) + ((1/15) * B * (A)^2) + ((-1/10) * A * C) + ((-1/20) * (B)^2) + ((1/10) * D)))
+  have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => log2 A B C D t s) := by
+    funext s
+    dsimp only [P, log2]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    all_goals ring
+  have hval : P.derivative.eval r = logR A B C D t r := by
+    dsimp only [P, logR]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    norm_num
+    all_goals ring
+  have h := P.hasDerivAt r
+  rw [hfun,hval] at h
+  exact h
+
+theorem ax94_logr_deriv_r (A B C D t r : ℝ) :
+    HasDerivAt (fun s : ℝ => logR A B C D t s) (logRR A B C D t r) r := by
+  let P : Polynomial ℝ := Polynomial.monomial 0 ((((-1/120) * (A)^4) + ((1/15) * B * (A)^2) + ((-1/10) * A * C) + ((-1/20) * (B)^2) + ((1/10) * D)))
+  have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => logR A B C D t s) := by
+    funext s
+    dsimp only [P, logR]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    all_goals ring
+  have hval : P.derivative.eval r = logRR A B C D t r := by
+    dsimp only [P, logRR]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    norm_num
+    all_goals ring
+  have h := P.hasDerivAt r
+  rw [hfun,hval] at h
+  exact h
+
+theorem ax94_scale4_deriv_t (A B C D t r : ℝ) :
+    HasDerivAt (fun s : ℝ => scale4 A B C D s r) (scaleT A B C D t r) t := by
+  let P : Polynomial ℝ := Polynomial.monomial 0 (1) +
+  Polynomial.monomial 1 (A) +
+  Polynomial.monomial 2 (B) +
+  Polynomial.monomial 3 (C) +
+  Polynomial.monomial 4 (D)
+  have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => scale4 A B C D s r) := by
+    funext s
+    dsimp only [P, scale4]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    all_goals ring
+  have hval : P.derivative.eval t = scaleT A B C D t r := by
+    dsimp only [P, scaleT]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    norm_num
+    all_goals ring
+  have h := P.hasDerivAt t
+  rw [hfun,hval] at h
+  exact h
+
+theorem ax94_scalet_deriv_t (A B C D t r : ℝ) :
+    HasDerivAt (fun s : ℝ => scaleT A B C D s r) (scaleTT A B C D t r) t := by
+  let P : Polynomial ℝ := Polynomial.monomial 0 (A) +
+  Polynomial.monomial 1 ((2 * B)) +
+  Polynomial.monomial 2 ((3 * C)) +
+  Polynomial.monomial 3 ((4 * D))
+  have hfun : (fun s : ℝ => P.eval s) = (fun s : ℝ => scaleT A B C D s r) := by
+    funext s
+    dsimp only [P, scaleT]
+    simp only [Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    all_goals ring
+  have hval : P.derivative.eval t = scaleTT A B C D t r := by
+    dsimp only [P, scaleTT]
+    simp only [Polynomial.derivative_add, Polynomial.derivative_monomial, Polynomial.eval_add, Polynomial.eval_monomial,Polynomial.eval_zero]
+    norm_num
+    all_goals ring
+  have h := P.hasDerivAt t
+  rw [hfun,hval] at h
+  exact h
+
+noncomputable def eikonalResidual (A B C D t r : ℝ) : ℝ :=
+  -(sigmaT A B C D t r)*(sigmaT A B C D t r) + 4*r*(sigmaR A B C D t r)*(sigmaR A B C D t r) - 2*(scale4 A B C D t r)*(scale4 A B C D t r)*(sigma6 A B C D t r)
+
+noncomputable def eikonalPolynomial (A B C D t r : ℝ) : Polynomial ℝ :=
+  -(sigmaTScaled A B C D t r)*(sigmaTScaled A B C D t r) + Polynomial.monomial 2 (4*r)*(sigmaRScaled A B C D t r)*(sigmaRScaled A B C D t r) - Polynomial.C 2*(scale4Scaled A B C D t r)*(scale4Scaled A B C D t r)*(sigma6Scaled A B C D t r)
+
+theorem ax94_eikonal_eval (A B C D t r : ℝ) (e : ℝ) :
+    (eikonalPolynomial A B C D t r).eval e = eikonalResidual A B C D (e*t) (e^2*r) := by
+  simp only [eikonalPolynomial, eikonalResidual, Polynomial.eval_add, Polynomial.eval_sub, Polynomial.eval_neg, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_monomial, ax94_scale4_scaled_eval, ax94_sigma6_scaled_eval, ax94_sigmat_scaled_eval, ax94_sigmar_scaled_eval]
+  all_goals ring
+
+theorem ax94_eikonal_coeff_0 (A B C D t r : ℝ) :
+    (eikonalPolynomial A B C D t r).coeff 0=0 := by
+  norm_num [eikonalPolynomial, scale4Scaled, sigma6Scaled, sigmaTScaled, sigmaRScaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_eikonal_coeff_1 (A B C D t r : ℝ) :
+    (eikonalPolynomial A B C D t r).coeff 1=0 := by
+  norm_num [eikonalPolynomial, scale4Scaled, sigma6Scaled, sigmaTScaled, sigmaRScaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_eikonal_coeff_2 (A B C D t r : ℝ) :
+    (eikonalPolynomial A B C D t r).coeff 2=0 := by
+  norm_num [eikonalPolynomial, scale4Scaled, sigma6Scaled, sigmaTScaled, sigmaRScaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_eikonal_coeff_3 (A B C D t r : ℝ) :
+    (eikonalPolynomial A B C D t r).coeff 3=0 := by
+  norm_num [eikonalPolynomial, scale4Scaled, sigma6Scaled, sigmaTScaled, sigmaRScaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_eikonal_coeff_4 (A B C D t r : ℝ) :
+    (eikonalPolynomial A B C D t r).coeff 4=0 := by
+  norm_num [eikonalPolynomial, scale4Scaled, sigma6Scaled, sigmaTScaled, sigmaRScaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_eikonal_coeff_5 (A B C D t r : ℝ) :
+    (eikonalPolynomial A B C D t r).coeff 5=0 := by
+  norm_num [eikonalPolynomial, scale4Scaled, sigma6Scaled, sigmaTScaled, sigmaRScaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_eikonal_coeff_6 (A B C D t r : ℝ) :
+    (eikonalPolynomial A B C D t r).coeff 6=0 := by
+  norm_num [eikonalPolynomial, scale4Scaled, sigma6Scaled, sigmaTScaled, sigmaRScaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_eikonal_divisible (A B C D t r : ℝ) :
+    (Polynomial.X : Polynomial ℝ)^7 ∣ eikonalPolynomial A B C D t r := by
+  apply Polynomial.X_pow_dvd_iff.mpr
+  intro k hk
+  interval_cases k
+  · exact ax94_eikonal_coeff_0 A B C D t r
+  · exact ax94_eikonal_coeff_1 A B C D t r
+  · exact ax94_eikonal_coeff_2 A B C D t r
+  · exact ax94_eikonal_coeff_3 A B C D t r
+  · exact ax94_eikonal_coeff_4 A B C D t r
+  · exact ax94_eikonal_coeff_5 A B C D t r
+  · exact ax94_eikonal_coeff_6 A B C D t r
+
+theorem ax94_eikonal_actual_remainder (A B C D t r : ℝ) :
+    ∃ Q : Polynomial ℝ, ∀ e : ℝ, eikonalResidual A B C D (e*t) (e^2*r) = e^7*Q.eval e := by
+  obtain ⟨Q,hQ⟩ := ax94_eikonal_divisible A B C D t r
+  refine ⟨Q,fun e => ?_⟩
+  rw [← ax94_eikonal_eval A B C D t r e,hQ,Polynomial.eval_mul,Polynomial.eval_pow,Polynomial.eval_X]
+
+noncomputable def poleTransportResidual (A B C D t r : ℝ) : ℝ :=
+  2*(scale4 A B C D t r)*(-(sigmaT A B C D t r)*(poleT A B C D t r) + 4*r*(sigmaR A B C D t r)*(poleR A B C D t r)) + ((scale4 A B C D t r)*(-(sigmaTT A B C D t r)+6*(sigmaR A B C D t r)+4*r*(sigmaRR A B C D t r))-2*(scaleT A B C D t r)*(sigmaT A B C D t r)-4*(scale4 A B C D t r)*(scale4 A B C D t r)*(scale4 A B C D t r))*(pole4 A B C D t r)
+
+noncomputable def poleTransportPolynomial (A B C D t r : ℝ) : Polynomial ℝ :=
+  Polynomial.C 2*(scale4Scaled A B C D t r)*(-(sigmaTScaled A B C D t r)*(poleTScaled A B C D t r) + Polynomial.monomial 2 (4*r)*(sigmaRScaled A B C D t r)*(poleRScaled A B C D t r)) + ((scale4Scaled A B C D t r)*(-(sigmaTTScaled A B C D t r)+Polynomial.C 6*(sigmaRScaled A B C D t r)+Polynomial.monomial 2 (4*r)*(sigmaRRScaled A B C D t r))-Polynomial.C 2*(scaleTScaled A B C D t r)*(sigmaTScaled A B C D t r)-Polynomial.C 4*(scale4Scaled A B C D t r)*(scale4Scaled A B C D t r)*(scale4Scaled A B C D t r))*(pole4Scaled A B C D t r)
+
+theorem ax94_poletransport_eval (A B C D t r : ℝ) (e : ℝ) :
+    (poleTransportPolynomial A B C D t r).eval e = poleTransportResidual A B C D (e*t) (e^2*r) := by
+  simp only [poleTransportPolynomial, poleTransportResidual, Polynomial.eval_add, Polynomial.eval_sub, Polynomial.eval_neg, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_monomial, ax94_scale4_scaled_eval, ax94_pole4_scaled_eval, ax94_sigmat_scaled_eval, ax94_sigmatt_scaled_eval, ax94_sigmar_scaled_eval, ax94_sigmarr_scaled_eval, ax94_polet_scaled_eval, ax94_poler_scaled_eval, ax94_scalet_scaled_eval]
+  all_goals ring
+
+theorem ax94_poletransport_coeff_0 (A B C D t r : ℝ) :
+    (poleTransportPolynomial A B C D t r).coeff 0=0 := by
+  norm_num [poleTransportPolynomial, scale4Scaled, pole4Scaled, sigmaTScaled, sigmaTTScaled, sigmaRScaled, sigmaRRScaled, poleTScaled, poleRScaled, scaleTScaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_poletransport_coeff_1 (A B C D t r : ℝ) :
+    (poleTransportPolynomial A B C D t r).coeff 1=0 := by
+  norm_num [poleTransportPolynomial, scale4Scaled, pole4Scaled, sigmaTScaled, sigmaTTScaled, sigmaRScaled, sigmaRRScaled, poleTScaled, poleRScaled, scaleTScaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_poletransport_coeff_2 (A B C D t r : ℝ) :
+    (poleTransportPolynomial A B C D t r).coeff 2=0 := by
+  norm_num [poleTransportPolynomial, scale4Scaled, pole4Scaled, sigmaTScaled, sigmaTTScaled, sigmaRScaled, sigmaRRScaled, poleTScaled, poleRScaled, scaleTScaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_poletransport_coeff_3 (A B C D t r : ℝ) :
+    (poleTransportPolynomial A B C D t r).coeff 3=0 := by
+  norm_num [poleTransportPolynomial, scale4Scaled, pole4Scaled, sigmaTScaled, sigmaTTScaled, sigmaRScaled, sigmaRRScaled, poleTScaled, poleRScaled, scaleTScaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_poletransport_coeff_4 (A B C D t r : ℝ) :
+    (poleTransportPolynomial A B C D t r).coeff 4=0 := by
+  norm_num [poleTransportPolynomial, scale4Scaled, pole4Scaled, sigmaTScaled, sigmaTTScaled, sigmaRScaled, sigmaRRScaled, poleTScaled, poleRScaled, scaleTScaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_poletransport_divisible (A B C D t r : ℝ) :
+    (Polynomial.X : Polynomial ℝ)^5 ∣ poleTransportPolynomial A B C D t r := by
+  apply Polynomial.X_pow_dvd_iff.mpr
+  intro k hk
+  interval_cases k
+  · exact ax94_poletransport_coeff_0 A B C D t r
+  · exact ax94_poletransport_coeff_1 A B C D t r
+  · exact ax94_poletransport_coeff_2 A B C D t r
+  · exact ax94_poletransport_coeff_3 A B C D t r
+  · exact ax94_poletransport_coeff_4 A B C D t r
+
+theorem ax94_poletransport_actual_remainder (A B C D t r : ℝ) :
+    ∃ Q : Polynomial ℝ, ∀ e : ℝ, poleTransportResidual A B C D (e*t) (e^2*r) = e^5*Q.eval e := by
+  obtain ⟨Q,hQ⟩ := ax94_poletransport_divisible A B C D t r
+  refine ⟨Q,fun e => ?_⟩
+  rw [← ax94_poletransport_eval A B C D t r e,hQ,Polynomial.eval_mul,Polynomial.eval_pow,Polynomial.eval_X]
+
+noncomputable def logTransportResidual (A B C D t r : ℝ) : ℝ :=
+  2*(scale4 A B C D t r)*(-(sigmaT A B C D t r)*(logT A B C D t r) + 4*r*(sigmaR A B C D t r)*(logR A B C D t r)) + ((scale4 A B C D t r)*(-(sigmaTT A B C D t r)+6*(sigmaR A B C D t r)+4*r*(sigmaRR A B C D t r))-2*(scaleT A B C D t r)*(sigmaT A B C D t r)-2*(scale4 A B C D t r)*(scale4 A B C D t r)*(scale4 A B C D t r))*(log2 A B C D t r) + (scale4 A B C D t r)*(-(poleTT A B C D t r)+6*(poleR A B C D t r)+4*r*(poleRR A B C D t r))-2*(scaleT A B C D t r)*(poleT A B C D t r)-(scaleTT A B C D t r)*(pole4 A B C D t r)
+
+noncomputable def logTransportPolynomial (A B C D t r : ℝ) : Polynomial ℝ :=
+  Polynomial.C 2*(scale4Scaled A B C D t r)*(-(sigmaTScaled A B C D t r)*(logTScaled A B C D t r) + Polynomial.monomial 2 (4*r)*(sigmaRScaled A B C D t r)*(logRScaled A B C D t r)) + ((scale4Scaled A B C D t r)*(-(sigmaTTScaled A B C D t r)+Polynomial.C 6*(sigmaRScaled A B C D t r)+Polynomial.monomial 2 (4*r)*(sigmaRRScaled A B C D t r))-Polynomial.C 2*(scaleTScaled A B C D t r)*(sigmaTScaled A B C D t r)-Polynomial.C 2*(scale4Scaled A B C D t r)*(scale4Scaled A B C D t r)*(scale4Scaled A B C D t r))*(log2Scaled A B C D t r) + (scale4Scaled A B C D t r)*(-(poleTTScaled A B C D t r)+Polynomial.C 6*(poleRScaled A B C D t r)+Polynomial.monomial 2 (4*r)*(poleRRScaled A B C D t r))-Polynomial.C 2*(scaleTScaled A B C D t r)*(poleTScaled A B C D t r)-(scaleTTScaled A B C D t r)*(pole4Scaled A B C D t r)
+
+theorem ax94_logtransport_eval (A B C D t r : ℝ) (e : ℝ) :
+    (logTransportPolynomial A B C D t r).eval e = logTransportResidual A B C D (e*t) (e^2*r) := by
+  simp only [logTransportPolynomial, logTransportResidual, Polynomial.eval_add, Polynomial.eval_sub, Polynomial.eval_neg, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_monomial, ax94_scale4_scaled_eval, ax94_pole4_scaled_eval, ax94_log2_scaled_eval, ax94_sigmat_scaled_eval, ax94_sigmatt_scaled_eval, ax94_sigmar_scaled_eval, ax94_sigmarr_scaled_eval, ax94_polet_scaled_eval, ax94_polett_scaled_eval, ax94_poler_scaled_eval, ax94_polerr_scaled_eval, ax94_logt_scaled_eval, ax94_logr_scaled_eval, ax94_scalet_scaled_eval, ax94_scalett_scaled_eval]
+  all_goals ring
+
+theorem ax94_logtransport_coeff_0 (A B C D t r : ℝ) :
+    (logTransportPolynomial A B C D t r).coeff 0=0 := by
+  norm_num [logTransportPolynomial, scale4Scaled, pole4Scaled, log2Scaled, sigmaTScaled, sigmaTTScaled, sigmaRScaled, sigmaRRScaled, poleTScaled, poleTTScaled, poleRScaled, poleRRScaled, logTScaled, logRScaled, scaleTScaled, scaleTTScaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_logtransport_coeff_1 (A B C D t r : ℝ) :
+    (logTransportPolynomial A B C D t r).coeff 1=0 := by
+  norm_num [logTransportPolynomial, scale4Scaled, pole4Scaled, log2Scaled, sigmaTScaled, sigmaTTScaled, sigmaRScaled, sigmaRRScaled, poleTScaled, poleTTScaled, poleRScaled, poleRRScaled, logTScaled, logRScaled, scaleTScaled, scaleTTScaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_logtransport_coeff_2 (A B C D t r : ℝ) :
+    (logTransportPolynomial A B C D t r).coeff 2=0 := by
+  norm_num [logTransportPolynomial, scale4Scaled, pole4Scaled, log2Scaled, sigmaTScaled, sigmaTTScaled, sigmaRScaled, sigmaRRScaled, poleTScaled, poleTTScaled, poleRScaled, poleRRScaled, logTScaled, logRScaled, scaleTScaled, scaleTTScaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_logtransport_divisible (A B C D t r : ℝ) :
+    (Polynomial.X : Polynomial ℝ)^3 ∣ logTransportPolynomial A B C D t r := by
+  apply Polynomial.X_pow_dvd_iff.mpr
+  intro k hk
+  interval_cases k
+  · exact ax94_logtransport_coeff_0 A B C D t r
+  · exact ax94_logtransport_coeff_1 A B C D t r
+  · exact ax94_logtransport_coeff_2 A B C D t r
+
+theorem ax94_logtransport_actual_remainder (A B C D t r : ℝ) :
+    ∃ Q : Polynomial ℝ, ∀ e : ℝ, logTransportResidual A B C D (e*t) (e^2*r) = e^3*Q.eval e := by
+  obtain ⟨Q,hQ⟩ := ax94_logtransport_divisible A B C D t r
+  refine ⟨Q,fun e => ?_⟩
+  rw [← ax94_logtransport_eval A B C D t r e,hQ,Polynomial.eval_mul,Polynomial.eval_pow,Polynomial.eval_X]
+
+noncomputable def poleDivisionResidual (A B C D t r : ℝ) : ℝ :=
+  (scale4 A B C D t r)*(pole4 A B C D t r)-(factor4 A B C D t r)-(r-t^2)*(quotient2 A B C D t r)
+
+noncomputable def poleDivisionPolynomial (A B C D t r : ℝ) : Polynomial ℝ :=
+  (scale4Scaled A B C D t r)*(pole4Scaled A B C D t r)-(factor4Scaled A B C D t r)-Polynomial.monomial 2 (r-t^2)*(quotient2Scaled A B C D t r)
+
+theorem ax94_poledivision_eval (A B C D t r : ℝ) (e : ℝ) :
+    (poleDivisionPolynomial A B C D t r).eval e = poleDivisionResidual A B C D (e*t) (e^2*r) := by
+  simp only [poleDivisionPolynomial, poleDivisionResidual, Polynomial.eval_add, Polynomial.eval_sub, Polynomial.eval_neg, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_monomial, ax94_scale4_scaled_eval, ax94_pole4_scaled_eval, ax94_factor4_scaled_eval, ax94_quotient2_scaled_eval]
+  all_goals ring
+
+theorem ax94_poledivision_coeff_0 (A B C D t r : ℝ) :
+    (poleDivisionPolynomial A B C D t r).coeff 0=0 := by
+  norm_num [poleDivisionPolynomial, scale4Scaled, pole4Scaled, factor4Scaled, quotient2Scaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_poledivision_coeff_1 (A B C D t r : ℝ) :
+    (poleDivisionPolynomial A B C D t r).coeff 1=0 := by
+  norm_num [poleDivisionPolynomial, scale4Scaled, pole4Scaled, factor4Scaled, quotient2Scaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_poledivision_coeff_2 (A B C D t r : ℝ) :
+    (poleDivisionPolynomial A B C D t r).coeff 2=0 := by
+  norm_num [poleDivisionPolynomial, scale4Scaled, pole4Scaled, factor4Scaled, quotient2Scaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_poledivision_coeff_3 (A B C D t r : ℝ) :
+    (poleDivisionPolynomial A B C D t r).coeff 3=0 := by
+  norm_num [poleDivisionPolynomial, scale4Scaled, pole4Scaled, factor4Scaled, quotient2Scaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_poledivision_coeff_4 (A B C D t r : ℝ) :
+    (poleDivisionPolynomial A B C D t r).coeff 4=0 := by
+  norm_num [poleDivisionPolynomial, scale4Scaled, pole4Scaled, factor4Scaled, quotient2Scaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_poledivision_divisible (A B C D t r : ℝ) :
+    (Polynomial.X : Polynomial ℝ)^5 ∣ poleDivisionPolynomial A B C D t r := by
+  apply Polynomial.X_pow_dvd_iff.mpr
+  intro k hk
+  interval_cases k
+  · exact ax94_poledivision_coeff_0 A B C D t r
+  · exact ax94_poledivision_coeff_1 A B C D t r
+  · exact ax94_poledivision_coeff_2 A B C D t r
+  · exact ax94_poledivision_coeff_3 A B C D t r
+  · exact ax94_poledivision_coeff_4 A B C D t r
+
+theorem ax94_poledivision_actual_remainder (A B C D t r : ℝ) :
+    ∃ Q : Polynomial ℝ, ∀ e : ℝ, poleDivisionResidual A B C D (e*t) (e^2*r) = e^5*Q.eval e := by
+  obtain ⟨Q,hQ⟩ := ax94_poledivision_divisible A B C D t r
+  refine ⟨Q,fun e => ?_⟩
+  rw [← ax94_poledivision_eval A B C D t r e,hQ,Polynomial.eval_mul,Polynomial.eval_pow,Polynomial.eval_X]
+
+noncomputable def regularDivisionResidual (A B C D t r : ℝ) : ℝ :=
+  (scale4 A B C D t r)*(factor4 A B C D t r)*(regularTaylor2 A B C D t r)+(quotient2 A B C D t r)
+
+noncomputable def regularDivisionPolynomial (A B C D t r : ℝ) : Polynomial ℝ :=
+  (scale4Scaled A B C D t r)*(factor4Scaled A B C D t r)*(regularTaylor2Scaled A B C D t r)+(quotient2Scaled A B C D t r)
+
+theorem ax94_regulardivision_eval (A B C D t r : ℝ) (e : ℝ) :
+    (regularDivisionPolynomial A B C D t r).eval e = regularDivisionResidual A B C D (e*t) (e^2*r) := by
+  simp only [regularDivisionPolynomial, regularDivisionResidual, Polynomial.eval_add, Polynomial.eval_sub, Polynomial.eval_neg, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_monomial, ax94_scale4_scaled_eval, ax94_factor4_scaled_eval, ax94_quotient2_scaled_eval, ax94_regulartaylor2_scaled_eval]
+  all_goals ring
+
+theorem ax94_regulardivision_coeff_0 (A B C D t r : ℝ) :
+    (regularDivisionPolynomial A B C D t r).coeff 0=0 := by
+  norm_num [regularDivisionPolynomial, scale4Scaled, factor4Scaled, quotient2Scaled, regularTaylor2Scaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_regulardivision_coeff_1 (A B C D t r : ℝ) :
+    (regularDivisionPolynomial A B C D t r).coeff 1=0 := by
+  norm_num [regularDivisionPolynomial, scale4Scaled, factor4Scaled, quotient2Scaled, regularTaylor2Scaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_regulardivision_coeff_2 (A B C D t r : ℝ) :
+    (regularDivisionPolynomial A B C D t r).coeff 2=0 := by
+  norm_num [regularDivisionPolynomial, scale4Scaled, factor4Scaled, quotient2Scaled, regularTaylor2Scaled, Polynomial.coeff_add,
+      Polynomial.coeff_sub, Polynomial.coeff_neg, Polynomial.coeff_mul,
+      Polynomial.coeff_C, Polynomial.coeff_monomial,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
+  all_goals ring
+
+theorem ax94_regulardivision_divisible (A B C D t r : ℝ) :
+    (Polynomial.X : Polynomial ℝ)^3 ∣ regularDivisionPolynomial A B C D t r := by
+  apply Polynomial.X_pow_dvd_iff.mpr
+  intro k hk
+  interval_cases k
+  · exact ax94_regulardivision_coeff_0 A B C D t r
+  · exact ax94_regulardivision_coeff_1 A B C D t r
+  · exact ax94_regulardivision_coeff_2 A B C D t r
+
+theorem ax94_regulardivision_actual_remainder (A B C D t r : ℝ) :
+    ∃ Q : Polynomial ℝ, ∀ e : ℝ, regularDivisionResidual A B C D (e*t) (e^2*r) = e^3*Q.eval e := by
+  obtain ⟨Q,hQ⟩ := ax94_regulardivision_divisible A B C D t r
+  refine ⟨Q,fun e => ?_⟩
+  rw [← ax94_regulardivision_eval A B C D t r e,hQ,Polynomial.eval_mul,Polynomial.eval_pow,Polynomial.eval_X]
+
+noncomputable def realizedPole (A B C D t r : ℝ) : ℝ :=
+  (factor4 A B C D t r+(r-t^2)*quotient2 A B C D t r)/scale4 A B C D t r
+noncomputable def regularRemainder (A B C D t r : ℝ) : ℝ :=
+  -quotient2 A B C D t r/(scale4 A B C D t r*factor4 A B C D t r)
+
+theorem ax94_pole_exact_cancellation (A B C D t r : ℝ) (ha : scale4 A B C D t r≠0) (hF : factor4 A B C D t r≠0) (hq : r-t^2≠0) :
+    1/(scale4 A B C D t r*(r-t^2))-realizedPole A B C D t r/(2*sigma6 A B C D t r) = regularRemainder A B C D t r := by
+  rw [ax94_sigma_factor]
+  unfold realizedPole regularRemainder
+  field_simp [ha,hF,hq]
+  all_goals ring
+
+theorem ax94_realized_pole_null (A B C D : ℝ) (t : ℝ) (ha : scale4 A B C D t (t^2)≠0) :
+    scale4 A B C D t (t^2)*realizedPole A B C D t (t^2)=factor4 A B C D t (t^2) := by
+  unfold realizedPole
+  rw [sub_self,zero_mul,add_zero]
+  field_simp [ha]
+
+theorem ax94_pole_jet_error (A B C D t r : ℝ) :
+    ∃ Q : Polynomial ℝ, ∀ e : ℝ, scale4 A B C D (e*t) (e^2*r)≠0 →
+      pole4 A B C D (e*t) (e^2*r)-realizedPole A B C D (e*t) (e^2*r) =
+        e^5*Q.eval e/scale4 A B C D (e*t) (e^2*r) := by
+  obtain ⟨Q,hQ⟩ := ax94_poledivision_actual_remainder A B C D t r
+  refine ⟨Q,fun e ha => ?_⟩
+  apply (eq_div_iff ha).2
+  rw [← hQ e]
+  unfold realizedPole poleDivisionResidual
+  field_simp [ha]
+  all_goals ring
+
+theorem ax94_regular_jet_error (A B C D t r : ℝ) :
+    ∃ Q : Polynomial ℝ, ∀ e : ℝ, scale4 A B C D (e*t) (e^2*r)*factor4 A B C D (e*t) (e^2*r)≠0 →
+      regularRemainder A B C D (e*t) (e^2*r)-regularTaylor2 A B C D (e*t) (e^2*r) =
+        -(e^3*Q.eval e)/(scale4 A B C D (e*t) (e^2*r)*factor4 A B C D (e*t) (e^2*r)) := by
+  obtain ⟨Q,hQ⟩ := ax94_regulardivision_actual_remainder A B C D t r
+  refine ⟨Q,fun e hn => ?_⟩
+  apply (eq_div_iff hn).2
+  rw [← hQ e]
+  unfold regularRemainder regularDivisionResidual
+  have ha : scale4 A B C D (e*t) (e^2*r) ≠ 0 := by
+    intro h; exact hn (by rw [h,zero_mul])
+  have hf : factor4 A B C D (e*t) (e^2*r) ≠ 0 := by
+    intro h; exact hn (by rw [h,mul_zero])
+  field_simp [ha,hf,hn]
+  all_goals ring
+
+theorem ax94_scale4_origin (A B C D : ℝ) : scale4 A B C D 0 0 = 1 := by
+  norm_num [scale4, scale4, factor4, quotient2]
+  all_goals ring
+
+theorem ax94_factor4_origin (A B C D : ℝ) : factor4 A B C D 0 0 = 1 := by
+  norm_num [factor4, scale4, factor4, quotient2]
+  all_goals ring
+
+theorem ax94_quotient2_origin (A B C D : ℝ) : quotient2 A B C D 0 0 = B/6 := by
+  norm_num [quotient2, scale4, factor4, quotient2]
+  all_goals ring
+
+theorem ax94_regularremainder_origin (A B C D : ℝ) : regularRemainder A B C D 0 0 = -B/6 := by
+  norm_num [regularRemainder, scale4, factor4, quotient2]
+  all_goals ring
+
+theorem ax94_regulartaylor2_origin (A B C D : ℝ) : regularTaylor2 A B C D 0 0 = -B/6 := by
+  norm_num [regularTaylor2, scale4, factor4, quotient2]
+  all_goals ring
+
+theorem ax94_scale4_smooth (A B C D : ℝ) : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun p : ℝ × ℝ => scale4 A B C D p.1 p.2) := by
+  unfold scale4
+  fun_prop
+
+theorem ax94_factor4_smooth (A B C D : ℝ) : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun p : ℝ × ℝ => factor4 A B C D p.1 p.2) := by
+  unfold factor4
+  fun_prop
+
+theorem ax94_quotient2_smooth (A B C D : ℝ) : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun p : ℝ × ℝ => quotient2 A B C D p.1 p.2) := by
+  unfold quotient2
+  fun_prop
+
+theorem ax94_regulartaylor2_smooth (A B C D : ℝ) : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun p : ℝ × ℝ => regularTaylor2 A B C D p.1 p.2) := by
+  unfold regularTaylor2
+  fun_prop
+
+theorem ax94_regular_smooth_at (A B C D : ℝ) (p : ℝ × ℝ) (ha : scale4 A B C D p.1 p.2≠0) (hF : factor4 A B C D p.1 p.2≠0) :
+    ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat) (fun z : ℝ × ℝ => regularRemainder A B C D z.1 z.2) p := by
+  unfold regularRemainder
+  exact (ax94_quotient2_smooth A B C D).contDiffAt.neg.div
+    ((ax94_scale4_smooth A B C D).mul (ax94_factor4_smooth A B C D)).contDiffAt (mul_ne_zero ha hF)
+
+theorem ax94_regular_smooth_origin (A B C D : ℝ) : ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat) (fun p : ℝ × ℝ => regularRemainder A B C D p.1 p.2) (0,0) := by
+  apply ax94_regular_smooth_at
+  · rw [ax94_scale4_origin]; exact one_ne_zero
+  · rw [ax94_factor4_origin]; exact one_ne_zero
+
+theorem ax94_regular_limit (A B C D : ℝ) : Tendsto (fun p : ℝ × ℝ => regularRemainder A B C D p.1 p.2) (𝓝 (0,0)) (𝓝 (-B/6)) := by
+  have h := (ax94_regular_smooth_origin A B C D).continuousAt
+  change Tendsto (fun p : ℝ × ℝ => regularRemainder A B C D p.1 p.2)
+    (𝓝 (0,0)) (𝓝 (regularRemainder A B C D 0 0)) at h
+  rw [ax94_regularremainder_origin] at h
+  exact h
+
+noncomputable def properTimePrimitive (A B C D t _r : ℝ) : ℝ :=
+  (((1/2) * A * (t)^2) + ((1/3) * B * (t)^3) + ((1/4) * C * (t)^4) + ((1/5) * D * (t)^5) + t)
+
+theorem ax94_propertimeprimitive_derivative (A B C D t r : ℝ) : HasDerivAt (fun x : ℝ => properTimePrimitive A B C D x r) (scale4 A B C D t r) t := by
+  let P : Polynomial ℝ := Polynomial.monomial 1 (1) +
+      Polynomial.monomial 2 (((1/2) * A)) +
+      Polynomial.monomial 3 (((1/3) * B)) +
+      Polynomial.monomial 4 (((1/4) * C)) +
+      Polynomial.monomial 5 (((1/5) * D))
+  have hfun : (fun x : ℝ => P.eval x) = (fun x : ℝ => properTimePrimitive A B C D x r) := by
+    funext x
+    simp only [P,properTimePrimitive,Polynomial.eval_add,Polynomial.eval_monomial,Polynomial.eval_zero]
+    all_goals ring
+  have hval : P.derivative.eval t = scale4 A B C D t r := by
+    simp only [P,scale4,Polynomial.derivative_add,Polynomial.derivative_monomial,Polynomial.eval_add,Polynomial.eval_monomial,Polynomial.eval_zero]
+    norm_num
+    all_goals ring
+  have h := P.hasDerivAt t
+  rw [hfun,hval] at h
+  exact h
+
+noncomputable def affineNullPrimitive (A B C D t _r : ℝ) : ℝ :=
+  (((1/3) * (A)^2 * (t)^3) + ((1/2) * A * B * (t)^4) + ((2/5) * A * C * (t)^5) + ((1/3) * A * D * (t)^6) + (A * (t)^2) + ((1/5) * (B)^2 * (t)^5) + ((1/3) * B * C * (t)^6) + ((2/7) * B * D * (t)^7) + ((2/3) * B * (t)^3) + ((1/7) * (C)^2 * (t)^7) + ((1/4) * C * D * (t)^8) + ((1/2) * C * (t)^4) + ((1/9) * (D)^2 * (t)^9) + ((2/5) * D * (t)^5) + t)
+
+theorem ax94_affinenullprimitive_derivative (A B C D t r : ℝ) : HasDerivAt (fun x : ℝ => affineNullPrimitive A B C D x r) ((scale4 A B C D t r)^2) t := by
+  let P : Polynomial ℝ := Polynomial.monomial 1 (1) +
+      Polynomial.monomial 2 (A) +
+      Polynomial.monomial 3 ((((1/3) * (A)^2) + ((2/3) * B))) +
+      Polynomial.monomial 4 ((((1/2) * A * B) + ((1/2) * C))) +
+      Polynomial.monomial 5 ((((2/5) * A * C) + ((1/5) * (B)^2) + ((2/5) * D))) +
+      Polynomial.monomial 6 ((((1/3) * A * D) + ((1/3) * B * C))) +
+      Polynomial.monomial 7 ((((2/7) * B * D) + ((1/7) * (C)^2))) +
+      Polynomial.monomial 8 (((1/4) * C * D)) +
+      Polynomial.monomial 9 (((1/9) * (D)^2))
+  have hfun : (fun x : ℝ => P.eval x) = (fun x : ℝ => affineNullPrimitive A B C D x r) := by
+    funext x
+    simp only [P,affineNullPrimitive,Polynomial.eval_add,Polynomial.eval_monomial,Polynomial.eval_zero]
+    all_goals ring
+  have hval : P.derivative.eval t = (scale4 A B C D t r)^2 := by
+    simp only [P,scale4,Polynomial.derivative_add,Polynomial.derivative_monomial,Polynomial.eval_add,Polynomial.eval_monomial,Polynomial.eval_zero]
+    norm_num
+    all_goals ring
+  have h := P.hasDerivAt t
+  rw [hfun,hval] at h
+  exact h
+
+theorem ax94_proper_axis_exact_error (A B C D : ℝ) (t : ℝ) :
+    2*sigma6 A B C D t 0+(properTimePrimitive A B C D t 0)^2 = t^7*((((1/5) * A * D) + ((1/6) * B * C) + ((2/15) * B * D * t) + ((1/16) * t * (C)^2) + ((1/10) * C * D * (t)^2) + ((1/25) * (D)^2 * (t)^3))) := by
+  unfold sigma6 properTimePrimitive affineNullPrimitive factor4
+  all_goals ring
+
+theorem ax94_null_affine_exact_error (A B C D : ℝ) (t : ℝ) :
+    affineNullPrimitive A B C D t 0-t*factor4 A B C D t (t^2) = t^6*((((1/3) * A * D) + ((1/3) * B * C) + ((2/7) * B * D * t) + ((1/7) * t * (C)^2) + ((1/4) * C * D * (t)^2) + ((1/9) * (D)^2 * (t)^3))) := by
+  unfold sigma6 properTimePrimitive affineNullPrimitive factor4
+  all_goals ring
+
+theorem ax94_vone_from_actual_log_jet (A B C D : ℝ) :
+    scale4 A B C D 0 0*(-logTT A B C D 0 0+6*logR A B C D 0 0)-
+    2*scaleT A B C D 0 0*logT A B C D 0 0-scaleTT A B C D 0 0*log2 A B C D 0 0 = -4*vOne A B C D 0 0 := by
+  norm_num [scale4,logTT,logR,scaleT,logT,scaleTT,log2,vOne]
+  all_goals ring
+
+noncomputable def diagFirst (A B C D : ℝ) : ℝ := A*B/2-C/2
+noncomputable def diagSecond (A B C D : ℝ) : ℝ := -2*D+3*A*C+B^2-2*A^2*B
+noncomputable def hessTime (A B C D : ℝ) : ℝ :=
+  2*regularTT A B C D 0 0-A*regularT A B C D 0 0
+noncomputable def hessSpace (A B C D : ℝ) : ℝ :=
+  2*regularR A B C D 0 0-A*regularT A B C D 0 0
+noncomputable def mixedTime (A B C D : ℝ) : ℝ :=
+  diagSecond A B C D/2-2*regularTT A B C D 0 0
+noncomputable def mixedSpace (A B C D : ℝ) : ℝ := -2*regularR A B C D 0 0
+noncomputable def boxJet (A B C D : ℝ) : ℝ := -hessTime A B C D+3*hessSpace A B C D
+noncomputable def crossJet (A B C D : ℝ) : ℝ := -mixedTime A B C D+3*mixedSpace A B C D
+-- Improved massless scalar (xi=1/6); dimensionless, before 1/(4*pi^2).
+noncomputable def rawDensity (A B C D : ℝ) : ℝ :=
+  (2/3)*mixedTime A B C D+(1/6)*crossJet A B C D-(1/3)*hessTime A B C D-
+  (1/3)*boxJet A B C D+(1/6)*(3*A^2)*regular0 A B C D 0 0
+noncomputable def rawPressure (A B C D : ℝ) : ℝ :=
+  (2/3)*mixedSpace A B C D-(1/6)*crossJet A B C D-(1/3)*hessSpace A B C D+
+  (1/3)*boxJet A B C D+(1/6)*(A^2-4*B)*regular0 A B C D 0 0
+-- The conservation correction is +g_ab [v1] in the (-,+,+,+) signature.
+noncomputable def correctedDensity (A B C D : ℝ) : ℝ :=
+  (rawDensity A B C D-vOne A B C D 0 0)/(4*Real.pi^2)
+noncomputable def correctedPressure (A B C D : ℝ) : ℝ :=
+  (rawPressure A B C D+vOne A B C D 0 0)/(4*Real.pi^2)
+noncomputable def geomR (A B C D : ℝ) : ℝ := 12*B
+noncomputable def geomDR (A B C D : ℝ) : ℝ := 36*C-36*A*B
+noncomputable def geomDDR (A B C D : ℝ) : ℝ := 144*D-252*A*C-72*B^2+180*A^2*B
+
+theorem ax94_hesstime_formula (A B C D : ℝ) : hessTime A B C D = (((1/240) * (A)^4) + ((-13/15) * B * (A)^2) + ((21/20) * A * C) + ((29/60) * (B)^2) + ((-3/5) * D)) := by
+  simp only [rawDensity,rawPressure,boxJet,crossJet,hessTime,hessSpace,mixedTime,mixedSpace,diagSecond,regular0,regularT,regularTT,regularR]
+  all_goals ring
+
+theorem ax94_hessspace_formula (A B C D : ℝ) : hessSpace A B C D = (((-11/720) * (A)^4) + ((-7/45) * B * (A)^2) + ((3/20) * A * C) + ((-1/20) * (B)^2)) := by
+  simp only [rawDensity,rawPressure,boxJet,crossJet,hessTime,hessSpace,mixedTime,mixedSpace,diagSecond,regular0,regularT,regularTT,regularR]
+  all_goals ring
+
+theorem ax94_mixedtime_formula (A B C D : ℝ) : mixedTime A B C D = (((-1/240) * (A)^4) + ((-23/60) * B * (A)^2) + ((7/10) * A * C) + ((1/60) * (B)^2) + ((-2/5) * D)) := by
+  simp only [rawDensity,rawPressure,boxJet,crossJet,hessTime,hessSpace,mixedTime,mixedSpace,diagSecond,regular0,regularT,regularTT,regularR]
+  all_goals ring
+
+theorem ax94_mixedspace_formula (A B C D : ℝ) : mixedSpace A B C D = (((11/720) * (A)^4) + ((-17/180) * B * (A)^2) + ((1/10) * A * C) + ((1/20) * (B)^2)) := by
+  simp only [rawDensity,rawPressure,boxJet,crossJet,hessTime,hessSpace,mixedTime,mixedSpace,diagSecond,regular0,regularT,regularTT,regularR]
+  all_goals ring
+
+theorem ax94_boxjet_formula (A B C D : ℝ) : boxJet A B C D = (((-1/20) * (A)^4) + ((2/5) * B * (A)^2) + ((-3/5) * A * C) + ((-19/30) * (B)^2) + ((3/5) * D)) := by
+  simp only [rawDensity,rawPressure,boxJet,crossJet,hessTime,hessSpace,mixedTime,mixedSpace,diagSecond,regular0,regularT,regularTT,regularR]
+  all_goals ring
+
+theorem ax94_crossjet_formula (A B C D : ℝ) : crossJet A B C D = (((1/20) * (A)^4) + ((1/10) * B * (A)^2) + ((-2/5) * A * C) + ((2/15) * (B)^2) + ((2/5) * D)) := by
+  simp only [rawDensity,rawPressure,boxJet,crossJet,hessTime,hessSpace,mixedTime,mixedSpace,diagSecond,regular0,regularT,regularTT,regularR]
+  all_goals ring
+
+theorem ax94_rawdensity_formula (A B C D : ℝ) : rawDensity A B C D = (((1/48) * (A)^4) + ((-1/6) * B * (A)^2) + ((1/4) * A * C) + ((1/12) * (B)^2) + ((-1/5) * D)) := by
+  simp only [rawDensity,rawPressure,boxJet,crossJet,hessTime,hessSpace,mixedTime,mixedSpace,diagSecond,regular0,regularT,regularTT,regularR]
+  all_goals ring
+
+theorem ax94_rawpressure_formula (A B C D : ℝ) : rawPressure A B C D = (((-7/720) * (A)^4) + ((7/90) * B * (A)^2) + ((-7/60) * A * C) + ((-13/180) * (B)^2) + ((2/15) * D)) := by
+  simp only [rawDensity,rawPressure,boxJet,crossJet,hessTime,hessSpace,mixedTime,mixedSpace,diagSecond,regular0,regularT,regularTT,regularR]
+  all_goals ring
+
+theorem ax94_diagonal_first_match (A B C D : ℝ) : diagFirst A B C D = 2*regularT A B C D 0 0 := by
+  unfold diagFirst regularT
+  all_goals ring
+
+theorem ax94_raw_field_equation_defect (A B C D : ℝ) : boxJet A B C D-2*B*regular0 A B C D 0 0 = -3*vOne A B C D 0 0 := by
+  rw [ax94_boxjet_formula]
+  unfold regular0 vOne
+  all_goals ring
+
+theorem ax94_raw_trace (A B C D : ℝ) : -rawDensity A B C D+3*rawPressure A B C D = -3*vOne A B C D 0 0 := by
+  rw [ax94_rawdensity_formula,ax94_rawpressure_formula]
+  unfold vOne
+  all_goals ring
+
+theorem ax94_correction_trace (A B C D : ℝ) : -correctedDensity A B C D+3*correctedPressure A B C D = vOne A B C D 0 0/(4*Real.pi^2) := by
+  unfold correctedDensity correctedPressure
+  linear_combination (ax94_raw_trace A B C D)/(4*Real.pi^2)
+
+theorem ax94_box_curvature_identification (A B C D : ℝ) (J : TransportJet) (h : TransportEquations A B C D J) :
+    J.boxr = -geomDDR A B C D-3*A*geomDR A B C D := by
+  rw [ax80_unique_boxr A B C D J h]
+  unfold geomDDR geomDR
+  all_goals ring
+
+theorem ax94_corrected_trace_geometry (A B C D : ℝ) :
+    -correctedDensity A B C D+3*correctedPressure A B C D =
+    curvatureTrace (1/(2880*Real.pi^2)) A (2*B-A^2) (geomDR A B C D) (geomDDR A B C D) := by
+  rw [ax94_correction_trace]
+  have h := ax81_transport_trace_match A B C D (canonicalJet A B C D) (ax80_transport_exists A B C D)
+    (geomDR A B C D) (geomDDR A B C D) (ax94_box_curvature_identification A B C D _ (ax80_transport_exists A B C D))
+  rw [ax94_vone_transport_identification A B C D 0 0 _ (ax80_transport_exists A B C D)] at h
+  exact h
+
+theorem ax94_corrected_density_geometry (A B C D : ℝ) :
+    correctedDensity A B C D = curvatureDensity (1/(2880*Real.pi^2)) A (2*B-A^2) (geomR A B C D) (geomDR A B C D) := by
+  unfold correctedDensity
+  rw [ax94_rawdensity_formula]
+  unfold vOne curvatureDensity geomR geomDR avVacDensity asB yEulerCoefficient oR2Energy
+  field_simp [Real.pi_ne_zero]
+  all_goals ring
+
+theorem ax94_corrected_pressure_geometry (A B C D : ℝ) :
+    correctedPressure A B C D = curvaturePressure (1/(2880*Real.pi^2)) A (2*B-A^2) (geomR A B C D) (geomDR A B C D) (geomDDR A B C D) := by
+  have ht := ax94_corrected_trace_geometry A B C D
+  rw [ax94_corrected_density_geometry] at ht
+  unfold curvaturePressure
+  linarith
+
+theorem ax94_corrected_tensor_geometry (A B C D : ℝ) (i j : Fin 4) :
+    auFluid (correctedDensity A B C D) (correctedPressure A B C D) i j =
+    auFluid (curvatureDensity (1/(2880*Real.pi^2)) A (2*B-A^2) (geomR A B C D) (geomDR A B C D))
+      (curvaturePressure (1/(2880*Real.pi^2)) A (2*B-A^2) (geomR A B C D) (geomDR A B C D) (geomDDR A B C D)) i j := by
+  rw [ax94_corrected_density_geometry,ax94_corrected_pressure_geometry]
+
+noncomputable def actualWick (a w : ℝ → ℝ) (t : ℝ) : ℝ := -w t/(12*(a t)^3)
+noncomputable def actualWickD (a v w z : ℝ → ℝ) (t : ℝ) : ℝ :=
+  -z t/(12*(a t)^3)+w t*v t/(4*(a t)^4)
+noncomputable def actualWickDD (a v w z d : ℝ → ℝ) (t : ℝ) : ℝ :=
+  -d t/(12*(a t)^3)+z t*v t/(2*(a t)^4)+w t^2/(4*(a t)^4)-w t*v t^2/(a t)^5
+noncomputable def actualRicci (a w : ℝ → ℝ) (t : ℝ) : ℝ := 6*w t/(a t)^3
+noncomputable def actualRicciCosmicD (a v w z : ℝ → ℝ) (t : ℝ) : ℝ :=
+  6*z t/(a t)^4-18*w t*v t/(a t)^5
+noncomputable def actualRicciCosmicDD (a v w z d : ℝ → ℝ) (t : ℝ) : ℝ :=
+  6*d t/(a t)^5-42*z t*v t/(a t)^6-18*w t^2/(a t)^6+90*w t*v t^2/(a t)^7
+
+theorem ax94_actual_wick_first (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
+    (hA : HasDerivAt a (v t) t) (hW : HasDerivAt w (z t) t) :
+    HasDerivAt (actualWick a w) (actualWickD a v w z t) t := by
+  have h := (hW.neg.div ((hA.pow 3).const_mul 12) (mul_ne_zero (by norm_num) (pow_ne_zero 3 ha)))
+  apply h.congr_deriv
+  unfold actualWickD
+  field_simp [ha]
+  all_goals ring
+
+theorem ax94_actual_wick_second (a v w z d : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
+    (hA : HasDerivAt a (v t) t) (hV : HasDerivAt v (w t) t)
+    (hW : HasDerivAt w (z t) t) (hZ : HasDerivAt z (d t) t) :
+    HasDerivAt (actualWickD a v w z) (actualWickDD a v w z d t) t := by
+  have h1 := hZ.neg.div ((hA.pow 3).const_mul 12) (mul_ne_zero (by norm_num) (pow_ne_zero 3 ha))
+  have h2 := (hW.mul hV).div ((hA.pow 4).const_mul 4) (mul_ne_zero (by norm_num) (pow_ne_zero 4 ha))
+  apply (h1.add h2).congr_deriv
+  unfold actualWickDD
+  field_simp [ha]
+  all_goals ring
+
+theorem ax94_actual_wick_second_deriv (a v w z d : ℝ → ℝ) (U : Set ℝ) (hU : IsOpen U) (t : ℝ) (ht : t∈U)
+    (ha : ∀ s∈U, a s≠0) (hA : ∀ s∈U, HasDerivAt a (v s) s)
+    (hV : ∀ s∈U, HasDerivAt v (w s) s) (hW : ∀ s∈U, HasDerivAt w (z s) s)
+    (hZ : ∀ s∈U, HasDerivAt z (d s) s) :
+    deriv (deriv (actualWick a w)) t = actualWickDD a v w z d t := by
+  have he : actualWickD a v w z =ᶠ[𝓝 t] deriv (actualWick a w) := by
+    filter_upwards [hU.mem_nhds ht] with s hs
+    exact (ax94_actual_wick_first a v w z s (ha s hs) (hA s hs) (hW s hs)).deriv.symm
+  exact ((ax94_actual_wick_second a v w z d t (ha t ht) (hA t ht) (hV t ht) (hW t ht) (hZ t ht)).congr_of_eventuallyEq he).deriv
+
+theorem ax94_actual_ricci_first (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
+    (hA : HasDerivAt a (v t) t) (hW : HasDerivAt w (z t) t) :
+    HasDerivAt (actualRicci a w) (a t*actualRicciCosmicD a v w z t) t := by
+  have h := (hW.const_mul 6).div (hA.pow 3) (pow_ne_zero 3 ha)
+  apply h.congr_deriv
+  unfold actualRicciCosmicD
+  field_simp [ha]
+  all_goals ring
+
+theorem ax94_actual_ricci_second (a v w z d : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
+    (hA : HasDerivAt a (v t) t) (hV : HasDerivAt v (w t) t)
+    (hW : HasDerivAt w (z t) t) (hZ : HasDerivAt z (d t) t) :
+    HasDerivAt (actualRicciCosmicD a v w z) (a t*actualRicciCosmicDD a v w z d t) t := by
+  have h1 := (hZ.const_mul 6).div (hA.pow 4) (pow_ne_zero 4 ha)
+  have h2 := ((hW.mul hV).const_mul 18).div (hA.pow 5) (pow_ne_zero 5 ha)
+  apply (h1.sub h2).congr_deriv
+  unfold actualRicciCosmicDD
+  field_simp [ha]
+  all_goals ring
+
+theorem ax94_actualwick_normalization (A B C D : ℝ) (a w : ℝ → ℝ) (t : ℝ) (hA : a t=1) (hW : w t=2*B) :
+    actualWick a w t = regular0 A B C D 0 0 := by
+  unfold actualWick regular0
+  rw [hA, hW]
+  norm_num
+  all_goals ring
+
+theorem ax94_actualwickd_normalization (A B C D : ℝ) (a v w z : ℝ → ℝ) (t : ℝ) (hA : a t=1) (hV : v t=A) (hW : w t=2*B) (hZ : z t=6*C) :
+    actualWickD a v w z t = diagFirst A B C D := by
+  unfold actualWickD diagFirst
+  rw [hA, hV, hW, hZ]
+  norm_num
+  all_goals ring
+
+theorem ax94_actualwickdd_normalization (A B C D : ℝ) (a v w z d : ℝ → ℝ) (t : ℝ) (hA : a t=1) (hV : v t=A) (hW : w t=2*B) (hZ : z t=6*C) (hD : d t=24*D) :
+    actualWickDD a v w z d t = diagSecond A B C D := by
+  unfold actualWickDD diagSecond
+  rw [hA, hV, hW, hZ, hD]
+  norm_num
+  all_goals ring
+
+theorem ax94_actualricci_normalization (A B C D : ℝ) (a w : ℝ → ℝ) (t : ℝ) (hA : a t=1) (hW : w t=2*B) :
+    actualRicci a w t = geomR A B C D := by
+  unfold actualRicci geomR
+  rw [hA, hW]
+  norm_num
+  all_goals ring
+
+theorem ax94_actualriccicosmicd_normalization (A B C D : ℝ) (a v w z : ℝ → ℝ) (t : ℝ) (hA : a t=1) (hV : v t=A) (hW : w t=2*B) (hZ : z t=6*C) :
+    actualRicciCosmicD a v w z t = geomDR A B C D := by
+  unfold actualRicciCosmicD geomDR
+  rw [hA, hV, hW, hZ]
+  norm_num
+  all_goals ring
+
+theorem ax94_actualriccicosmicdd_normalization (A B C D : ℝ) (a v w z d : ℝ → ℝ) (t : ℝ) (hA : a t=1) (hV : v t=A) (hW : w t=2*B) (hZ : z t=6*C) (hD : d t=24*D) :
+    actualRicciCosmicDD a v w z d t = geomDDR A B C D := by
+  unfold actualRicciCosmicDD geomDDR
+  rw [hA, hV, hW, hZ, hD]
+  norm_num
+  all_goals ring
+
+noncomputable def geometricSubtraction (g K : avPairSpace → ℂ) : TemperedDistribution avPairSpace ℂ :=
+  TemperedDistribution.smulLeftCLM ℂ (fun x => g x-pairDenominator x*K x) (avPairVacuum 0)
+
+theorem ax94_denominator_smooth_multiplier (K : avPairSpace → ℂ) (hK : Function.HasTemperateGrowth K)
+    (f : SchwartzMap avPairSpace ℂ) :
+    avPairVacuum 0 (SchwartzMap.smulLeftCLM ℂ (fun x => pairDenominator x*K x) f) = ∫ x, f x*K x := by
+  let F := SchwartzMap.smulLeftCLM ℂ K f
+  have hDK := ax87_denominator_growth.fun_mul hK
+  have hEq : SchwartzMap.smulLeftCLM ℂ (fun x => pairDenominator x*K x) f=denominatorTest F := by
+    ext x
+    rw [SchwartzMap.smulLeftCLM_apply_apply hDK,ax87_denominator_test_eval]
+    change _=pairDenominator x*(SchwartzMap.smulLeftCLM ℂ K f) x
+    rw [SchwartzMap.smulLeftCLM_apply_apply hK]
+    all_goals ring
+  rw [hEq,ax87_denominator_distribution]
+  apply integral_congr_ae
+  exact Filter.Eventually.of_forall (fun x => by
+    change (SchwartzMap.smulLeftCLM ℂ K f) x=f x*K x
+    rw [SchwartzMap.smulLeftCLM_apply_apply hK]
+    ring)
+
+theorem ax94_distributional_subtraction (g : avSpaceTime → ℂ) (hg : Function.HasTemperateGrowth g)
+    (K : avPairSpace → ℂ) (hK : Function.HasTemperateGrowth K) :
+    SmoothDifference (avPairConformal g (avPairVacuum 0)) (geometricSubtraction (avPairWeight g) K) K := by
+  intro f _hf
+  let M := avPairWeight g
+  let DK := fun x : avPairSpace => pairDenominator x*K x
+  have hM : Function.HasTemperateGrowth M := av_pair_weight_temperate g hg
+  have hDK : Function.HasTemperateGrowth DK := ax87_denominator_growth.fun_mul hK
+  have hSub : Function.HasTemperateGrowth (fun x => M x-DK x) := hM.fun_sub hDK
+  rw [av_pair_conformal_eval,geometricSubtraction,TemperedDistribution.smulLeftCLM_apply_apply]
+  change avPairVacuum 0 (SchwartzMap.smulLeftCLM ℂ M f)-
+    avPairVacuum 0 (SchwartzMap.smulLeftCLM ℂ (fun x => M x-DK x) f)=_
+  have he : SchwartzMap.smulLeftCLM ℂ (fun x => M x-DK x) f =
+      SchwartzMap.smulLeftCLM ℂ M f-SchwartzMap.smulLeftCLM ℂ DK f := by
+    ext x
+    change SchwartzMap.smulLeftCLM ℂ (fun y => M y-DK y) f x =
+      SchwartzMap.smulLeftCLM ℂ M f x - SchwartzMap.smulLeftCLM ℂ DK f x
+    rw [SchwartzMap.smulLeftCLM_apply_apply hSub,SchwartzMap.smulLeftCLM_apply_apply hM,
+      SchwartzMap.smulLeftCLM_apply_apply hDK]
+    all_goals ring
+  rw [he,map_sub,sub_sub_cancel]
+  exact ax94_denominator_smooth_multiplier K hK f
+
+theorem ax94_subtraction_wavefront (g gi : avSpaceTime → ℂ) (hg : Function.HasTemperateGrowth g)
+    (hgi : Function.HasTemperateGrowth gi) (hi : ∀ x, g x*gi x=1)
+    (K : avPairSpace → ℂ) (hK : Function.HasTemperateGrowth K) :
+    ax47Wavefront (geometricSubtraction (avPairWeight g) K)=HadamardRelation := by
+  rw [← ax79_wavefront_local_smooth_transfer _ _ K hK.1 (ax94_distributional_subtraction g hg K hK)]
+  exact ax93c_conformal_hadamard g gi hg hgi hi
+
+theorem ax94_subtraction_coincidence (g : avSpaceTime → ℂ) (hg : Function.HasTemperateGrowth g)
+    (K : avPairSpace → ℂ) (hK : Function.HasTemperateGrowth K)
+    (N : ℕ) (c : ℕ → avSpaceTime → ℂ) (vs : ℕ → List avPairSpace) (x : avSpaceTime) :
+    ax47Wavefront (avPairConformal g (avPairVacuum 0)) =
+      ax47Wavefront (geometricSubtraction (avPairWeight g) K) ∧
+    Tendsto (fun q : avPairSpace => ∑ i ∈ Finset.range N, c i x*ax79SmoothJet (vs i) K q)
+      (𝓝 (ax46Diagonal x)) (𝓝 (ax79LocalSplit N c vs K x)) := by
+  exact ax79_relative_renormalization _ _ K hK.1 (ax94_distributional_subtraction g hg K hK) N c vs x
+
+noncomputable def pairJetCoordinates (q : avPairSpace) : ℝ × ℝ :=
+  (timeProjection (separation q),‖spaceProjection (separation q)‖^2)
+noncomputable def pairJetRemainder (A B C D : ℝ) (q : avPairSpace) : ℂ :=
+  (regularRemainder A B C D (pairJetCoordinates q).1 (pairJetCoordinates q).2 : ℂ)/(4*(Real.pi:ℂ)^2)
+
+theorem ax94_pair_coordinates_smooth : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) pairJetCoordinates := by
+  exact (timeProjection.contDiff.comp ax85c_separation_smooth).prodMk
+    ((spaceProjection.contDiff.comp ax85c_separation_smooth).norm_sq ℝ)
+
+theorem ax94_pair_coordinates_diagonal (x : avSpaceTime) : pairJetCoordinates (ax46Diagonal x)=(0,0) := by
+  unfold pairJetCoordinates
+  rw [AX84.ax84_separation_diagonal]
+  simp
+
+theorem ax94_pair_remainder_smooth_at (A B C D : ℝ) (q : avPairSpace)
+    (ha : scale4 A B C D (pairJetCoordinates q).1 (pairJetCoordinates q).2≠0)
+    (hF : factor4 A B C D (pairJetCoordinates q).1 (pairJetCoordinates q).2≠0) :
+    ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat) (pairJetRemainder A B C D) q := by
+  have h := (ax94_regular_smooth_at A B C D (pairJetCoordinates q) ha hF).comp q ax94_pair_coordinates_smooth.contDiffAt
+  unfold pairJetRemainder
+  rw [show (fun q : avPairSpace => (regularRemainder A B C D (pairJetCoordinates q).1 (pairJetCoordinates q).2 : ℂ)/(4*(Real.pi:ℂ)^2)) =
+    (fun q => (regularRemainder A B C D (pairJetCoordinates q).1 (pairJetCoordinates q).2 : ℂ)*(4*(Real.pi:ℂ)^2)⁻¹) from funext (fun _ => div_eq_mul_inv _ _)]
+  exact (Complex.ofRealCLM.contDiff.contDiffAt.comp q h).mul contDiffAt_const
+
+theorem ax94_pair_remainder_diagonal (A B C D : ℝ) (x : avSpaceTime) : pairJetRemainder A B C D (ax46Diagonal x)=(-((B:ℂ)/6))/(4*(Real.pi:ℂ)^2) := by
+  unfold pairJetRemainder
+  rw [ax94_pair_coordinates_diagonal]
+  change ((regularRemainder A B C D 0 0:ℝ):ℂ)/_= _
+  rw [ax94_regularremainder_origin]
+  push_cast
+  all_goals ring
+
+theorem ax94_local_rational_extension (A B C D : ℝ) (x : avSpaceTime) :
+    ∃ (K : avPairSpace → ℂ) (r : ℝ), 0<r ∧ Function.HasTemperateGrowth K ∧
+      ∀ q∈Metric.closedBall (ax46Diagonal x) r, K q=pairJetRemainder A B C D q := by
+  let p := ax46Diagonal x
+  let F := fun q : avPairSpace => scale4 A B C D (pairJetCoordinates q).1 (pairJetCoordinates q).2 *
+    factor4 A B C D (pairJetCoordinates q).1 (pairJetCoordinates q).2
+  have hFc : Continuous F := ((ax94_scale4_smooth A B C D).continuous.comp ax94_pair_coordinates_smooth.continuous).mul
+    ((ax94_factor4_smooth A B C D).continuous.comp ax94_pair_coordinates_smooth.continuous)
+  have hp : F p≠0 := by
+    dsimp [F,p]
+    rw [ax94_pair_coordinates_diagonal]
+    change scale4 A B C D 0 0 * factor4 A B C D 0 0≠0
+    rw [ax94_scale4_origin,ax94_factor4_origin,one_mul]
+    exact one_ne_zero
+  have ho : IsOpen {q : avPairSpace | F q≠0} := isOpen_ne_fun hFc continuous_const
+  obtain ⟨R,hR,hRU⟩ := Metric.isOpen_iff.mp ho p hp
+  let b : ContDiffBump p := ⟨R/4,R/2,by positivity,by linarith⟩
+  let K := fun q : avPairSpace => (b q:ℂ)*pairJetRemainder A B C D q
+  have hb : HasCompactSupport (fun q => (b q:ℂ)) := by
+    apply HasCompactSupport.of_support_subset_isCompact (K := Metric.closedBall p (R/2)) (isCompact_closedBall _ _)
+    intro q hq
+    have hq' : q∈Function.support (b : avPairSpace → ℝ) := by
+      intro hz
+      exact hq (by change (b q:ℂ)=0; rw [hz]; norm_num)
+    rw [b.support_eq] at hq'
+    exact Metric.ball_subset_closedBall hq'
+  have hKc : HasCompactSupport K := hb.mul_right
+  have hts : tsupport (fun q => (b q:ℂ)) ⊆ Metric.closedBall p (R/2) := by
+    apply closure_minimal _ Metric.isClosed_closedBall
+    intro q hq
+    have hq' : q∈Function.support (b : avPairSpace → ℝ) := by
+      intro hz
+      exact hq (by change (b q:ℂ)=0; rw [hz]; norm_num)
+    rw [b.support_eq] at hq'
+    exact Metric.ball_subset_closedBall hq'
+  have hKs : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K := by
+    rw [contDiff_iff_contDiffAt]
+    intro q
+    by_cases hq : q∈tsupport (fun y => (b y:ℂ))
+    · have hqR : q∈Metric.ball p R := by
+        have hh := hts hq
+        rw [Metric.mem_closedBall] at hh
+        rw [Metric.mem_ball]
+        linarith
+      have hne : F q≠0 := hRU hqR
+      have ha : scale4 A B C D (pairJetCoordinates q).1 (pairJetCoordinates q).2≠0 := by
+        intro hz
+        exact hne (by unfold F; rw [hz,zero_mul])
+      have hF : factor4 A B C D (pairJetCoordinates q).1 (pairJetCoordinates q).2≠0 := by
+        intro hz
+        exact hne (by unfold F; rw [hz,mul_zero])
+      exact (Complex.ofRealCLM.contDiff.comp b.contDiff).contDiffAt.mul (ax94_pair_remainder_smooth_at A B C D q ha hF)
+    · apply (contDiff_const (c := (0:ℂ))).contDiffAt.congr_of_eventuallyEq
+      filter_upwards [isClosed_closure.isOpen_compl.mem_nhds hq] with y hy
+      have hz : (b y:ℂ)=0 := image_eq_zero_of_notMem_tsupport hy
+      simp [K,hz]
+  refine ⟨K,R/4,by positivity,hKc.hasTemperateGrowth hKs,?_⟩
+  intro q hq
+  change (b q:ℂ)*pairJetRemainder A B C D q=pairJetRemainder A B C D q
+  rw [b.one_of_mem_closedBall hq]
+  simp
+
+theorem ax94_local_subtraction_realization (A B C D : ℝ) (x : avSpaceTime) (g gi : avSpaceTime → ℂ)
+    (hg : Function.HasTemperateGrowth g) (hgi : Function.HasTemperateGrowth gi) (hi : ∀ q, g q*gi q=1) :
+    ∃ (H : TemperedDistribution avPairSpace ℂ) (K : avPairSpace → ℂ) (r : ℝ),
+      0<r ∧ Function.HasTemperateGrowth K ∧
+      (∀ q∈Metric.closedBall (ax46Diagonal x) r, K q=pairJetRemainder A B C D q) ∧
+      SmoothDifference (avPairConformal g (avPairVacuum 0)) H K ∧
+      ax47Wavefront H=HadamardRelation := by
+  obtain ⟨K,r,hr,hK,hEq⟩ := ax94_local_rational_extension A B C D x
+  exact ⟨geometricSubtraction (avPairWeight g) K,K,r,hr,hK,hEq,
+    ax94_distributional_subtraction g hg K hK,ax94_subtraction_wavefront g gi hg hgi hi K hK⟩
+
+noncomputable def radialEnergy (a : ℝ → ℝ) (eta v w : ℝ → ℝ) (l : ℝ) : ℝ :=
+  (a (eta l))^2*(-(v l)^2+(w l)^2)
+noncomputable def radialMomentum (a : ℝ → ℝ) (eta w : ℝ → ℝ) (l : ℝ) : ℝ :=
+  (a (eta l))^2*w l
+
+theorem ax94_geodesic_energy_derivative (a ap eta v w : ℝ → ℝ) (l : ℝ) (ha : a (eta l)≠0)
+    (hA : HasDerivAt a (ap (eta l)) (eta l)) (he : HasDerivAt eta (v l) l)
+    (hv : HasDerivAt v (-(ap (eta l)/a (eta l))*((v l)^2+(w l)^2)) l)
+    (hw : HasDerivAt w (-2*(ap (eta l)/a (eta l))*v l*w l) l) :
+    HasDerivAt (radialEnergy a eta v w) 0 l := by
+  have h := ((hA.comp l he).pow 2).mul ((hv.pow 2).neg.add (hw.pow 2))
+  apply h.congr_deriv
+  field_simp [ha]
+  all_goals ring
+
+theorem ax94_geodesic_momentum_derivative (a ap eta v w : ℝ → ℝ) (l : ℝ) (ha : a (eta l)≠0)
+    (hA : HasDerivAt a (ap (eta l)) (eta l)) (he : HasDerivAt eta (v l) l)
+    (hw : HasDerivAt w (-2*(ap (eta l)/a (eta l))*v l*w l) l) :
+    HasDerivAt (radialMomentum a eta w) 0 l := by
+  have h := ((hA.comp l he).pow 2).mul hw
+  apply h.congr_deriv
+  field_simp [ha]
+  all_goals ring
+
+theorem ax94_null_velocity_derivative (a ap eta : ℝ → ℝ) (p l : ℝ) (ha : a (eta l)≠0)
+    (hA : HasDerivAt a (ap (eta l)) (eta l)) (he : HasDerivAt eta (p/(a (eta l))^2) l) :
+    HasDerivAt (fun s => p/(a (eta s))^2)
+      (-2*(ap (eta l)/a (eta l))*(p/(a (eta l))^2)^2) l := by
+  have h := (hasDerivAt_const l p).div ((hA.comp l he).pow 2) (pow_ne_zero 2 ha)
+  apply h.congr_deriv
+  field_simp [ha]
+  all_goals ring
+
+theorem ax94_null_affine_parameter (a eta L : ℝ → ℝ) (p l : ℝ) (ha : a (eta l)≠0)
+    (hL : HasDerivAt L ((a (eta l))^2) (eta l)) (he : HasDerivAt eta (p/(a (eta l))^2) l) :
+    HasDerivAt (fun s => L (eta s)) p l := by
+  apply (hL.comp l he).congr_deriv
+  field_simp [ha]
+
+theorem ax94_null_energy_zero (a eta v : ℝ → ℝ) (l : ℝ) : radialEnergy a eta v v l=0 := by
+  unfold radialEnergy
+  all_goals ring
+
+theorem ax94_null_momentum_exact (a eta : ℝ → ℝ) (p l : ℝ) (ha : a (eta l)≠0) :
+    radialMomentum a eta (fun s => p/(a (eta s))^2) l=p := by
+  unfold radialMomentum
+  field_simp [ha]
+
+theorem ax94_null_curve_geodesic (a ap eta : ℝ → ℝ) (p l : ℝ) (ha : a (eta l)≠0)
+    (hA : HasDerivAt a (ap (eta l)) (eta l)) (he : HasDerivAt eta (p/(a (eta l))^2) l) :
+    HasDerivAt (fun s => p/(a (eta s))^2)
+      (-(ap (eta l)/a (eta l))*((p/(a (eta l))^2)^2+(p/(a (eta l))^2)^2)) l := by
+  apply (ax94_null_velocity_derivative a ap eta p l ha hA he).congr_deriv
+  all_goals ring
+
+theorem ax94_stress_reconstruction (b : ℝ) (a H Y R dR rho p : ℝ → ℝ) (U : Set ℝ)
+    (ho : IsOpen U) (hc : IsPreconnected U) (t₀ : ℝ) (h₀ : t₀∈U)
+    (ha : ∀ t∈U, a t≠0) (hA : ∀ t∈U, HasDerivAt a (a t*H t) t)
+    (hH : ∀ t∈U, HasDerivAt H (Y t-H t^2) t) (hR : ∀ t∈U, HasDerivAt R (dR t) t)
+    (hdR : ∀ t∈U, DifferentiableAt ℝ dR t) (hgeom : ∀ t∈U, R t=6*(H t^2+Y t))
+    (hr : ∀ t∈U, DifferentiableAt ℝ rho t)
+    (htrace : ∀ t∈U, -rho t+3*p t=curvatureTrace b (H t) (Y t) (dR t) (deriv dR t))
+    (hcons : ∀ t∈U, deriv rho t+3*H t*(rho t+p t)=0) :
+    ∃! C : ℝ, ∀ t∈U, rho t=totalDensity b C a H Y R dR t ∧ p t=totalPressure b C a H Y R dR t := by
+  let C := (a t₀)^4*(rho t₀-curvatureDensity b (H t₀) (Y t₀) (R t₀) (dR t₀))
+  let r := totalDensity b C a H Y R dR
+  let q := totalPressure b C a H Y R dR
+  have hr' : ∀ t∈U, DifferentiableAt ℝ r t := by
+    intro t ht
+    have hcurv := ax81_curvature_actual_derivative b H Y R dR t (hH t ht) (hR t ht) (hdR t ht)
+    have hrad := (hasDerivAt_const t C).div ((hA t ht).pow 4) (pow_ne_zero 4 (ha t ht))
+    exact (hcurv.add hrad).differentiableAt
+  have hi : rho t₀=r t₀ := by
+    change rho t₀=curvatureDensity b (H t₀) (Y t₀) (R t₀) (dR t₀)+C/(a t₀)^4
+    dsimp [C]
+    field_simp [ha t₀ h₀]
+    all_goals ring
+  have he := ax81_stress_unique a H rho r p q (deriv rho) (deriv r) U ho hc ha hA
+    (fun t ht => (hr t ht).hasDerivAt) (fun t ht => (hr' t ht).hasDerivAt) hcons
+    (fun t ht => ax81_total_conservation b C a H Y R dR t (ha t ht) (hA t ht) (hH t ht) (hR t ht) (hdR t ht) (hgeom t ht))
+    (fun t ht => (htrace t ht).trans (ax81_total_trace b C a H Y R dR t (ha t ht)).symm) t₀ h₀ hi
+  refine ⟨C,he,?_⟩
+  intro E hE
+  have hh := (hE t₀ h₀).1.symm.trans (he t₀ h₀).1
+  change totalDensity b E a H Y R dR t₀=totalDensity b C a H Y R dR t₀ at hh
+  have hd := ax81_state_density_difference b E C a H Y R dR t₀
+  rw [hh,sub_self] at hd
+  have hz : (E-C)/(a t₀)^4=0 := hd.symm
+  exact sub_eq_zero.mp ((div_eq_zero_iff.mp hz).resolve_right (pow_ne_zero 4 (ha t₀ h₀)))
+
+end AX94
+end EBP
+
+#print axioms EBP.AX94.ax94_sigma_transport_identification
+
+#print axioms EBP.AX94.ax94_pole_transport_identification
+
+#print axioms EBP.AX94.ax94_log_transport_identification
+
+#print axioms EBP.AX94.ax94_vone_transport_identification
+
+#print axioms EBP.AX94.ax94_sigma_factor
+
+#print axioms EBP.AX94.ax94_sigma_null
+
+#print axioms EBP.AX94.ax94_sigma_factor_transport
+
+#print axioms EBP.AX94.ax94_log_factor
+
+#print axioms EBP.AX94.ax94_log_total_quadratic_cancellation
+
+#print axioms EBP.AX94.ax94_log_null
+
+#print axioms EBP.AX94.ax94_scale4_scaled_eval
+
+#print axioms EBP.AX94.ax94_sigma6_scaled_eval
+
+#print axioms EBP.AX94.ax94_pole4_scaled_eval
+
+#print axioms EBP.AX94.ax94_log2_scaled_eval
+
+#print axioms EBP.AX94.ax94_factor4_scaled_eval
+
+#print axioms EBP.AX94.ax94_quotient2_scaled_eval
+
+#print axioms EBP.AX94.ax94_vone_scaled_eval
+
+#print axioms EBP.AX94.ax94_regulartaylor2_scaled_eval
+
+#print axioms EBP.AX94.ax94_sigmat_scaled_eval
+
+#print axioms EBP.AX94.ax94_sigmatt_scaled_eval
+
+#print axioms EBP.AX94.ax94_sigmar_scaled_eval
+
+#print axioms EBP.AX94.ax94_sigmarr_scaled_eval
+
+#print axioms EBP.AX94.ax94_polet_scaled_eval
+
+#print axioms EBP.AX94.ax94_polett_scaled_eval
+
+#print axioms EBP.AX94.ax94_poler_scaled_eval
+
+#print axioms EBP.AX94.ax94_polerr_scaled_eval
+
+#print axioms EBP.AX94.ax94_logt_scaled_eval
+
+#print axioms EBP.AX94.ax94_logtt_scaled_eval
+
+#print axioms EBP.AX94.ax94_logr_scaled_eval
+
+#print axioms EBP.AX94.ax94_logrr_scaled_eval
+
+#print axioms EBP.AX94.ax94_scalet_scaled_eval
+
+#print axioms EBP.AX94.ax94_scalett_scaled_eval
+
+#print axioms EBP.AX94.ax94_sigma6_deriv_t
+
+#print axioms EBP.AX94.ax94_sigmat_deriv_t
+
+#print axioms EBP.AX94.ax94_sigma6_deriv_r
+
+#print axioms EBP.AX94.ax94_sigmar_deriv_r
+
+#print axioms EBP.AX94.ax94_pole4_deriv_t
+
+#print axioms EBP.AX94.ax94_polet_deriv_t
+
+#print axioms EBP.AX94.ax94_pole4_deriv_r
+
+#print axioms EBP.AX94.ax94_poler_deriv_r
+
+#print axioms EBP.AX94.ax94_log2_deriv_t
+
+#print axioms EBP.AX94.ax94_logt_deriv_t
+
+#print axioms EBP.AX94.ax94_log2_deriv_r
+
+#print axioms EBP.AX94.ax94_logr_deriv_r
+
+#print axioms EBP.AX94.ax94_scale4_deriv_t
+
+#print axioms EBP.AX94.ax94_scalet_deriv_t
+
+#print axioms EBP.AX94.ax94_eikonal_eval
+
+#print axioms EBP.AX94.ax94_eikonal_coeff_0
+
+#print axioms EBP.AX94.ax94_eikonal_coeff_1
+
+#print axioms EBP.AX94.ax94_eikonal_coeff_2
+
+#print axioms EBP.AX94.ax94_eikonal_coeff_3
+
+#print axioms EBP.AX94.ax94_eikonal_coeff_4
+
+#print axioms EBP.AX94.ax94_eikonal_coeff_5
+
+#print axioms EBP.AX94.ax94_eikonal_coeff_6
+
+#print axioms EBP.AX94.ax94_eikonal_divisible
+
+#print axioms EBP.AX94.ax94_eikonal_actual_remainder
+
+#print axioms EBP.AX94.ax94_poletransport_eval
+
+#print axioms EBP.AX94.ax94_poletransport_coeff_0
+
+#print axioms EBP.AX94.ax94_poletransport_coeff_1
+
+#print axioms EBP.AX94.ax94_poletransport_coeff_2
+
+#print axioms EBP.AX94.ax94_poletransport_coeff_3
+
+#print axioms EBP.AX94.ax94_poletransport_coeff_4
+
+#print axioms EBP.AX94.ax94_poletransport_divisible
+
+#print axioms EBP.AX94.ax94_poletransport_actual_remainder
+
+#print axioms EBP.AX94.ax94_logtransport_eval
+
+#print axioms EBP.AX94.ax94_logtransport_coeff_0
+
+#print axioms EBP.AX94.ax94_logtransport_coeff_1
+
+#print axioms EBP.AX94.ax94_logtransport_coeff_2
+
+#print axioms EBP.AX94.ax94_logtransport_divisible
+
+#print axioms EBP.AX94.ax94_logtransport_actual_remainder
+
+#print axioms EBP.AX94.ax94_poledivision_eval
+
+#print axioms EBP.AX94.ax94_poledivision_coeff_0
+
+#print axioms EBP.AX94.ax94_poledivision_coeff_1
+
+#print axioms EBP.AX94.ax94_poledivision_coeff_2
+
+#print axioms EBP.AX94.ax94_poledivision_coeff_3
+
+#print axioms EBP.AX94.ax94_poledivision_coeff_4
+
+#print axioms EBP.AX94.ax94_poledivision_divisible
+
+#print axioms EBP.AX94.ax94_poledivision_actual_remainder
+
+#print axioms EBP.AX94.ax94_regulardivision_eval
+
+#print axioms EBP.AX94.ax94_regulardivision_coeff_0
+
+#print axioms EBP.AX94.ax94_regulardivision_coeff_1
+
+#print axioms EBP.AX94.ax94_regulardivision_coeff_2
+
+#print axioms EBP.AX94.ax94_regulardivision_divisible
+
+#print axioms EBP.AX94.ax94_regulardivision_actual_remainder
+
+#print axioms EBP.AX94.ax94_pole_exact_cancellation
+
+#print axioms EBP.AX94.ax94_realized_pole_null
+
+#print axioms EBP.AX94.ax94_pole_jet_error
+
+#print axioms EBP.AX94.ax94_regular_jet_error
+
+#print axioms EBP.AX94.ax94_scale4_origin
+
+#print axioms EBP.AX94.ax94_factor4_origin
+
+#print axioms EBP.AX94.ax94_quotient2_origin
+
+#print axioms EBP.AX94.ax94_regularremainder_origin
+
+#print axioms EBP.AX94.ax94_regulartaylor2_origin
+
+#print axioms EBP.AX94.ax94_scale4_smooth
+
+#print axioms EBP.AX94.ax94_factor4_smooth
+
+#print axioms EBP.AX94.ax94_quotient2_smooth
+
+#print axioms EBP.AX94.ax94_regulartaylor2_smooth
+
+#print axioms EBP.AX94.ax94_regular_smooth_at
+
+#print axioms EBP.AX94.ax94_regular_smooth_origin
+
+#print axioms EBP.AX94.ax94_regular_limit
+
+#print axioms EBP.AX94.ax94_propertimeprimitive_derivative
+
+#print axioms EBP.AX94.ax94_affinenullprimitive_derivative
+
+#print axioms EBP.AX94.ax94_proper_axis_exact_error
+
+#print axioms EBP.AX94.ax94_null_affine_exact_error
+
+#print axioms EBP.AX94.ax94_vone_from_actual_log_jet
+
+#print axioms EBP.AX94.ax94_hesstime_formula
+
+#print axioms EBP.AX94.ax94_hessspace_formula
+
+#print axioms EBP.AX94.ax94_mixedtime_formula
+
+#print axioms EBP.AX94.ax94_mixedspace_formula
+
+#print axioms EBP.AX94.ax94_boxjet_formula
+
+#print axioms EBP.AX94.ax94_crossjet_formula
+
+#print axioms EBP.AX94.ax94_rawdensity_formula
+
+#print axioms EBP.AX94.ax94_rawpressure_formula
+
+#print axioms EBP.AX94.ax94_diagonal_first_match
+
+#print axioms EBP.AX94.ax94_raw_field_equation_defect
+
+#print axioms EBP.AX94.ax94_raw_trace
+
+#print axioms EBP.AX94.ax94_correction_trace
+
+#print axioms EBP.AX94.ax94_box_curvature_identification
+
+#print axioms EBP.AX94.ax94_corrected_trace_geometry
+
+#print axioms EBP.AX94.ax94_corrected_density_geometry
+
+#print axioms EBP.AX94.ax94_corrected_pressure_geometry
+
+#print axioms EBP.AX94.ax94_corrected_tensor_geometry
+
+#print axioms EBP.AX94.ax94_actual_wick_first
+
+#print axioms EBP.AX94.ax94_actual_wick_second
+
+#print axioms EBP.AX94.ax94_actual_wick_second_deriv
+
+#print axioms EBP.AX94.ax94_actual_ricci_first
+
+#print axioms EBP.AX94.ax94_actual_ricci_second
+
+#print axioms EBP.AX94.ax94_actualwick_normalization
+
+#print axioms EBP.AX94.ax94_actualwickd_normalization
+
+#print axioms EBP.AX94.ax94_actualwickdd_normalization
+
+#print axioms EBP.AX94.ax94_actualricci_normalization
+
+#print axioms EBP.AX94.ax94_actualriccicosmicd_normalization
+
+#print axioms EBP.AX94.ax94_actualriccicosmicdd_normalization
+
+#print axioms EBP.AX94.ax94_denominator_smooth_multiplier
+
+#print axioms EBP.AX94.ax94_distributional_subtraction
+
+#print axioms EBP.AX94.ax94_subtraction_wavefront
+
+#print axioms EBP.AX94.ax94_subtraction_coincidence
+
+#print axioms EBP.AX94.ax94_pair_coordinates_smooth
+
+#print axioms EBP.AX94.ax94_pair_coordinates_diagonal
+
+#print axioms EBP.AX94.ax94_pair_remainder_smooth_at
+
+#print axioms EBP.AX94.ax94_pair_remainder_diagonal
+
+#print axioms EBP.AX94.ax94_local_rational_extension
+
+#print axioms EBP.AX94.ax94_local_subtraction_realization
+
+#print axioms EBP.AX94.ax94_geodesic_energy_derivative
+
+#print axioms EBP.AX94.ax94_geodesic_momentum_derivative
+
+#print axioms EBP.AX94.ax94_null_velocity_derivative
+
+#print axioms EBP.AX94.ax94_null_affine_parameter
+
+#print axioms EBP.AX94.ax94_null_energy_zero
+
+#print axioms EBP.AX94.ax94_null_momentum_exact
+
+#print axioms EBP.AX94.ax94_null_curve_geodesic
+
+#print axioms EBP.AX94.ax94_stress_reconstruction
