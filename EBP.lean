@@ -31006,7 +31006,7 @@ theorem ax96_energy (a E p : ℝ) (ha : a ≠ 0) (h : 0 ≤ p^2-E*a^2) :
   unfold branchV branchW
   field_simp [ha]
   rw [ax96_q_sq a E p h]
-  <;> ring
+  all_goals ring
 
 theorem ax96_momentum (a p : ℝ) (ha : a ≠ 0) : a^2*branchW a p=p := by
   unfold branchW
@@ -31024,15 +31024,16 @@ theorem ax96_q_derivative (a : ℝ → ℝ) (E p t d : ℝ)
   apply hs.congr_deriv
   simp only [Pi.sub_apply, Pi.pow_apply]
   field_simp [ne_of_gt (Real.sqrt_pos.2 h)]
-  <;> ring
+  all_goals ring
 
 theorem ax96_w_derivative (a : ℝ → ℝ) (p t d : ℝ) (ha : a t ≠ 0)
     (hd : HasDerivAt a d t) :
     HasDerivAt (fun s => branchW (a s) p) (-2*d*p/(a t)^3) t := by
   unfold branchW
   apply ((hasDerivAt_const t p).div (hd.pow 2) (pow_ne_zero 2 ha)).congr_deriv
+  simp only [Pi.pow_apply]
   field_simp [ha]
-  <;> ring
+  all_goals ring
 
 theorem ax96_v_derivative (a : ℝ → ℝ) (E p t d : ℝ) (ha : a t ≠ 0)
     (h : 0 < p^2-E*(a t)^2) (hd : HasDerivAt a d t) :
@@ -31040,8 +31041,9 @@ theorem ax96_v_derivative (a : ℝ → ℝ) (E p t d : ℝ) (ha : a t ≠ 0)
       ((-E*a t*d/branchQ (a t) E p)/(a t)^2-2*d*branchQ (a t) E p/(a t)^3) t := by
   unfold branchV
   apply ((ax96_q_derivative a E p t d h hd).div (hd.pow 2) (pow_ne_zero 2 ha)).congr_deriv
+  simp only [Pi.pow_apply]
   field_simp [ha, ne_of_gt (ax96_q_pos (a t) E p h)]
-  <;> ring
+  all_goals ring
 
 theorem ax96_time_acceleration (a ap eta : ℝ → ℝ) (E p l : ℝ)
     (ha : a (eta l) ≠ 0) (h : 0 < p^2-E*(a (eta l))^2)
@@ -31051,11 +31053,21 @@ theorem ax96_time_acceleration (a ap eta : ℝ → ℝ) (E p l : ℝ)
       (-(ap (eta l)/a (eta l))*(branchV (a (eta l)) E p ^ 2+branchW (a (eta l)) p ^ 2)) l := by
   have hh := (ax96_v_derivative a E p (eta l) (ap (eta l)) ha h hd).comp l he
   apply hh.congr_deriv
-  simp only [Function.comp_apply]
   unfold branchV branchW
-  field_simp [ha, ne_of_gt (ax96_q_pos (a (eta l)) E p h)]
-  <;> ring_nf
-  <;> nlinarith [ax96_q_sq (a (eta l)) E p h.le]
+  have hq := ne_of_gt (ax96_q_pos (a (eta l)) E p h)
+  have hs : E * a (eta l)^2 + 2 * branchQ (a (eta l)) E p ^ 2 =
+      branchQ (a (eta l)) E p ^ 2 + p^2 := by
+    linarith [ax96_q_sq (a (eta l)) E p h.le]
+  calc
+    _ = -ap (eta l) * (E * a (eta l)^2 + 2 * branchQ (a (eta l)) E p ^ 2) /
+        a (eta l)^5 := by
+      field_simp [ha, hq]
+      all_goals ring
+    _ = -ap (eta l) * (branchQ (a (eta l)) E p ^ 2 + p^2) /
+        a (eta l)^5 := by rw [hs]
+    _ = _ := by
+      field_simp [ha]
+      all_goals ring
 
 theorem ax96_space_acceleration (a ap eta : ℝ → ℝ) (E p l : ℝ)
     (ha : a (eta l) ≠ 0) (hd : HasDerivAt a (ap (eta l)) (eta l))
@@ -31063,10 +31075,9 @@ theorem ax96_space_acceleration (a ap eta : ℝ → ℝ) (E p l : ℝ)
     HasDerivAt (fun s => branchW (a (eta s)) p)
       (-2*(ap (eta l)/a (eta l))*branchV (a (eta l)) E p*branchW (a (eta l)) p) l := by
   apply ((ax96_w_derivative a p (eta l) (ap (eta l)) ha hd).comp l he).congr_deriv
-  simp only [Function.comp_apply]
   unfold branchW
   field_simp [ha]
-  <;> ring
+  all_goals ring
 
 theorem ax96_inverse_time (L a eta : ℝ → ℝ) (E p l : ℝ)
     (ha : a (eta l) ≠ 0) (h : 0 < p^2-E*(a (eta l))^2)
@@ -31126,7 +31137,7 @@ theorem ax96_endpoint_eikonal (a E p d : ℝ) (ha : a ≠ 0)
   field_simp [ha]
   ring_nf
   rw [ax96_q_sq a E p h]
-  <;> ring
+  all_goals ring
 
 theorem ax96_q_momentum_derivative (a E p : ℝ) (h : 0 < p^2-E*a^2) :
     HasDerivAt (fun z => branchQ a E z) (p/branchQ a E p) p := by
@@ -31135,15 +31146,15 @@ theorem ax96_q_momentum_derivative (a E p : ℝ) (h : 0 < p^2-E*a^2) :
   apply (hd.sqrt (ne_of_gt h)).congr_deriv
   simp only [Pi.sub_apply, Pi.pow_apply, id_eq]
   field_simp [ne_of_gt (Real.sqrt_pos.2 h)]
-  <;> ring
+  all_goals ring
 
 theorem ax96_radial_jacobian_integrand (a E p : ℝ) (h : 0 < p^2-E*a^2) :
     HasDerivAt (fun z => z/branchQ a E z) (-E*a^2/(branchQ a E p)^3) p := by
   have hq := ne_of_gt (ax96_q_pos a E p h)
   apply ((hasDerivAt_id p).div (ax96_q_momentum_derivative a E p h) hq).congr_deriv
+  simp only [id_eq]
   field_simp [hq]
-  <;> ring_nf
-  <;> nlinarith [ax96_q_sq a E p h.le]
+  all_goals nlinarith [ax96_q_sq a E p h.le]
 
 end AX96
 end EBP
