@@ -31450,8 +31450,8 @@ theorem ax97_admissible_radicand (v e M : ℝ) (hM : |v|≤M) (he : |e|<energyRa
   have hm : 0≤M := le_trans (abs_nonneg _) hM
   have hv : v^2≤M^2 := by nlinarith [sq_abs v, mul_nonneg (sub_nonneg.mpr hM) (add_nonneg (abs_nonneg v) hm)]
   have he' : |e| * (2*(M^2+1)) < 1 := (lt_div_iff₀ (by positivity : 0<2*(M^2+1))).mp he
-  have h1 : e*v^2≤|e|*v^2 := mul_le_mul_of_nonneg_right (le_abs_self _) (sq_nonneg _)
-  have h2 : |e|*v^2≤|e|*M^2 := mul_le_mul_of_nonneg_left hv (abs_nonneg _)
+  have h1 : e*v^2 ≤ |e| * v^2 := mul_le_mul_of_nonneg_right (le_abs_self _) (sq_nonneg _)
+  have h2 : |e| * v^2 ≤ |e| * M^2 := mul_le_mul_of_nonneg_left hv (abs_nonneg _)
   nlinarith only [he',h1,h2,abs_nonneg e]
 
 theorem ax97_safeQ_exact (a : ℝ → ℝ) (e t M : ℝ) (hM : |a t|≤M) (he : |e|<energyRadius M) :
@@ -31743,6 +31743,7 @@ theorem ax97_radialJac_identity (a : ℝ → ℝ) (ha : Continuous a) (x y e M :
     field_simp [hq]
     nlinarith only [congrArg (fun s : ℝ => (a t)^2*s) hs]
   rw [intervalIntegral.integral_const_mul] at hi
+  simp only [pow_one]
   change (∫ t in x..y, (a t)^2*(safeQ a e t)⁻¹^3)/2 = (∫ t in x..y, (a t)^2*(safeQ a e t)⁻¹)/2+e*((∫ t in x..y, (a t)^4*(safeQ a e t)⁻¹^3)/2)
   linarith only [hi]
 
@@ -32060,7 +32061,7 @@ theorem ax97_exact_radial_shot_exists (a ap : ℝ → ℝ) (ha : Continuous a)
   let J := Ioo (F lo) (F hi)
   have hlohi : lo<hi := by dsimp [lo,hi]; linarith
   obtain ⟨eta,hG,hGm,hGd⟩ := ax97_local_inverse F g (lo-1) (hi+1) lo hi
-    ⟨by linarith,by linarith⟩ ⟨by linarith,by linarith⟩ hlohi hFc hmono.strictMonoOn
+    ⟨by linarith,by linarith⟩ ⟨by linarith,by linarith⟩ hlohi hFc (hmono.strictMonoOn U)
     (fun t _ => hF t) (fun t _ => hp t)
   have hF0 : F x=0 := ax97_primitive_diagonal g x
   have hFL : F y=L := ax97_shot_clock_integral a x y e
@@ -32670,7 +32671,6 @@ theorem ax97_null_transport_identity (L ax ay r d : ℝ) (ha : ax≠0) (hb : ay�
     2*L/ay^2*(ay^2/(ax*ay*r)-L*(d/ay+1/r)/(ax*ay*r))+
     (2+2*L/ay^2*(d/ay+1/r)-4)*(L/(ax*ay*r))=0 := by
   field_simp [ha,hb,hr]
-  all_goals ring
 
 theorem ax97_nullAmplitude_transport (a : ℝ → ℝ) (ha : Continuous a) (x y d : ℝ)
     (hx : a x≠0) (hy : a y≠0) (hxy : y≠x) (hd : HasDerivAt a d y) :
