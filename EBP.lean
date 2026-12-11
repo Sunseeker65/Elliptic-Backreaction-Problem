@@ -33156,7 +33156,7 @@ theorem symp_matrix_iff (a b c d : ℝ) :
   constructor
   · intro h
     have h₀ := h 1 0 0 1
-    simpa [symp] using h₀
+    simpa [symp, mul_comm] using h₀
   · intro h q p r s
     rw [symp_matrix,h,one_mul]
 
@@ -33180,7 +33180,8 @@ theorem symp_ode_derivative (q p r s : ℝ → ℝ) (t Ω : ℝ)
     (hr : HasDerivAt r (s t) t) (hs : HasDerivAt s (-Ω*r t) t) :
     HasDerivAt (fun x => symp (q x) (p x) (r x) (s x)) 0 t := by
   have H := (hq.mul hs).sub (hp.mul hr)
-  convert H using 1 <;> simp [symp] <;> ring
+  unfold symp
+  convert H using 1 <;> first | rfl | ring
 
 theorem symp_hamiltonian_derivative (q p r s : ℝ → ℝ) (t A B C : ℝ)
     (hq : HasDerivAt q (A*q t+B*p t) t)
@@ -33189,7 +33190,8 @@ theorem symp_hamiltonian_derivative (q p r s : ℝ → ℝ) (t A B C : ℝ)
     (hs : HasDerivAt s (C*r t-A*s t) t) :
     HasDerivAt (fun x => symp (q x) (p x) (r x) (s x)) 0 t := by
   have H := (hq.mul hs).sub (hp.mul hr)
-  convert H using 1 <;> simp [symp] <;> ring
+  unfold symp
+  convert H using 1 <;> first | rfl | ring
 
 theorem canonical_covariance_invariance (a b c d x y z : ℝ) :
     (a^2*x+2*a*b*y+b^2*z)*(c^2*x+2*c*d*y+d^2*z)-
@@ -33315,7 +33317,7 @@ theorem conformal_volume_positive (a : ℝ) (ha : 0<a) : 0<a^4 := by positivity
 
 theorem vanVleck_conformal_weight (D a b : ℝ) (ha : a ≠ 0) (hb : b ≠ 0) :
     D/(a^4*b^4)*(a*b)^4=D := by
-  field_simp [ha,hb] <;> ring
+  field_simp [ha,hb]
 
 theorem flat_world_eikonal (t x y z : ℝ) :
     -t^2+x^2+y^2+z^2=2*((-t^2+x^2+y^2+z^2)/2) := by ring
@@ -33342,21 +33344,21 @@ theorem conformal_canonical_symp (a da q p r s : ℝ) (ha : a ≠ 0) :
   field_simp [ha] <;> ring
 
 theorem conformal_mode_product (a b q r : ℝ) (ha : a ≠ 0) (hb : b ≠ 0) :
-    (q/a)*(r/b)*(a*b)=q*r := by field_simp [ha,hb] <;> ring
+    (q/a)*(r/b)*(a*b)=q*r := by field_simp [ha,hb]
 
 -- Differentiate an actual quotient rather than merely naming its jet.
 theorem conformal_field_derivative (a q : ℝ → ℝ) (t da dq : ℝ)
     (ha : HasDerivAt a da t) (hq : HasDerivAt q dq t) (hn : a t ≠ 0) :
     HasDerivAt (fun x => q x/a x) (dq/a t-q t*da/(a t)^2) t := by
   have H := hq.div ha hn
-  convert H using 1 <;> field_simp [hn] <;> ring
+  convert H using 1 <;> first | rfl | (field_simp [hn] <;> ring)
 
 -- Coincidence jet of reciprocal powers; these are actual first derivatives.
 theorem reciprocal_scale_derivative (a : ℝ → ℝ) (t da : ℝ)
     (ha : HasDerivAt a da t) (hn : a t ≠ 0) :
     HasDerivAt (fun x => 1/a x) (-da/(a t)^2) t := by
   have H := (hasDerivAt_const t (1:ℝ)).div ha hn
-  convert H using 1 <;> simp <;> ring
+  convert H using 1 <;> first | rfl | (simp <;> ring)
 
 end Geometry
 
@@ -33390,7 +33392,10 @@ theorem transport_square (U : ℝ → ℝ) (t u c : ℝ)
   have hz : u*U t+U t*u = -2*c*(U t)^2 := by
     linear_combination (2*U t)*hu
   rw [hz] at H
-  convert H using 1 <;> simp [pow_two]
+  rw [show (fun s => (U s)^2) = (U * U) by
+    funext s
+    exact pow_two (U s)]
+  exact H
 
 theorem transport_square_root (U : ℝ → ℝ) (t u c : ℝ)
     (hU : HasDerivAt U u t) (hn : U t ≠ 0)
@@ -33426,14 +33431,14 @@ theorem ax98_null_extension_offdiag (a : ℝ → ℝ) (x y : ℝ)
   rw [ax97_moment_zero_energy] at h
   unfold extendedNullAmplitude nullAmplitude
   rw [h]
-  field_simp [hx,hy,sub_ne_zero.mpr hxy] <;> ring
+  field_simp [hx,hy,sub_ne_zero.mpr hxy]
 
 theorem ax98_null_extension_diagonal (a : ℝ → ℝ) (x : ℝ) (hx : a x ≠ 0) :
     extendedNullAmplitude a x x = 1 := by
   unfold extendedNullAmplitude
   rw [ax97_endpointAverage_diagonal,ax97_safeQ_zero_energy]
   simp only [inv_one,one_pow,mul_one]
-  field_simp [hx] <;> ring
+  field_simp [hx]
 
 theorem ax98_null_extension_continuous (a : ℝ → ℝ) (ha : Continuous a)
     (hn : ∀ x, a x ≠ 0) : Continuous (fun z : ℝ × ℝ => extendedNullAmplitude a z.1 z.2) := by
@@ -33453,7 +33458,7 @@ theorem ax98_null_symmetry (a : ℝ → ℝ) (ha : Continuous a) (x y : ℝ)
     (hx : a x ≠ 0) (hy : a y ≠ 0) (hxy : y ≠ x) :
     nullAmplitude a x y = nullAmplitude a y x := by
   unfold nullAmplitude
-  rw [ax98_primitive_reverse _ (ha.pow 2) x y]
+  rw [ax98_primitive_reverse (fun t => (a t)^2) (ha.pow 2) x y]
   field_simp [hx,hy,sub_ne_zero.mpr hxy,sub_ne_zero.mpr (Ne.symm hxy)] <;> ring
 
 theorem ax98_null_extension_symmetry (a : ℝ → ℝ) (ha : Continuous a) (x y : ℝ)
