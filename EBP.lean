@@ -34279,7 +34279,6 @@ theorem ax100_energy_dx {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo h
   have H := ax97_family_curve_energy_derivative S ha hm hn (fun u : ℝ => u) (fun _ : ℝ => y) (fun _ : ℝ => r) x 1 0 0 (hasDerivAt_id x) (hasDerivAt_const x y) (hasDerivAt_const x r) hz
   apply H.congr_deriv
   simp [div_eq_mul_inv]
-  all_goals ring
 
 theorem ax100_energy_dy {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
     (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
@@ -34288,7 +34287,6 @@ theorem ax100_energy_dy {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo h
   have H := ax97_family_curve_energy_derivative S ha hm hn (fun _ : ℝ => x) (fun u : ℝ => u) (fun _ : ℝ => r) y 0 1 0 (hasDerivAt_const y x) (hasDerivAt_id y) (hasDerivAt_const y r) hz
   apply H.congr_deriv
   simp [div_eq_mul_inv]
-  all_goals ring
 
 theorem ax100_energy_dr {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
     (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
@@ -34297,7 +34295,6 @@ theorem ax100_energy_dr {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo h
   have H := ax97_family_curve_energy_derivative S ha hm hn (fun _ : ℝ => x) (fun _ : ℝ => y) (fun u : ℝ => u) r 0 0 1 (hasDerivAt_const r x) (hasDerivAt_const r y) (hasDerivAt_id r) hz
   apply H.congr_deriv
   simp [div_eq_mul_inv]
-  all_goals ring
 
 theorem ax100_sigma_dx {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
     (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
@@ -34305,8 +34302,7 @@ theorem ax100_sigma_dx {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi
     HasDerivAt (fun u => familySigma S (u,y,r)) ((familyAffine S (x,y,r))*(safeQ a (S.energy (x,y,r)) x)) x := by
   have H := ax97_family_curve_sigma_derivative S ha hm hn (fun u : ℝ => u) (fun _ : ℝ => y) (fun _ : ℝ => r) x 1 0 0 (hasDerivAt_id x) (hasDerivAt_const x y) (hasDerivAt_const x r) hz
   apply H.congr_deriv
-  simp [div_eq_mul_inv]
-  all_goals ring
+  simp
 
 theorem ax100_sigma_dy {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
     (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
@@ -34314,8 +34310,7 @@ theorem ax100_sigma_dy {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi
     HasDerivAt (fun u => familySigma S (x,u,r)) (-(familyAffine S (x,y,r))*(safeQ a (S.energy (x,y,r)) y)) y := by
   have H := ax97_family_curve_sigma_derivative S ha hm hn (fun _ : ℝ => x) (fun u : ℝ => u) (fun _ : ℝ => r) y 0 1 0 (hasDerivAt_const y x) (hasDerivAt_id y) (hasDerivAt_const y r) hz
   apply H.congr_deriv
-  simp [div_eq_mul_inv]
-  all_goals ring
+  simp
 
 theorem ax100_sigma_dr {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
     (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
@@ -34323,8 +34318,7 @@ theorem ax100_sigma_dr {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi
     HasDerivAt (fun u => familySigma S (x,y,u)) (familyAffine S (x,y,r)) r := by
   have H := ax97_family_curve_sigma_derivative S ha hm hn (fun _ : ℝ => x) (fun _ : ℝ => y) (fun u : ℝ => u) r 0 0 1 (hasDerivAt_const r x) (hasDerivAt_const r y) (hasDerivAt_id r) hz
   apply H.congr_deriv
-  simp [div_eq_mul_inv]
-  all_goals ring
+  simp
 
 theorem ax100_affine_dx {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
     (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
@@ -34333,7 +34327,6 @@ theorem ax100_affine_dx {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo h
   have H := ax97_family_curve_affine_derivative S ha hm hn (fun u : ℝ => u) (fun _ : ℝ => y) (fun _ : ℝ => r) x 1 0 0 (hasDerivAt_id x) (hasDerivAt_const x y) (hasDerivAt_const x r) hz
   apply H.congr_deriv
   simp [div_eq_mul_inv]
-  all_goals ring
 
 theorem ax100_affine_dy {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
     (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
@@ -34342,7 +34335,6 @@ theorem ax100_affine_dy {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo h
   have H := ax97_family_curve_affine_derivative S ha hm hn (fun _ : ℝ => x) (fun u : ℝ => u) (fun _ : ℝ => r) y 0 1 0 (hasDerivAt_const y x) (hasDerivAt_id y) (hasDerivAt_const y r) hz
   apply H.congr_deriv
   simp [div_eq_mul_inv]
-  all_goals ring
 
 theorem ax100_affine_dr {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
     (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
@@ -34351,7 +34343,6 @@ theorem ax100_affine_dr {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo h
   have H := ax97_family_curve_affine_derivative S ha hm hn (fun _ : ℝ => x) (fun _ : ℝ => y) (fun u : ℝ => u) r 0 0 1 (hasDerivAt_const r x) (hasDerivAt_const r y) (hasDerivAt_id r) hz
   apply H.congr_deriv
   simp [div_eq_mul_inv]
-  all_goals ring
 
 -- Metric norm of both endpoint covectors, using the exact admissible root.
 theorem ax100_covector_eikonal (L q A e : ℝ) (hA : A≠0) (hq : q^2=1-e*A^2) :
@@ -34398,16 +34389,17 @@ theorem ax100_endpoint_eikonal_y {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFami
 def gammaTime (H v w : ℝ) : ℝ := H*(v^2+w^2)
 def gammaSpace (H v w : ℝ) : ℝ := 2*H*v*w
 
-theorem ax100_metric_compatibility (a d v w : ℝ) (ha : a≠0) :
+theorem ax100_metric_compatibility (a d v w : ℝ) (_ha : a≠0) :
     2*a*d*v*(-v^2+w^2)+a^2*(2*v*gammaTime (d/a) v w-2*w*gammaSpace (d/a) v w)=0 := by
   unfold gammaTime gammaSpace
-  field_simp [ha]
+  field_simp [_ha]
   all_goals ring
 
 theorem ax100_momentum_compatibility (a d v w : ℝ) (ha : a≠0) :
     2*a*d*v*w-a^2*gammaSpace (d/a) v w=0 := by
   unfold gammaSpace
   field_simp [ha]
+  ring
 
 theorem ax100_radial_geodesic_energy (a eta v w : ℝ → ℝ) (t d : ℝ)
     (ha : a (eta t)≠0) (hA : HasDerivAt a d (eta t)) (he : HasDerivAt eta (v t) t)
@@ -34582,8 +34574,7 @@ theorem ax100_root_moving_energy (a E : ℝ → ℝ) (u t d M : ℝ)
       (-d*(a u)^2/(2*safeQ a (E t) u)) t := by
     apply h.congr_deriv
     rw [hq]
-    simp [Pi.sub_apply,Pi.mul_apply]
-    all_goals ring
+    simp [Pi.sub_apply]
   apply hd.congr_of_eventuallyEq
   have hnear : ∀ᶠ v in 𝓝 t, |E v|<energyRadius M :=
     (continuous_abs.continuousAt.comp hE.continuousAt).eventually_lt continuousAt_const he
@@ -34620,6 +34611,7 @@ theorem ax100_mixed00_actual {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a
     have hJ := ne_of_gt (ax97_radialJac_pos a ha x y (S.energy (x,y,r)) hz.2.1 (ax97_shotTube_nonzero hz hn))
     have hx := ne_of_gt (ax97_safeQ_pos a (S.energy (x,y,r)) x)
     have hy := ne_of_gt (ax97_safeQ_pos a (S.energy (x,y,r)) y)
+    simp only [Pi.neg_apply]
     field_simp [hJ,hx,hy]
     all_goals ring
   apply H'.congr_of_eventuallyEq
@@ -34639,6 +34631,7 @@ theorem ax100_mixed01_actual {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a
     unfold mixed01
     have hJ := ne_of_gt (ax97_radialJac_pos a ha x y (S.energy (x,y,r)) hz.2.1 (ax97_shotTube_nonzero hz hn))
     have hy := ne_of_gt (ax97_safeQ_pos a (S.energy (x,y,r)) y)
+    simp only [Pi.neg_apply]
     field_simp [hJ,hy]
     all_goals ring
   apply H'.congr_of_eventuallyEq
@@ -34659,8 +34652,7 @@ theorem ax100_mixed10_actual {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a
     have hJ := ne_of_gt (ax97_radialJac_pos a ha x y (S.energy (x,y,r)) hz.2.1 (ax97_shotTube_nonzero hz hn))
     have hx := ne_of_gt (ax97_safeQ_pos a (S.energy (x,y,r)) x)
     field_simp [hJ,hx]
-    all_goals ring
-  apply H'.congr_of_eventuallyEq
+    apply H'.congr_of_eventuallyEq
   have hc : Continuous (fun u : ℝ => (u,y,r)) := by fun_prop
   have hnear : ∀ᶠ u in 𝓝 x, (u,y,r)∈shotTube a lo hi M :=
     (hc.continuousAt (x := x)).tendsto.eventually ((ax97_shotTube_open a ha lo hi M).mem_nhds hz)
@@ -34762,7 +34754,7 @@ theorem ax100_transverse_radius_derivative (r s : ℝ) (hr : 0<r) :
   have H := ((hasDerivAt_const s (r^2)).add ((hasDerivAt_id s).pow 2)).sqrt (ne_of_gt hp)
   apply H.congr_deriv
   unfold transverseRadius
-  simp only [Pi.add_apply,id_eq]
+  simp only [Pi.add_apply,Pi.pow_apply,id_eq]
   field_simp [ne_of_gt (Real.sqrt_pos.2 hp)]
   all_goals ring
 
@@ -34825,7 +34817,12 @@ theorem ax100_transverse_mixed {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily
     (hc.continuousAt (x := 0)).tendsto.eventually ((ax97_shotTube_open a ha lo hi M).mem_nhds hz0)
   filter_upwards [hnear] with s hs
   have harg : HasDerivAt (fun t : ℝ => s-t) (-1) 0 := by
-    simpa using (hasDerivAt_const (0:ℝ) s).sub (hasDerivAt_id (0:ℝ))
+    have H : HasDerivAt (fun t : ℝ => -t + s) (-1) 0 :=
+      ((hasDerivAt_id (0:ℝ)).neg).add_const s
+    rw [show (fun t : ℝ => s-t) = (fun t : ℝ => -t+s) by
+      funext t
+      ring]
+    exact H
   have h0 := ax100_transverse_world_first S ha hm hn x y r s hr hs
   have h0' : HasDerivAt (fun v => familySigma S (x,y,transverseRadius r v))
       (familyAffine S (x,y,transverseRadius r s)*(s/transverseRadius r s)) ((fun t : ℝ => s-t) 0) := by
@@ -34859,7 +34856,6 @@ theorem ax100_actual_four_block {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamil
   have hb' := ax97_shotTube_nonzero hz hn y ⟨hz.2.1.le,le_rfl⟩
   unfold vanVleckCandidate
   field_simp [hJ,hx,hy,ha',hb',ne_of_gt hr]
-  all_goals ring
 
 theorem ax100_actual_four_block_positive {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
     (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
