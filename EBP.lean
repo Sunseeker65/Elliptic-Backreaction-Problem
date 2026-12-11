@@ -34395,10 +34395,10 @@ theorem ax100_metric_compatibility (a d v w : ℝ) (_ha : a≠0) :
   field_simp [_ha]
   all_goals ring
 
-theorem ax100_momentum_compatibility (a d v w : ℝ) (ha : a≠0) :
+theorem ax100_momentum_compatibility (a d v w : ℝ) (_ha : a≠0) :
     2*a*d*v*w-a^2*gammaSpace (d/a) v w=0 := by
   unfold gammaSpace
-  field_simp [ha]
+  field_simp [_ha]
   ring
 
 theorem ax100_radial_geodesic_energy (a eta v w : ℝ → ℝ) (t d : ℝ)
@@ -34613,7 +34613,6 @@ theorem ax100_mixed00_actual {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a
     have hy := ne_of_gt (ax97_safeQ_pos a (S.energy (x,y,r)) y)
     simp only [Pi.neg_apply]
     field_simp [hJ,hx,hy]
-    all_goals ring
   apply H'.congr_of_eventuallyEq
   have hc : Continuous (fun u : ℝ => (u,y,r)) := by fun_prop
   have hnear : ∀ᶠ u in 𝓝 x, (u,y,r)∈shotTube a lo hi M :=
@@ -34652,7 +34651,7 @@ theorem ax100_mixed10_actual {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a
     have hJ := ne_of_gt (ax97_radialJac_pos a ha x y (S.energy (x,y,r)) hz.2.1 (ax97_shotTube_nonzero hz hn))
     have hx := ne_of_gt (ax97_safeQ_pos a (S.energy (x,y,r)) x)
     field_simp [hJ,hx]
-    apply H'.congr_of_eventuallyEq
+  apply H'.congr_of_eventuallyEq
   have hc : Continuous (fun u : ℝ => (u,y,r)) := by fun_prop
   have hnear : ∀ᶠ u in 𝓝 x, (u,y,r)∈shotTube a lo hi M :=
     (hc.continuousAt (x := x)).tendsto.eventually ((ax97_shotTube_open a ha lo hi M).mem_nhds hz)
