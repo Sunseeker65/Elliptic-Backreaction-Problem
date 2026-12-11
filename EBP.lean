@@ -32665,12 +32665,12 @@ theorem ax97_nullAmplitude_derivative (a : ℝ → ℝ) (ha : Continuous a) (x y
   apply h.congr_deriv
   change ((a y)^2*(a x*a y*(y-x))-primitive (fun t => (a t)^2) x y*(a x*d*(y-x)+a x*a y*1))/(a x*a y*(y-x))^2 = _
   field_simp [hx,hy,sub_ne_zero.mpr hxy]
-  all_goals ring
 
 theorem ax97_null_transport_identity (L ax ay r d : ℝ) (ha : ax≠0) (hb : ay≠0) (hr : r≠0) :
     2*L/ay^2*(ay^2/(ax*ay*r)-L*(d/ay+1/r)/(ax*ay*r))+
     (2+2*L/ay^2*(d/ay+1/r)-4)*(L/(ax*ay*r))=0 := by
   field_simp [ha,hb,hr]
+  ring
 
 theorem ax97_nullAmplitude_transport (a : ℝ → ℝ) (ha : Continuous a) (x y d : ℝ)
     (hx : a x≠0) (hy : a y≠0) (hxy : y≠x) (hd : HasDerivAt a d y) :
