@@ -34928,3 +34928,123 @@ end EBP.AX100
 #print axioms EBP.AX100.ax100_transverse_mixed
 #print axioms EBP.AX100.ax100_actual_four_block
 #print axioms EBP.AX100.ax100_actual_four_block_positive
+
+namespace EBP.AX101
+open EBP.AX97 EBP.AX98 EBP.AX99 EBP.AX100
+open Set Filter
+open scoped Topology
+noncomputable section
+
+-- Direct connection of the actual mixed block to the null amplitude.
+theorem ax101_null_block {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
+    (x y : ℝ) (hz : (x,y,y-x)∈shotTube a lo hi M) :
+    -actualMixedBlock S x y (y-x)/((a x)^4*(a y)^4) = (nullAmplitude a x y)^2 := by
+  have hr : 0<y-x := sub_pos.mpr hz.2.1
+  have he := ax97_family_energy_null S ha hm hn (x,y,y-x) hz rfl
+  have hx := ax97_shotTube_nonzero hz hn x ⟨le_rfl,hz.2.1.le⟩
+  have hy := ax97_shotTube_nonzero hz hn y ⟨hz.2.1.le,le_rfl⟩
+  have hL := ne_of_gt (ax97_affineLength_pos a ha x y 0 hz.2.1 (ax97_shotTube_nonzero hz hn))
+  rw [ax100_actual_four_block S ha hm hn x y (y-x) hr hz]
+  unfold familyAffine
+  rw [he,ax97_radialJac_null,ax97_safeQ_zero_energy,ax97_safeQ_zero_energy]
+  rw [ax97_vanVleck_null _ _ _ _ hL hx hy (ne_of_gt hr),ax97_affineLength_null]
+  all_goals rfl
+
+theorem ax101_null_block_extended {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
+    (x y : ℝ) (hz : (x,y,y-x)∈shotTube a lo hi M) :
+    -actualMixedBlock S x y (y-x)/((a x)^4*(a y)^4) = (extendedNullAmplitude a x y)^2 := by
+  rw [ax101_null_block S ha hm hn x y hz,ax98_null_extension_offdiag a x y
+    (ax97_shotTube_nonzero hz hn x ⟨le_rfl,hz.2.1.le⟩)
+    (ax97_shotTube_nonzero hz hn y ⟨hz.2.1.le,le_rfl⟩) (ne_of_gt hz.2.1)]
+
+-- Cancel the endpoint separation before passing to coincidence.  This
+-- construction uses the full energy parameter, not only the null ray.
+def normalizedBlock (a : ℝ → ℝ) (e x y : ℝ) : ℝ :=
+  (endpointAverage a (fun t => (a t)^2) 1 e x y)^3 /
+    (safeQ a e x * safeQ a e y * endpointAverage a (fun t => (a t)^2) 3 e x y *
+      (a x)^2 * (a y)^2 * (endpointAverage a (fun _ => 1) 1 e x y)^2)
+
+theorem ax101_normalized_diagonal (a : ℝ → ℝ) (e x : ℝ) (hx : a x≠0) :
+    normalizedBlock a e x x=1 := by
+  unfold normalizedBlock
+  simp only [ax97_endpointAverage_diagonal,one_mul,pow_one]
+  field_simp [hx,ne_of_gt (ax97_safeQ_pos a e x)]
+  all_goals ring
+
+theorem ax101_normalized_den_diagonal (a : ℝ → ℝ) (e x : ℝ) (hx : a x≠0) :
+    safeQ a e x * safeQ a e x * endpointAverage a (fun t => (a t)^2) 3 e x x *
+      (a x)^2 * (a x)^2 * (endpointAverage a (fun _ => 1) 1 e x x)^2 ≠ 0 := by
+  simp only [ax97_endpointAverage_diagonal,one_mul,pow_one]
+  have hq := ne_of_gt (ax97_safeQ_pos a e x)
+  simp [hq,hx]
+
+theorem ax101_normalized_continuousAt (a : ℝ → ℝ) (ha : Continuous a) (e x : ℝ) (hx : a x≠0) :
+    ContinuousAt (fun z : ℝ × ℝ × ℝ => normalizedBlock a z.1 z.2.1 z.2.2) (e,x,x) := by
+  have hL := ax97_endpointAverage_joint a (fun t => (a t)^2) ha (ha.pow 2) 1
+  have hJ := ax97_endpointAverage_joint a (fun t => (a t)^2) ha (ha.pow 2) 3
+  have hR := ax97_endpointAverage_joint a (fun _ => 1) ha continuous_const 1
+  have hQx := (ax97_safeQ_joint a ha).comp (continuous_fst.prodMk continuous_snd.fst : Continuous (fun z : ℝ × ℝ × ℝ => (z.1,z.2.1)))
+  have hQy := (ax97_safeQ_joint a ha).comp (continuous_fst.prodMk continuous_snd.snd : Continuous (fun z : ℝ × ℝ × ℝ => (z.1,z.2.2)))
+  have hA := (ha.comp (continuous_snd.fst : Continuous (fun z : ℝ × ℝ × ℝ => z.2.1))).pow 2
+  have hB := (ha.comp (continuous_snd.snd : Continuous (fun z : ℝ × ℝ × ℝ => z.2.2))).pow 2
+  unfold normalizedBlock
+  exact (hL.pow 3).continuousAt.div (((((hQx.mul hQy).mul hJ).mul hA).mul hB).mul (hR.pow 2)).continuousAt
+    (ax101_normalized_den_diagonal a e x hx)
+
+theorem ax101_normalized_limit (a : ℝ → ℝ) (ha : Continuous a) (e x : ℝ) (hx : a x≠0) :
+    Tendsto (fun z : ℝ × ℝ × ℝ => normalizedBlock a z.1 z.2.1 z.2.2) (𝓝 (e,x,x)) (𝓝 1) := by
+  have h := ax101_normalized_continuousAt a ha e x hx
+  change Tendsto (fun z : ℝ × ℝ × ℝ => normalizedBlock a z.1 z.2.1 z.2.2) (𝓝 (e,x,x)) (𝓝 (normalizedBlock a e x x)) at h
+  rwa [ax101_normalized_diagonal a e x hx] at h
+
+theorem ax101_normalized_candidate (a : ℝ → ℝ) (e x y : ℝ) (hxy : y≠x)
+    (hJ : endpointAverage a (fun t => (a t)^2) 3 e x y≠0)
+    (hR : endpointAverage a (fun _ => 1) 1 e x y≠0) (hx : a x≠0) (hy : a y≠0) :
+    vanVleckCandidate (affineLength a x y e) (radialJac a x y e)
+      (safeQ a e x) (safeQ a e y) (a x) (a y) (radialEndpoint a x y e) = normalizedBlock a e x y := by
+  unfold vanVleckCandidate affineLength radialJac radialEndpoint normalizedBlock
+  simp only [ax97_moment_interval_average]
+  field_simp [sub_ne_zero.mpr hxy,hJ,hR,hx,hy,ne_of_gt (ax97_safeQ_pos a e x),ne_of_gt (ax97_safeQ_pos a e y)]
+  all_goals ring
+
+-- The normalized extension agrees with the actual coordinate block on
+-- the existing open shooting tube, not merely with an abstract formula.
+theorem ax101_actual_normalized {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
+    (x y r : ℝ) (hr : 0<r) (hz : (x,y,r)∈shotTube a lo hi M) :
+    -actualMixedBlock S x y r/((a x)^4*(a y)^4) = normalizedBlock a (S.energy (x,y,r)) x y := by
+  have hx := ax97_shotTube_nonzero hz hn x ⟨le_rfl,hz.2.1.le⟩
+  have hy := ax97_shotTube_nonzero hz hn y ⟨hz.2.1.le,le_rfl⟩
+  have hJ : endpointAverage a (fun t => (a t)^2) 3 (S.energy (x,y,r)) x y≠0 := by
+    intro h
+    have hp := ax97_radialJac_pos a ha x y (S.energy (x,y,r)) hz.2.1 (ax97_shotTube_nonzero hz hn)
+    unfold radialJac at hp
+    rw [ax97_moment_interval_average,h,mul_zero,zero_div] at hp
+    exact (lt_irrefl 0) hp
+  have hiR := S.inverse (x,y,r) hz
+  have hR : endpointAverage a (fun _ => 1) 1 (S.energy (x,y,r)) x y≠0 := by
+    intro h
+    change radialEndpoint a x y (S.energy (x,y,r))=r at hiR
+    unfold radialEndpoint at hiR
+    rw [ax97_moment_interval_average,h,mul_zero] at hiR
+    exact (ne_of_gt hr) hiR.symm
+  rw [ax100_actual_four_block S ha hm hn x y r hr hz]
+  have H := ax101_normalized_candidate a (S.energy (x,y,r)) x y (ne_of_gt hz.2.1) hJ hR hx hy
+  change radialEndpoint a x y (S.energy (x,y,r))=r at hiR
+  rw [hiR] at H
+  exact H
+
+
+end
+end EBP.AX101
+
+#print axioms EBP.AX101.ax101_null_block
+#print axioms EBP.AX101.ax101_null_block_extended
+#print axioms EBP.AX101.ax101_normalized_diagonal
+#print axioms EBP.AX101.ax101_normalized_den_diagonal
+#print axioms EBP.AX101.ax101_normalized_continuousAt
+#print axioms EBP.AX101.ax101_normalized_limit
+#print axioms EBP.AX101.ax101_normalized_candidate
+#print axioms EBP.AX101.ax101_actual_normalized
