@@ -33677,11 +33677,11 @@ def oscR (k t : ℝ) : ℝ := Real.sin (k*t)/k
 
 theorem ax99_oscQ_derivative (k t : ℝ) : HasDerivAt (oscQ k) (-k*Real.sin (k*t)) t := by
   apply (((hasDerivAt_id t).const_mul k).cos).congr_deriv
-  ring
+  simp only [id_eq] <;> ring
 
 theorem ax99_oscR_derivative (k t : ℝ) (hk : k≠0) : HasDerivAt (oscR k) (Real.cos (k*t)) t := by
   apply (((hasDerivAt_id t).const_mul k).sin.div_const k).congr_deriv
-  field_simp [hk]
+  simp only [id_eq] <;> field_simp [hk]
 
 theorem ax99_osc_kernel (k x y : ℝ) : modeKernel (oscQ k) (oscR k) x y=Real.sin (k*(x-y))/k := by
   unfold modeKernel oscQ oscR
@@ -33707,61 +33707,61 @@ end Canonical
 section Quadratic
 variable {A : Type*} [Ring A]
 -- Higher polynomial identities preserve locality of genuine algebra elements.
-theorem ax99_comm_neg_left (a b : A) : comm (-a) b = -comm a b := by unfold comm; noncomm_ring
+theorem ax99_comm_neg_left (a b : A) : EBP.AX98.comm (-a) b = -EBP.AX98.comm a b := by unfold EBP.AX98.comm; noncomm_ring
 
-theorem ax99_comm_neg_right (a b : A) : comm a (-b) = -comm a b := by unfold comm; noncomm_ring
+theorem ax99_comm_neg_right (a b : A) : EBP.AX98.comm a (-b) = -EBP.AX98.comm a b := by unfold EBP.AX98.comm; noncomm_ring
 
-theorem ax99_comm_sub_left (a b c : A) : comm (a-b) c = comm a c-comm b c := by unfold comm; noncomm_ring
+theorem ax99_comm_sub_left (a b c : A) : EBP.AX98.comm (a-b) c = EBP.AX98.comm a c-EBP.AX98.comm b c := by unfold EBP.AX98.comm; noncomm_ring
 
-theorem ax99_comm_sub_right (a b c : A) : comm a (b-c) = comm a b-comm a c := by unfold comm; noncomm_ring
+theorem ax99_comm_sub_right (a b c : A) : EBP.AX98.comm a (b-c) = EBP.AX98.comm a b-EBP.AX98.comm a c := by unfold EBP.AX98.comm; noncomm_ring
 
-theorem ax99_comm_one_left (a : A) : comm 1 a=0 := by unfold comm; simp
+theorem ax99_comm_one_left (a : A) : EBP.AX98.comm 1 a=0 := by unfold EBP.AX98.comm; simp
 
-theorem ax99_comm_one_right (a : A) : comm a 1=0 := by unfold comm; simp
+theorem ax99_comm_one_right (a : A) : EBP.AX98.comm a 1=0 := by unfold EBP.AX98.comm; simp
 
-theorem ax99_comm_pow_local (a b : A) (h : comm a b=0) (n : ℕ) : comm (a^n) b=0 := by
+theorem ax99_comm_pow_local (a b : A) (h : EBP.AX98.comm a b=0) (n : ℕ) : EBP.AX98.comm (a^n) b=0 := by
   induction n with
   | zero => simpa using ax99_comm_one_left b
   | succ n ih => rw [pow_succ,comm_mul_left,h,ih]; simp
 
-theorem ax99_comm_powers_local (a b : A) (h : comm a b=0) (n m : ℕ) : comm (a^n) (b^m)=0 := by
+theorem ax99_comm_powers_local (a b : A) (h : EBP.AX98.comm a b=0) (n m : ℕ) : EBP.AX98.comm (a^n) (b^m)=0 := by
   induction m with
   | zero => simpa using ax99_comm_one_right (a^n)
   | succ m ih => rw [pow_succ,comm_mul_right,ih,ax99_comm_pow_local a b h n]; simp
 
-theorem ax99_central_counterterm (a b : A) (n m : ℤ) : comm (a-(n:A)) (b-(m:A)) = comm a b := by
+theorem ax99_central_counterterm (a b : A) (n m : ℤ) : EBP.AX98.comm (a-(n:A)) (b-(m:A)) = EBP.AX98.comm a b := by
   apply comm_central_sub
   · exact sub_eq_zero.mpr (Int.cast_commute n b).eq
   · exact sub_eq_zero.mpr (Int.cast_commute m a).eq.symm
   · exact sub_eq_zero.mpr (Int.cast_commute n (m : A)).eq
 
-theorem ax99_ccr_quadratic (q p : A) (h : comm q p=1) : comm (q*q) p=q+q := by
+theorem ax99_ccr_quadratic (q p : A) (h : EBP.AX98.comm q p=1) : EBP.AX98.comm (q*q) p=q+q := by
   rw [comm_mul_left,h]; simp
 
-theorem ax99_ccr_momentum (q p : A) (h : comm q p=1) : comm q (p*p)=p+p := by
+theorem ax99_ccr_momentum (q p : A) (h : EBP.AX98.comm q p=1) : EBP.AX98.comm q (p*p)=p+p := by
   rw [comm_mul_right,h]; simp
 
-theorem ax99_ccr_dilation_position (q p : A) (h : comm q p=1) : comm (q*p+p*q) q= -(q+q) := by
-  have h' : comm p q = -1 := by rw [comm_swap p q,h]
+theorem ax99_ccr_dilation_position (q p : A) (h : EBP.AX98.comm q p=1) : EBP.AX98.comm (q*p+p*q) q= -(q+q) := by
+  have h' : EBP.AX98.comm p q = -1 := by rw [comm_swap p q,h]
   simp only [comm_add_left,comm_mul_left,comm_self,h']
   noncomm_ring
 
-theorem ax99_ccr_dilation_momentum (q p : A) (h : comm q p=1) : comm (q*p+p*q) p=p+p := by
+theorem ax99_ccr_dilation_momentum (q p : A) (h : EBP.AX98.comm q p=1) : EBP.AX98.comm (q*p+p*q) p=p+p := by
   simp only [comm_add_left,comm_mul_left,comm_self,h]
   noncomm_ring
 
-theorem ax99_ccr_square_square (q p : A) (h : comm q p=1) : comm (q*q) (p*p)=2*(q*p+p*q) := by
+theorem ax99_ccr_square_square (q p : A) (h : EBP.AX98.comm q p=1) : EBP.AX98.comm (q*q) (p*p)=2*(q*p+p*q) := by
   rw [boson_square q p (by rw [h]; simp) (by rw [h]; simp),h,mul_one]
 
 theorem ax99_car_nilpotent (q : A) (h : anti q q=0) (h2 : ∀ x : A, x+x=0 → x=0) : q*q=0 := by
   exact h2 _ h
 
-theorem ax99_car_even_odd_local (a b c : A) (hac : anti a c=0) (hbc : anti b c=0) : comm (a*b) c=0 := by
+theorem ax99_car_even_odd_local (a b c : A) (hac : anti a c=0) (hbc : anti b c=0) : EBP.AX98.comm (a*b) c=0 := by
   rw [car_linear,hac,hbc]; simp
 
 theorem ax99_car_even_pair_local (a b c d e : A)
     (ha : anti a e=0) (hb : anti b e=0) (hc : anti c e=0) (hd : anti d e=0) :
-    comm (a*b+c*d) e=0 := by
+    EBP.AX98.comm (a*b+c*d) e=0 := by
   rw [comm_add_left,ax99_car_even_odd_local a b e ha hb,ax99_car_even_odd_local c d e hc hd]; simp
 
 end Quadratic
@@ -33974,7 +33974,7 @@ theorem ax99_density_nonnegative (k w : ℝ) : 0≤reducedWickDensity k w := by
   rw [←ax99_density_multiplier] at h
   simpa using h
 
-theorem ax99_density_strict (k w : ℝ) (h : |k|<|w|) : 0<reducedWickDensity k w := by
+theorem ax99_density_strict (k w : ℝ) (h : |k| < |w|) : 0<reducedWickDensity k w := by
   have H := aw_stress_multiplier_strict k w h
   rw [←ax99_density_multiplier] at H
   simpa using H
@@ -34085,19 +34085,17 @@ theorem ax99_shellU_swap (k r s : ℝ) (hk : k≠0) : shellU k s r=shellU k r s 
 theorem ax99_shellP_dx (k r s : ℝ) (hk : k≠0) : HasDerivAt (fun x => shellP k x s) (r/k) r := by
   have H := ((((hasDerivAt_id r).pow 2).sub_const (s^2)).add_const (k^2)).div_const (2*k)
   apply H.congr_deriv
-  field_simp [hk]
-  all_goals ring
+  simp only [id_eq] <;> field_simp [hk] <;> ring
 
 theorem ax99_shellP_dy (k r s : ℝ) (hk : k≠0) : HasDerivAt (shellP k r) (-s/k) s := by
   have H := (((hasDerivAt_const s (r^2)).sub ((hasDerivAt_id s).pow 2)).add_const (k^2)).div_const (2*k)
   apply H.congr_deriv
-  field_simp [hk]
-  all_goals ring
+  simp only [id_eq] <;> field_simp [hk] <;> ring
 
 theorem ax99_shellU_dx (k r s : ℝ) (hk : k≠0) : HasDerivAt (fun x => shellU k x s) (2*r-2*shellP k r s*(r/k)) r := by
   have H := ((hasDerivAt_id r).pow 2).sub ((ax99_shellP_dx k r s hk).pow 2)
   apply H.congr_deriv
-  ring
+  simp only [id_eq] <;> ring
 
 theorem ax99_shellU_dy (k r s : ℝ) (hk : k≠0) : HasDerivAt (shellU k r) (2*shellP k r s*(s/k)) s := by
   have H := (hasDerivAt_const s (r^2)).sub ((ax99_shellP_dy k r s hk).pow 2)
@@ -34132,9 +34130,8 @@ theorem ax99_shell_wz_weight (k : ℝ) (hk : k≠0) : (1/(4*k))*(1/2)=1/(8*k) :=
 
 theorem ax99_shell_angle_weight (k : ℝ) (hk : k≠0) : (1/(8*k))*k=1/8 := by
   field_simp [hk]
-  all_goals ring
 
-theorem ax99_shell_allowed_region (k w z : ℝ) (hk : 0<k) (hw : k<w) (hz : |z|<k) :
+theorem ax99_shell_allowed_region (k w z : ℝ) (hk : 0<k) (hw : k<w) (hz : |z| < k) :
     0<(w+z)/2 ∧ 0<(w-z)/2 ∧ 0<transverseSq k w z := by
   have h1 := (abs_lt.mp hz).1
   have h2 := (abs_lt.mp hz).2
