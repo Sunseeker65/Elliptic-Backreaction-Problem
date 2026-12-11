@@ -33351,14 +33351,14 @@ theorem conformal_field_derivative (a q : ℝ → ℝ) (t da dq : ℝ)
     (ha : HasDerivAt a da t) (hq : HasDerivAt q dq t) (hn : a t ≠ 0) :
     HasDerivAt (fun x => q x/a x) (dq/a t-q t*da/(a t)^2) t := by
   have H := hq.div ha hn
-  convert H using 1 <;> first | rfl | (field_simp [hn] <;> ring)
+  convert H using 1 <;> first | rfl | field_simp [hn]
 
 -- Coincidence jet of reciprocal powers; these are actual first derivatives.
 theorem reciprocal_scale_derivative (a : ℝ → ℝ) (t da : ℝ)
     (ha : HasDerivAt a da t) (hn : a t ≠ 0) :
     HasDerivAt (fun x => 1/a x) (-da/(a t)^2) t := by
   have H := (hasDerivAt_const t (1:ℝ)).div ha hn
-  convert H using 1 <;> first | rfl | (simp <;> ring)
+  convert H using 1 <;> first | rfl | simp
 
 end Geometry
 
@@ -33562,3 +33562,694 @@ end EBP.AX98
 #print axioms EBP.AX98.ax98_null_extension_symmetry
 #print axioms EBP.AX98.ax98_vanVleck_null_normalized
 #print axioms EBP.AX98.ax98_vanVleck_null_continuous
+
+/-! AX99. Canonical mode dynamics, quadratic observable algebra, separated
+retarded distribution identities, and null transport. The full four-dimensional
+operator-valued stress tensor and its renormalized product remain open. -/
+namespace EBP.AX99
+noncomputable section
+open Set Filter MeasureTheory
+open scoped Topology SchwartzMap BigOperators FourierTransform
+open EBP.AX98 EBP.AX97
+
+section Canonical
+-- Time-dependent quadratic Hamiltonian, with both solutions on the same flow.
+theorem ax99_symplectic_flow (q p r s A B C : ℝ → ℝ)
+    (hq : ∀ t, HasDerivAt q (A t*q t+B t*p t) t)
+    (hp : ∀ t, HasDerivAt p (C t*q t-A t*p t) t)
+    (hr : ∀ t, HasDerivAt r (A t*r t+B t*s t) t)
+    (hs : ∀ t, HasDerivAt s (C t*r t-A t*s t) t) (x y : ℝ) :
+    symp (q x) (p x) (r x) (s x) = symp (q y) (p y) (r y) (s y) := by
+  have hd (t : ℝ) := symp_hamiltonian_derivative q p r s t (A t) (B t) (C t) (hq t) (hp t) (hr t) (hs t)
+  exact is_const_of_deriv_eq_zero (fun t => (hd t).differentiableAt) (fun t => (hd t).deriv) x y
+
+theorem ax99_oscillator_flow (q p r s Ω : ℝ → ℝ)
+    (hq : ∀ t, HasDerivAt q (p t) t) (hp : ∀ t, HasDerivAt p (-Ω t*q t) t)
+    (hr : ∀ t, HasDerivAt r (s t) t) (hs : ∀ t, HasDerivAt s (-Ω t*r t) t) (x y : ℝ) :
+    symp (q x) (p x) (r x) (s x) = symp (q y) (p y) (r y) (s y) := by
+  have hd (t : ℝ) := symp_ode_derivative q p r s t (Ω t) (hq t) (hp t) (hr t) (hs t)
+  exact is_const_of_deriv_eq_zero (fun t => (hd t).differentiableAt) (fun t => (hd t).deriv) x y
+
+theorem ax99_fundamental_det (q p r s Ω : ℝ → ℝ)
+    (hq : ∀ t, HasDerivAt q (p t) t) (hp : ∀ t, HasDerivAt p (-Ω t*q t) t)
+    (hr : ∀ t, HasDerivAt r (s t) t) (hs : ∀ t, HasDerivAt s (-Ω t*r t) t)
+    (h0 : q 0=1) (h1 : p 0=0) (h2 : r 0=0) (h3 : s 0=1) (t : ℝ) :
+    q t*s t-r t*p t=1 := by
+  have h := ax99_oscillator_flow q p r s Ω hq hp hr hs t 0
+  rw [h0,h1,h2,h3] at h
+  simpa [symp,mul_comm] using h
+
+-- Kernel of the canonical commutator from a normalized fundamental pair.
+def modeKernel (q r : ℝ → ℝ) (x y : ℝ) : ℝ := q y*r x-r y*q x
+
+theorem ax99_kernel_skew (q r : ℝ → ℝ) (x y : ℝ) :
+    modeKernel q r x y = -modeKernel q r y x := by unfold modeKernel; ring
+
+theorem ax99_kernel_diagonal (q r : ℝ → ℝ) (x : ℝ) : modeKernel q r x x=0 := by unfold modeKernel; ring
+
+theorem ax99_kernel_dx (q p r s : ℝ → ℝ) (x y : ℝ)
+    (hq : HasDerivAt q (p x) x) (hr : HasDerivAt r (s x) x) :
+    HasDerivAt (fun t => modeKernel q r t y) (q y*s x-r y*p x) x :=
+  (hr.const_mul (q y)).sub (hq.const_mul (r y))
+
+theorem ax99_kernel_dy (q p r s : ℝ → ℝ) (x y : ℝ)
+    (hq : HasDerivAt q (p y) y) (hr : HasDerivAt r (s y) y) :
+    HasDerivAt (modeKernel q r x) (p y*r x-s y*q x) y :=
+  (hq.mul_const (r x)).sub (hr.mul_const (q x))
+
+theorem ax99_kernel_dx_diag (q p r s : ℝ → ℝ) (x : ℝ)
+    (hq : HasDerivAt q (p x) x) (hr : HasDerivAt r (s x) x)
+    (h : q x*s x-r x*p x=1) : HasDerivAt (fun t => modeKernel q r t x) 1 x := by
+  rw [←h]
+  exact ax99_kernel_dx q p r s x x hq hr
+
+theorem ax99_kernel_dy_diag (q p r s : ℝ → ℝ) (x : ℝ)
+    (hq : HasDerivAt q (p x) x) (hr : HasDerivAt r (s x) x)
+    (h : q x*s x-r x*p x=1) : HasDerivAt (modeKernel q r x) (-1) x := by
+  apply (ax99_kernel_dy q p r s x x hq hr).congr_deriv
+  linear_combination -h
+
+theorem ax99_kernel_ddx (q p r s Ω : ℝ → ℝ) (x y : ℝ)
+    (hp : HasDerivAt p (-Ω x*q x) x) (hs : HasDerivAt s (-Ω x*r x) x) :
+    HasDerivAt (fun t => q y*s t-r y*p t) (-Ω x*modeKernel q r x y) x := by
+  apply ((hs.const_mul (q y)).sub (hp.const_mul (r y))).congr_deriv
+  unfold modeKernel
+  ring
+
+theorem ax99_kernel_ddy (q p r s Ω : ℝ → ℝ) (x y : ℝ)
+    (hp : HasDerivAt p (-Ω y*q y) y) (hs : HasDerivAt s (-Ω y*r y) y) :
+    HasDerivAt (fun t => p t*r x-s t*q x) (-Ω y*modeKernel q r x y) y := by
+  apply ((hp.mul_const (r x)).sub (hs.mul_const (q x))).congr_deriv
+  unfold modeKernel
+  ring
+
+theorem ax99_kernel_basis (q r : ℝ → ℝ) (a b c d x y : ℝ) :
+    modeKernel (fun t => a*q t+b*r t) (fun t => c*q t+d*r t) x y =
+      (a*d-b*c)*modeKernel q r x y := by unfold modeKernel; ring
+
+theorem ax99_kernel_basis_invariant (q r : ℝ → ℝ) (a b c d x y : ℝ) (h : a*d-b*c=1) :
+    modeKernel (fun t => a*q t+b*r t) (fun t => c*q t+d*r t) x y = modeKernel q r x y := by
+  rw [ax99_kernel_basis,h,one_mul]
+
+theorem ax99_kernel_plucker (q r : ℝ → ℝ) (x y z t : ℝ) :
+    modeKernel q r x y*modeKernel q r z t-modeKernel q r x z*modeKernel q r y t+
+      modeKernel q r x t*modeKernel q r y z=0 := by unfold modeKernel; ring
+
+-- Actual second derivative equations in both variables, not just formal jets.
+theorem ax99_kernel_bisolution (q p r s Ω : ℝ → ℝ)
+    (hq : ∀ t, HasDerivAt q (p t) t) (hp : ∀ t, HasDerivAt p (-Ω t*q t) t)
+    (hr : ∀ t, HasDerivAt r (s t) t) (hs : ∀ t, HasDerivAt s (-Ω t*r t) t) (x y : ℝ) :
+    deriv (deriv (fun t => modeKernel q r t y)) x + Ω x*modeKernel q r x y=0 ∧
+    deriv (deriv (modeKernel q r x)) y + Ω y*modeKernel q r x y=0 := by
+  have hX : deriv (fun t => modeKernel q r t y) = fun t => q y*s t-r y*p t := by
+    funext t
+    exact (ax99_kernel_dx q p r s t y (hq t) (hr t)).deriv
+  have hY : deriv (modeKernel q r x) = fun t => p t*r x-s t*q x := by
+    funext t
+    exact (ax99_kernel_dy q p r s x t (hq t) (hr t)).deriv
+  rw [hX,hY,(ax99_kernel_ddx q p r s Ω x y (hp x) (hs x)).deriv,
+    (ax99_kernel_ddy q p r s Ω x y (hp y) (hs y)).deriv]
+  constructor <;> ring
+
+-- Positive-frequency normalized oscillator, actual trigonometric solutions.
+def oscQ (k t : ℝ) : ℝ := Real.cos (k*t)
+def oscR (k t : ℝ) : ℝ := Real.sin (k*t)/k
+
+theorem ax99_oscQ_derivative (k t : ℝ) : HasDerivAt (oscQ k) (-k*Real.sin (k*t)) t := by
+  apply (((hasDerivAt_id t).const_mul k).cos).congr_deriv
+  ring
+
+theorem ax99_oscR_derivative (k t : ℝ) (hk : k≠0) : HasDerivAt (oscR k) (Real.cos (k*t)) t := by
+  apply (((hasDerivAt_id t).const_mul k).sin.div_const k).congr_deriv
+  field_simp [hk]
+
+theorem ax99_osc_kernel (k x y : ℝ) : modeKernel (oscQ k) (oscR k) x y=Real.sin (k*(x-y))/k := by
+  unfold modeKernel oscQ oscR
+  rw [mul_sub,Real.sin_sub]
+  ring
+
+theorem ax99_osc_kernel_normalized (k x : ℝ) (hk : k≠0) :
+    HasDerivAt (fun t => modeKernel (oscQ k) (oscR k) t x) 1 x := by
+  have H := ax99_kernel_dx (oscQ k) (fun t => -k*Real.sin (k*t)) (oscR k) (oscQ k) x x
+    (ax99_oscQ_derivative k x) (ax99_oscR_derivative k x hk)
+  apply H.congr_deriv
+  unfold oscQ oscR
+  have h := Real.sin_sq_add_cos_sq (k*x)
+  calc
+    Real.cos (k*x)*Real.cos (k*x)-Real.sin (k*x)/k*(-k*Real.sin (k*x)) =
+      Real.sin (k*x)^2+Real.cos (k*x)^2 := by
+        field_simp [hk]
+        all_goals ring
+    _ = 1 := h
+
+end Canonical
+
+section Quadratic
+variable {A : Type*} [Ring A]
+-- Higher polynomial identities preserve locality of genuine algebra elements.
+theorem ax99_comm_neg_left (a b : A) : comm (-a) b = -comm a b := by unfold comm; noncomm_ring
+
+theorem ax99_comm_neg_right (a b : A) : comm a (-b) = -comm a b := by unfold comm; noncomm_ring
+
+theorem ax99_comm_sub_left (a b c : A) : comm (a-b) c = comm a c-comm b c := by unfold comm; noncomm_ring
+
+theorem ax99_comm_sub_right (a b c : A) : comm a (b-c) = comm a b-comm a c := by unfold comm; noncomm_ring
+
+theorem ax99_comm_one_left (a : A) : comm 1 a=0 := by unfold comm; simp
+
+theorem ax99_comm_one_right (a : A) : comm a 1=0 := by unfold comm; simp
+
+theorem ax99_comm_pow_local (a b : A) (h : comm a b=0) (n : ℕ) : comm (a^n) b=0 := by
+  induction n with
+  | zero => simpa using ax99_comm_one_left b
+  | succ n ih => rw [pow_succ,comm_mul_left,h,ih]; simp
+
+theorem ax99_comm_powers_local (a b : A) (h : comm a b=0) (n m : ℕ) : comm (a^n) (b^m)=0 := by
+  induction m with
+  | zero => simpa using ax99_comm_one_right (a^n)
+  | succ m ih => rw [pow_succ,comm_mul_right,ih,ax99_comm_pow_local a b h n]; simp
+
+theorem ax99_central_counterterm (a b : A) (n m : ℤ) : comm (a-(n:A)) (b-(m:A)) = comm a b := by
+  apply comm_central_sub
+  · exact sub_eq_zero.mpr (Int.cast_commute n b).eq
+  · exact sub_eq_zero.mpr (Int.cast_commute m a).eq.symm
+  · exact sub_eq_zero.mpr (Int.cast_commute n (m : A)).eq
+
+theorem ax99_ccr_quadratic (q p : A) (h : comm q p=1) : comm (q*q) p=q+q := by
+  rw [comm_mul_left,h]; simp
+
+theorem ax99_ccr_momentum (q p : A) (h : comm q p=1) : comm q (p*p)=p+p := by
+  rw [comm_mul_right,h]; simp
+
+theorem ax99_ccr_dilation_position (q p : A) (h : comm q p=1) : comm (q*p+p*q) q= -(q+q) := by
+  have h' : comm p q = -1 := by rw [comm_swap p q,h]
+  simp only [comm_add_left,comm_mul_left,comm_self,h']
+  noncomm_ring
+
+theorem ax99_ccr_dilation_momentum (q p : A) (h : comm q p=1) : comm (q*p+p*q) p=p+p := by
+  simp only [comm_add_left,comm_mul_left,comm_self,h]
+  noncomm_ring
+
+theorem ax99_ccr_square_square (q p : A) (h : comm q p=1) : comm (q*q) (p*p)=2*(q*p+p*q) := by
+  rw [boson_square q p (by rw [h]; simp) (by rw [h]; simp),h,mul_one]
+
+theorem ax99_car_nilpotent (q : A) (h : anti q q=0) (h2 : ∀ x : A, x+x=0 → x=0) : q*q=0 := by
+  exact h2 _ h
+
+theorem ax99_car_even_odd_local (a b c : A) (hac : anti a c=0) (hbc : anti b c=0) : comm (a*b) c=0 := by
+  rw [car_linear,hac,hbc]; simp
+
+theorem ax99_car_even_pair_local (a b c d e : A)
+    (ha : anti a e=0) (hb : anti b e=0) (hc : anti c e=0) (hd : anti d e=0) :
+    comm (a*b+c*d) e=0 := by
+  rw [comm_add_left,ax99_car_even_odd_local a b e ha hb,ax99_car_even_odd_local c d e hc hd]; simp
+
+end Quadratic
+
+section Wick
+-- Finite-rank contractions. Analytic products of singular distributions are
+-- not inferred from these identities.
+theorem ax99_boson_cross_add_left (a b c d e f : ℂ) :
+    bosonCross (a+e) (b+f) c d=bosonCross a b c d+bosonCross e f c d := by unfold bosonCross; ring
+
+theorem ax99_boson_cross_add_right (a b c d e f : ℂ) :
+    bosonCross a b (c+e) (d+f)=bosonCross a b c d+bosonCross a b e f := by unfold bosonCross; ring
+
+theorem ax99_fermion_cross_add_left (a b c d e f : ℂ) :
+    fermionCross (a+e) (b+f) c d=fermionCross a b c d+fermionCross e f c d := by unfold fermionCross; ring
+
+theorem ax99_fermion_cross_add_right (a b c d e f : ℂ) :
+    fermionCross a b (c+e) (d+f)=fermionCross a b c d+fermionCross a b e f := by unfold fermionCross; ring
+
+theorem ax99_boson_cross_transpose (a b c d : ℂ) : bosonCross a b c d=bosonCross a c b d := by unfold bosonCross; ring
+
+theorem ax99_fermion_cross_transpose (a b c d : ℂ) : fermionCross a b c d=fermionCross a c b d := by unfold fermionCross; ring
+
+theorem ax99_fermion_rankone_zero (a b c d : ℂ) : fermionCross (a*c) (a*d) (b*c) (b*d)=0 := by unfold fermionCross; ring
+
+theorem ax99_boson_rankone (a b c d : ℂ) : bosonCross (a*c) (a*d) (b*c) (b*d)=2*a*b*c*d := by unfold bosonCross; ring
+
+theorem ax99_wick_commutator_decompose (a b c d A B C D : ℂ) :
+    bosonCross a b c d-bosonCross A B C D =
+      (a-A)*d+A*(d-D)+(b-B)*c+B*(c-C) := by unfold bosonCross; ring
+
+theorem ax99_car_commutator_decompose (a b c d A B C D : ℂ) :
+    fermionCross a b c d-fermionCross A B C D =
+      -(a-A)*d-A*(d-D)+(b-B)*c+B*(c-C) := by unfold fermionCross; ring
+
+theorem ax99_wick_conformal_weight (w z a b : ℂ) :
+    2*(a*b*w)^2-2*(a*b*z)^2=(a*b)^2*(2*w^2-2*z^2) := by ring
+
+theorem ax99_wick_conformal_nonzero (w z a b : ℂ) (ha : a≠0) (hb : b≠0) (h : 2*w^2-2*z^2≠0) :
+    2*(a*b*w)^2-2*(a*b*z)^2≠0 := by
+  rw [ax99_wick_conformal_weight]
+  exact mul_ne_zero (pow_ne_zero 2 (mul_ne_zero ha hb)) h
+
+-- Real symmetric and imaginary antisymmetric parts of a scalar two-point value.
+theorem ax99_wick_real_imag (u v : ℝ) :
+    2*((u:ℂ)+Complex.I*(v:ℂ))^2-2*((u:ℂ)-Complex.I*(v:ℂ))^2=8*Complex.I*(u:ℂ)*(v:ℂ) := by ring
+
+theorem ax99_wick_retarded_real (u v : ℝ) :
+    -Complex.I*(2*((u:ℂ)+Complex.I*(v:ℂ))^2-2*((u:ℂ)-Complex.I*(v:ℂ))^2)=8*(u:ℂ)*(v:ℂ) := by
+  rw [ax99_wick_real_imag]
+  linear_combination (-8*(u:ℂ)*(v:ℂ))*Complex.I_sq
+
+end Wick
+
+section Distribution
+-- The counterterm ideal on actual Schwartz tests, with separated witnesses.
+theorem ax99_germ_sub (U V : TemperedDistribution ℝ ℂ) (hU : germLocal U) (hV : germLocal V) : germLocal (U-V) := by
+  intro f hf
+  change U f-V f=0
+  rw [hU f hf,hV f hf,sub_zero]
+
+theorem ax99_germ_neg (U : TemperedDistribution ℝ ℂ) (hU : germLocal U) : germLocal (-U) := by
+  intro f hf
+  change -U f=0
+  rw [hU f hf,neg_zero]
+
+theorem ax99_germ_zero : germLocal (0 : TemperedDistribution ℝ ℂ) := by intro f hf; simp
+
+theorem ax99_germ_derivative (U : TemperedDistribution ℝ ℂ) (hU : germLocal U) : germLocal (awD U) := by
+  intro f hf
+  have hd : (SchwartzMap.derivCLM ℂ ℂ f : ℝ → ℂ)=ᶠ[𝓝 (0:ℝ)] (fun _ => 0) := by
+    obtain ⟨s,hs,ho,h0⟩ := mem_nhds_iff.mp hf
+    filter_upwards [ho.mem_nhds h0] with r hr
+    rw [SchwartzMap.derivCLM_apply]
+    have he : (f : ℝ → ℂ)=ᶠ[𝓝 r] (fun _ => 0) := by
+      filter_upwards [ho.mem_nhds hr] with u hu
+      exact hs hu
+    rw [he.deriv_eq]
+    simp
+  rw [aw_D_eval,hU _ hd,neg_zero]
+
+noncomputable def responseDerivative (n : ℕ) (U : TemperedDistribution ℝ ℂ) : TemperedDistribution ℝ ℂ :=
+  match n with
+  | 0 => U
+  | n+1 => awD (responseDerivative n U)
+
+theorem ax99_germ_derivatives (U : TemperedDistribution ℝ ℂ) (hU : germLocal U) (n : ℕ) : germLocal (responseDerivative n U) := by
+  induction n with
+  | zero => exact hU
+  | succ n ih => exact ax99_germ_derivative _ ih
+
+theorem ax99_germ_separated (U : TemperedDistribution ℝ ℂ) (hU : germLocal U) (a b : ℝ) (ha : 0<a)
+    (f : SchwartzMap ℝ ℂ) (hf : tsupport (f : ℝ → ℂ) ⊆ Ioo a b) : U f=0 := by
+  apply hU
+  filter_upwards [isOpen_Iio.mem_nhds ha] with r hr
+  exact aw_test_zero_off_interval f a b r hf (fun h => (not_lt_of_ge hr.le) h.1)
+
+theorem ax99_contact_representation (U C : TemperedDistribution ℝ ℂ) (g : ℝ → ℂ) (a b : ℝ) (ha : 0<a)
+    (hU : awRepresentsOn U g a b) (hC : germLocal C) : awRepresentsOn (U+C) g a b := by
+  intro f hf
+  change U f+C f=_
+  rw [ax99_germ_separated C hC a b ha f hf,add_zero]
+  exact hU f hf
+
+theorem ax99_contact_representation_sub (U C : TemperedDistribution ℝ ℂ) (g : ℝ → ℂ) (a b : ℝ) (ha : 0<a)
+    (hU : awRepresentsOn U g a b) (hC : germLocal C) : awRepresentsOn (U-C) g a b := by
+  intro f hf
+  change U f-C f=_
+  rw [ax99_germ_separated C hC a b ha f hf,sub_zero]
+  exact hU f hf
+
+theorem ax99_weighted_tail (k a b : ℝ) (ha : 0<a) (hab : a<b)
+    (g : ℝ → ℂ) (hg : Function.HasTemperateGrowth g) (C : TemperedDistribution ℝ ℂ) (hC : germLocal C) :
+    awRepresentsOn (TemperedDistribution.smulLeftCLM ℂ g (awRetardedTensor k)+C)
+      (fun r => g r*(xTensorTail k r:ℂ)) a b :=
+  ax99_contact_representation _ C _ a b ha
+    (aw_represents_multiplier _ _ g a b hg (aw_retarded_tensor_represents k a b ha hab)) hC
+
+theorem ax99_germ_weight_iff (U : TemperedDistribution ℝ ℂ) (g gi : ℝ → ℂ)
+    (hg : Function.HasTemperateGrowth g) (hgi : Function.HasTemperateGrowth gi) (hi : ∀ r, g r*gi r=1) :
+    germLocal (TemperedDistribution.smulLeftCLM ℂ g U) ↔ germLocal U := by
+  constructor
+  · intro h f hf
+    have hF := h _ (ax97_weighted_test_germ gi hgi f hf)
+    rw [TemperedDistribution.smulLeftCLM_apply_apply] at hF
+    rw [ax97_weighted_test_inverse g gi hg hgi hi f] at hF
+    exact hF
+  · exact ax97_germLocal_weighted g hg U
+
+theorem ax99_germ_contact_iff (U C : TemperedDistribution ℝ ℂ) (hC : germLocal C) :
+    germLocal (U+C) ↔ germLocal U := by
+  constructor
+  · intro h f hf
+    have H := h f hf
+    change U f+C f=0 at H
+    rw [hC f hf,add_zero] at H
+    exact H
+  · intro h
+    exact ax97_germLocal_add U C h hC
+
+theorem ax99_germ_scalar_iff (U : TemperedDistribution ℝ ℂ) (c : ℂ) (hc : c≠0) : germLocal (c • U) ↔ germLocal U := by
+  constructor
+  · intro h f hf
+    have H := h f hf
+    change c*U f=0 at H
+    exact (mul_eq_zero.mp H).resolve_left hc
+  · exact ax97_germLocal_smul c U
+
+theorem ax99_germ_weight_contact_iff (U C : TemperedDistribution ℝ ℂ) (g gi : ℝ → ℂ)
+    (hg : Function.HasTemperateGrowth g) (hgi : Function.HasTemperateGrowth gi) (hi : ∀ r, g r*gi r=1)
+    (hC : germLocal C) : germLocal (TemperedDistribution.smulLeftCLM ℂ g U+C) ↔ germLocal U :=
+  (ax99_germ_contact_iff _ C hC).trans (ax99_germ_weight_iff U g gi hg hgi hi)
+
+theorem ax99_causal_sub (U V : TemperedDistribution ℝ ℂ) (hU : awCausal U) (hV : awCausal V) : awCausal (U-V) := by
+  intro f hf
+  change U f-V f=0
+  rw [hU f hf,hV f hf,sub_zero]
+
+theorem ax99_causal_derivatives (U : TemperedDistribution ℝ ℂ) (hU : awCausal U) (n : ℕ) : awCausal (responseDerivative n U) := by
+  induction n with
+  | zero => exact hU
+  | succ n ih => exact aw_causal_derivative _ ih
+
+theorem ax99_contact_sum_causal (N : ℕ) (c : ℕ → ℂ) : awCausal (∑ n∈Finset.range N, c n • awContactJet n) := by
+  induction N with
+  | zero => intro f hf; simp
+  | succ N ih =>
+    rw [Finset.sum_range_succ]
+    exact aw_causal_add _ _ ih (aw_causal_smul _ _ (aw_contact_jet_causal N))
+
+theorem ax99_weighted_contact_causal (k : ℝ) (g : ℝ → ℂ) (hg : Function.HasTemperateGrowth g) (N : ℕ) (c : ℕ → ℂ) :
+    awCausal (TemperedDistribution.smulLeftCLM ℂ g (awRetardedTensor k)+∑ n∈Finset.range N, c n • awContactJet n) :=
+  ax97_weighted_response_causal k g hg _ (ax99_contact_sum_causal N c)
+
+theorem ax99_weighted_contact_nonlocal (k : ℝ) (g gi : ℝ → ℂ)
+    (hg : Function.HasTemperateGrowth g) (hgi : Function.HasTemperateGrowth gi) (hi : ∀ r, g r*gi r=1)
+    (N : ℕ) (c : ℕ → ℂ) : ¬ germLocal
+      (TemperedDistribution.smulLeftCLM ℂ g (awRetardedTensor k)+∑ n∈Finset.range N, c n • awContactJet n) :=
+  ax97_weighted_response_nonlocal k g gi hg hgi hi _ (ax97_germLocal_contact_sum N c)
+
+theorem ax99_weighted_contact_tail (k a b : ℝ) (ha : 0<a) (hab : a<b) (g : ℝ → ℂ)
+    (hg : Function.HasTemperateGrowth g) (N : ℕ) (c : ℕ → ℂ) :
+    awRepresentsOn (TemperedDistribution.smulLeftCLM ℂ g (awRetardedTensor k)+∑ n∈Finset.range N, c n • awContactJet n)
+      (fun r => g r*(xTensorTail k r:ℂ)) a b :=
+  ax99_weighted_tail k a b ha hab g hg _ (ax97_germLocal_contact_sum N c)
+
+-- Difference of two realizations with the same separated tail vanishes on all
+-- separated tests. The converse extension theorem at the origin is not assumed.
+theorem ax99_same_tail_difference (U V : TemperedDistribution ℝ ℂ) (g : ℝ → ℂ) (a b : ℝ)
+    (hU : awRepresentsOn U g a b) (hV : awRepresentsOn V g a b) :
+    awRepresentsOn (U-V) (fun _ => 0) a b := by
+  intro f hf
+  change U f-V f=_
+  rw [hU f hf,hV f hf,sub_self]
+  simp
+
+theorem ax99_contact_derivative_ambiguity (U V : TemperedDistribution ℝ ℂ) (h : germLocal (U-V)) (n : ℕ) :
+    germLocal (responseDerivative n (U-V)) := ax99_germ_derivatives _ h n
+
+end Distribution
+
+section Spectrum
+-- Link the angularly integrated density to the actual signed distribution.
+theorem ax99_density_multiplier (k w : ℝ) : (reducedWickDensity k w:ℂ)=awStressMultiplier k w := by
+  rw [ax97_reducedWickDensity_exact]
+  rfl
+
+theorem ax99_density_nonnegative (k w : ℝ) : 0≤reducedWickDensity k w := by
+  have h := aw_stress_multiplier_nonnegative k w
+  rw [←ax99_density_multiplier] at h
+  simpa using h
+
+theorem ax99_density_strict (k w : ℝ) (h : |k|<|w|) : 0<reducedWickDensity k w := by
+  have H := aw_stress_multiplier_strict k w h
+  rw [←ax99_density_multiplier] at H
+  simpa using H
+
+theorem ax99_density_threshold (k : ℝ) : reducedWickDensity k k=0 := by
+  rw [ax97_reducedWickDensity_exact]
+  ring
+
+theorem ax99_density_negative_threshold (k : ℝ) : reducedWickDensity k (-k)=0 := by
+  rw [ax97_reducedWickDensity_even,ax99_density_threshold]
+
+theorem ax99_density_scale (k w c : ℝ) : reducedWickDensity (c*k) (c*w)=c^4*reducedWickDensity k w := by
+  rw [ax97_reducedWickDensity_exact,ax97_reducedWickDensity_exact]
+  ring
+
+theorem ax99_density_k_even (k w : ℝ) : reducedWickDensity (-k) w=reducedWickDensity k w := by
+  rw [ax97_reducedWickDensity_exact,ax97_reducedWickDensity_exact]
+  ring
+
+theorem ax99_density_temperate (k : ℝ) : Function.HasTemperateGrowth (fun w => (reducedWickDensity k w:ℂ)) := by
+  have h : (fun w => (reducedWickDensity k w:ℂ))=awStressMultiplier k := by funext w; exact ax99_density_multiplier k w
+  rw [h]
+  exact aw_stress_multiplier_temperate k
+
+theorem ax99_spectrum_test (k : ℝ) (f : SchwartzMap ℝ ℂ) : reducedWickSpectrum k f=awStressSpectrum k f := by
+  rw [ax97_reducedWickSpectrum_exact]
+
+end Spectrum
+
+section NullGeometry
+-- The actual continuous extension has no sign ambiguity for positive scale.
+theorem ax99_null_amplitude_pos (a : ℝ → ℝ) (ha : Continuous a) (hp : ∀ t, 0<a t) (x y : ℝ) :
+    0<extendedNullAmplitude a x y := by
+  by_cases h : y=x
+  · subst y
+    rw [ax98_null_extension_diagonal a x (ne_of_gt (hp x))]
+    norm_num
+  · rw [ax98_null_extension_offdiag a x y (ne_of_gt (hp x)) (ne_of_gt (hp y)) h]
+    -- use positive orientation and endpoint symmetry
+    rcases lt_or_gt_of_ne h with hlt|hgt
+    · rw [ax98_null_symmetry a ha x y (ne_of_gt (hp x)) (ne_of_gt (hp y)) h]
+      exact ax97_nullAmplitude_positive a ha y x hlt (fun t _ => hp t)
+    · exact ax97_nullAmplitude_positive a ha x y hgt (fun t _ => hp t)
+
+theorem ax99_null_vanVleck_pos (a : ℝ → ℝ) (ha : Continuous a) (hp : ∀ t, 0<a t) (x y : ℝ) :
+    0<(extendedNullAmplitude a x y)^2 := pow_pos (ax99_null_amplitude_pos a ha hp x y) 2
+
+theorem ax99_null_vanVleck_symmetry (a : ℝ → ℝ) (ha : Continuous a) (hn : ∀ t, a t≠0) (x y : ℝ) :
+    (extendedNullAmplitude a x y)^2=(extendedNullAmplitude a y x)^2 := by
+  rw [ax98_null_extension_symmetry a ha x y (hn x) (hn y)]
+
+theorem ax99_null_vanVleck_sqrt (a : ℝ → ℝ) (ha : Continuous a) (hp : ∀ t, 0<a t) (x y : ℝ) :
+    Real.sqrt ((extendedNullAmplitude a x y)^2)=extendedNullAmplitude a x y :=
+  Real.sqrt_sq (le_of_lt (ax99_null_amplitude_pos a ha hp x y))
+
+theorem ax99_null_vanVleck_diagonal_limit (a : ℝ → ℝ) (ha : Continuous a) (hn : ∀ t, a t≠0) (x : ℝ) :
+    Tendsto (fun z : ℝ × ℝ => (extendedNullAmplitude a z.1 z.2)^2) (𝓝 (x,x)) (𝓝 1) := by
+  have H := (ax98_vanVleck_null_continuous a ha hn).continuousAt (x := (x,x))
+  change Tendsto (fun z : ℝ × ℝ => (extendedNullAmplitude a z.1 z.2)^2) (𝓝 (x,x))
+    (𝓝 ((extendedNullAmplitude a x x)^2)) at H
+  rw [ax98_vanVleck_null_normalized a x (hn x)] at H
+  exact H
+
+theorem ax99_null_transport_square (a : ℝ → ℝ) (ha : Continuous a) (x y d : ℝ)
+    (hx : a x≠0) (hy : a y≠0) (hxy : y≠x) (hd : HasDerivAt a d y) :
+    HasDerivAt (fun t => (nullAmplitude a x t)^2)
+      (2*nullAmplitude a x y*((a y)^2/(a x*a y*(y-x))-primitive (fun t => (a t)^2) x y*(d/a y+1/(y-x))/(a x*a y*(y-x)))) y := by
+  have H := ax97_nullAmplitude_derivative a ha x y d hx hy hxy hd
+  apply (H.pow 2).congr_deriv
+  ring
+
+end NullGeometry
+section PhaseMeasure
+-- The longitudinal/transverse two-shell coordinate map. The transverse
+-- coordinate is squared transverse momentum, not its radius.
+def shellP (k r s : ℝ) : ℝ := (r^2-s^2+k^2)/(2*k)
+def shellU (k r s : ℝ) : ℝ := r^2-(shellP k r s)^2
+
+theorem ax99_shellP_inverse (k r s p u : ℝ) (hk : k≠0)
+    (hr : r^2=p^2+u) (hs : s^2=(k-p)^2+u) : shellP k r s=p := by
+  unfold shellP
+  apply (div_eq_iff (mul_ne_zero (by norm_num : (2:ℝ)≠0) hk)).2
+  rw [hr,hs]
+  ring
+
+theorem ax99_shellU_inverse (k r s p u : ℝ) (hk : k≠0)
+    (hr : r^2=p^2+u) (hs : s^2=(k-p)^2+u) : shellU k r s=u := by
+  unfold shellU
+  rw [ax99_shellP_inverse k r s p u hk hr hs,hr]
+  ring
+
+theorem ax99_shellU_transverse (k r s : ℝ) (hk : k≠0) : shellU k r s=transverseSq k (r+s) (r-s) := by
+  unfold shellU shellP transverseSq
+  field_simp [hk]
+  all_goals ring
+
+theorem ax99_shellP_swap (k r s : ℝ) (hk : k≠0) : shellP k s r=k-shellP k r s := by
+  unfold shellP
+  field_simp [hk]
+  all_goals ring
+
+theorem ax99_shellU_swap (k r s : ℝ) (hk : k≠0) : shellU k s r=shellU k r s := by
+  rw [ax99_shellU_transverse k s r hk,ax99_shellU_transverse k r s hk]
+  unfold transverseSq
+  congr 1
+  all_goals ring
+
+theorem ax99_shellP_dx (k r s : ℝ) (hk : k≠0) : HasDerivAt (fun x => shellP k x s) (r/k) r := by
+  have H := ((((hasDerivAt_id r).pow 2).sub_const (s^2)).add_const (k^2)).div_const (2*k)
+  apply H.congr_deriv
+  field_simp [hk]
+  all_goals ring
+
+theorem ax99_shellP_dy (k r s : ℝ) (hk : k≠0) : HasDerivAt (shellP k r) (-s/k) s := by
+  have H := (((hasDerivAt_const s (r^2)).sub ((hasDerivAt_id s).pow 2)).add_const (k^2)).div_const (2*k)
+  apply H.congr_deriv
+  field_simp [hk]
+  all_goals ring
+
+theorem ax99_shellU_dx (k r s : ℝ) (hk : k≠0) : HasDerivAt (fun x => shellU k x s) (2*r-2*shellP k r s*(r/k)) r := by
+  have H := ((hasDerivAt_id r).pow 2).sub ((ax99_shellP_dx k r s hk).pow 2)
+  apply H.congr_deriv
+  ring
+
+theorem ax99_shellU_dy (k r s : ℝ) (hk : k≠0) : HasDerivAt (shellU k r) (2*shellP k r s*(s/k)) s := by
+  have H := (hasDerivAt_const s (r^2)).sub ((ax99_shellP_dy k r s hk).pow 2)
+  apply H.congr_deriv
+  ring
+
+theorem ax99_shell_jacobian (k r s : ℝ) (hk : k≠0) :
+    deriv (fun x => shellP k x s) r * deriv (shellU k r) s -
+      deriv (shellP k r) s * deriv (fun x => shellU k x s) r = 2*r*s/k := by
+  rw [(ax99_shellP_dx k r s hk).deriv,(ax99_shellU_dy k r s hk).deriv,
+    (ax99_shellP_dy k r s hk).deriv,(ax99_shellU_dx k r s hk).deriv]
+  ring
+
+theorem ax99_shell_jacobian_positive (k r s : ℝ) (hk : 0<k) (hr : 0<r) (hs : 0<s) :
+    0 < deriv (fun x => shellP k x s) r * deriv (shellU k r) s -
+      deriv (shellP k r) s * deriv (fun x => shellU k x s) r := by
+  rw [ax99_shell_jacobian k r s (ne_of_gt hk)]
+  positivity
+
+-- Pointwise invariant shell weight times the coordinate Jacobian. This is
+-- the density identity needed for a measure-level change-of-variables proof.
+theorem ax99_shell_weight_cancel (k r s : ℝ) (hk : k≠0) (hr : r≠0) (hs : s≠0) :
+    (1/(8*r*s))*(2*r*s/k)=1/(4*k) := by
+  field_simp [hk,hr,hs]
+  all_goals ring
+
+theorem ax99_shell_wz_jacobian : (1/2:ℝ)*(1/2)- (1/2)*(-1/2)=1/2 := by norm_num
+
+theorem ax99_shell_wz_weight (k : ℝ) (hk : k≠0) : (1/(4*k))*(1/2)=1/(8*k) := by
+  field_simp [hk]
+  all_goals ring
+
+theorem ax99_shell_angle_weight (k : ℝ) (hk : k≠0) : (1/(8*k))*k=1/8 := by
+  field_simp [hk]
+  all_goals ring
+
+theorem ax99_shell_allowed_region (k w z : ℝ) (hk : 0<k) (hw : k<w) (hz : |z|<k) :
+    0<(w+z)/2 ∧ 0<(w-z)/2 ∧ 0<transverseSq k w z := by
+  have h1 := (abs_lt.mp hz).1
+  have h2 := (abs_lt.mp hz).2
+  have h3 : 0<w^2-k^2 := by nlinarith [mul_pos (sub_pos.mpr hw) (show 0<w+k by linarith)]
+  have h4 : 0<k^2-z^2 := by nlinarith [mul_pos (sub_pos.mpr h2) (show 0<k+z by linarith)]
+  refine ⟨by linarith,by linarith,?_⟩
+  unfold transverseSq
+  exact div_pos (mul_pos h3 h4) (by positivity)
+
+end PhaseMeasure
+
+end
+end EBP.AX99
+
+
+-- AX99 dependency audit
+#print axioms EBP.AX99.ax99_symplectic_flow
+#print axioms EBP.AX99.ax99_oscillator_flow
+#print axioms EBP.AX99.ax99_fundamental_det
+#print axioms EBP.AX99.ax99_kernel_skew
+#print axioms EBP.AX99.ax99_kernel_diagonal
+#print axioms EBP.AX99.ax99_kernel_dx
+#print axioms EBP.AX99.ax99_kernel_dy
+#print axioms EBP.AX99.ax99_kernel_dx_diag
+#print axioms EBP.AX99.ax99_kernel_dy_diag
+#print axioms EBP.AX99.ax99_kernel_ddx
+#print axioms EBP.AX99.ax99_kernel_ddy
+#print axioms EBP.AX99.ax99_kernel_basis
+#print axioms EBP.AX99.ax99_kernel_basis_invariant
+#print axioms EBP.AX99.ax99_kernel_plucker
+#print axioms EBP.AX99.ax99_kernel_bisolution
+#print axioms EBP.AX99.ax99_oscQ_derivative
+#print axioms EBP.AX99.ax99_oscR_derivative
+#print axioms EBP.AX99.ax99_osc_kernel
+#print axioms EBP.AX99.ax99_osc_kernel_normalized
+#print axioms EBP.AX99.ax99_comm_neg_left
+#print axioms EBP.AX99.ax99_comm_neg_right
+#print axioms EBP.AX99.ax99_comm_sub_left
+#print axioms EBP.AX99.ax99_comm_sub_right
+#print axioms EBP.AX99.ax99_comm_one_left
+#print axioms EBP.AX99.ax99_comm_one_right
+#print axioms EBP.AX99.ax99_comm_pow_local
+#print axioms EBP.AX99.ax99_comm_powers_local
+#print axioms EBP.AX99.ax99_central_counterterm
+#print axioms EBP.AX99.ax99_ccr_quadratic
+#print axioms EBP.AX99.ax99_ccr_momentum
+#print axioms EBP.AX99.ax99_ccr_dilation_position
+#print axioms EBP.AX99.ax99_ccr_dilation_momentum
+#print axioms EBP.AX99.ax99_ccr_square_square
+#print axioms EBP.AX99.ax99_car_nilpotent
+#print axioms EBP.AX99.ax99_car_even_odd_local
+#print axioms EBP.AX99.ax99_car_even_pair_local
+#print axioms EBP.AX99.ax99_boson_cross_add_left
+#print axioms EBP.AX99.ax99_boson_cross_add_right
+#print axioms EBP.AX99.ax99_fermion_cross_add_left
+#print axioms EBP.AX99.ax99_fermion_cross_add_right
+#print axioms EBP.AX99.ax99_boson_cross_transpose
+#print axioms EBP.AX99.ax99_fermion_cross_transpose
+#print axioms EBP.AX99.ax99_fermion_rankone_zero
+#print axioms EBP.AX99.ax99_boson_rankone
+#print axioms EBP.AX99.ax99_wick_commutator_decompose
+#print axioms EBP.AX99.ax99_car_commutator_decompose
+#print axioms EBP.AX99.ax99_wick_conformal_weight
+#print axioms EBP.AX99.ax99_wick_conformal_nonzero
+#print axioms EBP.AX99.ax99_wick_real_imag
+#print axioms EBP.AX99.ax99_wick_retarded_real
+#print axioms EBP.AX99.ax99_germ_sub
+#print axioms EBP.AX99.ax99_germ_neg
+#print axioms EBP.AX99.ax99_germ_zero
+#print axioms EBP.AX99.ax99_germ_derivative
+#print axioms EBP.AX99.ax99_germ_derivatives
+#print axioms EBP.AX99.ax99_germ_separated
+#print axioms EBP.AX99.ax99_contact_representation
+#print axioms EBP.AX99.ax99_contact_representation_sub
+#print axioms EBP.AX99.ax99_weighted_tail
+#print axioms EBP.AX99.ax99_germ_weight_iff
+#print axioms EBP.AX99.ax99_germ_contact_iff
+#print axioms EBP.AX99.ax99_germ_scalar_iff
+#print axioms EBP.AX99.ax99_germ_weight_contact_iff
+#print axioms EBP.AX99.ax99_causal_sub
+#print axioms EBP.AX99.ax99_causal_derivatives
+#print axioms EBP.AX99.ax99_contact_sum_causal
+#print axioms EBP.AX99.ax99_weighted_contact_causal
+#print axioms EBP.AX99.ax99_weighted_contact_nonlocal
+#print axioms EBP.AX99.ax99_weighted_contact_tail
+#print axioms EBP.AX99.ax99_same_tail_difference
+#print axioms EBP.AX99.ax99_contact_derivative_ambiguity
+#print axioms EBP.AX99.ax99_density_multiplier
+#print axioms EBP.AX99.ax99_density_nonnegative
+#print axioms EBP.AX99.ax99_density_strict
+#print axioms EBP.AX99.ax99_density_threshold
+#print axioms EBP.AX99.ax99_density_negative_threshold
+#print axioms EBP.AX99.ax99_density_scale
+#print axioms EBP.AX99.ax99_density_k_even
+#print axioms EBP.AX99.ax99_density_temperate
+#print axioms EBP.AX99.ax99_spectrum_test
+#print axioms EBP.AX99.ax99_null_amplitude_pos
+#print axioms EBP.AX99.ax99_null_vanVleck_pos
+#print axioms EBP.AX99.ax99_null_vanVleck_symmetry
+#print axioms EBP.AX99.ax99_null_vanVleck_sqrt
+#print axioms EBP.AX99.ax99_null_vanVleck_diagonal_limit
+#print axioms EBP.AX99.ax99_null_transport_square
+#print axioms EBP.AX99.ax99_shellP_inverse
+#print axioms EBP.AX99.ax99_shellU_inverse
+#print axioms EBP.AX99.ax99_shellU_transverse
+#print axioms EBP.AX99.ax99_shellP_swap
+#print axioms EBP.AX99.ax99_shellU_swap
+#print axioms EBP.AX99.ax99_shellP_dx
+#print axioms EBP.AX99.ax99_shellP_dy
+#print axioms EBP.AX99.ax99_shellU_dx
+#print axioms EBP.AX99.ax99_shellU_dy
+#print axioms EBP.AX99.ax99_shell_jacobian
+#print axioms EBP.AX99.ax99_shell_jacobian_positive
+#print axioms EBP.AX99.ax99_shell_weight_cancel
+#print axioms EBP.AX99.ax99_shell_wz_jacobian
+#print axioms EBP.AX99.ax99_shell_wz_weight
+#print axioms EBP.AX99.ax99_shell_angle_weight
+#print axioms EBP.AX99.ax99_shell_allowed_region
