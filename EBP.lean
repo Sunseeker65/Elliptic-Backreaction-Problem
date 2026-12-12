@@ -37472,7 +37472,12 @@ theorem ax106_midN_smooth (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : 
   have H : ContDiff ℝ smOrder ((fun z : ℝ × ℝ × ℝ => normN a z.1 z.2.1 z.2.2) ∘
       (fun z : (ℝ × ℝ) × ℝ => (z.1.1,(z.1.2-z.2/2,z.1.2+z.2/2)))) :=
     (ax106_normN_smooth a ha hp).comp hmap
-  simpa only [Function.comp_def, midN] using H
+  have hEq : midN a = (fun z : (ℝ × ℝ) × ℝ =>
+      normN a z.1.1 (z.1.2-z.2/2) (z.1.2+z.2/2)) := by
+    funext z
+    rfl
+  rw [hEq]
+  exact H
 
 theorem ax106_midN_even (a : ℝ → ℝ) (e m d : ℝ) : midN a ((e,m),-d)=midN a ((e,m),d) := by
   unfold midN
