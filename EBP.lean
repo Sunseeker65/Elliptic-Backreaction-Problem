@@ -38278,18 +38278,11 @@ theorem ax107_conformal_field (a : ℝ → ℝ) (q : ℝ → ℝ → ℝ)
     rw [show deriv (fun _ : ℝ => 1 / a y) = (fun _ : ℝ => (0 : ℝ)) from
       funext (fun t => (hasDerivAt_const t (1 / a y)).deriv)]
     exact (hasDerivAt_const r (0 : ℝ)).deriv
-  simp only [hc, hc2, mul_zero, zero_mul, add_zero]
+  simp only [hc, hc2, mul_zero, add_zero]
   have H := ax103_conformal_jet_algebra (a y) (deriv a y) (jet2 a y) (q y r)
     (deriv (fun t => q t r) y) (jet2 (fun t => q t r) y) (deriv (q y) r) (jet2 (q y) r) r (hn y)
   unfold radialBox at H ⊢
-  first
-  | linear_combination H
-  | by_cases hr : r = 0
-    · simp only [hr, div_zero, add_zero]
-      field_simp [hn y]
-      <;> ring
-    · field_simp [hn y, hr]
-      <;> ring
+  linear_combination H
 
 theorem ax107_conformal_bisolution_slice (a : ℝ → ℝ) (q : ℝ → ℝ → ℝ)
     (ha : ∀ t, DifferentiableAt ℝ a t) (haa : ∀ t, DifferentiableAt ℝ (deriv a) t)
@@ -38667,8 +38660,8 @@ theorem ax108_aux_affine_energy (a v p q k A : ℝ) (ha : a≠0) (h : v^2-k*a^2=
   calc
     _ = (A^2/a^2)*(-v^2+(p^2+q^2)) := by
       field_simp [ha]
-      <;> ring
-    _ = _ := by rw [h']; field_simp [ha] <;> ring
+      ring
+    _ = _ := by rw [h']; field_simp [ha]
 
 theorem ax108_aux_affine_energy3 (a v p q r k A : ℝ) (ha : a≠0)
     (h : v^2-k*a^2=p^2+q^2+r^2) :
@@ -38677,8 +38670,8 @@ theorem ax108_aux_affine_energy3 (a v p q r k A : ℝ) (ha : a≠0)
   calc
     _ = (A^2/a^2)*(-v^2+(p^2+q^2+r^2)) := by
       field_simp [ha]
-      <;> ring
-    _ = _ := by rw [h']; field_simp [ha] <;> ring
+      ring
+    _ = _ := by rw [h']; field_simp [ha]
 
 theorem ax108_aux_affine_momentum (a A p : ℝ) (ha : a≠0) : a^2*(A*p/a^2)=A*p := by
   field_simp [ha]
@@ -38695,8 +38688,7 @@ theorem ax108_aux_affine_time_acceleration (a ap θ v τ : ℝ → ℝ) (k A l :
   have hT := ax108_aux_affine_time θ v τ a A l hθ hτ
   have H := ((hv.comp l hτ).const_mul A).div ((hA.comp l hT).pow 2) (pow_ne_zero 2 ha)
   apply H.congr_deriv
-  simp only [Function.comp_apply, Pi.pow_apply, Pi.mul_apply, Nat.cast_ofNat, Nat.reduceSub, pow_one,
-    smul_eq_mul, id_eq]
+  simp only [Function.comp_apply, Pi.pow_apply, Pi.mul_apply, Nat.cast_ofNat, Nat.reduceSub]
   rw [← hI]
   field_simp [ha]
   all_goals ring
@@ -38710,10 +38702,8 @@ theorem ax108_aux_affine_spatial_acceleration (a ap θ v τ : ℝ → ℝ) (A p 
   have hT := ax108_aux_affine_time θ v τ a A l hθ hτ
   have H := (hasDerivAt_const l (A*p)).div ((hA.comp l hT).pow 2) (pow_ne_zero 2 ha)
   apply H.congr_deriv
-  simp only [Function.comp_apply, Pi.pow_apply, Pi.mul_apply, Nat.cast_ofNat, Nat.reduceSub, pow_one,
-    smul_eq_mul, id_eq, zero_mul, zero_sub]
+  simp only [Function.comp_apply, Pi.pow_apply, Pi.mul_apply, Nat.cast_ofNat, Nat.reduceSub, zero_mul, zero_sub]
   field_simp [ha]
-  all_goals ring
 
 -- Constant-energy action of the reparameterized curve.
 def auxWorld (a θ : ℝ → ℝ) (k : ℝ) : ℝ := -k*(auxAffineLength a θ)^2/2
@@ -38754,7 +38744,7 @@ abbrev ScalarPath := C(PathInterval,ℝ)
 abbrev PathPair := ScalarPath × ScalarPath
 abbrev PathParam := (ℝ × ℝ) × (ℝ × ℝ)
 
-def pathClamp (t : ℝ) : PathInterval := ⟨max (-1) (min 2 t),by constructor <;> simp <;> linarith⟩
+def pathClamp (t : ℝ) : PathInterval := ⟨max (-1) (min 2 t),by constructor <;> (simp; linarith)⟩
 
 theorem ax108_clamp_continuous : Continuous pathClamp := by
   apply Continuous.subtype_mk
@@ -38845,12 +38835,17 @@ theorem ax108_pathVelocity_smooth : ContDiff ℝ smOrder (fun z : PathParam × P
 
 set_option maxHeartbeats 12000000 in
 theorem ax108_pathResidual_smooth (K l : ℝ) : ContDiff ℝ smOrder (pathResidual K l) := by
+  have hA : ContDiff ℝ smOrder (fun z : PathParam × PathPair => z.2.1) := contDiff_snd.fst
+  have hB : ContDiff ℝ smOrder (fun z : PathParam × PathPair => z.2.2) := contDiff_snd.snd
+  have hK : ContDiff ℝ smOrder (fun _ : PathParam × PathPair => -K) := contDiff_const
+  have hl : ContDiff ℝ smOrder (fun _ : PathParam × PathPair => 2*l) := contDiff_const
+  have hforce : ContDiff ℝ smOrder (fun z : PathParam × PathPair => -K • z.2.1-(2*l) • z.2.1^3) :=
+    (hK.smul hA).sub (hl.smul (hA.pow 3))
   unfold pathResidual
-  exact ((contDiff_snd.fst.sub (ax108_constPath_smooth.comp contDiff_fst.fst.fst)).sub
-    (pathIntegralCLM.contDiff.comp (contDiff_snd.snd.mul ax108_pathVelocity_smooth))).prodMk
-    ((contDiff_snd.snd.sub (ax108_constPath_smooth.comp contDiff_fst.fst.snd)).sub
-    (pathIntegralCLM.contDiff.comp (((contDiff_const.smul contDiff_snd.fst).sub
-      (contDiff_const.smul (contDiff_snd.fst.pow 3))).mul ax108_pathVelocity_smooth)))
+  exact ((hA.sub (ax108_constPath_smooth.comp contDiff_fst.fst.fst)).sub
+    (pathIntegralCLM.contDiff.comp (hB.mul ax108_pathVelocity_smooth))).prodMk
+    ((hB.sub (ax108_constPath_smooth.comp contDiff_fst.fst.snd)).sub
+    (pathIntegralCLM.contDiff.comp (hforce.mul ax108_pathVelocity_smooth)))
 
 def restParam (A B : ℝ) : PathParam := ((A,B),(0,0))
 def restPath (A B : ℝ) : PathPair := (constPath A,constPath B)
@@ -38865,7 +38860,8 @@ theorem ax108_pathResidual_rest (K l A B : ℝ) (u : PathPair) :
   unfold pathResidual
   rw [ax108_pathVelocity_rest]
   change (u.1-constPath A-pathIntegralCLM (u.2*0),u.2-constPath B-pathIntegralCLM ((-K • u.1-(2*l) • u.1^3)*0))= _
-  simp [restPath]
+  simp only [mul_zero, map_zero, sub_zero]
+  rfl
 
 theorem ax108_pathResidual_zero (K l A B : ℝ) : pathResidual K l (restParam A B,restPath A B)=0 := by
   rw [ax108_pathResidual_rest,sub_self]
@@ -39076,10 +39072,11 @@ theorem ax108_scale_identification (K l : ℝ) (a ap : ℝ → ℝ) (x b k : ℝ
     hLip (by norm_num : (0:ℝ)∈Ioo (-1:ℝ) 2)
     (fun t ht => ⟨hf t ht,mem_univ _⟩)
     (fun t _ => ⟨by
-      have H := hasDerivAt_const t (0:ℝ × ℝ)
-      apply H.congr_deriv
-      change (0 : ℝ × ℝ) = (c t*0,d t*0)
-      simp,mem_univ _⟩) h0
+      have hz : scaleDifferenceField c d t (0 : ℝ × ℝ) = 0 := by
+        change (c t*0,d t*0)=(0,0)
+        simp
+      rw [hz]
+      exact hasDerivAt_const t (0 : ℝ × ℝ),mem_univ _⟩) h0
   intro t ht
   have H := heq ht
   change (A t-C t,B t-D t)=(0,0) at H
@@ -39167,18 +39164,18 @@ theorem ax108_endpoint_smooth (a : ℝ → ℝ) (T : AuxState → ℝ) (x : ℝ)
 def endpointDerivativeEquiv (A J : ℝ) (hA : A≠0) : AuxState ≃L[ℝ] AuxState :=
   ({toFun := fun z => ((z.1.1,z.1.2+J*z.2),-A^2*z.2),
     invFun := fun z => ((z.1.1,z.1.2+J*z.2/A^2),-z.2/A^2),
-    left_inv := by intro z; rcases z with ⟨⟨x,b⟩,k⟩; simp; constructor <;> field_simp [hA] <;> ring,
-    right_inv := by intro z; rcases z with ⟨⟨x,b⟩,k⟩; simp; constructor <;> field_simp [hA] <;> ring,
+    left_inv := by intro z; rcases z with ⟨⟨x,b⟩,k⟩; simp; constructor <;> (field_simp [hA]; ring),
+    right_inv := by intro z; rcases z with ⟨⟨x,b⟩,k⟩; simp; constructor <;> (field_simp [hA]; ring),
     map_add' := by
       intro z w
       apply Prod.ext
-      · apply Prod.ext <;> simp <;> ring
-      · simp <;> ring,
+      · apply Prod.ext <;> (simp; ring)
+      · simp; ring,
     map_smul' := by
       intro c z
       apply Prod.ext
-      · apply Prod.ext <;> simp [smul_eq_mul] <;> ring
-      · simp [smul_eq_mul] <;> ring
+      · apply Prod.ext <;> (simp [smul_eq_mul]; ring)
+      · simp [smul_eq_mul]; ring
   } : AuxState ≃ₗ[ℝ] AuxState).toContinuousLinearEquiv
 
 -- The derivative is triangular at coincidence. Its determinant is -a(x)^2,
@@ -39201,8 +39198,8 @@ theorem ax108_endpoint_derivative (a : ℝ → ℝ) (T : AuxState → ℝ) (x : 
   apply Prod.ext
   · apply Prod.ext
     · rfl
-    · simp [endpointDerivativeEquiv,auxSpeedCLM,auxKCLM,z] <;> ring
-  · simp [endpointDerivativeEquiv,auxSpeedCLM,auxKCLM,z] <;> ring
+    · simp [endpointDerivativeEquiv,auxSpeedCLM,auxKCLM,z]
+  · simp [endpointDerivativeEquiv,auxSpeedCLM,auxKCLM,z]
 
 set_option maxHeartbeats 4000000 in
 theorem ax108_endpoint_inverse (a : ℝ → ℝ) (T : AuxState → ℝ) (x : ℝ)
