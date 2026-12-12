@@ -35982,8 +35982,8 @@ theorem ax104_radiusSlope_zero (a : ℝ → ℝ) (x y : ℝ) : radiusSlope a x y
   rw [hf]
   have H := ax97_radialJac_null a x y
   unfold radialJac at H
-  rw [show moment a (fun t => a t ^ 2) 3 x y 0 = affineLength a x y 0 from H]
-  ring
+  norm_num only [Nat.zero_add, Nat.cast_one]
+  linarith only [H]
 
 -- Second divided difference has an everywhere continuous integral kernel.
 def secondRadiusKernel (a : ℝ → ℝ) (e t : ℝ) : ℝ :=
