@@ -35611,7 +35611,9 @@ theorem ax103_second_mul (f g : ℝ → ℝ) (x : ℝ)
   have H : deriv (fun t => f t*g t) = fun t => deriv f t*g t+f t*deriv g t :=
     funext (fun t => ax103_first_mul f g t (hf t) (hg t))
   unfold jet2
-  rw [H, ((hff.hasDerivAt.mul (hg x).hasDerivAt).add ((hf x).hasDerivAt.mul hgg.hasDerivAt)).deriv]
+  rw [H]
+  change deriv (deriv f * g + f * deriv g) x = _
+  rw [((hff.hasDerivAt.mul (hg x).hasDerivAt).add ((hf x).hasDerivAt.mul hgg.hasDerivAt)).deriv]
   ring
 
 theorem ax103_first_add (f g : ℝ → ℝ) (x : ℝ)
@@ -35626,7 +35628,9 @@ theorem ax103_second_add (f g : ℝ → ℝ) (x : ℝ)
   have H : deriv (fun t => f t+g t) = fun t => deriv f t+deriv g t :=
     funext (fun t => ax103_first_add f g t (hf t) (hg t))
   unfold jet2
-  rw [H,(hff.hasDerivAt.add hgg.hasDerivAt).deriv]
+  rw [H]
+  change deriv (deriv f + deriv g) x = _
+  exact (hff.hasDerivAt.add hgg.hasDerivAt).deriv
 
 -- Actual radial coordinate Klein-Gordon expression (potential includes curvature).
 def radialField (a V : ℝ → ℝ) (f : ℝ → ℝ → ℝ) (y r : ℝ) : ℝ :=
@@ -35764,9 +35768,12 @@ theorem ax104_power_second_succ (f : ℝ → ℝ) (x : ℝ) (n : ℕ)
     have hn : n+2-1=n+1 := by omega
     rw [hn]
     push_cast
+    rfl
   have H := (((hf x).hasDerivAt.pow (n+1)).const_mul ((n:ℝ)+2)).mul hff.hasDerivAt
   unfold jet2
-  rw [he,H.deriv]
+  rw [he]
+  change deriv ((fun y => ((n:ℝ)+2)*(f^(n+1)) y) * deriv f) x = _
+  rw [H.deriv]
   simp only [Pi.pow_apply,Nat.cast_add,Nat.cast_one,Nat.add_sub_cancel]
   ring
 
@@ -35792,7 +35799,8 @@ theorem ax104_inverse_chain (A d r fy fyy fr frr s : ℝ)
   have h2 (v w : ℝ) : 2*v^2/s^3-w/s^2=(2/s^3)*v^2+(-1/s^2)*w := by ring
   rw [h1 fy,h2 fy fyy,h1 fr,h2 fr frr,ax104_chain_eikonal A d r fy fyy fr frr s (-1/s^2) (2/s^3) h]
   generalize radialBox A d r fy fyy fr frr=B
-  field_simp [hs] <;> ring
+  field_simp [hs]
+  ring
 
 theorem ax104_log_chain (A d r fy fyy fr frr s : ℝ)
     (hs : s≠0) (h : (-fy^2+fr^2)/A^2=2*s) :
@@ -35802,7 +35810,8 @@ theorem ax104_log_chain (A d r fy fyy fr frr s : ℝ)
   have h2 (v w : ℝ) : w/s-v^2/s^2=(-1/s^2)*v^2+(1/s)*w := by ring
   rw [h1 fy,h2 fy fyy,h1 fr,h2 fr frr,ax104_chain_eikonal A d r fy fyy fr frr s (1/s) (-1/s^2) h]
   generalize radialBox A d r fy fyy fr frr=B
-  field_simp [hs] <;> ring
+  field_simp [hs]
+  ring
 
 -- Hadamard pole and logarithmic product formulae, with independent contractions.
 def poleResidual (s b U PU D : ℝ) := PU/s+(4*U-b*U-2*D)/s^2
@@ -35857,7 +35866,8 @@ theorem ax104_inverse_weight_derivative (L U : ℝ → ℝ) (m : ℕ) (y l u : �
     HasDerivAt (fun z => inverseWeight (L z) (U z) m)
       (((m:ℝ)*L y^(m-1)*l*U y-L y^m*u)/(U y)^2) y := by
   have H := (hL.pow m).div hU hn
-  simpa only [Pi.pow_apply,inverseWeight] using H
+  change HasDerivAt (L^m / U) _ y
+  exact H
 
 theorem ax104_inverse_weight_rate (L U l u s b : ℝ) (m : ℕ)
     (hL : L≠0) (hU : U≠0) (hc : s*l=L) (ht : 2*s*u+(b-4)*U=0) :
@@ -35925,8 +35935,11 @@ theorem ax104_remainder_unique (W H : TemperedDistribution avPairSpace ℂ)
     calc
       _ = ∫ x, (G x*K x-G x*J x) := by
         apply integral_congr_ae
-        exact Filter.Eventually.of_forall (fun x => by rw [hG]; change (g x:ℂ)*(K x-J x)=_; ring)
-      _ = 0 := by rw [integral_sub h1 h2,he,sub_self]
+        exact Filter.Eventually.of_forall (fun x => by change (g x:ℂ)*(K x-J x)=G x*K x-G x*J x; rw [hG]; ring)
+      _ = 0 := by
+        change (∫ x, (⇑G * K) x - (⇑G * J) x) = 0
+        rw [integral_sub h1 h2]
+        exact sub_eq_zero.mpr he
   funext x
   exact sub_eq_zero.mp (congrFun hz x)
 
@@ -35940,10 +35953,10 @@ theorem ax104_unique_split (W H : TemperedDistribution avPairSpace ℂ)
 -- A smooth multiplier identity gives the exact distributional difference;
 -- the identity is stronger than equality away from the null cone.
 theorem ax104_geometric_multiplier_identification (g : avSpaceTime → ℂ) (K M : avPairSpace → ℂ)
-    (h : ∀ q, M q=avPairWeight g q-pairDenominator q*K q) :
+    (h : ∀ q, M q=avPairWeight g q-EBP.AX85B.pairDenominator q*K q) :
     TemperedDistribution.smulLeftCLM ℂ M (avPairVacuum 0)=geometricSubtraction (avPairWeight g) K := by
   unfold geometricSubtraction
-  rw [show M=(fun q => avPairWeight g q-pairDenominator q*K q) from funext h]
+  rw [show M=(fun q => avPairWeight g q-EBP.AX85B.pairDenominator q*K q) from funext h]
 
 -- Exact factorization on the actual shooting tube.  The divided difference
 -- comes from the proved integral identity, not a Taylor approximation.
@@ -35969,7 +35982,8 @@ theorem ax104_radiusSlope_zero (a : ℝ → ℝ) (x y : ℝ) : radiusSlope a x y
   rw [hf]
   have H := ax97_radialJac_null a x y
   unfold radialJac at H
-  simpa using H
+  rw [show moment a (fun t => a t ^ 2) 3 x y 0 = affineLength a x y 0 from H]
+  ring
 
 -- Second divided difference has an everywhere continuous integral kernel.
 def secondRadiusKernel (a : ℝ → ℝ) (e t : ℝ) : ℝ :=
@@ -36012,7 +36026,8 @@ theorem ax104_second_moment_point (a : ℝ → ℝ) (e t M : ℝ) (hb : |a t|≤
   unfold momentDiff secondRadiusKernel
   simp only [ax97_safeQ_zero_energy,powerDiff,pow_zero,mul_zero,add_zero,one_mul,mul_one,inv_one]
   have H := ax104_second_point (a t) (safeQ a e t) e (ax97_safeQ_pos a e t) (ax97_safeQ_exact_sq a e t M hb he)
-  convert H using 1 <;> ring
+  convert H using 1
+  ring
 
 theorem ax104_second_radius_difference (a : ℝ → ℝ) (ha : Continuous a) (x y e M : ℝ)
     (hm : ∀ t∈uIcc x y, |a t|≤M) (he : |e|<energyRadius M) :
@@ -36036,7 +36051,9 @@ theorem ax104_radiusSlope_derivative_zero (a : ℝ → ℝ) (ha : Continuous a) 
     continuous_abs.continuousAt.eventually_lt continuousAt_const (by simpa using ax97_energyRadius_pos M)
   filter_upwards [self_mem_nhdsWithin,hnear.filter_mono nhdsWithin_le_nhds] with e hne he
   have hn : e≠0 := hne
-  rw [slope_fun_def_field,ax104_second_radius_difference a ha x y e M hm he,sub_zero]
+  rw [slope_fun_def_field]
+  change secondRadiusSlope a x y e = (radiusSlope a x y e-radiusSlope a x y 0)/(e-0)
+  rw [ax104_second_radius_difference a ha x y e M hm he,sub_zero]
   field_simp [hn]
 
 theorem ax104_secondSlope_zero (a : ℝ → ℝ) (x y : ℝ) :
@@ -36097,6 +36114,7 @@ theorem ax104_poleNumerator_zero (a : ℝ → ℝ) (ha : Continuous a) (x y : �
   unfold poleNumerator
   rw [ax104_rayU_zero a ha x y hxy hp,ax104_flatFactor_zero]
   field_simp [ne_of_gt (hp x ⟨le_rfl,hxy.le⟩),ne_of_gt (hp y ⟨hxy.le,le_rfl⟩),ne_of_gt (sub_pos.mpr hxy)]
+  ring
 
 theorem ax104_poleDenominator_zero_energy_ne (a : ℝ → ℝ) (ha : Continuous a) (x y : ℝ) (hxy : x<y)
     (hp : ∀ t∈Icc x y, 0<a t) : poleDenominator a x y 0≠0 := by
@@ -36117,7 +36135,7 @@ theorem ax104_rayPole_factor (a : ℝ → ℝ) (ha : Continuous a) (x y e M : �
     rayPoleDifference a x y e=(poleNumerator a x y e/e)/poleDenominator a x y e := by
   unfold rayPoleDifference poleNumerator poleDenominator shootingSigma
   rw [ax104_flat_factorization a ha x y e M hm he]
-  field_simp [he0,hx,hy,hf,hL] <;> ring
+  field_simp [he0,hx,hy,hf,hL]
 
 -- Finite limit on each fixed pair of distinct time endpoints.  Regularity of
 -- the quotient jointly in all pair variables at coincidence is a separate goal.
@@ -36144,6 +36162,7 @@ theorem ax104_rayPole_limit_of_derivative (a : ℝ → ℝ) (ha : Continuous a) 
   rw [ax104_rayPole_factor a ha x y e M hm he hn (ne_of_gt (hp x ⟨le_rfl,hxy.le⟩)) (ne_of_gt (hp y ⟨hxy.le,le_rfl⟩)) hFe hLe,
     slope_fun_def_field,ax104_poleNumerator_zero a ha x y hxy hp]
   simp only [sub_zero]
+  rfl
 
 theorem ax104_rayDelta_energy_differentiable (a : ℝ → ℝ) (ha : Continuous a) (x y M : ℝ)
     (hxy : x<y) (hp : ∀ t∈Icc x y, 0<a t) (hm : ∀ t∈uIcc x y, |a t|≤M) :
