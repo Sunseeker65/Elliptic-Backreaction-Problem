@@ -36930,6 +36930,7 @@ variable {V : Type} [NormedAddCommGroup V] [NormedSpace ℝ V]
 def compactIntegralDerivative (F : E × ℝ → V) (z : E × ℝ) : E →L[ℝ] V :=
   (fderiv ℝ F z).comp (ContinuousLinearMap.inl ℝ E ℝ)
 
+omit [NormedSpace ℝ E] [NormedSpace ℝ V] in
 theorem ax106_integral_local_bound (G : E × ℝ → V) (hG : Continuous G) (p : E) :
     ∃ (S : Set E) (B : ℝ), S ∈ 𝓝 p ∧ ∀ x ∈ S, ∀ t ∈ Icc (0:ℝ) 1, ‖G (x,t)‖ ≤ B := by
   have hK : IsCompact ({p} ×ˢ Icc (0:ℝ) 1) := isCompact_singleton.prod isCompact_Icc
@@ -36977,7 +36978,7 @@ theorem ax106_integral_finite (n : ℕ) : ∀ (W : Type) [NormedAddCommGroup W] 
   | zero =>
     intro W _ _ F hF
     rw [Nat.cast_zero,contDiff_zero] at hF ⊢
-    exact intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' (μ := volume) _ 0 1 hF
+    exact intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' (μ := volume) hF 0 1
   | succ n ih =>
     intro W _ _ F hF
     have hs : ContDiff ℝ ((n : WithTop ENat)+1) F := by simpa only [Nat.cast_succ] using hF
@@ -37458,11 +37459,15 @@ def squaredN (a : ℝ → ℝ) (z : (ℝ × ℝ) × ℝ) : ℝ := divideSquare (
 def energyN (a : ℝ → ℝ) (z : (ℝ × ℝ) × ℝ) : ℝ := squaredN a ((z.2,z.1.1),z.1.2)
 def doubleQuotient (a : ℝ → ℝ) (e x y : ℝ) : ℝ := divideLast (energyN a) (((x+y)/2,y-x),e)
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 12000000 in
 theorem ax106_midN_smooth (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t, 0<a t) :
     ContDiff ℝ smOrder (midN a) := by
-  have hmap : ContDiff ℝ smOrder (fun z : (ℝ × ℝ) × ℝ => (z.1.1,(z.1.2-z.2/2,z.1.2+z.2/2))) := by fun_prop
-  exact (ax106_normN_smooth a ha hp).comp hmap
+  have he : ContDiff ℝ smOrder (fun z : (ℝ × ℝ) × ℝ => z.1.1) := contDiff_fst.fst
+  have hm : ContDiff ℝ smOrder (fun z : (ℝ × ℝ) × ℝ => z.1.2) := contDiff_fst.snd
+  have hd : ContDiff ℝ smOrder (fun z : (ℝ × ℝ) × ℝ => z.2 / 2) := contDiff_snd.div_const 2
+  have hmap : ContDiff ℝ smOrder (fun z : (ℝ × ℝ) × ℝ => (z.1.1,(z.1.2-z.2/2,z.1.2+z.2/2))) :=
+    he.prodMk ((hm.sub hd).prodMk (hm.add hd))
+  simpa only [Function.comp_def, midN] using (ax106_normN_smooth a ha hp).comp hmap
 
 theorem ax106_midN_even (a : ℝ → ℝ) (e m d : ℝ) : midN a ((e,m),-d)=midN a ((e,m),d) := by
   unfold midN
@@ -37862,7 +37867,7 @@ theorem ax106_shot_null_chart {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily 
       (lastDerivative σ ((x,y),(y-x)^2)*(2*(y-x))) (y-x) := by
     have hsq : HasDerivAt (fun r : ℝ => r^2) (2*(y-x)) (y-x) := by
       change HasDerivAt ((id : ℝ → ℝ)^2) _ (y-x)
-      simpa only [Nat.cast_ofNat, pow_one, id_eq, mul_one] using (hasDerivAt_id (y-x)).pow 2
+      simpa only [Nat.cast_ofNat, Nat.reduceSub, pow_one, id_eq] using (hasDerivAt_id (y-x)).pow 2
     exact (ax106_last_derivative σ hσ (x,y) ((y-x)^2)).comp (y-x) hsq
   have hR := (ax100_sigma_dr S ha hm hn x y (y-x) hz).congr_of_eventuallyEq hs
   have hder : lastDerivative σ ((x,y),(y-x)^2)*(2*(y-x))=nullA a x y := by
