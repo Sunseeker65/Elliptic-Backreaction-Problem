@@ -36924,17 +36924,22 @@ variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 -- Fixed compact interval, no loss of smoothness at finite or infinite order.
 theorem ax106_integral_smooth (F : E × ℝ → ℝ) (hF : ContDiff ℝ smOrder F) :
     ContDiff ℝ smOrder (fun p : E => ∫ u in (0:ℝ)..1, F (p,u)) := by
-  exact hF.parametric_intervalIntegral (μ := volume) (a := 0) (b := 1)
+  first
+  | exact ContDiff.parametric_intervalIntegral (μ := volume) (a := 0) (b := 1) hF
+  | have H : ContDiff ℝ smOrder (fun p : E => ∫ u in Set.Ioc (0:ℝ) 1, F (p,u)) :=
+      ContDiff.parametric_integral (f := fun p u => F (p,u)) (μ := volume)
+        isCompact_Icc Set.Ioc_subset_Icc_self (measure_Ioc_lt_top.ne) hF
+    simpa only [intervalIntegral.integral_of_le (by norm_num : (0:ℝ) ≤ 1)] using H
 
 def lastDerivative (F : E × ℝ → ℝ) (z : E × ℝ) : ℝ := fderiv ℝ F z (0,1)
 
 theorem ax106_last_smooth (F : E × ℝ → ℝ) (hF : ContDiff ℝ smOrder F) :
     ContDiff ℝ smOrder (lastDerivative F) := by
-  exact (hF.fderiv_right (by simp [smOrder] : smOrder+1≤smOrder)).clm_apply contDiff_const
+  exact (hF.fderiv_right (by simp [smOrder] : smOrder + 1 ≤ smOrder)).clm_apply contDiff_const
 
 theorem ax106_last_derivative (F : E × ℝ → ℝ) (hF : ContDiff ℝ smOrder F) (p : E) (t : ℝ) :
     HasDerivAt (fun u => F (p,u)) (lastDerivative F (p,t)) t := by
-  have H := (hF.differentiable (by simp [smOrder] : 1≤smOrder) (p,t)).hasFDerivAt
+  have H := (hF.differentiable (by simp [smOrder] : 1 ≤ smOrder) (p,t)).hasFDerivAt
   have hline : HasDerivAt (fun u : ℝ => (p,u)) ((0:E),(1:ℝ)) t :=
     (hasDerivAt_const t p).prodMk (hasDerivAt_id t)
   exact H.comp_hasDerivAt t hline
@@ -36945,7 +36950,7 @@ def divideLast (F : E × ℝ → ℝ) (z : E × ℝ) : ℝ :=
 theorem ax106_divide_smooth (F : E × ℝ → ℝ) (hF : ContDiff ℝ smOrder F) :
     ContDiff ℝ smOrder (divideLast F) := by
   unfold divideLast
-  exact ax106_integral_smooth _ ((ax106_last_smooth F hF).comp (by fun_prop))
+  exact ax106_integral_smooth (fun z : (E × ℝ) × ℝ => lastDerivative F (z.1.1,z.1.2*z.2)) ((ax106_last_smooth F hF).comp (by fun_prop))
 
 theorem ax106_divide_zero (F : E × ℝ → ℝ) (p : E) :
     divideLast F (p,0)=lastDerivative F (p,0) := by
@@ -36955,11 +36960,11 @@ theorem ax106_divide_exact (F : E × ℝ → ℝ) (hF : ContDiff ℝ smOrder F) 
     F (p,d)-F (p,0)=d*divideLast F (p,d) := by
   have hder (u : ℝ) : HasDerivAt (fun v => F (p,d*v)) (d*lastDerivative F (p,d*u)) u := by
     have hl : HasDerivAt (fun v : ℝ => d*v) d u := by
-      simpa only [mul_one] using (hasDerivAt_id u).const_mul d
+      simpa only [mul_one,id_eq] using (hasDerivAt_id u).const_mul d
     apply ((ax106_last_derivative F hF p (d*u)).comp u hl).congr_deriv
     ring
   have hc : Continuous (fun u : ℝ => d*lastDerivative F (p,d*u)) :=
-    ((ax106_last_smooth F hF).continuous.comp (by fun_prop)).const_mul d
+    ((ax106_last_smooth F hF).continuous.comp (show Continuous (fun u : ℝ => (p,d*u)) by fun_prop)).const_mul d
   have H := intervalIntegral.integral_eq_sub_of_hasDerivAt (fun u _ => hder u) (hc.intervalIntegrable 0 1)
   simpa only [intervalIntegral.integral_const_mul,mul_one,mul_zero,divideLast] using H.symm
 
@@ -36971,7 +36976,7 @@ theorem ax106_even_derivative_zero (F : E × ℝ → ℝ) (hF : ContDiff ℝ smO
   have H'' : HasDerivAt (fun t => F (p,t)) (-lastDerivative F (p,0)) 0 := by
     have heq : (fun t : ℝ => F (p,-t))=(fun t => F (p,t)) := funext he
     have hh : HasDerivAt (fun t : ℝ => F (p,-t)) (-lastDerivative F (p,0)) 0 := by
-      simpa only [neg_zero,mul_neg,mul_one] using H'
+      simpa only [neg_zero,mul_neg,mul_one,Function.comp_def] using H'
     rwa [heq] at hh
   linarith only [H.deriv,H''.deriv]
 
@@ -37124,8 +37129,7 @@ def meanP (f : ℝ × ℝ → ℝ) (e x y : ℝ) : ℝ := unitMean (fun t => f (
 theorem ax106_meanP_smooth (f : ℝ × ℝ → ℝ) (hf : ContDiff ℝ smOrder f) :
     ContDiff ℝ smOrder (fun z : ℝ × ℝ × ℝ => meanP f z.1 z.2.1 z.2.2) := by
   unfold meanP unitMean
-  apply ax106_integral_smooth
-  exact hf.comp (by fun_prop)
+  exact ax106_integral_smooth (fun z : (ℝ × ℝ × ℝ) × ℝ => f (z.1.1,z.1.2.1+(z.1.2.2-z.1.2.1)*z.2)) (hf.comp (by fun_prop))
 
 theorem ax106_meanP_diagonal (f : ℝ × ℝ → ℝ) (e x : ℝ) : meanP f e x x=f (e,x) :=
   ax105_unitMean_diagonal _ _
@@ -37142,9 +37146,9 @@ theorem ax106_meanP_symm (f : ℝ × ℝ → ℝ) (e x y : ℝ) : meanP f e y x=
   simpa only [sub_self,sub_zero,F] using H
 
 theorem ax106_meanP_pos (f : ℝ × ℝ → ℝ) (hf : Continuous f) (hp : ∀ z, 0<f z)
-    (e x y : ℝ) : 0<meanP f e x y := by
+    (e x y : ℝ) : 0 < meanP f e x y := by
   unfold meanP unitMean
-  have hc : Continuous (fun u : ℝ => f (e,x+(y-x)*u)) := hf.comp (by fun_prop)
+  have hc : Continuous (fun u : ℝ => f (e,x+(y-x)*u)) := hf.comp (show Continuous (fun u : ℝ => (e,x+(y-x)*u)) by fun_prop)
   exact intervalIntegral.intervalIntegral_pos_of_pos_on (hc.intervalIntegrable 0 1)
     (fun u _ => hp _) (by norm_num)
 
@@ -37170,7 +37174,7 @@ theorem ax106_meanA_diagonal (a : ℝ → ℝ) (e x : ℝ) : meanA a e x x=(a x)
   ax106_meanP_diagonal _ _ _
 
 theorem ax106_meanA_pos (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t, 0<a t) (e x y : ℝ) :
-    0<meanA a e x y := by
+    0 < meanA a e x y := by
   exact ax106_meanP_pos _ (ax106_kernelA_smooth a ha).continuous (fun z => div_pos (sq_pos_of_pos (hp z.2)) (ax106_smoothQ_pos a z.1 z.2)) e x y
 
 theorem ax106_kernelB_smooth (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) :
@@ -37188,7 +37192,7 @@ theorem ax106_meanB_diagonal (a : ℝ → ℝ) (e x : ℝ) : meanB a e x x=1/smo
   ax106_meanP_diagonal _ _ _
 
 theorem ax106_meanB_pos (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a)  (e x y : ℝ) :
-    0<meanB a e x y := by
+    0 < meanB a e x y := by
   exact ax106_meanP_pos _ (ax106_kernelB_smooth a ha).continuous (fun z => div_pos (by norm_num) (ax106_smoothQ_pos a z.1 z.2)) e x y
 
 theorem ax106_kernelC_smooth (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) :
@@ -37206,7 +37210,7 @@ theorem ax106_meanC_diagonal (a : ℝ → ℝ) (e x : ℝ) : meanC a e x x=(a x)
   ax106_meanP_diagonal _ _ _
 
 theorem ax106_meanC_pos (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t, 0<a t) (e x y : ℝ) :
-    0<meanC a e x y := by
+    0 < meanC a e x y := by
   exact ax106_meanP_pos _ (ax106_kernelC_smooth a ha).continuous (fun z => div_pos (sq_pos_of_pos (hp z.2)) (pow_pos (ax106_smoothQ_pos a z.1 z.2) 3)) e x y
 
 theorem ax106_kernelT_smooth (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) :
@@ -37224,7 +37228,7 @@ theorem ax106_meanT_diagonal (a : ℝ → ℝ) (e x : ℝ) : meanT a e x x=(a x)
   ax106_meanP_diagonal _ _ _
 
 theorem ax106_meanT_pos (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t, 0<a t) (e x y : ℝ) :
-    0<meanT a e x y := by
+    0 < meanT a e x y := by
   exact ax106_meanP_pos _ (ax106_kernelT_smooth a ha).continuous (fun z => div_pos (sq_pos_of_pos (hp z.2)) (mul_pos (ax106_smoothQ_pos a z.1 z.2) (by linarith [ax106_smoothQ_pos a z.1 z.2]))) e x y
 
 theorem ax106_meanD_smooth (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) :
@@ -37233,7 +37237,7 @@ theorem ax106_meanD_smooth (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) :
   exact (ax106_meanT_smooth a ha).mul ((ax106_meanB_smooth a ha).add contDiff_const)
 
 theorem ax106_meanD_pos (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t, 0<a t) (e x y : ℝ) :
-    0<meanD a e x y := by
+    0 < meanD a e x y := by
   unfold meanD
   exact mul_pos (ax106_meanT_pos a ha hp e x y) (by linarith [ax106_meanB_pos a ha e x y])
 
@@ -37246,7 +37250,7 @@ theorem ax106_meanD_diagonal (a : ℝ → ℝ) (e x : ℝ) : meanD a e x x=(a x)
   rw [ax106_meanT_diagonal,ax106_meanB_diagonal]
   have hq := ne_of_gt (ax106_smoothQ_pos a e x)
   have hq1 : 1+smoothQ a e x≠0 := by linarith [ax106_smoothQ_pos a e x]
-  field_simp [hq,hq1] <;> ring
+  field_simp [hq,hq1]
 
 theorem ax106_meanA_zero (a : ℝ → ℝ) (x y : ℝ) : meanA a 0 x y=unitMean (fun t => (a t)^2) x y := by
   simp [meanA,meanP,ax106_smoothQ_zero]
@@ -37313,7 +37317,7 @@ theorem ax106_normU_pos (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : �
 theorem ax106_normDelta_diagonal (a : ℝ → ℝ) (e x : ℝ) (hx : a x≠0) : normDelta a e x x=1 := by
   unfold normDelta
   rw [ax106_meanA_diagonal,ax106_meanB_diagonal,ax106_meanC_diagonal]
-  field_simp [hx,ne_of_gt (ax106_smoothQ_pos a e x)] <;> ring
+  field_simp [hx,ne_of_gt (ax106_smoothQ_pos a e x)]
 
 theorem ax106_normU_diagonal (a : ℝ → ℝ) (e x : ℝ) (hx : a x≠0) : normU a e x x=1 := by
   unfold normU
@@ -37367,12 +37371,14 @@ theorem ax106_normDen_pos (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : 
 theorem ax106_normN_diagonal (a : ℝ → ℝ) (e x : ℝ) (hx : a x≠0) : normN a e x x=0 := by
   unfold normN
   rw [ax106_meanA_diagonal,ax106_meanD_diagonal,ax106_normU_diagonal a e x hx]
-  field_simp [ne_of_gt (ax106_smoothQ_pos a e x)] <;> ring
+  field_simp [ne_of_gt (ax106_smoothQ_pos a e x)]
+  ring
 
 theorem ax106_normN_zero (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t, 0<a t) (x y : ℝ) : normN a 0 x y=0 := by
   unfold normN
   rw [ax106_normU_zero a ha hp,ax106_meanD_zero]
-  field_simp [ne_of_gt (hp x),ne_of_gt (hp y)] <;> ring
+  field_simp [ne_of_gt (hp x),ne_of_gt (hp y)]
+  ring
 
 theorem ax106_normN_symm (a : ℝ → ℝ) (e x y : ℝ) : normN a e y x=normN a e x y := by
   unfold normN
@@ -37387,6 +37393,7 @@ def squaredN (a : ℝ → ℝ) (z : (ℝ × ℝ) × ℝ) : ℝ := divideSquare (
 def energyN (a : ℝ → ℝ) (z : (ℝ × ℝ) × ℝ) : ℝ := squaredN a ((z.2,z.1.1),z.1.2)
 def doubleQuotient (a : ℝ → ℝ) (e x y : ℝ) : ℝ := divideLast (energyN a) (((x+y)/2,y-x),e)
 
+set_option maxHeartbeats 2000000 in
 theorem ax106_midN_smooth (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t, 0<a t) :
     ContDiff ℝ smOrder (midN a) := by
   unfold midN
@@ -37457,6 +37464,7 @@ theorem ax106_actual_moment (a b : ℝ → ℝ) (n : ℕ) (e x y M : ℝ)
   unfold primitive
   apply intervalIntegral.integral_congr
   intro t ht
+  change b t * (safeQ a e t)⁻¹ ^ n = b t / (smoothQ a e t)^n
   rw [ax106_smoothQ_exact a e t M (hm t ht) he,div_eq_mul_inv,inv_pow]
 
 theorem ax106_actual_length (a : ℝ → ℝ) (e x y M : ℝ)
@@ -37489,12 +37497,13 @@ theorem ax106_root_factor (A q e : ℝ) (hq : 0<q) (h : q^2=1-e*A^2) :
   field_simp [ne_of_gt hq,hq1]
   nlinarith only [h]
 
+set_option maxHeartbeats 2000000 in
 theorem ax106_actual_meanB_factor (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (e x y M : ℝ)
     (hxy : x≤y) (hm : ∀ t∈uIcc x y, |a t|≤M) (he : |e|<energyRadius M) :
     meanB a e x y-1=e*meanT a e x y := by
   let F := fun u : ℝ => 1/smoothQ a e (x+(y-x)*u)
   let G := fun u : ℝ => (a (x+(y-x)*u))^2/(smoothQ a e (x+(y-x)*u)*(1+smoothQ a e (x+(y-x)*u)))
-  have hF : Continuous F := (ax106_kernelB_smooth a ha).continuous.comp (by fun_prop)
+  have hF : Continuous F := (ax106_kernelB_smooth a ha).continuous.comp (show Continuous (fun u : ℝ => (e,x+(y-x)*u)) by fun_prop)
   change unitIntegral F-1=e*unitIntegral G
   rw [← ax105_integral_const 1,← ax105_integral_sub F (fun _ => 1) hF continuous_const,← ax105_integral_mul_const]
   unfold unitIntegral
@@ -37585,7 +37594,7 @@ theorem ax106_joint_null_value (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (
     (x y M : ℝ) (hxy : x<y) (hm : ∀ t∈uIcc x y, |a t|≤M) :
     jointRemainder a 0 x y=nullMeanQuotient a x y := by
   have hc : Continuous (fun e : ℝ => jointRemainder a e x y) :=
-    (ax106_jointRemainder_smooth a ha hp).continuous.comp (by fun_prop)
+    (ax106_jointRemainder_smooth a ha hp).continuous.comp (show Continuous (fun e : ℝ => (e,x,y)) by fun_prop)
   have H : Tendsto (fun e : ℝ => jointRemainder a e x y) (𝓝[≠] (0:ℝ)) (𝓝 (jointRemainder a 0 x y)) :=
     hc.continuousAt.tendsto.mono_left nhdsWithin_le_nhds
   have hnear : ∀ᶠ e in 𝓝 (0:ℝ), |e|<energyRadius M :=
@@ -37600,8 +37609,7 @@ theorem ax106_joint_null_value (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (
 theorem ax106_unitMean_smooth (f : ℝ → ℝ) (hf : ContDiff ℝ smOrder f) :
     ContDiff ℝ smOrder (fun z : ℝ × ℝ => unitMean f z.1 z.2) := by
   unfold unitMean
-  apply ax106_integral_smooth
-  exact hf.comp (by fun_prop)
+  exact ax106_integral_smooth (fun z : (ℝ × ℝ) × ℝ => f (z.1.1+(z.1.2-z.1.1)*z.2)) (hf.comp (by fun_prop))
 
 theorem ax106_secant_smooth (g : ℝ → ℝ) (hg : ContDiff ℝ smOrder g) :
     ContDiff ℝ smOrder (fun z : (ℝ × ℝ) × ℝ => secantProfile g z.1.1 z.1.2 z.2) := by
@@ -37623,8 +37631,7 @@ theorem ax106_variance_smooth (g : ℝ → ℝ) (hg : ContDiff ℝ smOrder g) :
 theorem ax106_trapezoid_smooth (h : ℝ → ℝ) (hh : ContDiff ℝ smOrder h) :
     ContDiff ℝ smOrder (fun z : ℝ × ℝ => trapezoidProfile h z.1 z.2) := by
   unfold trapezoidProfile unitIntegral
-  apply ax106_integral_smooth
-  exact (contDiff_snd.mul (contDiff_const.sub contDiff_snd)).mul (hh.comp (by fun_prop))
+  exact ax106_integral_smooth (fun z : (ℝ × ℝ) × ℝ => z.2*(1-z.2)*h (z.1.1+(z.1.2-z.1.1)*z.2)) ((contDiff_snd.mul (contDiff_const.sub contDiff_snd)).mul (hh.comp (by fun_prop)))
 
 theorem ax106_regularNull_smooth (a g h : ℝ → ℝ) (ha : ContDiff ℝ smOrder a)
     (hg : ContDiff ℝ smOrder g) (hh : ContDiff ℝ smOrder h) (hp : ∀ t, 0<a t) :
@@ -37656,7 +37663,7 @@ theorem ax106_divide_derivative_identity (F : E × ℝ → ℝ) (hF : ContDiff �
   rw [he] at H'
   have H'' : HasDerivAt (fun t => t*divideLast F (p,t))
       (divideLast F (p,d)+d*lastDerivative (divideLast F) (p,d)) d := by
-    simpa only [one_mul,id_eq] using H
+    simpa only [one_mul,id_eq,Pi.mul_apply] using H
   exact H'.deriv.symm.trans H''.deriv
 
 theorem ax106_divide_second_identity (F : E × ℝ → ℝ) (hF : ContDiff ℝ smOrder F)
@@ -37789,7 +37796,7 @@ theorem ax106_shot_null_chart {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily 
   have hL : HasDerivAt (fun r => σ ((x,y),r^2))
       (lastDerivative σ ((x,y),(y-x)^2)*(2*(y-x))) (y-x) := by
     have hsq : HasDerivAt (fun r : ℝ => r^2) (2*(y-x)) (y-x) := by
-      simpa using (hasDerivAt_id (y-x)).pow 2
+      simpa [Pi.pow_apply,id_eq] using (hasDerivAt_id (y-x)).pow 2
     exact (ax106_last_derivative σ hσ (x,y) ((y-x)^2)).comp (y-x) hsq
   have hR := (ax100_sigma_dr S ha hm hn x y (y-x) hz).congr_of_eventuallyEq hs
   have hder : lastDerivative σ ((x,y),(y-x)^2)*(2*(y-x))=nullA a x y := by
@@ -37876,8 +37883,11 @@ theorem ax106_pair_chart_remainder_smoothAt (a : ℝ → ℝ) (σ U : RadialChar
     ContDiffAt ℝ smOrder (pairChartRemainder a σ U) q := by
   have H := (ax106_chartRemainder_smoothAt a σ U ha hp hσ hU (pairRadialChart q) hF).comp q ax106_pair_chart_smooth.contDiffAt
   unfold pairChartRemainder
-  exact (Complex.ofRealCLM.contDiff.contDiffAt.comp q H).div contDiffAt_const (by exact_mod_cast (show (4:ℝ)*Real.pi^2≠0 by positivity))
+  have hc : ContDiffAt ℝ smOrder (fun q : avPairSpace => (chartRemainder a σ U (pairRadialChart q):ℂ)) q :=
+    Complex.ofRealCLM.contDiff.contDiffAt.comp q H
+  exact hc.div contDiffAt_const (by exact_mod_cast (show (4:ℝ)*Real.pi^2≠0 by positivity))
 
+set_option maxHeartbeats 2000000 in
 theorem ax106_pair_chart_multiplier (a : ℝ → ℝ) (σ U : RadialChart → ℝ) (ha : ContDiff ℝ smOrder a)
     (hp : ∀ t, 0<a t) (hσ : ContDiff ℝ smOrder σ) (hU : ContDiff ℝ smOrder U)
     (g : avSpaceTime → ℂ) (hg : ∀ x, g x=((a (timeProjection x))⁻¹:ℂ))
@@ -37892,7 +37902,7 @@ theorem ax106_pair_chart_multiplier (a : ℝ → ℝ) (σ U : RadialChart → �
     rw [hg,hg]
     push_cast
     rw [one_div]
-    simp [mul_inv_rev₀, mul_comm]
+    rw [mul_inv_rev, mul_comm]
   rw [hw,ax106_pair_denominator_chart]
   unfold pairChartRemainder
   have hpi : (4:ℂ)*(Real.pi:ℂ)^2≠0 := by exact_mod_cast (show (4:ℝ)*Real.pi^2≠0 by positivity)
@@ -37954,6 +37964,7 @@ theorem ax106_local_cutoff (K : avPairSpace → ℂ) (O : Set avPairSpace) (hO :
 -- realized smooth squared-radius chart. The multiplier is the geometric
 -- amplitude divided by the geometric world-function factor, not a freely
 -- selected smooth remainder. All jets are those of its exact subtraction.
+set_option maxHeartbeats 2000000 in
 theorem ax106_chart_distributional_renormalization (a : ℝ → ℝ) (σ U : RadialChart → ℝ)
     (ha : ContDiff ℝ smOrder a) (hp : ∀ t, 0<a t) (hσ : ContDiff ℝ smOrder σ) (hU : ContDiff ℝ smOrder U)
     (g gi : avSpaceTime → ℂ) (hg : Function.HasTemperateGrowth g) (hgi : Function.HasTemperateGrowth gi)
