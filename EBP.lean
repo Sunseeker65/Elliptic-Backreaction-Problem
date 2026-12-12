@@ -36375,7 +36375,7 @@ theorem ax105_null_delta_derivative (a : ℝ → ℝ) (ha : Continuous a) (x y M
   have H' : HasDerivAt (fun e => rayDelta a e x y) _ 0 := H
   apply H'.congr_deriv
   unfold rayDelta vanVleckCandidate nullRate
-  simp only [ax97_safeQ_zero_energy,ax97_radialJac_null,ax97_radialEndpoint_null,Pi.pow_apply]
+  simp only [Pi.mul_apply, Pi.pow_apply, ax97_safeQ_zero_energy, ax97_radialJac_null, ax97_radialEndpoint_null]
   unfold nullA at hA ⊢
   field_simp [hA,hd,ha0,hb0]
   all_goals ring
@@ -36390,7 +36390,6 @@ theorem ax105_null_U_derivative (a : ℝ → ℝ) (ha : Continuous a) (x y M : �
   change 2*rayDelta a 0 x y*nullRate a x y/(2*rayU a 0 x y)=_
   rw [← ax102_ray_U_square a ha 0 x y hxy hn]
   field_simp [ne_of_gt (ax102_ray_U_positive a ha 0 x y hxy hn)]
-  all_goals ring
 
 def nullNumeratorRate (A B d p q : ℝ) : ℝ := A*B/4-A^2*(p^2+q^2)/4+A^3/(4*d)
 
@@ -36445,6 +36444,7 @@ theorem ax105_primitive_mean (f : ℝ → ℝ) (x y : ℝ) : primitive f x y=(y-
   unfold endpointAverage unitMean
   apply intervalIntegral.integral_congr
   intro u _
+  change f ((y-x)*u+x)*(safeQ (fun _ => 1) 0 ((y-x)*u+x))⁻¹ ^ 1 = f (x+(y-x)*u)
   rw [ax97_safeQ_zero_energy]
   simp only [inv_one,pow_one,mul_one]
   congr 1
@@ -36549,7 +36549,7 @@ theorem ax105_secant_exact (f g : ℝ → ℝ) (hg : Continuous g)
     (hf : ∀ t, HasDerivAt f (g t) t) (x y u : ℝ) :
     f (x+(y-x)*u)-f x=(y-x)*secantProfile g x y u := by
   have hc (v : ℝ) : HasDerivAt (fun w : ℝ => x+(y-x)*u*w) ((y-x)*u) v := by
-    simpa only [mul_one] using ((hasDerivAt_id v).const_mul ((y-x)*u)).const_add x
+    simpa only [mul_one,id_eq] using ((hasDerivAt_id v).const_mul ((y-x)*u)).const_add x
   have hd (v : ℝ) : HasDerivAt (fun w => f (x+(y-x)*u*w))
       (((y-x)*u)*g (x+(y-x)*u*v)) v := by
     apply ((hf _).comp v (hc v)).congr_deriv
@@ -36578,11 +36578,13 @@ theorem ax105_secantMean_diagonal (g : ℝ → ℝ) (x : ℝ) : secantMean g x x
 theorem ax105_mean_secant (f g : ℝ → ℝ) (hg : Continuous g)
     (hf : ∀ t, HasDerivAt f (g t) t) (x y : ℝ) :
     unitMean f x y=f x+(y-x)*secantMean g x y := by
-  have hc : Continuous (secantProfile g x y) := (ax105_secant_joint g hg).comp (continuous_const.prodMk continuous_id)
+  have hc : Continuous (secantProfile g x y) := by
+    exact (ax105_secant_joint g hg).comp (continuous_const.prodMk continuous_id : Continuous (fun u : ℝ => ((x,y),u)))
   change unitIntegral (fun u => f (x+(y-x)*u))=_
   rw [ax105_integral_congr _ (fun u => f x+(y-x)*secantProfile g x y u) (fun u => by
     linarith [ax105_secant_exact f g hg hf x y u]),ax105_integral_add _ _ continuous_const (hc.const_mul _),
     ax105_integral_const,ax105_integral_mul_const]
+  rfl
 
 def varianceProfile (g : ℝ → ℝ) (x y : ℝ) : ℝ :=
   unitIntegral (fun u => (secantProfile g x y u-secantMean g x y)^2)
@@ -36597,8 +36599,10 @@ theorem ax105_variance_diagonal (g : ℝ → ℝ) (x : ℝ) : varianceProfile g 
   unfold varianceProfile
   rw [ax105_integral_congr _ (fun u => (g x)^2*(u^2-u+1/4)) (fun u => by
     rw [ax105_secant_diagonal,ax105_secantMean_diagonal]; ring),ax105_integral_mul_const]
-  rw [ax105_integral_add _ _ ((continuous_id.pow 2).sub continuous_id) continuous_const,
-    ax105_integral_sub _ _ (continuous_id.pow 2) continuous_id,ax105_integral_square,
+  have hc : Continuous (fun u : ℝ => u^2-u) := by fun_prop
+  have hs : Continuous (fun u : ℝ => u^2) := by fun_prop
+  rw [ax105_integral_add (fun u => u^2-u) (fun _ => 1/4) hc continuous_const,
+    ax105_integral_sub (fun u => u^2) (fun u => u) hs continuous_id,ax105_integral_square,
     ax105_integral_identity,ax105_integral_const]
   ring
 
@@ -36609,9 +36613,12 @@ theorem ax105_centered_variance (f : ℝ → ℝ) (hf : Continuous f) (x y : ℝ
   let m := unitMean f x y
   have hF : Continuous F := hf.comp (by fun_prop)
   change unitIntegral (fun u => (F u-m)^2)=unitIntegral (fun u => (F u)^2)-m^2
+  have hs : Continuous (fun u => (F u)^2) := hF.pow 2
+  have ht : Continuous (fun u => 2*m*F u) := hF.const_mul _
+  have hc : Continuous (fun u => (F u)^2-2*m*F u) := hs.sub ht
   rw [ax105_integral_congr _ (fun u => (F u)^2-2*m*F u+m^2) (fun u => by ring),
-    ax105_integral_add _ _ ((hF.pow 2).sub (hF.const_mul _)) continuous_const,
-    ax105_integral_sub _ _ (hF.pow 2) (hF.const_mul _),ax105_integral_mul_const,ax105_integral_const]
+    ax105_integral_add (fun u => (F u)^2-2*m*F u) (fun _ => m^2) hc continuous_const,
+    ax105_integral_sub (fun u => (F u)^2) (fun u => 2*m*F u) hs ht,ax105_integral_mul_const,ax105_integral_const]
   have hm : unitIntegral F=m := rfl
   rw [hm]
   ring
@@ -36643,7 +36650,7 @@ theorem ax105_trapezoid_joint (h : ℝ → ℝ) (hh : Continuous h) :
 theorem ax105_trapezoid_diagonal (h : ℝ → ℝ) (x : ℝ) : trapezoidProfile h x x=h x/6 := by
   unfold trapezoidProfile
   rw [ax105_integral_congr _ (fun u => h x*(u-u^2)) (fun u => by simp only [sub_self,zero_mul,add_zero]; ring),
-    ax105_integral_mul_const,ax105_integral_sub _ _ continuous_id (continuous_id.pow 2),
+    ax105_integral_mul_const,ax105_integral_sub (fun u => u) (fun u => u^2) continuous_id (by fun_prop),
     ax105_integral_identity,ax105_integral_square]
   ring
 
@@ -36654,19 +36661,22 @@ theorem ax105_trapezoid_factorization (f g h : ℝ → ℝ) (hh : Continuous h)
   let d := y-x
   let p := fun u : ℝ => x+d*u
   have hd (u : ℝ) : HasDerivAt p d u := by
-    simpa only [mul_one] using ((hasDerivAt_id u).const_mul d).const_add x
+    simpa only [mul_one,id_eq,p] using ((hasDerivAt_id u).const_mul d).const_add x
   have hf' (u : ℝ) := (hf (p u)).comp u (hd u)
   have hg' (u : ℝ) := (hg (p u)).comp u (hd u)
   have hw (u : ℝ) : HasDerivAt (fun v : ℝ => v*(1-v)) (1-2*u) u := by
     apply ((hasDerivAt_id u).mul ((hasDerivAt_const u (1:ℝ)).sub (hasDerivAt_id u))).congr_deriv
-    simp only [id_eq]
+    simp only [id_eq,Pi.sub_apply]
     ring
   have hw' (u : ℝ) : HasDerivAt (fun v : ℝ => 1-2*v) (-2) u := by
-    simpa only [mul_one,zero_sub] using (hasDerivAt_const u (1:ℝ)).sub ((hasDerivAt_id u).const_mul 2)
+    have H := (hasDerivAt_const u (1:ℝ)).sub ((hasDerivAt_id u).const_mul 2)
+    change HasDerivAt (fun v : ℝ => 1-2*v) (0-2*1) u at H
+    simpa only [mul_one,zero_sub] using H
   have hD (u : ℝ) : HasDerivAt (fun v => v*(1-v)*d*g (p v)-(1-2*v)*f (p v))
       (d^2*(u*(1-u)*h (p u))+2*f (p u)) u := by
     have H := (((hw u).mul_const d).mul (hg' u)).sub ((hw' u).mul (hf' u))
     apply H.congr_deriv
+    simp only [Function.comp_apply]
     ring
   have hc : Continuous f := continuous_iff_continuousAt.mpr (fun t => (hf t).continuousAt)
   have hcp : Continuous p := by fun_prop
@@ -36710,7 +36720,8 @@ theorem ax105_regularNull_exact (a g h : ℝ → ℝ) (ha : Continuous a) (hh : 
     change unitMean (fun t => (a t)^4) x y-m^2=(y-x)^2*varianceProfile g x y at hv
     change 2*m-(a x)^2-(a y)^2=-(y-x)^2*trapezoidProfile h x y at ht
     linear_combination hv+m*ht
-  unfold nullMeanQuotient regularNull
+  change (unitMean (fun t => (a t)^4) x y+m^2-m*((a x)^2+(a y)^2))/(4*a x*a y*m^2*(y-x)^2) =
+    (varianceProfile g x y-m*trapezoidProfile h x y)/(4*a x*a y*m^2)
   rw [hn]
   field_simp [hm,ne_of_gt (hp x ⟨le_rfl,hxy.le⟩),ne_of_gt (hp y ⟨hxy.le,le_rfl⟩),sub_ne_zero.mpr (ne_of_gt hxy)]
   all_goals ring
@@ -36727,7 +36738,9 @@ theorem ax105_regularNull_diagonal (a g h : ℝ → ℝ) (x : ℝ) :
   unfold regularNull
   rw [ax105_unitMean_diagonal,ax105_variance_diagonal,ax105_trapezoid_diagonal]
   have he : 4*a x*a x*((a x)^2)^2=4*(a x)^6 := by ring
+  change ((g x)^2/12-(a x)^2*(h x/6))/(4*a x*a x*((a x)^2)^2) = _
   rw [he]
+  ring
 
 theorem ax105_regularNull_curvature (a g h : ℝ → ℝ) (x d b : ℝ) (hx : a x≠0)
     (hg : g x=2*a x*d) (hh : h x=2*(d^2+a x*b)) :
@@ -36828,7 +36841,7 @@ theorem ax105_rationalized_numerator (L F U p q J Q R : ℝ)
     (L^2-p*q*U*F)*(L^2+p*q*U*F)=L^3*(L*Q*J*R^2-F^2)/(Q*J*R^2) := by
   calc
     _ = L^4-p^2*q^2*U^2*F^2 := by ring
-    _ = _ := by rw [hU]; field_simp [hJ,hQ,hR,hp,hq]; ring
+    _ = _ := by rw [hU]; field_simp [hJ,hQ,hR,hp,hq]
 
 theorem ax105_rationalized_quotient (L F U p q J Q R e : ℝ)
     (hJ : J≠0) (hQ : Q≠0) (hR : R≠0) (hp : p≠0) (hq : q≠0)
