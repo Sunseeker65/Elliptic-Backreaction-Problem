@@ -39675,3 +39675,709 @@ end EBP.AX109
 #print axioms EBP.AX109.ax109_null_amplitude
 #print axioms EBP.AX109.ax109_diagonal_mixed_det
 #print axioms EBP.AX109.ax109_diagonal_vanVleck
+
+/-! AX110: actual two-endpoint derivatives of the factored world function,
+null restriction of the AX109 factor, and smooth geometric subtraction.
+The chart transport and local-to-global smooth extension remain explicit
+obligations where not supplied by the existing normal action theorem. -/
+namespace EBP.AX110
+open EBP EBP.AX97 EBP.AX105 EBP.AX106 EBP.AX108 EBP.AX109
+open Filter Set MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+
+-- The exact null path is affine in the auxiliary parameter, including b=0.
+theorem ax110_null_velocity (p : PathParam) (u : PathPair) (hk : p.2.2=0) (t : ℝ) :
+    extendPath (pathVelocity p u) t=p.2.1 := by
+  change constPath p.2.1 (pathClamp t)+p.2.2*pathIntegralCLM (u.1*u.2) (pathClamp t)=_
+  rw [hk,zero_mul,add_zero,ax108_constPath_apply]
+
+theorem ax110_null_time (x : ℝ) (p : PathParam) (u : PathPair) (hk : p.2.2=0)
+    (t : ℝ) (ht : t∈Icc (-1:ℝ) 2) :
+    extendPath (pathTime x p u) t=x+p.2.1*t := by
+  have hv : pathVelocity p u=constPath p.2.1 := by
+    unfold pathVelocity
+    rw [hk,zero_smul,add_zero]
+  change constPath x (pathClamp t)+pathIntegralCLM (pathVelocity p u) (pathClamp t)=_
+  rw [hv,ax108_constPath_apply,ax108_const_integral,ax108_clamp_exact t ht]
+
+-- Integrating the exact derivative of a(theta)^2 gives the denominator
+-- of AX109 on the null cone, without dividing by the endpoint separation.
+theorem ax110_null_scale_integral (a ap : ℝ → ℝ) (x b : ℝ) (u : PathPair)
+    (ha : ∀ t, HasDerivAt a (ap t) t)
+    (hu : ∀ t∈Ioo (-1:ℝ) 2, extendPath u.1 t=a (x+b*t) ∧ extendPath u.2 t=ap (x+b*t))
+    (t : ℝ) (ht : t∈Ioo (-1:ℝ) 2) :
+    (extendPath u.1 t)^2=(a x)^2+2*b*extendPath (pathIntegralCLM (u.1*u.2)) t := by
+  let J := extendPath (pathIntegralCLM (u.1*u.2))
+  let Q := fun s : ℝ => (a (x+b*s))^2-2*b*J s
+  have hd (s : ℝ) (hs : s∈Ioo (-1:ℝ) 2) : HasDerivAt Q 0 s := by
+    have hl : HasDerivAt (fun t : ℝ => x+b*t) b s := by
+      simpa only [mul_one,id_eq] using ((hasDerivAt_id s).const_mul b).const_add x
+    have H := (((ha (x+b*s)).comp s hl).pow 2).sub
+      ((ax108_integral_derivative (u.1*u.2) s hs).const_mul (2*b))
+    apply H.congr_deriv
+    change (2:ℝ)*(a (x+b*s))^1*(ap (x+b*s)*b)-2*b*(extendPath u.1 s*extendPath u.2 s)=0
+    rw [(hu s hs).1,(hu s hs).2]
+    ring
+  have H := isOpen_Ioo.is_const_of_deriv_eq_zero (convex_Ioo (-1:ℝ) 2).isPreconnected
+    (fun s hs => (hd s hs).differentiableAt.differentiableWithinAt)
+    (fun s hs => (hd s hs).deriv) ht (by norm_num : (0:ℝ)∈Ioo (-1:ℝ) 2)
+  change (a (x+b*t))^2-2*b*J t=(a (x+b*0))^2-2*b*J 0 at H
+  have h0 : J 0=0 := ax108_integral_zero _
+  simp only [h0,mul_zero,add_zero,sub_zero] at H
+  rw [(hu t ht).1]
+  linarith only [H]
+
+theorem ax110_null_length_den (a ap : ℝ → ℝ) (x b : ℝ) (u : PathPair)
+    (ha : ∀ t, HasDerivAt a (ap t) t)
+    (hu : ∀ t∈Ioo (-1:ℝ) 2, extendPath u.1 t=a (x+b*t) ∧ extendPath u.2 t=ap (x+b*t)) :
+    endEval (pathIntegralCLM (u.1^2))=(a x)^2+2*b*endpointCorrection u := by
+  let W : ScalarPath := constPath ((a x)^2)+(2*b) • pathIntegralCLM (u.1*u.2)
+  have H : endEval (pathIntegralCLM (u.1^2))=endEval (pathIntegralCLM W) := by
+    change (∫ t in (0:ℝ)..(pathClamp 1:ℝ),extendPath (u.1^2) t)=
+      ∫ t in (0:ℝ)..(pathClamp 1:ℝ),extendPath W t
+    rw [ax108_clamp_exact 1 (by norm_num : (1:ℝ)∈Icc (-1:ℝ) 2)]
+    apply intervalIntegral.integral_congr
+    intro t ht
+    rw [uIcc_of_le (by norm_num : (0:ℝ)≤1)] at ht
+    have ht' : t∈Ioo (-1:ℝ) 2 := ⟨by linarith [ht.1],by linarith [ht.2]⟩
+    change (extendPath u.1 t)^2=constPath ((a x)^2) (pathClamp t)+2*b*extendPath (pathIntegralCLM (u.1*u.2)) t
+    rw [ax108_constPath_apply]
+    exact ax110_null_scale_integral a ap x b u ha hu t ht'
+  rw [H]
+  unfold W endpointCorrection
+  simp only [map_add,map_smul,ax108_const_integral_end,smul_eq_mul]
+
+theorem ax110_null_length_mean (a ap : ℝ → ℝ) (x b : ℝ) (u : PathPair)
+    (hu : ∀ t∈Ioo (-1:ℝ) 2, extendPath u.1 t=a (x+b*t) ∧ extendPath u.2 t=ap (x+b*t)) :
+    endEval (pathIntegralCLM (u.1^2))=unitMean (fun t => (a t)^2) x (x+b) := by
+  change (∫ t in (0:ℝ)..(pathClamp 1:ℝ),extendPath (u.1^2) t)=_
+  rw [ax108_clamp_exact 1 (by norm_num : (1:ℝ)∈Icc (-1:ℝ) 2)]
+  unfold unitMean
+  apply intervalIntegral.integral_congr
+  intro t ht
+  rw [uIcc_of_le (by norm_num : (0:ℝ)≤1)] at ht
+  have ht' : t∈Ioo (-1:ℝ) 2 := ⟨by linarith [ht.1],by linarith [ht.2]⟩
+  change (extendPath u.1 t)^2=(a (x+(x+b-x)*t))^2
+  rw [(hu t ht').1,show x+b-x=b by ring]
+
+-- The null restriction follows for the actual inverse and actual path,
+-- even at coincidence. No shooting energy or division by b is used.
+theorem ax110_actual_factor_null (a ap : ℝ → ℝ) (T : AuxState → ℝ) (U : AuxState → PathPair)
+    (I : AuxState → AuxState) (z : AuxState) (ha : ∀ t, HasDerivAt a (ap t) t)
+    (hE : endpointMap a T (I z)=z) (hD : normalDen a T (I z)≠0)
+    (hT : T (I z)=endpointCorrection (U (I z))) (hg : normalGap z=0)
+    (hGeo : ∀ t∈Ioo (-1:ℝ) 2,
+      let w := I z
+      let θ := extendPath (pathTime w.1.1 (geometricParam a ap w) (U w))
+      extendPath (U w).1 t=a (θ t) ∧ extendPath (U w).2 t=ap (θ t)) :
+    normalFactor a T U I z=unitMean (fun t => (a t)^2) z.1.1 (z.1.1+z.1.2) := by
+  let w := I z
+  let u := U w
+  have HE := ax109_gap_endpoint a T w
+  change endpointMap a T w=z at hE
+  rw [hE,hg] at HE
+  have hk : w.2=0 := by
+    have h := mul_eq_zero.mp HE.symm
+    rcases h with h|h
+    · exact neg_eq_zero.mp h
+    · exact False.elim (hD h)
+  have hx : w.1.1=z.1.1 := congrArg (fun v : AuxState => v.1.1) hE
+  have hb : w.1.2+w.2*T w=z.1.2 := congrArg (fun v : AuxState => v.1.2) hE
+  rw [hk,zero_mul,add_zero] at hb
+  have hu (t : ℝ) (ht : t∈Ioo (-1:ℝ) 2) :
+      extendPath u.1 t=a (w.1.1+w.1.2*t) ∧ extendPath u.2 t=ap (w.1.1+w.1.2*t) := by
+    have H := hGeo t ht
+    change extendPath u.1 t=a (extendPath (pathTime w.1.1 (geometricParam a ap w) u) t) ∧
+      extendPath u.2 t=ap (extendPath (pathTime w.1.1 (geometricParam a ap w) u) t) at H
+    rw [ax110_null_time _ _ _ hk t ⟨ht.1.le,ht.2.le⟩] at H
+    exact H
+  have hL : normalLength U w=normalDen a T w := by
+    unfold normalLength normalDen
+    change endEval (pathIntegralCLM (u.1^2))=(a w.1.1)^2+2*w.1.2*T w+w.2*(T w)^2
+    rw [hk,zero_mul,add_zero,hT]
+    exact ax110_null_length_den a ap w.1.1 w.1.2 u ha hu
+  unfold normalFactor
+  change (normalLength U w)^2/normalDen a T w=_
+  rw [← hL]
+  have hn : normalLength U w≠0 := by rw [hL]; exact hD
+  rw [show (normalLength U w)^2/normalLength U w=normalLength U w by field_simp [hn]]
+  change endEval (pathIntegralCLM (u.1^2))=_
+  rw [ax110_null_length_mean a ap w.1.1 w.1.2 u hu,hx,hb]
+
+-- This theorem retains the actual AX109 factor, not a new freely chosen
+-- function with prescribed cone data.
+theorem ax110_normal_factor_cone_germ (K l : ℝ) (a ap : ℝ → ℝ) (x : ℝ)
+    (ha : ContDiff ℝ smOrder a) (hap : ContDiff ℝ smOrder ap)
+    (hA : ∀ t, HasDerivAt a (ap t) t)
+    (hB : ∀ t, HasDerivAt ap (-K*a t-2*l*(a t)^3) t) (hx : a x≠0) :
+    ∃ (F : AuxState → ℝ) (I : AuxState → AuxState) (U : AuxState → PathPair),
+      ContDiffAt ℝ smOrder F ((x,0),0) ∧ F ((x,0),0)=(a x)^2 ∧
+      ∀ᶠ z in 𝓝 (((x,0),0):AuxState),
+        let w := I z
+        let θ := extendPath (pathTime w.1.1 (geometricParam a ap w) (U w))
+        2*auxWorld a θ w.2=normalGap z*F z ∧ 0<F z ∧
+        (normalGap z=0 → F z=unitMean (fun t => (a t)^2) z.1.1 (z.1.1+z.1.2)) := by
+  obtain ⟨U,hU,hU0,hGeo⟩ := ax108_geometric_path_family K l a ap x ha hap hA hB
+  let T : AuxState → ℝ := endpointCorrection ∘ U
+  have hT : ContDiffAt ℝ smOrder T ((x,0),0) := ax108_endpointCorrection_smooth.contDiffAt.comp _ hU
+  obtain ⟨I,hI,hI0,hIr,_⟩ := ax108_endpoint_inverse a T x ha hx hT
+  let F := normalFactor a T U I
+  have hF := ax109_factor_smooth a T U I x ha hx hT hU hI hI0
+  have hF0 := ax109_factor_rest a T U I x (ap x) hx hI0 hU0
+  have hFp := ax109_factor_positive_near F x hF.continuousAt (by rw [hF0]; exact sq_pos_of_ne_zero hx)
+  have hD := ax109_den_smooth a T x ha hT
+  have hD' : ContDiffAt ℝ smOrder (normalDen a T) (I ((x,0),0)) := by rw [hI0]; exact hD
+  have hDc := (hD'.comp _ hI).continuousAt
+  have hDp : ∀ᶠ z in 𝓝 (((x,0),0):AuxState), 0<normalDen a T (I z) :=
+    hDc.eventually (lt_mem_nhds (by
+      change 0<normalDen a T (I ((x,0),0))
+      rw [hI0,ax109_den_rest]
+      exact sq_pos_of_ne_zero hx))
+  refine ⟨F,I,U,hF,hF0,?_⟩
+  have hTi : Tendsto I (𝓝 (((x,0),0):AuxState)) (𝓝 (((x,0),0):AuxState)) := by
+    have H : Tendsto I (𝓝 (((x,0),0):AuxState)) (𝓝 (I ((x,0),0))) := hI.continuousAt
+    simpa only [hI0] using H
+  filter_upwards [hTi.eventually hGeo,hIr,hFp,hDp] with z hz hE hpos hden
+  let w := I z
+  let θ := extendPath (pathTime w.1.1 (geometricParam a ap w) (U w))
+  let v := extendPath (pathVelocity (geometricParam a ap w) (U w))
+  change θ 0=w.1.1 ∧ v 0=w.1.2 ∧ (∀ t∈Ioo (-1:ℝ) 2,
+    HasDerivAt θ (v t) t ∧ HasDerivAt v (w.2*a (θ t)*ap (θ t)) t ∧
+    extendPath (U w).1 t=a (θ t) ∧ extendPath (U w).2 t=ap (θ t)) at hz
+  have hLen : normalLength U w=auxAffineLength a θ := by
+    change (∫ t in (0:ℝ)..(pathClamp 1:ℝ),extendPath ((U w).1^2) t)=_
+    rw [ax108_clamp_exact 1 (by norm_num : (1:ℝ)∈Icc (-1:ℝ) 2)]
+    unfold auxAffineLength primitive
+    apply intervalIntegral.integral_congr
+    intro t ht
+    rw [uIcc_of_le (by norm_num : (0:ℝ)≤1)] at ht
+    have ht' : t∈Ioo (-1:ℝ) 2 := ⟨by linarith [ht.1],by linarith [ht.2]⟩
+    change (extendPath (U w).1 t)^2=(a (θ t))^2
+    rw [(hz.2.2 t ht').2.2.1]
+  refine ⟨?_,hpos,?_⟩
+  · have H := ax109_factor_action a T U I z hE (ne_of_gt hden)
+    change 2*(-w.2*(normalLength U w)^2/2)=normalGap z*F z at H
+    rw [hLen] at H
+    exact H
+  · intro hg
+    exact ax110_actual_factor_null a ap T U I z hA hE (ne_of_gt hden) rfl hg
+      (fun t ht => (hz.2.2 t ht).2.2)
+
+-- Smooth partial derivatives on the signed squared-radius chart.
+def partial (F : RadialChart → ℝ) (v : RadialChart) (z : RadialChart) : ℝ := fderiv ℝ F z v
+
+def ex : RadialChart := ((1,0),0)
+def ey : RadialChart := ((0,1),0)
+def es : RadialChart := ((0,0),1)
+
+theorem ax110_partial_smooth (F : RadialChart → ℝ) (v : RadialChart) (hF : ContDiff ℝ smOrder F) :
+    ContDiff ℝ smOrder (partial F v) :=
+  (hF.fderiv_right (by simp [smOrder] : smOrder+1≤smOrder)).clm_apply contDiff_const
+
+theorem ax110_partial_linear (F : RadialChart → ℝ) (z v w : RadialChart) (c d : ℝ) :
+    partial F (c • v+d • w) z=c*partial F v z+d*partial F w z := by
+  unfold partial
+  simp only [map_add,map_smul,smul_eq_mul]
+
+theorem ax110_partial_basis (F : RadialChart → ℝ) (z : RadialChart) (x y s : ℝ) :
+    partial F ((x,y),s) z=x*partial F ex z+y*partial F ey z+s*partial F es z := by
+  have he : (((x,y),s):RadialChart)=(x • ex+y • ey)+s • es := by
+    change ((x,y),s)=((x*1+y*0+s*0,x*0+y*1+s*0),x*0+y*0+s*1)
+    simp
+  unfold partial
+  rw [he]
+  simp only [map_add,map_smul,smul_eq_mul]
+
+theorem ax110_partial_chain (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
+    (q : ℝ → RadialChart) (t : ℝ) (v : RadialChart) (hq : HasDerivAt q v t) :
+    HasDerivAt (fun u => F (q u)) (partial F v (q t)) t :=
+  ((hF.differentiable (by simp [smOrder] : smOrder≠0) (q t)).hasFDerivAt).comp_hasDerivAt t hq
+
+-- Actual derivatives along independent left and right endpoint variations.
+-- d is the time difference and r the aligned spatial separation.
+def variation (x y r p q i j u v : ℝ) : RadialChart := ((x+p*u,y+q*v),(r+j*v-i*u)^2)
+def variationFactor (F : RadialChart → ℝ) (x y r p q i j : ℝ) (z : ℝ × ℝ) : ℝ :=
+  F (variation x y r p q i j z.1 z.2)
+def variationGap (x y r p q i j : ℝ) (z : ℝ × ℝ) : ℝ :=
+  (r+j*z.2-i*z.1)^2-(y+q*z.2-x-p*z.1)^2
+
+def variationWorld (F : RadialChart → ℝ) (x y r p q i j : ℝ) (z : ℝ × ℝ) : ℝ :=
+  variationGap x y r p q i j z*variationFactor F x y r p q i j z/2
+
+theorem ax110_variation_smooth (x y r p q i j : ℝ) :
+    ContDiff ℝ smOrder (fun z : ℝ × ℝ => variation x y r p q i j z.1 z.2) := by
+  unfold variation
+  fun_prop
+
+theorem ax110_variationFactor_smooth (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
+    (x y r p q i j : ℝ) : ContDiff ℝ smOrder (variationFactor F x y r p q i j) :=
+  hF.comp (ax110_variation_smooth x y r p q i j)
+
+theorem ax110_variationGap_smooth (x y r p q i j : ℝ) :
+    ContDiff ℝ smOrder (variationGap x y r p q i j) := by
+  unfold variationGap
+  fun_prop
+
+theorem ax110_variationWorld_smooth (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
+    (x y r p q i j : ℝ) : ContDiff ℝ smOrder (variationWorld F x y r p q i j) :=
+  ((ax110_variationGap_smooth x y r p q i j).mul (ax110_variationFactor_smooth F hF x y r p q i j)).div_const 2
+
+theorem ax110_variation_left (x y r p q i j u v : ℝ) :
+    HasDerivAt (fun t => variation x y r p q i j t v)
+      ((p,0),-2*i*(r+j*v-i*u)) u := by
+  have h1 : HasDerivAt (fun t : ℝ => x+p*t) p u := by
+    simpa only [mul_one,id_eq] using ((hasDerivAt_id u).const_mul p).const_add x
+  have h2 : HasDerivAt (fun t : ℝ => r+j*v-i*t) (-i) u := by
+    simpa only [mul_one,id_eq,zero_sub] using (hasDerivAt_const u (r+j*v)).sub ((hasDerivAt_id u).const_mul i)
+  apply ((h1.prodMk (hasDerivAt_const u (y+q*v))).prodMk (h2.pow 2)).congr_deriv
+  simp only [Nat.cast_ofNat,Nat.reduceSub,pow_one,Function.comp_apply]
+  congr 1
+  ring
+
+theorem ax110_variation_right (x y r p q i j u v : ℝ) :
+    HasDerivAt (fun t => variation x y r p q i j u t)
+      ((0,q),2*j*(r+j*v-i*u)) v := by
+  have h1 : HasDerivAt (fun t : ℝ => y+q*t) q v := by
+    simpa only [mul_one,id_eq] using ((hasDerivAt_id v).const_mul q).const_add y
+  have h2 : HasDerivAt (fun t : ℝ => r+j*t-i*u) j v := by
+    simpa only [mul_one,id_eq,sub_zero] using (((hasDerivAt_id v).const_mul j).const_add r).sub (hasDerivAt_const v (i*u))
+  apply (((hasDerivAt_const v (x+p*u)).prodMk h1).prodMk (h2.pow 2)).congr_deriv
+  simp only [Nat.cast_ofNat,Nat.reduceSub,pow_one,Function.comp_apply]
+  congr 1
+  ring
+
+theorem ax110_variationFactor_left (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
+    (x y r p q i j u v : ℝ) :
+    HasDerivAt (fun t => variationFactor F x y r p q i j (t,v))
+      (partial F ((p,0),-2*i*(r+j*v-i*u)) (variation x y r p q i j u v)) u :=
+  ax110_partial_chain F hF _ _ _ (ax110_variation_left x y r p q i j u v)
+
+theorem ax110_variationFactor_right (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
+    (x y r p q i j u v : ℝ) :
+    HasDerivAt (fun t => variationFactor F x y r p q i j (u,t))
+      (partial F ((0,q),2*j*(r+j*v-i*u)) (variation x y r p q i j u v)) v :=
+  ax110_partial_chain F hF _ _ _ (ax110_variation_right x y r p q i j u v)
+
+-- General mixed derivative product identity at a zero of the gap.
+-- The second derivative of the unknown factor cancels exactly.
+def rightJet (H : ℝ × ℝ → ℝ) (u : ℝ) : ℝ := lastDerivative H (u,0)
+def leftJet (H : ℝ × ℝ → ℝ) : ℝ := deriv (fun u => H (u,0)) 0
+
+def mixedJet (H : ℝ × ℝ → ℝ) : ℝ := deriv (fun u => deriv (fun v => H (u,v)) 0) 0
+
+theorem ax110_rightJet_smooth (H : ℝ × ℝ → ℝ) (hH : ContDiff ℝ smOrder H) :
+    ContDiff ℝ smOrder (rightJet H) :=
+  (ax106_last_smooth H hH).comp (contDiff_id.prodMk contDiff_const)
+
+theorem ax110_mixedJet_right (H : ℝ × ℝ → ℝ) (hH : ContDiff ℝ smOrder H) :
+    mixedJet H=deriv (rightJet H) 0 := by
+  unfold mixedJet rightJet
+  congr 1
+  funext u
+  exact (ax106_last_derivative H hH u 0).deriv
+
+theorem ax110_rightJet_product (G H : ℝ × ℝ → ℝ) (hG : ContDiff ℝ smOrder G) (hH : ContDiff ℝ smOrder H)
+    (u : ℝ) : deriv (fun v => G (u,v)*H (u,v)/2) 0=
+      (rightJet G u*H (u,0)+G (u,0)*rightJet H u)/2 := by
+  exact (((ax106_last_derivative G hG u 0).mul (ax106_last_derivative H hH u 0)).div_const 2).deriv
+
+theorem ax110_mixed_product_zero (G H : ℝ × ℝ → ℝ) (hG : ContDiff ℝ smOrder G)
+    (hH : ContDiff ℝ smOrder H) (hz : G (0,0)=0) :
+    mixedJet (fun z => G z*H z/2)=
+      (mixedJet G*H (0,0)+rightJet G 0*leftJet H+leftJet G*rightJet H 0)/2 := by
+  have hlG : DifferentiableAt ℝ (fun u : ℝ => G (u,0)) 0 :=
+    (hG.comp (contDiff_id.prodMk contDiff_const)).differentiable (by simp [smOrder]) 0
+  have hlH : DifferentiableAt ℝ (fun u : ℝ => H (u,0)) 0 :=
+    (hH.comp (contDiff_id.prodMk contDiff_const)).differentiable (by simp [smOrder]) 0
+  have hrG := ((ax110_rightJet_smooth G hG).differentiable (by simp [smOrder] : smOrder≠0) 0).hasDerivAt
+  have hrH := ((ax110_rightJet_smooth H hH).differentiable (by simp [smOrder] : smOrder≠0) 0).hasDerivAt
+  have he : (fun u : ℝ => deriv (fun v => G (u,v)*H (u,v)/2) 0)=
+      (fun u : ℝ => (rightJet G u*H (u,0)+G (u,0)*rightJet H u)/2) :=
+    funext (ax110_rightJet_product G H hG hH)
+  rw [ax110_mixedJet_right G hG]
+  change deriv (fun u : ℝ => deriv (fun v => G (u,v)*H (u,v)/2) 0) 0=_
+  rw [he]
+  have D := ((hrG.mul hlH.hasDerivAt).add (hlG.hasDerivAt.mul hrH)).div_const 2
+  rw [D.deriv]
+  unfold leftJet
+  simp only [hz,zero_mul,add_zero]
+  ring
+
+-- A polynomial radial-coordinate variation with independent tangent
+-- directions. For Cartesian spatial endpoints L,M are twice the radial
+-- projections, A,C the squared norms, and B minus twice their dot product.
+def quadraticPair (c L M A B C : ℝ) (z : ℝ × ℝ) : ℝ :=
+  c+L*z.1+M*z.2+A*z.1^2+B*z.1*z.2+C*z.2^2
+
+theorem ax110_quadratic_smooth (c L M A B C : ℝ) :
+    ContDiff ℝ smOrder (quadraticPair c L M A B C) := by
+  unfold quadraticPair
+  fun_prop
+
+theorem ax110_quadratic_right (c L M A B C u : ℝ) :
+    HasDerivAt (fun v => quadraticPair c L M A B C (u,v)) (M+B*u) 0 := by
+  have h1 := (((hasDerivAt_id (0:ℝ)).const_mul (M+B*u)).const_add (c+L*u+A*u^2)).add
+    ((hasDerivAt_pow 2 (0:ℝ)).const_mul C)
+  have he : (fun v => quadraticPair c L M A B C (u,v))=
+      (fun v => c+L*u+A*u^2+(M+B*u)*v+C*v^2) := by
+    funext v
+    unfold quadraticPair
+    ring
+  rw [he]
+  apply h1.congr_deriv
+  norm_num
+
+theorem ax110_quadratic_left (c L M A B C : ℝ) :
+    HasDerivAt (fun u => quadraticPair c L M A B C (u,0)) L 0 := by
+  have h1 := (((hasDerivAt_id (0:ℝ)).const_mul L).const_add c).add
+    ((hasDerivAt_pow 2 (0:ℝ)).const_mul A)
+  have he : (fun u => quadraticPair c L M A B C (u,0))=(fun u => c+L*u+A*u^2) := by
+    funext u
+    unfold quadraticPair
+    ring
+  rw [he]
+  apply h1.congr_deriv
+  norm_num
+
+theorem ax110_quadratic_rightJet (c L M A B C u : ℝ) :
+    rightJet (quadraticPair c L M A B C) u=M+B*u := by
+  exact (ax106_last_derivative _ (ax110_quadratic_smooth c L M A B C) u 0).unique
+    (ax110_quadratic_right c L M A B C u)
+
+theorem ax110_quadratic_leftJet (c L M A B C : ℝ) :
+    leftJet (quadraticPair c L M A B C)=L :=
+  (ax110_quadratic_left c L M A B C).deriv
+
+theorem ax110_quadratic_mixedJet (c L M A B C : ℝ) :
+    mixedJet (quadraticPair c L M A B C)=B := by
+  rw [ax110_mixedJet_right _ (ax110_quadratic_smooth c L M A B C)]
+  have he : rightJet (quadraticPair c L M A B C)=(fun u => M+B*u) :=
+    funext (ax110_quadratic_rightJet c L M A B C)
+  rw [he]
+  have H : HasDerivAt (fun u : ℝ => M+B*u) B 0 := by
+    simpa only [mul_one,id_eq] using ((hasDerivAt_id (0:ℝ)).const_mul B).const_add M
+  exact H.deriv
+
+def polyChart (x y s p q L M A B C : ℝ) (z : ℝ × ℝ) : RadialChart :=
+  ((x+p*z.1,y+q*z.2),quadraticPair s L M A B C z)
+
+def polyFactor (F : RadialChart → ℝ) (x y s p q L M A B C : ℝ) (z : ℝ × ℝ) : ℝ :=
+  F (polyChart x y s p q L M A B C z)
+
+def polyWorld (F : RadialChart → ℝ) (x y s p q L M A B C : ℝ) (z : ℝ × ℝ) : ℝ :=
+  chartGap (polyChart x y s p q L M A B C z)*polyFactor F x y s p q L M A B C z/2
+
+theorem ax110_poly_chart_smooth (x y s p q L M A B C : ℝ) :
+    ContDiff ℝ smOrder (polyChart x y s p q L M A B C) := by
+  unfold polyChart
+  exact ((show ContDiff ℝ smOrder (fun z : ℝ × ℝ => x+p*z.1) by fun_prop).prodMk
+    (show ContDiff ℝ smOrder (fun z : ℝ × ℝ => y+q*z.2) by fun_prop)).prodMk
+      (ax110_quadratic_smooth s L M A B C)
+
+theorem ax110_poly_chart_zero (x y s p q L M A B C : ℝ) :
+    polyChart x y s p q L M A B C (0,0)=((x,y),s) := by
+  simp [polyChart,quadraticPair]
+
+theorem ax110_poly_gap_exact (x y s p q L M A B C : ℝ) :
+    chartGap ∘ polyChart x y s p q L M A B C=
+      quadraticPair (s-(y-x)^2) (L+2*(y-x)*p) (M-2*(y-x)*q) (A-p^2) (B+2*p*q) (C-q^2) := by
+  funext z
+  rcases z with ⟨u,v⟩
+  unfold Function.comp_def chartGap coneGraph polyChart quadraticPair
+  ring
+
+theorem ax110_poly_chart_left (x y s p q L M A B C : ℝ) :
+    HasDerivAt (fun u => polyChart x y s p q L M A B C (u,0)) ((p,0),L) 0 := by
+  have hx : HasDerivAt (fun u : ℝ => x+p*u) p 0 := by
+    simpa only [mul_one,id_eq] using ((hasDerivAt_id (0:ℝ)).const_mul p).const_add x
+  exact (hx.prodMk (hasDerivAt_const (0:ℝ) (y+q*0))).prodMk
+    (ax110_quadratic_left s L M A B C)
+
+theorem ax110_poly_chart_right (x y s p q L M A B C : ℝ) :
+    HasDerivAt (fun v => polyChart x y s p q L M A B C (0,v)) ((0,q),M) 0 := by
+  have hy : HasDerivAt (fun v : ℝ => y+q*v) q 0 := by
+    simpa only [mul_one,id_eq] using ((hasDerivAt_id (0:ℝ)).const_mul q).const_add y
+  have H := ((hasDerivAt_const (0:ℝ) (x+p*0)).prodMk hy).prodMk
+    (ax110_quadratic_right s L M A B C 0)
+  simpa only [mul_zero,add_zero] using H
+
+theorem ax110_poly_factor_leftJet (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
+    (x y s p q L M A B C : ℝ) :
+    leftJet (polyFactor F x y s p q L M A B C)=
+      p*partial F ex ((x,y),s)+L*partial F es ((x,y),s) := by
+  have H := ax110_partial_chain F hF _ _ _ (ax110_poly_chart_left x y s p q L M A B C)
+  change HasDerivAt (fun u => polyFactor F x y s p q L M A B C (u,0)) _ 0 at H
+  unfold leftJet
+  rw [H.deriv,ax110_poly_chart_zero,ax110_partial_basis]
+  ring
+
+theorem ax110_poly_factor_rightJet (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
+    (x y s p q L M A B C : ℝ) :
+    rightJet (polyFactor F x y s p q L M A B C) 0=
+      q*partial F ey ((x,y),s)+M*partial F es ((x,y),s) := by
+  have H := ax110_partial_chain F hF _ _ _ (ax110_poly_chart_right x y s p q L M A B C)
+  have hS : ContDiff ℝ smOrder (polyFactor F x y s p q L M A B C) := hF.comp (ax110_poly_chart_smooth x y s p q L M A B C)
+  have he := (ax106_last_derivative _ hS 0 0).unique H
+  change rightJet (polyFactor F x y s p q L M A B C) 0=_ at he
+  rw [he,ax110_poly_chart_zero,ax110_partial_basis]
+  ring
+
+-- All mixed Cartesian directions at a null pair in a single formula.
+-- There is no hypothesis identifying a derivative with an algebraic jet.
+theorem ax110_actual_null_mixed (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
+    (x y p q L M A B C : ℝ) :
+    let z : RadialChart := ((x,y),(y-x)^2)
+    mixedJet (polyWorld F x y (y-x)^2 p q L M A B C)=
+      ((B+2*p*q)*F z+(M-2*(y-x)*q)*(p*partial F ex z+L*partial F es z)+
+        (L+2*(y-x)*p)*(q*partial F ey z+M*partial F es z))/2 := by
+  let s := (y-x)^2
+  let G := quadraticPair (s-(y-x)^2) (L+2*(y-x)*p) (M-2*(y-x)*q) (A-p^2) (B+2*p*q) (C-q^2)
+  let H := polyFactor F x y s p q L M A B C
+  have hG : ContDiff ℝ smOrder G := ax110_quadratic_smooth _ _ _ _ _ _
+  have hH : ContDiff ℝ smOrder H := hF.comp (ax110_poly_chart_smooth _ _ _ _ _ _ _ _ _ _)
+  have hz : G (0,0)=0 := by simp [G,s,quadraticPair]
+  have he : polyWorld F x y s p q L M A B C=(fun z => G z*H z/2) := by
+    funext z
+    have E := congrFun (ax110_poly_gap_exact x y s p q L M A B C) z
+    change chartGap (polyChart x y s p q L M A B C z)=G z at E
+    unfold polyWorld
+    rw [E]
+  change mixedJet (polyWorld F x y s p q L M A B C)=_
+  rw [he,ax110_mixed_product_zero G H hG hH hz]
+  have hM : mixedJet G=B+2*p*q := ax110_quadratic_mixedJet _ _ _ _ _ _
+  have hR : rightJet G 0=M-2*(y-x)*q := by
+    change rightJet (quadraticPair _ _ _ _ _ _) 0=_
+    rw [ax110_quadratic_rightJet,mul_zero,add_zero]
+  have hL : leftJet G=L+2*(y-x)*p := ax110_quadratic_leftJet _ _ _ _ _ _
+  have h0 : H (0,0)=F ((x,y),s) := by unfold H polyFactor; rw [ax110_poly_chart_zero]
+  rw [hM,hR,hL,h0]
+  rw [show leftJet H=p*partial F ex ((x,y),s)+L*partial F es ((x,y),s) from ax110_poly_factor_leftJet F hF _ _ _ _ _ _ _ _ _ _,
+    show rightJet H 0=q*partial F ey ((x,y),s)+M*partial F es ((x,y),s) from ax110_poly_factor_rightJet F hF _ _ _ _ _ _ _ _ _ _]
+
+-- Cartesian endpoint directions in a spatial frame aligned with the
+-- separation. The radial polynomial is the actual sum of three squares.
+def timeDir (i : Fin 4) : ℝ := if i=0 then 1 else 0
+def spaceDir (i k : Fin 4) : ℝ := if i=k ∧ k≠0 then 1 else 0
+def radialL (r : ℝ) (i : Fin 4) : ℝ := -2*r*spaceDir i 1
+def radialM (r : ℝ) (j : Fin 4) : ℝ := 2*r*spaceDir j 1
+def radialA (i : Fin 4) : ℝ := 1-timeDir i
+def radialB (i j : Fin 4) : ℝ := if i=j ∧ i≠0 then -2 else 0
+
+def cartesianChart (x y r : ℝ) (i j : Fin 4) (z : ℝ × ℝ) : RadialChart :=
+  ((x+timeDir i*z.1,y+timeDir j*z.2),
+    (r+spaceDir j 1*z.2-spaceDir i 1*z.1)^2+
+    (spaceDir j 2*z.2-spaceDir i 2*z.1)^2+
+    (spaceDir j 3*z.2-spaceDir i 3*z.1)^2)
+
+def cartesianWorld (F : RadialChart → ℝ) (x y r : ℝ) (i j : Fin 4) (z : ℝ × ℝ) : ℝ :=
+  chartGap (cartesianChart x y r i j z)*F (cartesianChart x y r i j z)/2
+
+def actualHessian (F : RadialChart → ℝ) (x y r : ℝ) : Matrix (Fin 4) (Fin 4) ℝ :=
+  fun i j => mixedJet (cartesianWorld F x y r i j)
+
+set_option maxHeartbeats 8000000 in
+theorem ax110_cartesian_chart_exact (x y r : ℝ) (i j : Fin 4) :
+    cartesianChart x y r i j=polyChart x y (r^2) (timeDir i) (timeDir j)
+      (radialL r i) (radialM r j) (radialA i) (radialB i j) (radialA j) := by
+  funext z
+  rcases z with ⟨u,v⟩
+  fin_cases i <;> fin_cases j <;>
+    simp [cartesianChart,polyChart,quadraticPair,timeDir,spaceDir,radialL,radialM,radialA,radialB] <;> ring
+
+theorem ax110_cartesian_world_exact (F : RadialChart → ℝ) (x y r : ℝ) (i j : Fin 4) :
+    cartesianWorld F x y r i j=polyWorld F x y (r^2) (timeDir i) (timeDir j)
+      (radialL r i) (radialM r j) (radialA i) (radialB i j) (radialA j) := by
+  funext z
+  unfold cartesianWorld polyWorld polyFactor
+  rw [ax110_cartesian_chart_exact]
+
+def nullBlockMatrix (d f fx fy fs : ℝ) : Matrix (Fin 4) (Fin 4) ℝ :=
+  !![nullMixed00 d f fx fy, nullMixed01 d fx fs,0,0;
+      nullMixed10 d fy fs, nullMixed11 d f fs,0,0;
+      0,0,-f,0;
+      0,0,0,-f]
+
+-- All sixteen entries are derived from actual nested derivatives, not
+-- supplied as an assumed block structure (the gap left in AX100).
+set_option maxHeartbeats 12000000 in
+theorem ax110_actual_null_matrix (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x y : ℝ) :
+    let z : RadialChart := ((x,y),(y-x)^2)
+    actualHessian F x y (y-x)=nullBlockMatrix (y-x) (F z) (partial F ex z) (partial F ey z) (partial F es z) := by
+  dsimp only
+  apply Matrix.ext
+  intro i j
+  change mixedJet (cartesianWorld F x y (y-x) i j)=_
+  rw [ax110_cartesian_world_exact,ax110_actual_null_mixed F hF]
+  fin_cases i <;> fin_cases j <;>
+    simp [timeDir,spaceDir,radialL,radialM,radialB,nullBlockMatrix,nullMixed00,nullMixed01,nullMixed10,nullMixed11] <;> ring
+
+set_option maxHeartbeats 8000000 in
+theorem ax110_null_block_det (d f fx fy fs : ℝ) :
+    (nullBlockMatrix d f fx fy fs).det=nullMixedDet d f fx fy fs*(-f)^2 := by
+  unfold nullBlockMatrix nullMixedDet
+  simp [Matrix.det_succ_row_zero,Fin.sum_univ_succ,Matrix.det_fin_two]
+  all_goals ring
+
+theorem ax110_actual_null_determinant (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x y : ℝ) :
+    let z : RadialChart := ((x,y),(y-x)^2)
+    (actualHessian F x y (y-x)).det=
+      nullMixedDet (y-x) (F z) (partial F ex z) (partial F ey z) (partial F es z)*(-F z)^2 := by
+  dsimp only
+  rw [ax110_actual_null_matrix F hF,ax110_null_block_det]
+
+-- Derive the two constraints on cone jets by differentiating the exact
+-- endpoint integral. Only a germ of equality of the cone trace is needed.
+theorem ax110_primitive_left (f : ℝ → ℝ) (hf : Continuous f) (x y : ℝ) :
+    HasDerivAt (fun t => primitive f t y) (-f x) x := by
+  have he : (fun t => primitive f t y)=(fun t => primitive f 0 y-primitive f 0 t) := by
+    funext t
+    exact (ax97_primitive_difference f hf 0 t y).symm
+  rw [he]
+  simpa only [zero_sub] using (hasDerivAt_const x (primitive f 0 y)).sub (ax97_primitive_derivative f hf 0 x)
+
+theorem ax110_cone_left_derivative (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x y : ℝ) :
+    HasDerivAt (fun t => F ((t,y),(y-t)^2))
+      (partial F ex ((x,y),(y-x)^2)-2*(y-x)*partial F es ((x,y),(y-x)^2)) x := by
+  have hd : HasDerivAt (fun t : ℝ => y-t) (-1) x := by
+    simpa only [zero_sub] using (hasDerivAt_const x y).sub (hasDerivAt_id x)
+  have hc : HasDerivAt (fun t : ℝ => ((t,y),(y-t)^2)) ((1,0),-2*(y-x)) x := by
+    apply (((hasDerivAt_id x).prodMk (hasDerivAt_const x y)).prodMk (hd.pow 2)).congr_deriv
+    norm_num
+    all_goals ring
+  have H := ax110_partial_chain F hF _ _ _ hc
+  apply H.congr_deriv
+  rw [ax110_partial_basis]
+  ring
+
+theorem ax110_cone_right_derivative (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x y : ℝ) :
+    HasDerivAt (fun t => F ((x,t),(t-x)^2))
+      (partial F ey ((x,y),(y-x)^2)+2*(y-x)*partial F es ((x,y),(y-x)^2)) y := by
+  have hd : HasDerivAt (fun t : ℝ => t-x) 1 y := by
+    simpa only [sub_zero] using (hasDerivAt_id y).sub (hasDerivAt_const y x)
+  have hc : HasDerivAt (fun t : ℝ => ((x,t),(t-x)^2)) ((0,1),2*(y-x)) y := by
+    apply (((hasDerivAt_const y x).prodMk (hasDerivAt_id y)).prodMk (hd.pow 2)).congr_deriv
+    norm_num
+  have H := ax110_partial_chain F hF _ _ _ hc
+  apply H.congr_deriv
+  rw [ax110_partial_basis]
+  ring
+
+theorem ax110_cone_left_constraint (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
+    (a : ℝ → ℝ) (ha : Continuous a) (x y : ℝ)
+    (he : ∀ᶠ t in 𝓝 x, F ((t,y),(y-t)^2)=unitMean (fun s => (a s)^2) t y) :
+    let z : RadialChart := ((x,y),(y-x)^2)
+    (y-x)*partial F ex z-2*(y-x)^2*partial F es z=F z-(a x)^2 := by
+  have hd : HasDerivAt (fun t : ℝ => y-t) (-1) x := by
+    simpa only [zero_sub] using (hasDerivAt_const x y).sub (hasDerivAt_id x)
+  have H := hd.mul (ax110_cone_left_derivative F hF x y)
+  have HP := ax110_primitive_left (fun t => (a t)^2) (ha.pow 2) x y
+  have HE : (fun t => (y-t)*F ((t,y),(y-t)^2))=ᶠ[𝓝 x] (fun t => primitive (fun s => (a s)^2) t y) := by
+    filter_upwards [he] with t ht
+    rw [ht,ax105_primitive_mean]
+  have HH := (H.congr_of_eventuallyEq HE.symm).unique HP
+  dsimp only
+  linear_combination HH
+
+theorem ax110_cone_right_constraint (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
+    (a : ℝ → ℝ) (ha : Continuous a) (x y : ℝ)
+    (he : ∀ᶠ t in 𝓝 y, F ((x,t),(t-x)^2)=unitMean (fun s => (a s)^2) x t) :
+    let z : RadialChart := ((x,y),(y-x)^2)
+    (y-x)*partial F ey z+2*(y-x)^2*partial F es z=(a y)^2-F z := by
+  have hd : HasDerivAt (fun t : ℝ => t-x) 1 y := by
+    simpa only [sub_zero] using (hasDerivAt_id y).sub (hasDerivAt_const y x)
+  have H := hd.mul (ax110_cone_right_derivative F hF x y)
+  have HP := ax97_primitive_derivative (fun t => (a t)^2) (ha.pow 2) x y
+  have HE : (fun t => (t-x)*F ((x,t),(t-x)^2))=ᶠ[𝓝 y] (fun t => primitive (fun s => (a s)^2) x t) := by
+    filter_upwards [he] with t ht
+    rw [ht,ax105_primitive_mean]
+  have HH := (H.congr_of_eventuallyEq HE.symm).unique HP
+  dsimp only
+  linear_combination HH
+
+-- Actual Van Vleck determinant and amplitude on the cone. The only
+-- remaining input is the local smooth chart identification, rather than
+-- mixed derivative or determinant assumptions.
+theorem ax110_actual_null_vanVleck (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
+    (a : ℝ → ℝ) (ha : Continuous a) (x y : ℝ) (hx : a x≠0) (hy : a y≠0)
+    (hleft : ∀ᶠ t in 𝓝 x, F ((t,y),(y-t)^2)=unitMean (fun s => (a s)^2) t y)
+    (hright : ∀ᶠ t in 𝓝 y, F ((x,t),(t-x)^2)=unitMean (fun s => (a s)^2) x t) :
+    -(actualHessian F x y (y-x)).det/((a x)^4*(a y)^4)=
+      (F ((x,y),(y-x)^2)/(a x*a y))^2 := by
+  rw [ax110_actual_null_determinant F hF]
+  exact ax109_null_vanVleck _ _ _ _ _ _ _ hx hy
+    (ax110_cone_left_constraint F hF a ha x y hleft)
+    (ax110_cone_right_constraint F hF a ha x y hright)
+
+theorem ax110_actual_null_amplitude (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
+    (a : ℝ → ℝ) (ha : Continuous a) (x y : ℝ) (hx : 0<a x) (hy : 0<a y)
+    (hf : 0≤F ((x,y),(y-x)^2))
+    (hleft : ∀ᶠ t in 𝓝 x, F ((t,y),(y-t)^2)=unitMean (fun s => (a s)^2) t y)
+    (hright : ∀ᶠ t in 𝓝 y, F ((x,t),(t-x)^2)=unitMean (fun s => (a s)^2) x t) :
+    Real.sqrt (-(actualHessian F x y (y-x)).det/((a x)^4*(a y)^4))=
+      F ((x,y),(y-x)^2)/(a x*a y) := by
+  rw [ax110_actual_null_vanVleck F hF a ha x y (ne_of_gt hx) (ne_of_gt hy) hleft hright,
+    Real.sqrt_sq (div_nonneg hf (mul_nonneg hx.le hy.le))]
+
+theorem ax110_actual_diagonal_vanVleck (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
+    (a : ℝ → ℝ) (x : ℝ) (hx : a x≠0) (hf : F ((x,x),0)=(a x)^2) :
+    -(actualHessian F x x 0).det/((a x)^4*(a x)^4)=1 := by
+  have H := ax110_actual_null_determinant F hF x x
+  dsimp only at H
+  simp only [sub_self,zero_pow (by decide : 2≠0)] at H
+  rw [H,hf]
+  exact ax109_diagonal_vanVleck (a x) _ _ hx
+
+end
+end EBP.AX110
+
+#print axioms EBP.AX110.ax110_null_velocity
+#print axioms EBP.AX110.ax110_null_time
+#print axioms EBP.AX110.ax110_null_scale_integral
+#print axioms EBP.AX110.ax110_null_length_den
+#print axioms EBP.AX110.ax110_null_length_mean
+#print axioms EBP.AX110.ax110_actual_factor_null
+#print axioms EBP.AX110.ax110_normal_factor_cone_germ
+#print axioms EBP.AX110.ax110_partial_smooth
+#print axioms EBP.AX110.ax110_partial_linear
+#print axioms EBP.AX110.ax110_partial_basis
+#print axioms EBP.AX110.ax110_partial_chain
+#print axioms EBP.AX110.ax110_variation_smooth
+#print axioms EBP.AX110.ax110_variationFactor_smooth
+#print axioms EBP.AX110.ax110_variationGap_smooth
+#print axioms EBP.AX110.ax110_variationWorld_smooth
+#print axioms EBP.AX110.ax110_variation_left
+#print axioms EBP.AX110.ax110_variation_right
+#print axioms EBP.AX110.ax110_variationFactor_left
+#print axioms EBP.AX110.ax110_variationFactor_right
+#print axioms EBP.AX110.ax110_rightJet_smooth
+#print axioms EBP.AX110.ax110_mixedJet_right
+#print axioms EBP.AX110.ax110_rightJet_product
+#print axioms EBP.AX110.ax110_mixed_product_zero
+#print axioms EBP.AX110.ax110_quadratic_smooth
+#print axioms EBP.AX110.ax110_quadratic_right
+#print axioms EBP.AX110.ax110_quadratic_left
+#print axioms EBP.AX110.ax110_quadratic_rightJet
+#print axioms EBP.AX110.ax110_quadratic_leftJet
+#print axioms EBP.AX110.ax110_quadratic_mixedJet
+#print axioms EBP.AX110.ax110_poly_chart_smooth
+#print axioms EBP.AX110.ax110_poly_chart_zero
+#print axioms EBP.AX110.ax110_poly_gap_exact
+#print axioms EBP.AX110.ax110_poly_chart_left
+#print axioms EBP.AX110.ax110_poly_chart_right
+#print axioms EBP.AX110.ax110_poly_factor_leftJet
+#print axioms EBP.AX110.ax110_poly_factor_rightJet
+#print axioms EBP.AX110.ax110_actual_null_mixed
+#print axioms EBP.AX110.ax110_cartesian_chart_exact
+#print axioms EBP.AX110.ax110_cartesian_world_exact
+#print axioms EBP.AX110.ax110_actual_null_matrix
+#print axioms EBP.AX110.ax110_null_block_det
+#print axioms EBP.AX110.ax110_actual_null_determinant
+#print axioms EBP.AX110.ax110_primitive_left
+#print axioms EBP.AX110.ax110_cone_left_derivative
+#print axioms EBP.AX110.ax110_cone_right_derivative
+#print axioms EBP.AX110.ax110_cone_left_constraint
+#print axioms EBP.AX110.ax110_cone_right_constraint
+#print axioms EBP.AX110.ax110_actual_null_vanVleck
+#print axioms EBP.AX110.ax110_actual_null_amplitude
+#print axioms EBP.AX110.ax110_actual_diagonal_vanVleck
