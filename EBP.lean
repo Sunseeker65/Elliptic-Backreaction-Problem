@@ -39782,7 +39782,9 @@ theorem ax110_actual_factor_null (a ap : ℝ → ℝ) (T : AuxState → ℝ) (U 
     rcases h with h|h
     · exact neg_eq_zero.mp h
     · exact False.elim (hD h)
-  have hx : w.1.1=z.1.1 := congrArg (fun v : AuxState => v.1.1) hE
+  have hx : w.1.1=z.1.1 := by
+    have H := congrArg (fun v : AuxState => v.1.1) hE
+    exact H
   have hb : w.1.2+w.2*T w=z.1.2 := congrArg (fun v : AuxState => v.1.2) hE
   rw [hk,zero_mul,add_zero] at hb
   have hu (t : ℝ) (ht : t∈Ioo (-1:ℝ) 2) :
@@ -39824,7 +39826,7 @@ theorem ax110_normal_factor_cone_germ (K l : ℝ) (a ap : ℝ → ℝ) (x : ℝ)
   obtain ⟨I,hI,hI0,hIr,_⟩ := ax108_endpoint_inverse a T x ha hx hT
   let F := normalFactor a T U I
   have hF := ax109_factor_smooth a T U I x ha hx hT hU hI hI0
-  have hF0 := ax109_factor_rest a T U I x (ap x) hx hI0 hU0
+  have hF0 : F ((x,0),0)=(a x)^2 := ax109_factor_rest a T U I x (ap x) hx hI0 hU0
   have hFp := ax109_factor_positive_near F x hF.continuousAt (by rw [hF0]; exact sq_pos_of_ne_zero hx)
   have hD := ax109_den_smooth a T x ha hT
   have hD' : ContDiffAt ℝ smOrder (normalDen a T) (I ((x,0),0)) := by rw [hI0]; exact hD
@@ -39864,34 +39866,34 @@ theorem ax110_normal_factor_cone_germ (K l : ℝ) (a ap : ℝ → ℝ) (x : ℝ)
     exact ax110_actual_factor_null a ap T U I z hA hE (ne_of_gt hden) rfl hg
       (fun t ht => (hz.2.2 t ht).2.2)
 
--- Smooth partial derivatives on the signed squared-radius chart.
-def partial (F : RadialChart → ℝ) (v : RadialChart) (z : RadialChart) : ℝ := fderiv ℝ F z v
+-- Smooth chartPartial derivatives on the signed squared-radius chart.
+def chartPartial (F : RadialChart → ℝ) (v : RadialChart) (z : RadialChart) : ℝ := fderiv ℝ F z v
 
 def ex : RadialChart := ((1,0),0)
 def ey : RadialChart := ((0,1),0)
 def es : RadialChart := ((0,0),1)
 
 theorem ax110_partial_smooth (F : RadialChart → ℝ) (v : RadialChart) (hF : ContDiff ℝ smOrder F) :
-    ContDiff ℝ smOrder (partial F v) :=
+    ContDiff ℝ smOrder (chartPartial F v) :=
   (hF.fderiv_right (by simp [smOrder] : smOrder+1≤smOrder)).clm_apply contDiff_const
 
 theorem ax110_partial_linear (F : RadialChart → ℝ) (z v w : RadialChart) (c d : ℝ) :
-    partial F (c • v+d • w) z=c*partial F v z+d*partial F w z := by
-  unfold partial
+    chartPartial F (c • v+d • w) z=c*chartPartial F v z+d*chartPartial F w z := by
+  unfold chartPartial
   simp only [map_add,map_smul,smul_eq_mul]
 
 theorem ax110_partial_basis (F : RadialChart → ℝ) (z : RadialChart) (x y s : ℝ) :
-    partial F ((x,y),s) z=x*partial F ex z+y*partial F ey z+s*partial F es z := by
+    chartPartial F ((x,y),s) z=x*chartPartial F ex z+y*chartPartial F ey z+s*chartPartial F es z := by
   have he : (((x,y),s):RadialChart)=(x • ex+y • ey)+s • es := by
     change ((x,y),s)=((x*1+y*0+s*0,x*0+y*1+s*0),x*0+y*0+s*1)
     simp
-  unfold partial
+  unfold chartPartial
   rw [he]
   simp only [map_add,map_smul,smul_eq_mul]
 
 theorem ax110_partial_chain (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
     (q : ℝ → RadialChart) (t : ℝ) (v : RadialChart) (hq : HasDerivAt q v t) :
-    HasDerivAt (fun u => F (q u)) (partial F v (q t)) t :=
+    HasDerivAt (fun u => F (q u)) (chartPartial F v (q t)) t :=
   ((hF.differentiable (by simp [smOrder] : smOrder≠0) (q t)).hasFDerivAt).comp_hasDerivAt t hq
 
 -- Actual derivatives along independent left and right endpoint variations.
@@ -39929,9 +39931,9 @@ theorem ax110_variation_left (x y r p q i j u v : ℝ) :
   have h1 : HasDerivAt (fun t : ℝ => x+p*t) p u := by
     simpa only [mul_one,id_eq] using ((hasDerivAt_id u).const_mul p).const_add x
   have h2 : HasDerivAt (fun t : ℝ => r+j*v-i*t) (-i) u := by
-    simpa only [mul_one,id_eq,zero_sub] using (hasDerivAt_const u (r+j*v)).sub ((hasDerivAt_id u).const_mul i)
+    convert (hasDerivAt_const u (r+j*v)).sub ((hasDerivAt_id u).const_mul i) using 1 <;> simp [Pi.sub_apply, id_eq]
   apply ((h1.prodMk (hasDerivAt_const u (y+q*v))).prodMk (h2.pow 2)).congr_deriv
-  simp only [Nat.cast_ofNat,Nat.reduceSub,pow_one,Function.comp_apply]
+  simp only [Nat.cast_ofNat,Nat.reduceSub,pow_one]
   congr 1
   ring
 
@@ -39941,22 +39943,22 @@ theorem ax110_variation_right (x y r p q i j u v : ℝ) :
   have h1 : HasDerivAt (fun t : ℝ => y+q*t) q v := by
     simpa only [mul_one,id_eq] using ((hasDerivAt_id v).const_mul q).const_add y
   have h2 : HasDerivAt (fun t : ℝ => r+j*t-i*u) j v := by
-    simpa only [mul_one,id_eq,sub_zero] using (((hasDerivAt_id v).const_mul j).const_add r).sub (hasDerivAt_const v (i*u))
+    convert (((hasDerivAt_id v).const_mul j).const_add r).sub (hasDerivAt_const v (i*u)) using 1 <;> simp [Pi.sub_apply, id_eq]
   apply (((hasDerivAt_const v (x+p*u)).prodMk h1).prodMk (h2.pow 2)).congr_deriv
-  simp only [Nat.cast_ofNat,Nat.reduceSub,pow_one,Function.comp_apply]
+  simp only [Nat.cast_ofNat,Nat.reduceSub,pow_one]
   congr 1
   ring
 
 theorem ax110_variationFactor_left (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
     (x y r p q i j u v : ℝ) :
     HasDerivAt (fun t => variationFactor F x y r p q i j (t,v))
-      (partial F ((p,0),-2*i*(r+j*v-i*u)) (variation x y r p q i j u v)) u :=
+      (chartPartial F ((p,0),-2*i*(r+j*v-i*u)) (variation x y r p q i j u v)) u :=
   ax110_partial_chain F hF _ _ _ (ax110_variation_left x y r p q i j u v)
 
 theorem ax110_variationFactor_right (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
     (x y r p q i j u v : ℝ) :
     HasDerivAt (fun t => variationFactor F x y r p q i j (u,t))
-      (partial F ((0,q),2*j*(r+j*v-i*u)) (variation x y r p q i j u v)) v :=
+      (chartPartial F ((0,q),2*j*(r+j*v-i*u)) (variation x y r p q i j u v)) v :=
   ax110_partial_chain F hF _ _ _ (ax110_variation_right x y r p q i j u v)
 
 -- General mixed derivative product identity at a zero of the gap.
@@ -39999,7 +40001,10 @@ theorem ax110_mixed_product_zero (G H : ℝ × ℝ → ℝ) (hG : ContDiff ℝ s
   change deriv (fun u : ℝ => deriv (fun v => G (u,v)*H (u,v)/2) 0) 0=_
   rw [he]
   have D := ((hrG.mul hlH.hasDerivAt).add (hlG.hasDerivAt.mul hrH)).div_const 2
-  rw [D.deriv]
+  have HD : HasDerivAt (fun u : ℝ => (rightJet G u*H (u,0)+G (u,0)*rightJet H u)/2)
+      ((deriv (rightJet G) 0*H (0,0)+rightJet G 0*deriv (fun u => H (u,0)) 0)+
+        (deriv (fun u => G (u,0)) 0*rightJet H 0+G (0,0)*deriv (rightJet H) 0))/2 0 := D
+  rw [HD.deriv]
   unfold leftJet
   simp only [hz,zero_mul,add_zero]
   ring
@@ -40084,7 +40089,8 @@ theorem ax110_poly_gap_exact (x y s p q L M A B C : ℝ) :
       quadraticPair (s-(y-x)^2) (L+2*(y-x)*p) (M-2*(y-x)*q) (A-p^2) (B+2*p*q) (C-q^2) := by
   funext z
   rcases z with ⟨u,v⟩
-  unfold Function.comp_def chartGap coneGraph polyChart quadraticPair
+  change s+L*u+M*v+A*u^2+B*u*v+C*v^2-(y+q*v-(x+p*u))^2= _
+  unfold quadraticPair
   ring
 
 theorem ax110_poly_chart_left (x y s p q L M A B C : ℝ) :
@@ -40100,12 +40106,12 @@ theorem ax110_poly_chart_right (x y s p q L M A B C : ℝ) :
     simpa only [mul_one,id_eq] using ((hasDerivAt_id (0:ℝ)).const_mul q).const_add y
   have H := ((hasDerivAt_const (0:ℝ) (x+p*0)).prodMk hy).prodMk
     (ax110_quadratic_right s L M A B C 0)
-  simpa only [mul_zero,add_zero] using H
+  convert H using 1 <;> simp [polyChart, quadraticPair]
 
 theorem ax110_poly_factor_leftJet (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
     (x y s p q L M A B C : ℝ) :
     leftJet (polyFactor F x y s p q L M A B C)=
-      p*partial F ex ((x,y),s)+L*partial F es ((x,y),s) := by
+      p*chartPartial F ex ((x,y),s)+L*chartPartial F es ((x,y),s) := by
   have H := ax110_partial_chain F hF _ _ _ (ax110_poly_chart_left x y s p q L M A B C)
   change HasDerivAt (fun u => polyFactor F x y s p q L M A B C (u,0)) _ 0 at H
   unfold leftJet
@@ -40115,7 +40121,7 @@ theorem ax110_poly_factor_leftJet (F : RadialChart → ℝ) (hF : ContDiff ℝ s
 theorem ax110_poly_factor_rightJet (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
     (x y s p q L M A B C : ℝ) :
     rightJet (polyFactor F x y s p q L M A B C) 0=
-      q*partial F ey ((x,y),s)+M*partial F es ((x,y),s) := by
+      q*chartPartial F ey ((x,y),s)+M*chartPartial F es ((x,y),s) := by
   have H := ax110_partial_chain F hF _ _ _ (ax110_poly_chart_right x y s p q L M A B C)
   have hS : ContDiff ℝ smOrder (polyFactor F x y s p q L M A B C) := hF.comp (ax110_poly_chart_smooth x y s p q L M A B C)
   have he := (ax106_last_derivative _ hS 0 0).unique H
@@ -40129,8 +40135,8 @@ theorem ax110_actual_null_mixed (F : RadialChart → ℝ) (hF : ContDiff ℝ smO
     (x y p q L M A B C : ℝ) :
     let z : RadialChart := ((x,y),(y-x)^2)
     mixedJet (polyWorld F x y (y-x)^2 p q L M A B C)=
-      ((B+2*p*q)*F z+(M-2*(y-x)*q)*(p*partial F ex z+L*partial F es z)+
-        (L+2*(y-x)*p)*(q*partial F ey z+M*partial F es z))/2 := by
+      ((B+2*p*q)*F z+(M-2*(y-x)*q)*(p*chartPartial F ex z+L*chartPartial F es z)+
+        (L+2*(y-x)*p)*(q*chartPartial F ey z+M*chartPartial F es z))/2 := by
   let s := (y-x)^2
   let G := quadraticPair (s-(y-x)^2) (L+2*(y-x)*p) (M-2*(y-x)*q) (A-p^2) (B+2*p*q) (C-q^2)
   let H := polyFactor F x y s p q L M A B C
@@ -40152,8 +40158,8 @@ theorem ax110_actual_null_mixed (F : RadialChart → ℝ) (hF : ContDiff ℝ smO
   have hL : leftJet G=L+2*(y-x)*p := ax110_quadratic_leftJet _ _ _ _ _ _
   have h0 : H (0,0)=F ((x,y),s) := by unfold H polyFactor; rw [ax110_poly_chart_zero]
   rw [hM,hR,hL,h0]
-  rw [show leftJet H=p*partial F ex ((x,y),s)+L*partial F es ((x,y),s) from ax110_poly_factor_leftJet F hF _ _ _ _ _ _ _ _ _ _,
-    show rightJet H 0=q*partial F ey ((x,y),s)+M*partial F es ((x,y),s) from ax110_poly_factor_rightJet F hF _ _ _ _ _ _ _ _ _ _]
+  rw [show leftJet H=p*chartPartial F ex ((x,y),s)+L*chartPartial F es ((x,y),s) from ax110_poly_factor_leftJet F hF _ _ _ _ _ _ _ _ _ _,
+    show rightJet H 0=q*chartPartial F ey ((x,y),s)+M*chartPartial F es ((x,y),s) from ax110_poly_factor_rightJet F hF _ _ _ _ _ _ _ _ _ _]
 
 -- Cartesian endpoint directions in a spatial frame aligned with the
 -- separation. The radial polynomial is the actual sum of three squares.
@@ -40203,7 +40209,7 @@ def nullBlockMatrix (d f fx fy fs : ℝ) : Matrix (Fin 4) (Fin 4) ℝ :=
 set_option maxHeartbeats 12000000 in
 theorem ax110_actual_null_matrix (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x y : ℝ) :
     let z : RadialChart := ((x,y),(y-x)^2)
-    actualHessian F x y (y-x)=nullBlockMatrix (y-x) (F z) (partial F ex z) (partial F ey z) (partial F es z) := by
+    actualHessian F x y (y-x)=nullBlockMatrix (y-x) (F z) (chartPartial F ex z) (chartPartial F ey z) (chartPartial F es z) := by
   dsimp only
   apply Matrix.ext
   intro i j
@@ -40216,13 +40222,13 @@ set_option maxHeartbeats 8000000 in
 theorem ax110_null_block_det (d f fx fy fs : ℝ) :
     (nullBlockMatrix d f fx fy fs).det=nullMixedDet d f fx fy fs*(-f)^2 := by
   unfold nullBlockMatrix nullMixedDet
-  simp [Matrix.det_succ_row_zero,Fin.sum_univ_succ,Matrix.det_fin_two]
+  simp [Matrix.det_succ_row_zero, Fin.sum_univ_succ, Matrix.submatrix]
   all_goals ring
 
 theorem ax110_actual_null_determinant (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x y : ℝ) :
     let z : RadialChart := ((x,y),(y-x)^2)
     (actualHessian F x y (y-x)).det=
-      nullMixedDet (y-x) (F z) (partial F ex z) (partial F ey z) (partial F es z)*(-F z)^2 := by
+      nullMixedDet (y-x) (F z) (chartPartial F ex z) (chartPartial F ey z) (chartPartial F es z)*(-F z)^2 := by
   dsimp only
   rw [ax110_actual_null_matrix F hF,ax110_null_block_det]
 
@@ -40234,13 +40240,14 @@ theorem ax110_primitive_left (f : ℝ → ℝ) (hf : Continuous f) (x y : ℝ) :
     funext t
     exact (ax97_primitive_difference f hf 0 t y).symm
   rw [he]
-  simpa only [zero_sub] using (hasDerivAt_const x (primitive f 0 y)).sub (ax97_primitive_derivative f hf 0 x)
+  have H := (hasDerivAt_const x (primitive f 0 y)).sub (ax97_primitive_derivative f hf 0 x)
+  convert H using 1 <;> simp [Pi.sub_apply]
 
 theorem ax110_cone_left_derivative (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x y : ℝ) :
     HasDerivAt (fun t => F ((t,y),(y-t)^2))
-      (partial F ex ((x,y),(y-x)^2)-2*(y-x)*partial F es ((x,y),(y-x)^2)) x := by
+      (chartPartial F ex ((x,y),(y-x)^2)-2*(y-x)*chartPartial F es ((x,y),(y-x)^2)) x := by
   have hd : HasDerivAt (fun t : ℝ => y-t) (-1) x := by
-    simpa only [zero_sub] using (hasDerivAt_const x y).sub (hasDerivAt_id x)
+    convert (hasDerivAt_const x y).sub (hasDerivAt_id x) using 1 <;> simp [Pi.sub_apply, id_eq]
   have hc : HasDerivAt (fun t : ℝ => ((t,y),(y-t)^2)) ((1,0),-2*(y-x)) x := by
     apply (((hasDerivAt_id x).prodMk (hasDerivAt_const x y)).prodMk (hd.pow 2)).congr_deriv
     norm_num
@@ -40252,9 +40259,9 @@ theorem ax110_cone_left_derivative (F : RadialChart → ℝ) (hF : ContDiff ℝ 
 
 theorem ax110_cone_right_derivative (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x y : ℝ) :
     HasDerivAt (fun t => F ((x,t),(t-x)^2))
-      (partial F ey ((x,y),(y-x)^2)+2*(y-x)*partial F es ((x,y),(y-x)^2)) y := by
+      (chartPartial F ey ((x,y),(y-x)^2)+2*(y-x)*chartPartial F es ((x,y),(y-x)^2)) y := by
   have hd : HasDerivAt (fun t : ℝ => t-x) 1 y := by
-    simpa only [sub_zero] using (hasDerivAt_id y).sub (hasDerivAt_const y x)
+    convert (hasDerivAt_id y).sub (hasDerivAt_const y x) using 1 <;> simp [Pi.sub_apply, id_eq]
   have hc : HasDerivAt (fun t : ℝ => ((x,t),(t-x)^2)) ((0,1),2*(y-x)) y := by
     apply (((hasDerivAt_const y x).prodMk (hasDerivAt_id y)).prodMk (hd.pow 2)).congr_deriv
     norm_num
@@ -40267,9 +40274,9 @@ theorem ax110_cone_left_constraint (F : RadialChart → ℝ) (hF : ContDiff ℝ 
     (a : ℝ → ℝ) (ha : Continuous a) (x y : ℝ)
     (he : ∀ᶠ t in 𝓝 x, F ((t,y),(y-t)^2)=unitMean (fun s => (a s)^2) t y) :
     let z : RadialChart := ((x,y),(y-x)^2)
-    (y-x)*partial F ex z-2*(y-x)^2*partial F es z=F z-(a x)^2 := by
+    (y-x)*chartPartial F ex z-2*(y-x)^2*chartPartial F es z=F z-(a x)^2 := by
   have hd : HasDerivAt (fun t : ℝ => y-t) (-1) x := by
-    simpa only [zero_sub] using (hasDerivAt_const x y).sub (hasDerivAt_id x)
+    convert (hasDerivAt_const x y).sub (hasDerivAt_id x) using 1 <;> simp [Pi.sub_apply, id_eq]
   have H := hd.mul (ax110_cone_left_derivative F hF x y)
   have HP := ax110_primitive_left (fun t => (a t)^2) (ha.pow 2) x y
   have HE : (fun t => (y-t)*F ((t,y),(y-t)^2))=ᶠ[𝓝 x] (fun t => primitive (fun s => (a s)^2) t y) := by
@@ -40283,9 +40290,9 @@ theorem ax110_cone_right_constraint (F : RadialChart → ℝ) (hF : ContDiff ℝ
     (a : ℝ → ℝ) (ha : Continuous a) (x y : ℝ)
     (he : ∀ᶠ t in 𝓝 y, F ((x,t),(t-x)^2)=unitMean (fun s => (a s)^2) x t) :
     let z : RadialChart := ((x,y),(y-x)^2)
-    (y-x)*partial F ey z+2*(y-x)^2*partial F es z=(a y)^2-F z := by
+    (y-x)*chartPartial F ey z+2*(y-x)^2*chartPartial F es z=(a y)^2-F z := by
   have hd : HasDerivAt (fun t : ℝ => t-x) 1 y := by
-    simpa only [sub_zero] using (hasDerivAt_id y).sub (hasDerivAt_const y x)
+    convert (hasDerivAt_id y).sub (hasDerivAt_const y x) using 1 <;> simp [Pi.sub_apply, id_eq]
   have H := hd.mul (ax110_cone_right_derivative F hF x y)
   have HP := ax97_primitive_derivative (fun t => (a t)^2) (ha.pow 2) x y
   have HE : (fun t => (t-x)*F ((x,t),(t-x)^2))=ᶠ[𝓝 y] (fun t => primitive (fun s => (a s)^2) x t) := by
@@ -40323,7 +40330,9 @@ theorem ax110_actual_diagonal_vanVleck (F : RadialChart → ℝ) (hF : ContDiff 
     (a : ℝ → ℝ) (x : ℝ) (hx : a x≠0) (hf : F ((x,x),0)=(a x)^2) :
     -(actualHessian F x x 0).det/((a x)^4*(a x)^4)=1 := by
   have H := ax110_actual_null_determinant F hF x x
-  dsimp only at H
+  change (actualHessian F x x (x-x)).det=
+    nullMixedDet (x-x) (F ((x,x),(x-x)^2)) (chartPartial F ex ((x,x),(x-x)^2))
+      (chartPartial F ey ((x,x),(x-x)^2)) (chartPartial F es ((x,x),(x-x)^2))*(-F ((x,x),(x-x)^2))^2 at H
   simp only [sub_self,zero_pow (by decide : 2≠0)] at H
   rw [H,hf]
   exact ax109_diagonal_vanVleck (a x) _ _ hx
