@@ -39529,7 +39529,10 @@ theorem ax109_factored_normal_action (K l : ℝ) (a ap : ℝ → ℝ) (x : ℝ)
   have hD' : ContDiffAt ℝ smOrder (normalDen a T) (I ((x,0),0)) := by rw [hI0]; exact hD
   have hDc := (hD'.comp _ hI).continuousAt
   have hDp : ∀ᶠ z in 𝓝 (((x,0),0):AuxState), 0<normalDen a T (I z) :=
-    hDc.eventually (lt_mem_nhds (by rw [hI0,ax109_den_rest]; exact sq_pos_of_ne_zero hx))
+    hDc.eventually (lt_mem_nhds (by
+      change 0 < normalDen a T (I ((x,0),0))
+      rw [hI0,ax109_den_rest]
+      exact sq_pos_of_ne_zero hx))
   refine ⟨F,I,U,hF,hF0,?_⟩
   have hTi : Tendsto I (𝓝 (((x,0),0):AuxState)) (𝓝 (((x,0),0):AuxState)) := by
     have H : Tendsto I (𝓝 (((x,0),0):AuxState)) (𝓝 (I ((x,0),0))) := hI.continuousAt
@@ -39542,7 +39545,9 @@ theorem ax109_factored_normal_action (K l : ℝ) (a ap : ℝ → ℝ) (x : ℝ)
   change θ 0=w.1.1 ∧ v 0=w.1.2 ∧ (∀ t∈Ioo (-1:ℝ) 2,
       HasDerivAt θ (v t) t ∧ HasDerivAt v (w.2*a (θ t)*ap (θ t)) t ∧
       extendPath (U w).1 t=a (θ t) ∧ extendPath (U w).2 t=ap (θ t)) at hz
-  have hwx : w.1.1=z.1.1 := congrArg (fun u : AuxState => u.1.1) hE
+  have hwx : w.1.1=z.1.1 := by
+    have H := congrArg (fun u : AuxState => u.1.1) hE
+    exact H
   have hwd : w.1.2+w.2*T w=z.1.2 := congrArg (fun u : AuxState => u.1.2) hE
   have hwq : w.1.2^2-w.2*(a w.1.1)^2=z.2 := congrArg (fun u : AuxState => u.2) hE
   have hθ1 : θ 1=z.1.1+z.1.2 := by
@@ -39587,12 +39592,12 @@ theorem ax109_toNormal_diagonal (x : ℝ) : toNormal ((x,x),0)=((x,0),0) := by s
 theorem ax109_gap_chart (z : RadialChart) : normalGap (toNormal z)=chartGap z := by rfl
 
 theorem ax109_factor_pair_smooth (F : AuxState → ℝ) (x : avSpaceTime)
-    (hF : ContDiffAt ℝ smOrder F ((timeProjection x,0),0)) :
+    (hF : ContDiffAt ℝ smOrder F ((EBP.AX85C.timeProjection x,0),0)) :
     ContDiffAt ℝ smOrder (F ∘ toNormal ∘ pairRadialChart) (ax46Diagonal x) := by
-  have hE : toNormal (pairRadialChart (ax46Diagonal x))=((timeProjection x,0),0) := by
+  have hE : toNormal (pairRadialChart (ax46Diagonal x))=((EBP.AX85C.timeProjection x,0),0) := by
     rw [ax106_pair_chart_diagonal,ax109_toNormal_diagonal]
   have hF' : ContDiffAt ℝ smOrder F (toNormal (pairRadialChart (ax46Diagonal x))) := by rw [hE]; exact hF
-  exact hF'.comp _ ((ax109_toNormal_smooth.comp ax106_pair_chart_smooth).contDiffAt)
+  exact hF'.comp _ (ax109_toNormal_smooth.contDiffAt.comp _ ax106_pair_chart_smooth.contDiffAt)
 
 -- Mixed Hessian of sigma=(r^2-d^2)*F/2 on the null cone.
 -- Fx,Fy,Fs are partial jets in independent x,y,s coordinates.
@@ -39623,7 +39628,7 @@ theorem ax109_null_vanVleck (d F Fx Fy Fs A B : ℝ) (ha : A≠0) (hb : B≠0)
     -(nullMixedDet d F Fx Fy Fs * (-F)^2)/(A^4*B^4)=(F/(A*B))^2 := by
   rw [ax109_null_four_det d F Fx Fy Fs (A^2) (B^2) hx hy]
   field_simp [ha,hb]
-  <;> ring
+
 
 theorem ax109_null_amplitude (d F Fx Fy Fs A B : ℝ) (ha : 0<A) (hb : 0<B) (hf : 0≤F)
     (hx : d*Fx-2*d^2*Fs=F-A^2) (hy : d*Fy+2*d^2*Fs=B^2-F) :
@@ -39638,7 +39643,7 @@ theorem ax109_diagonal_vanVleck (A Fx Fy Fs : ℝ) (ha : A≠0) :
     -(nullMixedDet 0 (A^2) Fx Fy Fs * (-(A^2))^2)/(A^4*A^4)=1 := by
   rw [ax109_diagonal_mixed_det]
   field_simp [ha]
-  <;> ring
+
 
 end
 end EBP.AX109
