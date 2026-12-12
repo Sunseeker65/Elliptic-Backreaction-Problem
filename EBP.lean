@@ -39597,7 +39597,13 @@ theorem ax109_factor_pair_smooth (F : AuxState → ℝ) (x : avSpaceTime)
   have hE : toNormal (pairRadialChart (ax46Diagonal x))=((EBP.AX85C.timeProjection x,0),0) := by
     rw [ax106_pair_chart_diagonal,ax109_toNormal_diagonal]
   have hF' : ContDiffAt ℝ smOrder F (toNormal (pairRadialChart (ax46Diagonal x))) := by rw [hE]; exact hF
-  exact hF'.comp _ (ax109_toNormal_smooth.contDiffAt.comp _ ax106_pair_chart_smooth.contDiffAt)
+  have hN : ContDiffAt ℝ smOrder toNormal (pairRadialChart (ax46Diagonal x)) :=
+    ax109_toNormal_smooth.contDiffAt
+  have hP : ContDiffAt ℝ smOrder pairRadialChart (ax46Diagonal x) :=
+    ax106_pair_chart_smooth.contDiffAt
+  have hNP : ContDiffAt ℝ smOrder (toNormal ∘ pairRadialChart) (ax46Diagonal x) :=
+    hN.comp (ax46Diagonal x) hP
+  exact hF'.comp (ax46Diagonal x) hNP
 
 -- Mixed Hessian of sigma=(r^2-d^2)*F/2 on the null cone.
 -- Fx,Fy,Fs are partial jets in independent x,y,s coordinates.
