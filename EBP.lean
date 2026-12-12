@@ -36919,17 +36919,83 @@ noncomputable section
 abbrev smOrder : WithTop ENat := ↑(⊤ : ENat)
 
 section Division
-variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+variable {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
+
+-- Compatibility with Mathlib v4.32.0: differentiation under the integral
+-- on a compact interval, followed by induction over every finite order.
+-- The newer ContDiff.parametric_integral API is not present in this release.
+section IntegralCompatibility
+variable {V : Type} [NormedAddCommGroup V] [NormedSpace ℝ V]
+
+def compactIntegralDerivative (F : E × ℝ → V) (z : E × ℝ) : E →L[ℝ] V :=
+  (fderiv ℝ F z).comp (ContinuousLinearMap.inl ℝ E ℝ)
+
+theorem ax106_integral_local_bound (G : E × ℝ → V) (hG : Continuous G) (p : E) :
+    ∃ (S : Set E) (B : ℝ), S ∈ 𝓝 p ∧ ∀ x ∈ S, ∀ t ∈ Icc (0:ℝ) 1, ‖G (x,t)‖ ≤ B := by
+  have hK : IsCompact ({p} ×ˢ Icc (0:ℝ) 1) := isCompact_singleton.prod isCompact_Icc
+  obtain ⟨C,hC⟩ := hK.exists_bound_of_continuousOn hG.continuousOn
+  let W : Set (E × ℝ) := {z | ‖G z‖ < C+1}
+  have hW : IsOpen W := isOpen_lt hG.norm continuous_const
+  have hKW : {p} ×ˢ Icc (0:ℝ) 1 ⊆ W := by
+    intro z hz
+    exact lt_of_le_of_lt (hC z hz) (by linarith)
+  obtain ⟨S,T,hSo,_hTo,hpS,hIT,hST⟩ := generalized_tube_lemma isCompact_singleton isCompact_Icc hW hKW
+  refine ⟨S,C+1,hSo.mem_nhds (hpS (by simp)),?_⟩
+  intro x hx t ht
+  exact le_of_lt (hST (show (x,t) ∈ S ×ˢ T from ⟨hx,hIT ht⟩))
+
+theorem ax106_integral_fderiv (F : E × ℝ → V) (hF : ContDiff ℝ 1 F) (p : E) :
+    HasFDerivAt (fun x : E => ∫ t in (0:ℝ)..1, F (x,t))
+      (∫ t in (0:ℝ)..1, compactIntegralDerivative F (p,t)) p := by
+  have hD : Continuous (compactIntegralDerivative F) := by
+    unfold compactIntegralDerivative
+    have h : ContDiff ℝ 0 (fderiv ℝ F) := hF.fderiv_right (by norm_num)
+    exact (((ContinuousLinearMap.compL ℝ E (E × ℝ) V).contDiff.comp h).clm_apply contDiff_const).continuous
+  have hslice (x : E) : Continuous (fun t : ℝ => F (x,t)) := hF.continuous.comp (continuous_const.prodMk continuous_id)
+  have hDs (x : E) : Continuous (fun t : ℝ => compactIntegralDerivative F (x,t)) := hD.comp (continuous_const.prodMk continuous_id)
+  obtain ⟨S,B,hS,hB⟩ := ax106_integral_local_bound _ hD p
+  apply intervalIntegral.hasFDerivAt_integral_of_dominated_of_fderiv_le
+    (F' := fun x t => compactIntegralDerivative F (x,t)) (bound := fun _ => B) hS
+  · exact Filter.Eventually.of_forall (fun x => (hslice x).aestronglyMeasurable)
+  · exact (hslice p).intervalIntegrable 0 1
+  · exact (hDs p).aestronglyMeasurable
+  · apply Filter.Eventually.of_forall
+    intro t ht x hx
+    rw [Set.uIoc_of_le (by norm_num : (0:ℝ) ≤ 1)] at ht
+    exact hB x hx t ⟨ht.1.le,ht.2⟩
+  · exact continuous_const.intervalIntegrable 0 1
+  · apply Filter.Eventually.of_forall
+    intro t _ht x _hx
+    have hl : HasFDerivAt (fun y : E => (y,t)) (ContinuousLinearMap.inl ℝ E ℝ) x :=
+      hasFDerivAt_prodMk_left x t
+    exact (hF.differentiable_one (x,t)).hasFDerivAt.comp x hl
+
+set_option maxHeartbeats 4000000 in
+theorem ax106_integral_finite (n : ℕ) : ∀ (W : Type) [NormedAddCommGroup W] [NormedSpace ℝ W]
+    (F : E × ℝ → W), ContDiff ℝ n F → ContDiff ℝ n (fun x : E => ∫ t in (0:ℝ)..1, F (x,t)) := by
+  induction n with
+  | zero =>
+    intro W _ _ F hF
+    rw [Nat.cast_zero,contDiff_zero] at hF ⊢
+    exact intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' (μ := volume) _ 0 1 hF
+  | succ n ih =>
+    intro W _ _ F hF
+    have hs : ContDiff ℝ ((n : WithTop ENat)+1) F := by simpa only [Nat.cast_succ] using hF
+    have h1 : ContDiff ℝ 1 F := hs.one_of_succ
+    have hd (x : E) := ax106_integral_fderiv F h1 x
+    have hD : ContDiff ℝ n (compactIntegralDerivative F) := by
+      unfold compactIntegralDerivative
+      have hh : ContDiff ℝ n (fderiv ℝ F) := hs.fderiv_right le_rfl
+      exact ((ContinuousLinearMap.compL ℝ E (E × ℝ) W).contDiff.comp hh).clm_apply contDiff_const
+    have hI := ih (E →L[ℝ] W) (compactIntegralDerivative F) hD
+    rw [Nat.cast_succ,contDiff_succ_iff_hasFDerivAt]
+    exact ⟨_,hI,hd⟩
 
 -- Fixed compact interval, no loss of smoothness at finite or infinite order.
 theorem ax106_integral_smooth (F : E × ℝ → ℝ) (hF : ContDiff ℝ smOrder F) :
     ContDiff ℝ smOrder (fun p : E => ∫ u in (0:ℝ)..1, F (p,u)) := by
-  first
-  | exact ContDiff.parametric_intervalIntegral (μ := volume) (a := 0) (b := 1) hF
-  | have H : ContDiff ℝ smOrder (fun p : E => ∫ u in Set.Ioc (0:ℝ) 1, F (p,u)) :=
-      ContDiff.parametric_integral (f := fun p u => F (p,u)) (μ := volume)
-        isCompact_Icc Set.Ioc_subset_Icc_self (measure_Ioc_lt_top.ne) hF
-    simpa only [intervalIntegral.integral_of_le (by norm_num : (0:ℝ) ≤ 1)] using H
+  exact contDiff_infty.mpr (fun n => ax106_integral_finite n ℝ F (contDiff_infty.mp hF n))
+end IntegralCompatibility
 
 def lastDerivative (F : E × ℝ → ℝ) (z : E × ℝ) : ℝ := fderiv ℝ F z (0,1)
 
@@ -36939,7 +37005,7 @@ theorem ax106_last_smooth (F : E × ℝ → ℝ) (hF : ContDiff ℝ smOrder F) :
 
 theorem ax106_last_derivative (F : E × ℝ → ℝ) (hF : ContDiff ℝ smOrder F) (p : E) (t : ℝ) :
     HasDerivAt (fun u => F (p,u)) (lastDerivative F (p,t)) t := by
-  have H := (hF.differentiable (by simp [smOrder] : 1 ≤ smOrder) (p,t)).hasFDerivAt
+  have H := (hF.differentiable (by simp [smOrder] : smOrder ≠ 0) (p,t)).hasFDerivAt
   have hline : HasDerivAt (fun u : ℝ => (p,u)) ((0:E),(1:ℝ)) t :=
     (hasDerivAt_const t p).prodMk (hasDerivAt_id t)
   exact H.comp_hasDerivAt t hline
@@ -37342,7 +37408,6 @@ theorem ax106_normU_zero (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : �
     unfold normDelta
     rw [ax106_meanB_zero,ax106_meanC_zero,ax106_smoothQ_zero,ax106_smoothQ_zero]
     field_simp [ne_of_gt hA,ne_of_gt hx,ne_of_gt hy]
-    <;> ring
   unfold normU
   rw [hD,Real.sqrt_sq (div_nonneg hA.le (mul_nonneg hx.le hy.le))]
 
@@ -37393,11 +37458,11 @@ def squaredN (a : ℝ → ℝ) (z : (ℝ × ℝ) × ℝ) : ℝ := divideSquare (
 def energyN (a : ℝ → ℝ) (z : (ℝ × ℝ) × ℝ) : ℝ := squaredN a ((z.2,z.1.1),z.1.2)
 def doubleQuotient (a : ℝ → ℝ) (e x y : ℝ) : ℝ := divideLast (energyN a) (((x+y)/2,y-x),e)
 
-set_option maxHeartbeats 2000000 in
+set_option maxHeartbeats 4000000 in
 theorem ax106_midN_smooth (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t, 0<a t) :
     ContDiff ℝ smOrder (midN a) := by
-  unfold midN
-  exact (ax106_normN_smooth a ha hp).comp (by fun_prop)
+  have hmap : ContDiff ℝ smOrder (fun z : (ℝ × ℝ) × ℝ => (z.1.1,(z.1.2-z.2/2,z.1.2+z.2/2))) := by fun_prop
+  exact (ax106_normN_smooth a ha hp).comp hmap
 
 theorem ax106_midN_even (a : ℝ → ℝ) (e m d : ℝ) : midN a ((e,m),-d)=midN a ((e,m),d) := by
   unfold midN
@@ -37534,7 +37599,7 @@ theorem ax106_actual_normDelta (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (
     ← ax106_smoothQ_exact a e y M (hm y hy) he]
   field_simp [sub_ne_zero.mpr (ne_of_gt hxy),ne_of_gt (hp x),ne_of_gt (hp y),
     ne_of_gt (ax106_meanB_pos a ha e x y),ne_of_gt (ax106_meanC_pos a ha hp e x y),
-    ne_of_gt (ax106_smoothQ_pos a e x),ne_of_gt (ax106_smoothQ_pos a e y)] <;> ring
+    ne_of_gt (ax106_smoothQ_pos a e x),ne_of_gt (ax106_smoothQ_pos a e y)]
 
 theorem ax106_actual_normU (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t, 0<a t)
     (e x y M : ℝ) (hxy : x<y) (hm : ∀ t∈uIcc x y, |a t|≤M) (he : |e|<energyRadius M) :
@@ -37555,7 +37620,6 @@ theorem ax106_actual_joint_remainder (a : ℝ → ℝ) (ha : ContDiff ℝ smOrde
     rw [ax106_actual_flat_factor a ha e x y M hxy.le hm he,ax106_actual_length a e x y M hm he,
       ax106_actual_normU a ha hp e x y M hxy hm he]
     field_simp [he0,hd,hA,hD,hx,hy]
-    <;> ring
   rw [H,ax106_normalized_factor a ha hp]
   unfold jointRemainder
   field_simp [he0,hd,ne_of_gt (ax106_normDen_pos a ha hp e x y)]
@@ -37650,7 +37714,7 @@ theorem ax106_regularNull_smooth (a g h : ℝ → ℝ) (ha : ContDiff ℝ smOrde
 -- Derivatives used for point-splitting are derivatives of the exact
 -- divided function, not just coefficients in an assumed Taylor expansion.
 section DivisionJets
-variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+variable {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
 
 theorem ax106_divide_derivative_identity (F : E × ℝ → ℝ) (hF : ContDiff ℝ smOrder F)
     (p : E) (d : ℝ) :
@@ -37663,7 +37727,8 @@ theorem ax106_divide_derivative_identity (F : E × ℝ → ℝ) (hF : ContDiff �
   rw [he] at H'
   have H'' : HasDerivAt (fun t => t*divideLast F (p,t))
       (divideLast F (p,d)+d*lastDerivative (divideLast F) (p,d)) d := by
-    simpa only [one_mul,id_eq,Pi.mul_apply] using H
+    change HasDerivAt ((id : ℝ → ℝ) * (fun t => divideLast F (p,t))) _ d
+    simpa only [one_mul,id_eq] using H
   exact H'.deriv.symm.trans H''.deriv
 
 theorem ax106_divide_second_identity (F : E × ℝ → ℝ) (hF : ContDiff ℝ smOrder F)
@@ -37796,7 +37861,8 @@ theorem ax106_shot_null_chart {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily 
   have hL : HasDerivAt (fun r => σ ((x,y),r^2))
       (lastDerivative σ ((x,y),(y-x)^2)*(2*(y-x))) (y-x) := by
     have hsq : HasDerivAt (fun r : ℝ => r^2) (2*(y-x)) (y-x) := by
-      simpa [Pi.pow_apply,id_eq] using (hasDerivAt_id (y-x)).pow 2
+      change HasDerivAt ((id : ℝ → ℝ)^2) _ (y-x)
+      simpa only [Nat.cast_ofNat, pow_one, id_eq, mul_one] using (hasDerivAt_id (y-x)).pow 2
     exact (ax106_last_derivative σ hσ (x,y) ((y-x)^2)).comp (y-x) hsq
   have hR := (ax100_sigma_dr S ha hm hn x y (y-x) hz).congr_of_eventuallyEq hs
   have hder : lastDerivative σ ((x,y),(y-x)^2)*(2*(y-x))=nullA a x y := by
@@ -37885,7 +37951,8 @@ theorem ax106_pair_chart_remainder_smoothAt (a : ℝ → ℝ) (σ U : RadialChar
   unfold pairChartRemainder
   have hc : ContDiffAt ℝ smOrder (fun q : avPairSpace => (chartRemainder a σ U (pairRadialChart q):ℂ)) q :=
     Complex.ofRealCLM.contDiff.contDiffAt.comp q H
-  exact hc.div contDiffAt_const (by exact_mod_cast (show (4:ℝ)*Real.pi^2≠0 by positivity))
+  have hconst : ContDiffAt ℝ smOrder (fun _ : avPairSpace => (4*(Real.pi:ℂ)^2)⁻¹) q := contDiffAt_const
+  simpa only [div_eq_mul_inv] using hc.mul hconst
 
 set_option maxHeartbeats 2000000 in
 theorem ax106_pair_chart_multiplier (a : ℝ → ℝ) (σ U : RadialChart → ℝ) (ha : ContDiff ℝ smOrder a)
@@ -38005,6 +38072,9 @@ theorem ax106_chart_distributional_renormalization (a : ℝ → ℝ) (σ U : Rad
 end
 end EBP.AX106
 
+#print axioms EBP.AX106.ax106_integral_local_bound
+#print axioms EBP.AX106.ax106_integral_fderiv
+#print axioms EBP.AX106.ax106_integral_finite
 #print axioms EBP.AX106.ax106_integral_smooth
 #print axioms EBP.AX106.ax106_last_smooth
 #print axioms EBP.AX106.ax106_last_derivative
