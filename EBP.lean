@@ -36294,3 +36294,601 @@ end EBP.AX104
 #print axioms EBP.AX104.ax104_actual_rayPole_limit
 #print axioms EBP.AX104.ax104_actual_geometry_pole_factor
 #print axioms EBP.AX104.ax104_actual_geometry_pole_limit
+
+namespace EBP.AX105
+open EBP EBP.AX97 EBP.AX100 EBP.AX101 EBP.AX102 EBP.AX104
+open Set Filter MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+
+-- Exact energy derivative of the null pole subtraction.  The interval
+-- variance and trapezoidal remainder below remove the endpoint separation.
+def nullA (a : ℝ → ℝ) (x y : ℝ) : ℝ := affineLength a x y 0
+def nullB (a : ℝ → ℝ) (x y : ℝ) : ℝ := primitive (fun t => (a t)^4) x y
+
+theorem ax105_null_length_derivative (a : ℝ → ℝ) (ha : Continuous a) (x y M : ℝ)
+    (hm : ∀ t∈uIcc x y, |a t|≤M) :
+    HasDerivAt (affineLength a x y) (nullB a x y/2) 0 := by
+  have H := ax97_affineLength_derivative a ha x y 0 M hm (by simpa using ax97_energyRadius_pos M)
+  rw [ax97_affineJac_null] at H
+  exact H
+
+theorem ax105_null_radius_derivative (a : ℝ → ℝ) (ha : Continuous a) (x y M : ℝ)
+    (hm : ∀ t∈uIcc x y, |a t|≤M) :
+    HasDerivAt (radialEndpoint a x y) (nullA a x y/2) 0 := by
+  have H := ax97_radialEndpoint_derivative a ha x y 0 M hm (by simpa using ax97_energyRadius_pos M)
+  rw [ax97_radialJac_null] at H
+  exact H
+
+theorem ax105_null_jac_derivative (a : ℝ → ℝ) (ha : Continuous a) (x y M : ℝ)
+    (hm : ∀ t∈uIcc x y, |a t|≤M) :
+    HasDerivAt (radialJac a x y) (3*nullB a x y/4) 0 := by
+  have H := (ax97_moment_derivative a (fun t => (a t)^2) ha (ha.pow 2) 2 x y 0 M hm
+    (by simpa using ax97_energyRadius_pos M)).div_const 2
+  have hf : (fun t => (a t)^2*(a t)^2)=(fun t => (a t)^4) := by funext t; ring
+  rw [hf,ax97_moment_zero_energy] at H
+  apply H.congr_deriv
+  unfold nullB
+  push_cast
+  ring
+
+theorem ax105_null_root_derivative (a : ℝ → ℝ) (t M : ℝ) (hm : |a t|≤M) :
+    HasDerivAt (fun e => safeQ a e t) (-(a t)^2/2) 0 := by
+  have H := ax100_root_moving_energy a (fun u => u) t 0 1 M hm
+    (by simpa using ax97_energyRadius_pos M) (hasDerivAt_id 0)
+  simpa only [ax97_safeQ_zero_energy,one_mul,neg_mul,mul_one] using H
+
+theorem ax105_null_flat_derivative (a : ℝ → ℝ) (ha : Continuous a) (x y M : ℝ)
+    (hm : ∀ t∈uIcc x y, |a t|≤M) :
+    HasDerivAt (flatFactor a x y) (3*nullB a x y*(y-x)/4+(nullA a x y)^2/4) 0 := by
+  have H := ax104_flatFactor_derivative_zero a ha x y M hm
+  rw [ax104_secondSlope_zero,ax97_radialEndpoint_null,ax104_radiusSlope_zero,ax97_radialJac_null] at H
+  apply H.congr_deriv
+  unfold nullA nullB
+  ring
+
+-- The B moment cancels out of the logarithmic derivative of U.
+def nullRate (a : ℝ → ℝ) (x y : ℝ) : ℝ := ((a x)^2+(a y)^2)/4-nullA a x y/(2*(y-x))
+
+set_option maxHeartbeats 4000000 in
+theorem ax105_null_delta_derivative (a : ℝ → ℝ) (ha : Continuous a) (x y M : ℝ)
+    (hxy : x<y) (hp : ∀ t∈Icc x y, 0<a t) (hm : ∀ t∈uIcc x y, |a t|≤M) :
+    HasDerivAt (fun e => rayDelta a e x y) (2*rayDelta a 0 x y*nullRate a x y) 0 := by
+  have hx : x∈uIcc x y := by rw [uIcc_of_le hxy.le]; exact ⟨le_rfl,hxy.le⟩
+  have hy : y∈uIcc x y := by rw [uIcc_of_le hxy.le]; exact ⟨hxy.le,le_rfl⟩
+  have hL := ax105_null_length_derivative a ha x y M hm
+  have hR := ax105_null_radius_derivative a ha x y M hm
+  have hJ := ax105_null_jac_derivative a ha x y M hm
+  have hqx := ax105_null_root_derivative a x M (hm x hx)
+  have hqy := ax105_null_root_derivative a y M (hm y hy)
+  have hA : nullA a x y≠0 := ne_of_gt (ax97_affineLength_pos a ha x y 0 hxy (fun t ht => ne_of_gt (hp t ht)))
+  have hd : y-x≠0 := sub_ne_zero.mpr (ne_of_gt hxy)
+  have ha0 := ne_of_gt (hp x ⟨le_rfl,hxy.le⟩)
+  have hb0 := ne_of_gt (hp y ⟨hxy.le,le_rfl⟩)
+  have hc := hasDerivAt_const (0:ℝ) (2:ℝ)
+  have hden := (((((hc.mul hqx).mul hqy).mul hJ).mul_const ((a x)^2)).mul_const ((a y)^2)).mul (hR.pow 2)
+  have hden0 : 2*safeQ a 0 x*safeQ a 0 y*radialJac a x y 0*(a x)^2*(a y)^2*(radialEndpoint a x y 0)^2≠0 := by
+    rw [ax97_safeQ_zero_energy,ax97_safeQ_zero_energy,ax97_radialJac_null,ax97_radialEndpoint_null]
+    change 2*1*1*(nullA a x y/2)*(a x)^2*(a y)^2*(y-x)^2≠0
+    simp [hA,ha0,hb0,hd]
+  have H := (hL.pow 3).div hden hden0
+  have H' : HasDerivAt (fun e => rayDelta a e x y) _ 0 := H
+  apply H'.congr_deriv
+  unfold rayDelta vanVleckCandidate nullRate
+  simp only [ax97_safeQ_zero_energy,ax97_radialJac_null,ax97_radialEndpoint_null,Pi.pow_apply]
+  unfold nullA at hA ⊢
+  field_simp [hA,hd,ha0,hb0]
+  all_goals ring
+
+theorem ax105_null_U_derivative (a : ℝ → ℝ) (ha : Continuous a) (x y M : ℝ)
+    (hxy : x<y) (hp : ∀ t∈Icc x y, 0<a t) (hm : ∀ t∈uIcc x y, |a t|≤M) :
+    HasDerivAt (fun e => rayU a e x y) (rayU a 0 x y*nullRate a x y) 0 := by
+  have hn : ∀ t∈Icc x y, a t≠0 := fun t ht => ne_of_gt (hp t ht)
+  have H := (ax105_null_delta_derivative a ha x y M hxy hp hm).sqrt
+    (ne_of_gt (ax102_ray_delta_positive a ha 0 x y hxy hn))
+  apply H.congr_deriv
+  change 2*rayDelta a 0 x y*nullRate a x y/(2*rayU a 0 x y)=_
+  rw [← ax102_ray_U_square a ha 0 x y hxy hn]
+  field_simp [ne_of_gt (ax102_ray_U_positive a ha 0 x y hxy hn)]
+  all_goals ring
+
+def nullNumeratorRate (A B d p q : ℝ) : ℝ := A*B/4-A^2*(p^2+q^2)/4+A^3/(4*d)
+
+theorem ax105_null_numerator_algebra (A B d p q : ℝ) (hd : d≠0) (hp : p≠0) (hq : q≠0) :
+    2*A*(B/2)-p*q*((A/(p*q*d))*((p^2+q^2)/4-A/(2*d))*(A*d)+
+      (A/(p*q*d))*(3*B*d/4+A^2/4))=nullNumeratorRate A B d p q := by
+  unfold nullNumeratorRate
+  field_simp [hd,hp,hq]
+  all_goals ring
+
+set_option maxHeartbeats 4000000 in
+theorem ax105_null_numerator_derivative (a : ℝ → ℝ) (ha : Continuous a) (x y M : ℝ)
+    (hxy : x<y) (hp : ∀ t∈Icc x y, 0<a t) (hm : ∀ t∈uIcc x y, |a t|≤M) :
+    HasDerivAt (poleNumerator a x y)
+      (nullNumeratorRate (nullA a x y) (nullB a x y) (y-x) (a x) (a y)) 0 := by
+  have H := ((ax105_null_length_derivative a ha x y M hm).pow 2).sub
+    (((ax105_null_U_derivative a ha x y M hxy hp hm).const_mul (a x*a y)).mul
+      (ax105_null_flat_derivative a ha x y M hm))
+  have H' : HasDerivAt (poleNumerator a x y) _ 0 := H
+  apply H'.congr_deriv
+  rw [ax104_rayU_zero a ha x y hxy hp,ax104_flatFactor_zero]
+  unfold nullRate
+  have ha0 := ne_of_gt (hp x ⟨le_rfl,hxy.le⟩)
+  have hb0 := ne_of_gt (hp y ⟨hxy.le,le_rfl⟩)
+  have hd := sub_ne_zero.mpr (ne_of_gt hxy)
+  unfold nullA nullNumeratorRate
+  field_simp [ha0,hb0,hd]
+  all_goals ring
+
+theorem ax105_null_denominator (a : ℝ → ℝ) (x y : ℝ) :
+    poleDenominator a x y 0=a x*a y*(nullA a x y)^3*(y-x) := by
+  unfold poleDenominator nullA
+  rw [ax104_flatFactor_zero]
+  ring
+
+def unitMean (f : ℝ → ℝ) (x y : ℝ) : ℝ := ∫ u in (0:ℝ)..1, f (x+(y-x)*u)
+
+theorem ax105_unitMean_diagonal (f : ℝ → ℝ) (x : ℝ) : unitMean f x x=f x := by
+  simp [unitMean,intervalIntegral.integral_const]
+
+theorem ax105_unitMean_joint (f : ℝ → ℝ) (hf : Continuous f) :
+    Continuous (fun z : ℝ × ℝ => unitMean f z.1 z.2) := by
+  unfold unitMean
+  apply intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' (μ := volume) _ 0 1
+  exact hf.comp (by fun_prop)
+
+theorem ax105_primitive_mean (f : ℝ → ℝ) (x y : ℝ) : primitive f x y=(y-x)*unitMean f x y := by
+  have H := ax97_moment_interval_average (fun _ => 1) f 1 0 x y
+  rw [ax97_moment_zero_energy] at H
+  rw [H]
+  congr 1
+  unfold endpointAverage unitMean
+  apply intervalIntegral.integral_congr
+  intro u _
+  rw [ax97_safeQ_zero_energy]
+  simp only [inv_one,pow_one,mul_one]
+  congr 1
+  ring
+
+theorem ax105_nullA_mean (a : ℝ → ℝ) (x y : ℝ) :
+    nullA a x y=(y-x)*unitMean (fun t => (a t)^2) x y := by
+  rw [nullA,ax97_affineLength_null,ax105_primitive_mean]
+
+theorem ax105_nullB_mean (a : ℝ → ℝ) (x y : ℝ) :
+    nullB a x y=(y-x)*unitMean (fun t => (a t)^4) x y := ax105_primitive_mean _ _ _
+
+def nullMeanQuotient (a : ℝ → ℝ) (x y : ℝ) : ℝ :=
+  let m := unitMean (fun t => (a t)^2) x y
+  let n := unitMean (fun t => (a t)^4) x y
+  (n+m^2-m*((a x)^2+(a y)^2))/(4*a x*a y*m^2*(y-x)^2)
+
+theorem ax105_null_mean_algebra (m n d p q : ℝ) (hm : m≠0) (hd : d≠0) (hp : p≠0) (hq : q≠0) :
+    nullNumeratorRate (d*m) (d*n) d p q/(p*q*(d*m)^3*d)=
+      (n+m^2-m*(p^2+q^2))/(4*p*q*m^2*d^2) := by
+  unfold nullNumeratorRate
+  field_simp [hm,hd,hp,hq]
+  all_goals ring
+
+theorem ax105_null_limit_value (a : ℝ → ℝ) (ha : Continuous a) (x y : ℝ)
+    (hxy : x<y) (hp : ∀ t∈Icc x y, 0<a t) :
+    deriv (poleNumerator a x y) 0/poleDenominator a x y 0=nullMeanQuotient a x y := by
+  obtain ⟨M,_hM,hm⟩ := ax97_scale_compact_bound a ha x y
+  have hA : nullA a x y≠0 := ne_of_gt (ax97_affineLength_pos a ha x y 0 hxy (fun t ht => ne_of_gt (hp t ht)))
+  have hmean : unitMean (fun t => (a t)^2) x y≠0 := by
+    intro h
+    rw [ax105_nullA_mean,h,mul_zero] at hA
+    exact hA rfl
+  rw [(ax105_null_numerator_derivative a ha x y M hxy hp hm).deriv,ax105_null_denominator,ax105_nullA_mean,ax105_nullB_mean]
+  unfold nullMeanQuotient
+  exact ax105_null_mean_algebra _ _ _ _ _ hmean (sub_ne_zero.mpr (ne_of_gt hxy))
+    (ne_of_gt (hp x ⟨le_rfl,hxy.le⟩)) (ne_of_gt (hp y ⟨hxy.le,le_rfl⟩))
+
+theorem ax105_actual_null_limit_explicit (a : ℝ → ℝ) (ha : Continuous a) (x y : ℝ)
+    (hxy : x<y) (hp : ∀ t∈Icc x y, 0<a t) :
+    Tendsto (rayPoleDifference a x y) (𝓝[≠] (0:ℝ)) (𝓝 (nullMeanQuotient a x y)) := by
+  rw [← ax105_null_limit_value a ha x y hxy hp]
+  exact ax104_actual_rayPole_limit a ha x y hxy hp
+
+-- Exact two-endpoint regularization on the null locus.  All integrals are
+-- over a fixed compact interval, including at coinciding time endpoints.
+def unitIntegral (f : ℝ → ℝ) : ℝ := ∫ u in (0:ℝ)..1, f u
+
+theorem ax105_integral_const (c : ℝ) : unitIntegral (fun _ => c)=c := by
+  simp [unitIntegral,intervalIntegral.integral_const]
+
+theorem ax105_integral_add (f g : ℝ → ℝ) (hf : Continuous f) (hg : Continuous g) :
+    unitIntegral (fun u => f u+g u)=unitIntegral f+unitIntegral g := by
+  exact intervalIntegral.integral_add (hf.intervalIntegrable 0 1) (hg.intervalIntegrable 0 1)
+
+theorem ax105_integral_sub (f g : ℝ → ℝ) (hf : Continuous f) (hg : Continuous g) :
+    unitIntegral (fun u => f u-g u)=unitIntegral f-unitIntegral g := by
+  exact intervalIntegral.integral_sub (hf.intervalIntegrable 0 1) (hg.intervalIntegrable 0 1)
+
+theorem ax105_integral_mul_const (f : ℝ → ℝ) (c : ℝ) :
+    unitIntegral (fun u => c*f u)=c*unitIntegral f := by
+  unfold unitIntegral
+  rw [intervalIntegral.integral_const_mul]
+
+theorem ax105_integral_congr (f g : ℝ → ℝ) (h : ∀ u, f u=g u) : unitIntegral f=unitIntegral g := by
+  rw [show f=g from funext h]
+
+theorem ax105_integral_identity : unitIntegral (fun u => u)=1/2 := by
+  unfold unitIntegral
+  have hd (u : ℝ) : HasDerivAt (fun v : ℝ => v^2/2) u u := by
+    apply (((hasDerivAt_id u).pow 2).div_const 2).congr_deriv
+    simp only [id_eq]
+    ring
+  have H := intervalIntegral.integral_eq_sub_of_hasDerivAt (fun u _ => hd u) (continuous_id.intervalIntegrable 0 1)
+  rw [H]
+  norm_num
+
+theorem ax105_integral_square : unitIntegral (fun u => u^2)=1/3 := by
+  unfold unitIntegral
+  have hd (u : ℝ) : HasDerivAt (fun v : ℝ => v^3/3) (u^2) u := by
+    apply (((hasDerivAt_id u).pow 3).div_const 3).congr_deriv
+    simp only [id_eq]
+    ring
+  have H := intervalIntegral.integral_eq_sub_of_hasDerivAt (fun u _ => hd u) ((continuous_id.pow 2).intervalIntegrable 0 1)
+  rw [H]
+  norm_num
+
+def secantProfile (g : ℝ → ℝ) (x y u : ℝ) : ℝ :=
+  u*unitIntegral (fun v => g (x+(y-x)*u*v))
+
+theorem ax105_secant_joint (g : ℝ → ℝ) (hg : Continuous g) :
+    Continuous (fun z : (ℝ × ℝ) × ℝ => secantProfile g z.1.1 z.1.2 z.2) := by
+  unfold secantProfile unitIntegral
+  apply continuous_snd.mul
+  apply intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' (μ := volume) _ 0 1
+  exact hg.comp (by fun_prop)
+
+theorem ax105_secant_diagonal (g : ℝ → ℝ) (x u : ℝ) : secantProfile g x x u=u*g x := by
+  simp [secantProfile,unitIntegral,intervalIntegral.integral_const]
+
+theorem ax105_secant_exact (f g : ℝ → ℝ) (hg : Continuous g)
+    (hf : ∀ t, HasDerivAt f (g t) t) (x y u : ℝ) :
+    f (x+(y-x)*u)-f x=(y-x)*secantProfile g x y u := by
+  have hc (v : ℝ) : HasDerivAt (fun w : ℝ => x+(y-x)*u*w) ((y-x)*u) v := by
+    simpa only [mul_one] using ((hasDerivAt_id v).const_mul ((y-x)*u)).const_add x
+  have hd (v : ℝ) : HasDerivAt (fun w => f (x+(y-x)*u*w))
+      (((y-x)*u)*g (x+(y-x)*u*v)) v := by
+    apply ((hf _).comp v (hc v)).congr_deriv
+    ring
+  have hi : Continuous (fun v => ((y-x)*u)*g (x+(y-x)*u*v)) := continuous_const.mul (hg.comp (by fun_prop))
+  have H := intervalIntegral.integral_eq_sub_of_hasDerivAt (fun v _ => hd v) (hi.intervalIntegrable 0 1)
+  simp only [mul_one,mul_zero,add_zero,intervalIntegral.integral_const_mul] at H
+  unfold secantProfile unitIntegral
+  rw [← H]
+  ring
+
+def secantMean (g : ℝ → ℝ) (x y : ℝ) : ℝ := unitIntegral (secantProfile g x y)
+
+theorem ax105_secantMean_joint (g : ℝ → ℝ) (hg : Continuous g) :
+    Continuous (fun z : ℝ × ℝ => secantMean g z.1 z.2) := by
+  unfold secantMean unitIntegral
+  exact intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' (μ := volume)
+    (ax105_secant_joint g hg) 0 1
+
+theorem ax105_secantMean_diagonal (g : ℝ → ℝ) (x : ℝ) : secantMean g x x=g x/2 := by
+  unfold secantMean
+  rw [show secantProfile g x x=(fun u => g x*u) by funext u; rw [ax105_secant_diagonal]; ring,
+    ax105_integral_mul_const,ax105_integral_identity]
+  ring
+
+theorem ax105_mean_secant (f g : ℝ → ℝ) (hg : Continuous g)
+    (hf : ∀ t, HasDerivAt f (g t) t) (x y : ℝ) :
+    unitMean f x y=f x+(y-x)*secantMean g x y := by
+  have hc : Continuous (secantProfile g x y) := (ax105_secant_joint g hg).comp (continuous_const.prodMk continuous_id)
+  change unitIntegral (fun u => f (x+(y-x)*u))=_
+  rw [ax105_integral_congr _ (fun u => f x+(y-x)*secantProfile g x y u) (fun u => by
+    linarith [ax105_secant_exact f g hg hf x y u]),ax105_integral_add _ _ continuous_const (hc.const_mul _),
+    ax105_integral_const,ax105_integral_mul_const]
+
+def varianceProfile (g : ℝ → ℝ) (x y : ℝ) : ℝ :=
+  unitIntegral (fun u => (secantProfile g x y u-secantMean g x y)^2)
+
+theorem ax105_variance_joint (g : ℝ → ℝ) (hg : Continuous g) :
+    Continuous (fun z : ℝ × ℝ => varianceProfile g z.1 z.2) := by
+  unfold varianceProfile unitIntegral
+  apply intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' (μ := volume) _ 0 1
+  exact ((ax105_secant_joint g hg).sub ((ax105_secantMean_joint g hg).comp continuous_fst)).pow 2
+
+theorem ax105_variance_diagonal (g : ℝ → ℝ) (x : ℝ) : varianceProfile g x x=(g x)^2/12 := by
+  unfold varianceProfile
+  rw [ax105_integral_congr _ (fun u => (g x)^2*(u^2-u+1/4)) (fun u => by
+    rw [ax105_secant_diagonal,ax105_secantMean_diagonal]; ring),ax105_integral_mul_const]
+  rw [ax105_integral_add _ _ ((continuous_id.pow 2).sub continuous_id) continuous_const,
+    ax105_integral_sub _ _ (continuous_id.pow 2) continuous_id,ax105_integral_square,
+    ax105_integral_identity,ax105_integral_const]
+  ring
+
+theorem ax105_centered_variance (f : ℝ → ℝ) (hf : Continuous f) (x y : ℝ) :
+    unitIntegral (fun u => (f (x+(y-x)*u)-unitMean f x y)^2)=
+      unitMean (fun t => (f t)^2) x y-(unitMean f x y)^2 := by
+  let F := fun u : ℝ => f (x+(y-x)*u)
+  let m := unitMean f x y
+  have hF : Continuous F := hf.comp (by fun_prop)
+  change unitIntegral (fun u => (F u-m)^2)=unitIntegral (fun u => (F u)^2)-m^2
+  rw [ax105_integral_congr _ (fun u => (F u)^2-2*m*F u+m^2) (fun u => by ring),
+    ax105_integral_add _ _ ((hF.pow 2).sub (hF.const_mul _)) continuous_const,
+    ax105_integral_sub _ _ (hF.pow 2) (hF.const_mul _),ax105_integral_mul_const,ax105_integral_const]
+  have hm : unitIntegral F=m := rfl
+  rw [hm]
+  ring
+
+theorem ax105_variance_factorization (f g : ℝ → ℝ) (hg : Continuous g)
+    (hf : ∀ t, HasDerivAt f (g t) t) (x y : ℝ) :
+    unitMean (fun t => (f t)^2) x y-(unitMean f x y)^2=(y-x)^2*varianceProfile g x y := by
+  have hc : Continuous f := continuous_iff_continuousAt.mpr (fun t => (hf t).continuousAt)
+  rw [← ax105_centered_variance f hc x y]
+  unfold varianceProfile
+  rw [← ax105_integral_mul_const]
+  apply ax105_integral_congr
+  intro u
+  rw [ax105_mean_secant f g hg hf x y]
+  have h := ax105_secant_exact f g hg hf x y u
+  have h' : f (x+(y-x)*u)=f x+(y-x)*secantProfile g x y u := by linarith
+  rw [h']
+  ring
+
+def trapezoidProfile (h : ℝ → ℝ) (x y : ℝ) : ℝ :=
+  unitIntegral (fun u => u*(1-u)*h (x+(y-x)*u))
+
+theorem ax105_trapezoid_joint (h : ℝ → ℝ) (hh : Continuous h) :
+    Continuous (fun z : ℝ × ℝ => trapezoidProfile h z.1 z.2) := by
+  unfold trapezoidProfile unitIntegral
+  apply intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' (μ := volume) _ 0 1
+  exact (continuous_snd.mul (continuous_const.sub continuous_snd)).mul (hh.comp (by fun_prop))
+
+theorem ax105_trapezoid_diagonal (h : ℝ → ℝ) (x : ℝ) : trapezoidProfile h x x=h x/6 := by
+  unfold trapezoidProfile
+  rw [ax105_integral_congr _ (fun u => h x*(u-u^2)) (fun u => by simp only [sub_self,zero_mul,add_zero]; ring),
+    ax105_integral_mul_const,ax105_integral_sub _ _ continuous_id (continuous_id.pow 2),
+    ax105_integral_identity,ax105_integral_square]
+  ring
+
+-- Two integrations by parts encoded as one exact fundamental theorem of calculus.
+theorem ax105_trapezoid_factorization (f g h : ℝ → ℝ) (hh : Continuous h)
+    (hf : ∀ t, HasDerivAt f (g t) t) (hg : ∀ t, HasDerivAt g (h t) t) (x y : ℝ) :
+    2*unitMean f x y-f x-f y=-(y-x)^2*trapezoidProfile h x y := by
+  let d := y-x
+  let p := fun u : ℝ => x+d*u
+  have hd (u : ℝ) : HasDerivAt p d u := by
+    simpa only [mul_one] using ((hasDerivAt_id u).const_mul d).const_add x
+  have hf' (u : ℝ) := (hf (p u)).comp u (hd u)
+  have hg' (u : ℝ) := (hg (p u)).comp u (hd u)
+  have hw (u : ℝ) : HasDerivAt (fun v : ℝ => v*(1-v)) (1-2*u) u := by
+    apply ((hasDerivAt_id u).mul ((hasDerivAt_const u (1:ℝ)).sub (hasDerivAt_id u))).congr_deriv
+    simp only [id_eq]
+    ring
+  have hw' (u : ℝ) : HasDerivAt (fun v : ℝ => 1-2*v) (-2) u := by
+    simpa only [mul_one,zero_sub] using (hasDerivAt_const u (1:ℝ)).sub ((hasDerivAt_id u).const_mul 2)
+  have hD (u : ℝ) : HasDerivAt (fun v => v*(1-v)*d*g (p v)-(1-2*v)*f (p v))
+      (d^2*(u*(1-u)*h (p u))+2*f (p u)) u := by
+    have H := (((hw u).mul_const d).mul (hg' u)).sub ((hw' u).mul (hf' u))
+    apply H.congr_deriv
+    ring
+  have hc : Continuous f := continuous_iff_continuousAt.mpr (fun t => (hf t).continuousAt)
+  have hcp : Continuous p := by fun_prop
+  have h1 : Continuous (fun u => d^2*(u*(1-u)*h (p u))) :=
+    (((continuous_id.mul (continuous_const.sub continuous_id)).mul (hh.comp hcp))).const_mul _
+  have h2 : Continuous (fun u => 2*f (p u)) := (hc.comp hcp).const_mul _
+  have H := intervalIntegral.integral_eq_sub_of_hasDerivAt (fun u _ => hD u) ((h1.add h2).intervalIntegrable 0 1)
+  change unitIntegral (fun u => d^2*(u*(1-u)*h (p u))+2*f (p u)) = _ at H
+  rw [ax105_integral_add _ _ h1 h2,ax105_integral_mul_const,ax105_integral_mul_const] at H
+  change d^2*trapezoidProfile h x y+2*unitMean f x y = _ at H
+  have hp0 : p 0=x := by simp [p]
+  have hp1 : p 1=y := by simp [p,d]
+  rw [hp0,hp1] at H
+  norm_num at H
+  change (y-x)^2*trapezoidProfile h x y+2*unitMean f x y=f y+f x at H
+  linarith
+
+-- Null subtraction extension with no divisions by the endpoint separation.
+def regularNull (a g h : ℝ → ℝ) (x y : ℝ) : ℝ :=
+  let m := unitMean (fun t => (a t)^2) x y
+  (varianceProfile g x y-m*trapezoidProfile h x y)/(4*a x*a y*m^2)
+
+theorem ax105_regularNull_exact (a g h : ℝ → ℝ) (ha : Continuous a) (hh : Continuous h)
+    (hg : ∀ t, HasDerivAt g (h t) t) (hf : ∀ t, HasDerivAt (fun v => (a v)^2) (g t) t)
+    (x y : ℝ) (hxy : x<y) (hp : ∀ t∈Icc x y, 0<a t) :
+    nullMeanQuotient a x y=regularNull a g h x y := by
+  have hcg : Continuous g := continuous_iff_continuousAt.mpr (fun t => (hg t).continuousAt)
+  have hv := ax105_variance_factorization (fun t => (a t)^2) g hcg hf x y
+  have ht := ax105_trapezoid_factorization (fun t => (a t)^2) g h hh hf hg x y
+  have hf4 : (fun t => ((a t)^2)^2)=(fun t => (a t)^4) := by funext t; ring
+  rw [hf4] at hv
+  let m := unitMean (fun t => (a t)^2) x y
+  have hA : nullA a x y≠0 := ne_of_gt (ax97_affineLength_pos a ha x y 0 hxy (fun t ht => ne_of_gt (hp t ht)))
+  have hm : m≠0 := by
+    intro he
+    rw [ax105_nullA_mean] at hA
+    change (y-x)*m≠0 at hA
+    exact hA (by rw [he,mul_zero])
+  have hn : unitMean (fun t => (a t)^4) x y+m^2-m*((a x)^2+(a y)^2)=
+      (y-x)^2*(varianceProfile g x y-m*trapezoidProfile h x y) := by
+    change unitMean (fun t => (a t)^4) x y-m^2=(y-x)^2*varianceProfile g x y at hv
+    change 2*m-(a x)^2-(a y)^2=-(y-x)^2*trapezoidProfile h x y at ht
+    linear_combination hv+m*ht
+  unfold nullMeanQuotient regularNull
+  rw [hn]
+  field_simp [hm,ne_of_gt (hp x ⟨le_rfl,hxy.le⟩),ne_of_gt (hp y ⟨hxy.le,le_rfl⟩),sub_ne_zero.mpr (ne_of_gt hxy)]
+  all_goals ring
+
+theorem ax105_regularNull_continuousAt (a g h : ℝ → ℝ) (ha : Continuous a) (hg : Continuous g) (hh : Continuous h)
+    (x : ℝ) (hx : a x≠0) : ContinuousAt (fun z : ℝ × ℝ => regularNull a g h z.1 z.2) (x,x) := by
+  unfold regularNull
+  apply ((ax105_variance_joint g hg).sub ((ax105_unitMean_joint _ (ha.pow 2)).mul (ax105_trapezoid_joint h hh))).continuousAt.div
+    ((((continuous_const.mul (ha.comp continuous_fst)).mul (ha.comp continuous_snd)).mul ((ax105_unitMean_joint _ (ha.pow 2)).pow 2))).continuousAt
+  simp [ax105_unitMean_diagonal,hx]
+
+theorem ax105_regularNull_diagonal (a g h : ℝ → ℝ) (x : ℝ) :
+    regularNull a g h x x=((g x)^2/12-(a x)^2*h x/6)/(4*(a x)^6) := by
+  unfold regularNull
+  rw [ax105_unitMean_diagonal,ax105_variance_diagonal,ax105_trapezoid_diagonal]
+  have he : 4*a x*a x*((a x)^2)^2=4*(a x)^6 := by ring
+  rw [he]
+
+theorem ax105_regularNull_curvature (a g h : ℝ → ℝ) (x d b : ℝ) (hx : a x≠0)
+    (hg : g x=2*a x*d) (hh : h x=2*(d^2+a x*b)) :
+    regularNull a g h x x= -b/(12*(a x)^3) := by
+  rw [ax105_regularNull_diagonal,hg,hh]
+  field_simp [hx]
+  all_goals ring
+
+-- Actual joint diagonal limit along the null endpoint locus, not a claim
+-- of smoothness on the full eight-dimensional pair neighborhood.
+theorem ax105_actual_null_diagonal_limit (a g h : ℝ → ℝ) (ha : Continuous a) (hh : Continuous h)
+    (hg : ∀ t, HasDerivAt g (h t) t) (hf : ∀ t, HasDerivAt (fun v => (a v)^2) (g t) t)
+    (x : ℝ) (hp : ∀ t, 0<a t) :
+    Tendsto (fun z : ℝ × ℝ => deriv (poleNumerator a z.1 z.2) 0/poleDenominator a z.1 z.2 0)
+      (𝓝[{z : ℝ × ℝ | z.1<z.2}] (x,x)) (𝓝 (regularNull a g h x x)) := by
+  have hcg : Continuous g := continuous_iff_continuousAt.mpr (fun t => (hg t).continuousAt)
+  apply ((ax105_regularNull_continuousAt a g h ha hcg hh x (ne_of_gt (hp x))).tendsto.mono_left nhdsWithin_le_nhds).congr'
+  filter_upwards [self_mem_nhdsWithin] with z hz
+  have hz' : z.1<z.2 := hz
+  rw [ax105_null_limit_value a ha z.1 z.2 hz' (fun t _ => hp t)]
+  exact (ax105_regularNull_exact a g h ha hh hg hf z.1 z.2 hz' (fun t _ => hp t)).symm
+
+end
+end EBP.AX105
+
+namespace EBP.AX105
+open EBP EBP.AX97 EBP.AX100 EBP.AX101 EBP.AX102 EBP.AX104
+open Set Filter MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+
+-- Specialize the removable null singularity to actual derivatives of a.
+def scaleSquareFirst (a v : ℝ → ℝ) (t : ℝ) : ℝ := 2*a t*v t
+def scaleSquareSecond (a v w : ℝ → ℝ) (t : ℝ) : ℝ := 2*((v t)^2+a t*w t)
+
+theorem ax105_scaleSquare_first (a v : ℝ → ℝ) (hv : ∀ t, HasDerivAt a (v t) t) (t : ℝ) :
+    HasDerivAt (fun z => (a z)^2) (scaleSquareFirst a v t) t := by
+  apply ((hv t).pow 2).congr_deriv
+  unfold scaleSquareFirst
+  ring
+
+theorem ax105_scaleSquare_second (a v w : ℝ → ℝ) (hv : ∀ t, HasDerivAt a (v t) t)
+    (hw : ∀ t, HasDerivAt v (w t) t) (t : ℝ) :
+    HasDerivAt (scaleSquareFirst a v) (scaleSquareSecond a v w t) t := by
+  have H := ((hv t).const_mul 2).mul (hw t)
+  apply H.congr_deriv
+  unfold scaleSquareSecond
+  ring
+
+theorem ax105_actual_scale_null_limit (a v w : ℝ → ℝ) (hwc : Continuous w)
+    (hv : ∀ t, HasDerivAt a (v t) t) (hw : ∀ t, HasDerivAt v (w t) t)
+    (x : ℝ) (hp : ∀ t, 0<a t) :
+    Tendsto (fun z : ℝ × ℝ => deriv (poleNumerator a z.1 z.2) 0/poleDenominator a z.1 z.2 0)
+      (𝓝[{z : ℝ × ℝ | z.1<z.2}] (x,x)) (𝓝 (-w x/(12*(a x)^3))) := by
+  have ha : Continuous a := continuous_iff_continuousAt.mpr (fun t => (hv t).continuousAt)
+  have hc : Continuous v := continuous_iff_continuousAt.mpr (fun t => (hw t).continuousAt)
+  have h2 : Continuous (scaleSquareSecond a v w) := by
+    unfold scaleSquareSecond
+    exact ((hc.pow 2).add (ha.mul hwc)).const_mul 2
+  have H := ax105_actual_null_diagonal_limit a (scaleSquareFirst a v) (scaleSquareSecond a v w) ha h2
+    (ax105_scaleSquare_second a v w hv hw) (ax105_scaleSquare_first a v hv) x hp
+  rw [ax105_regularNull_curvature a (scaleSquareFirst a v) (scaleSquareSecond a v w) x (v x) (w x)
+    (ne_of_gt (hp x)) rfl rfl] at H
+  exact H
+
+-- Return to the genuine mixed Hessian on the existing shooting tube.
+theorem ax105_actual_geometry_null_value {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hp : ∀ u∈Icc lo hi, 0<a u)
+    (x y : ℝ) (hz : (x,y,y-x)∈shotTube a lo hi M) :
+    Tendsto (fun e => 1/(a x*a y*((radialEndpoint a x y e)^2-(y-x)^2))-
+      Real.sqrt (-actualMixedBlock S x y (radialEndpoint a x y e)/((a x)^4*(a y)^4))/
+      (2*familySigma S (x,y,radialEndpoint a x y e))) (𝓝[≠] (0:ℝ))
+      (𝓝 (nullMeanQuotient a x y)) := by
+  have hxy : x<y := hz.2.1
+  have hpos : ∀ t∈Icc x y, 0<a t := fun t ht => hp t ⟨hz.1.le.trans ht.1,ht.2.trans hz.2.2.1.le⟩
+  rw [← ax105_null_limit_value a ha x y hxy hpos]
+  exact ax104_actual_geometry_pole_limit S ha hm hp x y hz
+
+theorem ax105_actual_geometry_regular_null_value {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hp : ∀ u∈Icc lo hi, 0<a u)
+    (g h : ℝ → ℝ) (hh : Continuous h) (hg : ∀ t, HasDerivAt g (h t) t)
+    (hf : ∀ t, HasDerivAt (fun v => (a v)^2) (g t) t)
+    (x y : ℝ) (hz : (x,y,y-x)∈shotTube a lo hi M) :
+    Tendsto (fun e => 1/(a x*a y*((radialEndpoint a x y e)^2-(y-x)^2))-
+      Real.sqrt (-actualMixedBlock S x y (radialEndpoint a x y e)/((a x)^4*(a y)^4))/
+      (2*familySigma S (x,y,radialEndpoint a x y e))) (𝓝[≠] (0:ℝ))
+      (𝓝 (regularNull a g h x y)) := by
+  have hxy : x<y := hz.2.1
+  have hpos : ∀ t∈Icc x y, 0<a t := fun t ht => hp t ⟨hz.1.le.trans ht.1,ht.2.trans hz.2.2.1.le⟩
+  rw [← ax105_regularNull_exact a g h ha hh hg hf x y hxy hpos]
+  exact ax105_actual_geometry_null_value S ha hm hp x y hz
+
+-- Rationalization for the next, genuinely joint, non-null continuation.
+-- No assertion of a smooth eight-dimensional quotient is made here.
+theorem ax105_rationalized_numerator (L F U p q J Q R : ℝ)
+    (hJ : J≠0) (hQ : Q≠0) (hR : R≠0) (hp : p≠0) (hq : q≠0)
+    (hU : U^2=L^3/(Q*J*p^2*q^2*R^2)) :
+    (L^2-p*q*U*F)*(L^2+p*q*U*F)=L^3*(L*Q*J*R^2-F^2)/(Q*J*R^2) := by
+  calc
+    _ = L^4-p^2*q^2*U^2*F^2 := by ring
+    _ = _ := by rw [hU]; field_simp [hJ,hQ,hR,hp,hq]; ring
+
+theorem ax105_rationalized_quotient (L F U p q J Q R e : ℝ)
+    (hJ : J≠0) (hQ : Q≠0) (hR : R≠0) (hp : p≠0) (hq : q≠0)
+    (hC : L^2+p*q*U*F≠0)
+    (hU : U^2=L^3/(Q*J*p^2*q^2*R^2)) :
+    (L^2-p*q*U*F)/e =
+      (L^3*(L*Q*J*R^2-F^2)/(Q*J*R^2))/(L^2+p*q*U*F)/e := by
+  rw [← ax105_rationalized_numerator L F U p q J Q R hJ hQ hR hp hq hU]
+  rw [mul_div_cancel_right₀ _ hC]
+
+end
+end EBP.AX105
+
+#print axioms EBP.AX105.ax105_null_length_derivative
+#print axioms EBP.AX105.ax105_null_radius_derivative
+#print axioms EBP.AX105.ax105_null_jac_derivative
+#print axioms EBP.AX105.ax105_null_root_derivative
+#print axioms EBP.AX105.ax105_null_flat_derivative
+#print axioms EBP.AX105.ax105_null_delta_derivative
+#print axioms EBP.AX105.ax105_null_U_derivative
+#print axioms EBP.AX105.ax105_null_numerator_algebra
+#print axioms EBP.AX105.ax105_null_numerator_derivative
+#print axioms EBP.AX105.ax105_null_denominator
+#print axioms EBP.AX105.ax105_unitMean_diagonal
+#print axioms EBP.AX105.ax105_unitMean_joint
+#print axioms EBP.AX105.ax105_primitive_mean
+#print axioms EBP.AX105.ax105_nullA_mean
+#print axioms EBP.AX105.ax105_nullB_mean
+#print axioms EBP.AX105.ax105_null_mean_algebra
+#print axioms EBP.AX105.ax105_null_limit_value
+#print axioms EBP.AX105.ax105_actual_null_limit_explicit
+#print axioms EBP.AX105.ax105_integral_const
+#print axioms EBP.AX105.ax105_integral_add
+#print axioms EBP.AX105.ax105_integral_sub
+#print axioms EBP.AX105.ax105_integral_mul_const
+#print axioms EBP.AX105.ax105_integral_congr
+#print axioms EBP.AX105.ax105_integral_identity
+#print axioms EBP.AX105.ax105_integral_square
+#print axioms EBP.AX105.ax105_secant_joint
+#print axioms EBP.AX105.ax105_secant_diagonal
+#print axioms EBP.AX105.ax105_secant_exact
+#print axioms EBP.AX105.ax105_secantMean_joint
+#print axioms EBP.AX105.ax105_secantMean_diagonal
+#print axioms EBP.AX105.ax105_mean_secant
+#print axioms EBP.AX105.ax105_variance_joint
+#print axioms EBP.AX105.ax105_variance_diagonal
+#print axioms EBP.AX105.ax105_centered_variance
+#print axioms EBP.AX105.ax105_variance_factorization
+#print axioms EBP.AX105.ax105_trapezoid_joint
+#print axioms EBP.AX105.ax105_trapezoid_diagonal
+#print axioms EBP.AX105.ax105_trapezoid_factorization
+#print axioms EBP.AX105.ax105_regularNull_exact
+#print axioms EBP.AX105.ax105_regularNull_continuousAt
+#print axioms EBP.AX105.ax105_regularNull_diagonal
+#print axioms EBP.AX105.ax105_regularNull_curvature
+#print axioms EBP.AX105.ax105_actual_null_diagonal_limit
+#print axioms EBP.AX105.ax105_scaleSquare_first
+#print axioms EBP.AX105.ax105_scaleSquare_second
+#print axioms EBP.AX105.ax105_actual_scale_null_limit
+#print axioms EBP.AX105.ax105_actual_geometry_null_value
+#print axioms EBP.AX105.ax105_actual_geometry_regular_null_value
+#print axioms EBP.AX105.ax105_rationalized_numerator
+#print axioms EBP.AX105.ax105_rationalized_quotient
