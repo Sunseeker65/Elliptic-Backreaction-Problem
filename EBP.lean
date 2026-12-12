@@ -40007,7 +40007,6 @@ theorem ax110_mixed_product_zero (G H : ℝ × ℝ → ℝ) (hG : ContDiff ℝ s
   rw [HD.deriv]
   unfold leftJet
   simp only [hz,zero_mul,add_zero]
-  ring
 
 -- A polynomial radial-coordinate variation with independent tangent
 -- directions. For Cartesian spatial endpoints L,M are twice the radial
@@ -40252,7 +40251,6 @@ theorem ax110_cone_left_derivative (F : RadialChart → ℝ) (hF : ContDiff ℝ 
   have hc : HasDerivAt (fun t : ℝ => ((t,y),(y-t)^2)) ((1,0),-2*(y-x)) x := by
     apply (((hasDerivAt_id x).prodMk (hasDerivAt_const x y)).prodMk (hd.pow 2)).congr_deriv
     norm_num
-    all_goals ring
   have H := ax110_partial_chain F hF _ _ _ hc
   apply H.congr_deriv
   rw [ax110_partial_basis]
@@ -40391,3 +40389,313 @@ end EBP.AX110
 #print axioms EBP.AX110.ax110_actual_null_vanVleck
 #print axioms EBP.AX110.ax110_actual_null_amplitude
 #print axioms EBP.AX110.ax110_actual_diagonal_vanVleck
+
+
+namespace EBP.AX111
+open EBP EBP.AX105 EBP.AX106 EBP.AX109 EBP.AX110
+open Filter Set MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+
+-- The signed squared radius removes the coordinate singularity at r=0.
+def world (F : RadialChart → ℝ) (z : RadialChart) : ℝ := chartGap z*F z/2
+
+theorem ax111_world_smooth (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) :
+    ContDiff ℝ smOrder (world F) := by
+  have hG : ContDiff ℝ smOrder chartGap := by
+    unfold chartGap
+    exact contDiff_snd.sub (ax106_cone_smooth.comp contDiff_fst)
+  exact (hG.mul hF).div_const 2
+
+theorem ax111_world_cone (F : RadialChart → ℝ) (p : ℝ × ℝ) : world F (p,coneGraph p)=0 := by
+  simp [world,chartGap]
+
+theorem ax111_sigmaFactor (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (z : RadialChart) :
+    sigmaFactor (world F) z=F z := by
+  rcases z with ⟨p,s⟩
+  by_cases h : s=coneGraph p
+  · subst s
+    rw [ax106_sigmaFactor_null _ (ax111_world_smooth F hF)]
+    have hf := (hF.comp (contDiff_const.prodMk contDiff_id)).differentiable (by simp [smOrder] : smOrder≠0) (coneGraph p)
+    have H := ((hasDerivAt_id (coneGraph p)).sub (hasDerivAt_const (coneGraph p) (coneGraph p))).mul hf.hasDerivAt
+    have he : (fun t : ℝ => 2*world F (p,t))=(fun t => (t-coneGraph p)*F (p,t)) := by
+      funext t
+      unfold world chartGap
+      ring
+    have hD := ax106_last_derivative (fun z => 2*world F z) (contDiff_const.mul (ax111_world_smooth F hF)) p (coneGraph p)
+    rw [he] at hD
+    have hh := hD.unique H
+    simpa using hh
+  · have H := ax106_sigmaFactor_exact _ (ax111_world_smooth F hF) p s (ax111_world_cone F p)
+    have hg : chartGap (p,s)≠0 := sub_ne_zero.mpr h
+    apply mul_left_cancel₀ hg
+    calc
+      chartGap (p,s)*sigmaFactor (world F) (p,s)=2*world F (p,s) := H.symm
+      _=chartGap (p,s)*F (p,s) := by unfold world; ring
+
+-- Exact mixed chain rule for an arbitrary smooth radial scalar, not only
+-- its restriction to the light cone.
+def secondPartial (S : RadialChart → ℝ) (v w : RadialChart) (z : RadialChart) : ℝ :=
+  chartPartial (chartPartial S w) v z
+
+theorem ax111_second_smooth (S : RadialChart → ℝ) (hS : ContDiff ℝ smOrder S) (v w : RadialChart) :
+    ContDiff ℝ smOrder (secondPartial S v w) :=
+  ax110_partial_smooth _ _ (ax110_partial_smooth S w hS)
+
+theorem ax111_poly_right_at (x y s p q L M A B C u : ℝ) :
+    HasDerivAt (fun v => polyChart x y s p q L M A B C (u,v)) ((0,q),M+B*u) 0 := by
+  have hy : HasDerivAt (fun v : ℝ => y+q*v) q 0 := by
+    simpa only [mul_one,id_eq] using ((hasDerivAt_id (0:ℝ)).const_mul q).const_add y
+  exact ((hasDerivAt_const (0:ℝ) (x+p*u)).prodMk hy).prodMk
+    (ax110_quadratic_right s L M A B C u)
+
+theorem ax111_poly_right_formula (S : RadialChart → ℝ) (hS : ContDiff ℝ smOrder S)
+    (x y s p q L M A B C u : ℝ) :
+    deriv (fun v => S (polyChart x y s p q L M A B C (u,v))) 0=
+      q*chartPartial S ey (polyChart x y s p q L M A B C (u,0))+
+      (M+B*u)*chartPartial S es (polyChart x y s p q L M A B C (u,0)) := by
+  rw [(ax110_partial_chain S hS _ _ _ (ax111_poly_right_at x y s p q L M A B C u)).deriv,
+    ax110_partial_basis]
+  ring
+
+theorem ax111_poly_mixed (S : RadialChart → ℝ) (hS : ContDiff ℝ smOrder S)
+    (x y s p q L M A B C : ℝ) :
+    let z : RadialChart := ((x,y),s)
+    mixedJet (fun t => S (polyChart x y s p q L M A B C t))=
+      p*q*secondPartial S ex ey z+L*q*secondPartial S es ey z+
+      p*M*secondPartial S ex es z+L*M*secondPartial S es es z+B*chartPartial S es z := by
+  let P := fun u : ℝ => polyChart x y s p q L M A B C (u,0)
+  have hp : HasDerivAt P ((p,0),L) 0 := ax110_poly_chart_left x y s p q L M A B C
+  have hY := ax110_partial_chain (chartPartial S ey) (ax110_partial_smooth S ey hS) P 0 _ hp
+  have hR := ax110_partial_chain (chartPartial S es) (ax110_partial_smooth S es hS) P 0 _ hp
+  have hB : HasDerivAt (fun u : ℝ => M+B*u) B 0 := by
+    simpa only [mul_one,id_eq] using ((hasDerivAt_id (0:ℝ)).const_mul B).const_add M
+  have H := (hY.const_mul q).add (hB.mul hR)
+  have he : (fun u : ℝ => deriv (fun v => S (polyChart x y s p q L M A B C (u,v))) 0)=
+    (fun u : ℝ => q*chartPartial S ey (P u)+(M+B*u)*chartPartial S es (P u)) :=
+    funext (ax111_poly_right_formula S hS x y s p q L M A B C)
+  dsimp only
+  unfold mixedJet
+  rw [he,H.deriv]
+  have hP : P 0=((x,y),s) := ax110_poly_chart_zero _ _ _ _ _ _ _ _ _ _
+  rw [hP,ax110_partial_basis,ax110_partial_basis]
+  unfold secondPartial
+  ring
+
+-- Actual full mixed matrix, with no division by spatial radius.
+def fullBlock (S : RadialChart → ℝ) (x y r : ℝ) : Matrix (Fin 4) (Fin 4) ℝ :=
+  fun i j =>
+    let z : RadialChart := ((x,y),r^2)
+    if i=0 ∧ j=0 then secondPartial S ex ey z
+    else if i=0 ∧ j=1 then 2*r*secondPartial S ex es z
+    else if i=1 ∧ j=0 then -2*r*secondPartial S es ey z
+    else if i=1 ∧ j=1 then -2*chartPartial S es z-4*r^2*secondPartial S es es z
+    else if i=j ∧ i≠0 then -2*chartPartial S es z else 0
+
+set_option maxHeartbeats 8000000 in
+theorem ax111_actual_full_matrix (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x y r : ℝ) :
+    actualHessian F x y r=fullBlock (world F) x y r := by
+  apply Matrix.ext
+  intro i j
+  change mixedJet (cartesianWorld F x y r i j)=_
+  have he : cartesianWorld F x y r i j=(fun t => world F (polyChart x y (r^2) (timeDir i) (timeDir j)
+      (radialL r i) (radialM r j) (radialA i) (radialB i j) (radialA j) t)) := by
+    funext t
+    unfold cartesianWorld world
+    rw [ax110_cartesian_chart_exact]
+  rw [he,ax111_poly_mixed _ (ax111_world_smooth F hF)]
+  fin_cases i <;> fin_cases j <;>
+    simp [fullBlock,timeDir,radialL,radialM,radialB,spaceDir] <;> ring
+
+def signedDet (S : RadialChart → ℝ) (z : RadialChart) : ℝ :=
+  (secondPartial S ex ey z*(-2*chartPartial S es z-4*z.2*secondPartial S es es z)+
+    4*z.2*secondPartial S ex es z*secondPartial S es ey z)*(-2*chartPartial S es z)^2
+
+set_option maxHeartbeats 8000000 in
+theorem ax111_full_block_det (S : RadialChart → ℝ) (x y r : ℝ) :
+    (fullBlock S x y r).det=signedDet S ((x,y),r^2) := by
+  unfold fullBlock signedDet
+  simp [Matrix.det_succ_row_zero, Fin.sum_univ_succ, Matrix.submatrix, Fin.succAbove]
+  all_goals ring
+
+theorem ax111_actual_full_det (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x y r : ℝ) :
+    (actualHessian F x y r).det=signedDet (world F) ((x,y),r^2) := by
+  rw [ax111_actual_full_matrix F hF,ax111_full_block_det]
+
+theorem ax111_signedDet_smooth (S : RadialChart → ℝ) (hS : ContDiff ℝ smOrder S) :
+    ContDiff ℝ smOrder (signedDet S) := by
+  have h1 := ax111_second_smooth S hS ex ey
+  have h2 := ax111_second_smooth S hS es es
+  have h3 := ax111_second_smooth S hS ex es
+  have h4 := ax111_second_smooth S hS es ey
+  have h5 := ax110_partial_smooth S es hS
+  unfold signedDet
+  exact ((h1.mul ((contDiff_const.mul h5).sub ((contDiff_const.mul contDiff_snd).mul h2))).add
+    (((contDiff_const.mul contDiff_snd).mul h3).mul h4)).mul ((contDiff_const.mul h5).pow 2)
+
+def geometricDelta (a : ℝ → ℝ) (F : RadialChart → ℝ) (z : RadialChart) : ℝ :=
+  -signedDet (world F) z/((a z.1.1)^4*(a z.1.2)^4)
+
+theorem ax111_delta_smooth (a : ℝ → ℝ) (F : RadialChart → ℝ) (ha : ContDiff ℝ smOrder a)
+    (hp : ∀ t, 0<a t) (hF : ContDiff ℝ smOrder F) : ContDiff ℝ smOrder (geometricDelta a F) := by
+  unfold geometricDelta
+  exact (ax111_signedDet_smooth _ (ax111_world_smooth F hF)).neg.div
+    (((ha.comp contDiff_fst.fst).pow 4).mul ((ha.comp contDiff_fst.snd).pow 4))
+    (fun z => mul_ne_zero (pow_ne_zero _ (ne_of_gt (hp z.1.1))) (pow_ne_zero _ (ne_of_gt (hp z.1.2))))
+
+theorem ax111_delta_actual (a : ℝ → ℝ) (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x y r : ℝ) :
+    geometricDelta a F ((x,y),r^2)=-(actualHessian F x y r).det/((a x)^4*(a y)^4) := by
+  unfold geometricDelta
+  rw [ax111_actual_full_det F hF]
+
+theorem ax111_delta_diagonal (a : ℝ → ℝ) (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
+    (x : ℝ) (hx : a x≠0) (hf : F ((x,x),0)=(a x)^2) : geometricDelta a F ((x,x),0)=1 := by
+  have H := ax111_delta_actual a F hF x x 0
+  rw [ax110_actual_diagonal_vanVleck F hF a x hx hf] at H
+  simpa using H
+
+-- Positive smooth extension; identical to the determinant square root
+-- on a neighborhood of coincidence, not merely at the null surface.
+def geometricU (a : ℝ → ℝ) (F : RadialChart → ℝ) (z : RadialChart) : ℝ :=
+  Real.sqrt (positiveClip (geometricDelta a F z))
+
+theorem ax111_U_smooth (a : ℝ → ℝ) (F : RadialChart → ℝ) (ha : ContDiff ℝ smOrder a)
+    (hp : ∀ t, 0<a t) (hF : ContDiff ℝ smOrder F) : ContDiff ℝ smOrder (geometricU a F) :=
+  (ax106_clip_smooth.comp (ax111_delta_smooth a F ha hp hF)).sqrt (fun z => ne_of_gt (ax106_clip_pos _))
+
+theorem ax111_U_exact (a : ℝ → ℝ) (F : RadialChart → ℝ) (z : RadialChart)
+    (hz : |geometricDelta a F z-1|≤1/2) : geometricU a F z=Real.sqrt (geometricDelta a F z) := by
+  unfold geometricU
+  rw [ax106_clip_exact _ hz]
+
+theorem ax111_U_exact_germ (a : ℝ → ℝ) (F : RadialChart → ℝ) (ha : ContDiff ℝ smOrder a)
+    (hp : ∀ t, 0<a t) (hF : ContDiff ℝ smOrder F) (x : ℝ) (hf : F ((x,x),0)=(a x)^2) :
+    ∀ᶠ z in 𝓝 (((x,x),0):RadialChart), geometricU a F z=Real.sqrt (geometricDelta a F z) := by
+  have hd := ax111_delta_diagonal a F hF x (ne_of_gt (hp x)) hf
+  have hc := (ax111_delta_smooth a F ha hp hF).continuous.continuousAt
+  have H : ∀ᶠ z in 𝓝 (((x,x),0):RadialChart), geometricDelta a F z∈Metric.ball (1:ℝ) (1/2) := by
+    apply hc.eventually
+    rw [hd]
+    exact Metric.ball_mem_nhds _ (by norm_num)
+  filter_upwards [H] with z hz
+  apply ax111_U_exact
+  exact le_of_lt (by simpa [Metric.mem_ball,Real.dist_eq] using hz)
+
+def coneProjection (z : RadialChart) : RadialChart := (z.1,coneGraph z.1)
+
+theorem ax111_projection_smooth : ContDiff ℝ smOrder coneProjection :=
+  contDiff_fst.prodMk (ax106_cone_smooth.comp contDiff_fst)
+
+theorem ax111_projection_cone (p : ℝ × ℝ) : coneProjection (p,coneGraph p)=(p,coneGraph p) := rfl
+
+-- Correct only the artificial global extension, preserving the actual
+-- geometric amplitude wherever its cone identity holds.
+def extendedU (a : ℝ → ℝ) (F : RadialChart → ℝ) (z : RadialChart) : ℝ :=
+  geometricU a F z-(geometricU a F (coneProjection z)-chartWeight a (coneProjection z)*F (coneProjection z))
+
+theorem ax111_extendedU_smooth (a : ℝ → ℝ) (F : RadialChart → ℝ) (ha : ContDiff ℝ smOrder a)
+    (hp : ∀ t, 0<a t) (hF : ContDiff ℝ smOrder F) : ContDiff ℝ smOrder (extendedU a F) := by
+  have hU := ax111_U_smooth a F ha hp hF
+  unfold extendedU
+  exact hU.sub ((hU.comp ax111_projection_smooth).sub
+    (((ax106_chartWeight_smooth a ha hp).mul hF).comp ax111_projection_smooth))
+
+theorem ax111_extendedU_cone (a : ℝ → ℝ) (F : RadialChart → ℝ) (p : ℝ × ℝ) :
+    extendedU a F (p,coneGraph p)=chartWeight a (p,coneGraph p)*F (p,coneGraph p) := by
+  unfold extendedU
+  rw [ax111_projection_cone]
+  ring
+
+theorem ax111_extendedU_exact (a : ℝ → ℝ) (F : RadialChart → ℝ) (z : RadialChart)
+    (h : geometricU a F (coneProjection z)=chartWeight a (coneProjection z)*F (coneProjection z)) :
+    extendedU a F z=geometricU a F z := by
+  simp [extendedU,h]
+
+theorem ax111_U_cone_actual (a : ℝ → ℝ) (F : RadialChart → ℝ) (ha : Continuous a)
+    (hF : ContDiff ℝ smOrder F) (x y : ℝ) (hx : 0<a x) (hy : 0<a y)
+    (hf : 0≤F ((x,y),(y-x)^2)) (hc : |geometricDelta a F ((x,y),(y-x)^2)-1|≤1/2)
+    (hl : ∀ᶠ t in 𝓝 x, F ((t,y),(y-t)^2)=unitMean (fun s => (a s)^2) t y)
+    (hr : ∀ᶠ t in 𝓝 y, F ((x,t),(t-x)^2)=unitMean (fun s => (a s)^2) x t) :
+    geometricU a F ((x,y),(y-x)^2)=chartWeight a ((x,y),(y-x)^2)*F ((x,y),(y-x)^2) := by
+  rw [ax111_U_exact _ _ _ hc,ax111_delta_actual a F hF,
+    ax110_actual_null_amplitude F hF a ha x y hx hy hf hl hr]
+  unfold chartWeight
+  ring
+
+-- Distributional realization with the actual determinant on the local
+-- chart whenever the local cone identity is available. No arbitrary
+-- choice of subtraction kernel enters its germ.
+theorem ax111_remainder_smoothAt (a : ℝ → ℝ) (F : RadialChart → ℝ) (ha : ContDiff ℝ smOrder a)
+    (hp : ∀ t, 0<a t) (hF : ContDiff ℝ smOrder F) (z : RadialChart) (hz : F z≠0) :
+    ContDiffAt ℝ smOrder (chartRemainder a (world F) (extendedU a F)) z := by
+  apply ax106_chartRemainder_smoothAt a _ _ ha hp (ax111_world_smooth F hF) (ax111_extendedU_smooth a F ha hp hF)
+  rw [ax111_sigmaFactor F hF]
+  exact hz
+
+theorem ax111_pole_exact (a : ℝ → ℝ) (F : RadialChart → ℝ) (ha : ContDiff ℝ smOrder a)
+    (hp : ∀ t, 0<a t) (hF : ContDiff ℝ smOrder F) (p : ℝ × ℝ) (s : ℝ)
+    (hf : F (p,s)≠0) (hg : chartGap (p,s)≠0) :
+    chartWeight a (p,s)/chartGap (p,s)-extendedU a F (p,s)/(2*world F (p,s))=
+      chartRemainder a (world F) (extendedU a F) (p,s) := by
+  apply ax106_chart_pole_exact a _ _ ha hp (ax111_world_smooth F hF) (ax111_extendedU_smooth a F ha hp hF) p s
+    (ax111_world_cone F p) _ _ hg
+  · rw [ax111_sigmaFactor F hF,ax111_extendedU_cone]
+  · rw [ax111_sigmaFactor F hF]
+    exact hf
+
+theorem ax111_distributional_realization (a : ℝ → ℝ) (F : RadialChart → ℝ)
+    (ha : ContDiff ℝ smOrder a) (hp : ∀ t, 0<a t) (hF : ContDiff ℝ smOrder F)
+    (g gi : avSpaceTime → ℂ) (hg : Function.HasTemperateGrowth g) (hgi : Function.HasTemperateGrowth gi)
+    (hi : ∀ q, g q*gi q=1) (hga : ∀ x, g x=((a (timeProjection x))⁻¹:ℂ))
+    (x : avSpaceTime) (hf : F ((timeProjection x,timeProjection x),0)=(a (timeProjection x))^2) :
+    ∃ (H : TemperedDistribution avPairSpace ℂ) (K : avPairSpace → ℂ) (r : ℝ),
+      0<r ∧ Function.HasTemperateGrowth K ∧
+      SmoothDifference (avPairConformal g (avPairVacuum 0)) H K ∧ ax47Wavefront H=HadamardRelation ∧
+      (∀ q∈Metric.closedBall (ax46Diagonal x) r, K q=pairChartRemainder a (world F) (extendedU a F) q ∧
+        avPairWeight g q-pairDenominator q*K q=((extendedU a F (pairRadialChart q)/F (pairRadialChart q):ℝ):ℂ)) ∧
+      ∀ (N : ℕ) (c : ℕ → avSpaceTime → ℂ) (vs : ℕ → List avPairSpace),
+        Tendsto (fun q : avPairSpace => ∑ i ∈ Finset.range N, c i x*ax79SmoothJet (vs i) K q)
+          (𝓝 (ax46Diagonal x)) (𝓝 (ax79LocalSplit N c vs (pairChartRemainder a (world F) (extendedU a F)) x)) := by
+  have hn : ∀ p : ℝ × ℝ, extendedU a F (p,coneGraph p)=chartWeight a (p,coneGraph p)*sigmaFactor (world F) (p,coneGraph p) := by
+    intro p
+    rw [ax111_sigmaFactor F hF,ax111_extendedU_cone]
+  have h0 : sigmaFactor (world F) ((timeProjection x,timeProjection x),0)≠0 := by
+    rw [ax111_sigmaFactor F hF,hf]
+    exact pow_ne_zero _ (ne_of_gt (hp _))
+  obtain ⟨H,K,r,hr,hK,hS,hW,hEq,hJ⟩ := ax106_chart_distributional_renormalization a (world F) (extendedU a F)
+    ha hp (ax111_world_smooth F hF) (ax111_extendedU_smooth a F ha hp hF) g gi hg hgi hi hga hn x h0
+  refine ⟨H,K,r,hr,hK,hS,hW,?_,hJ⟩
+  intro q hq
+  have Hq := hEq q hq
+  rw [ax111_sigmaFactor F hF] at Hq
+  exact Hq
+
+end
+end EBP.AX111
+
+#print axioms EBP.AX111.ax111_world_smooth
+#print axioms EBP.AX111.ax111_world_cone
+#print axioms EBP.AX111.ax111_sigmaFactor
+#print axioms EBP.AX111.ax111_second_smooth
+#print axioms EBP.AX111.ax111_poly_right_at
+#print axioms EBP.AX111.ax111_poly_right_formula
+#print axioms EBP.AX111.ax111_poly_mixed
+#print axioms EBP.AX111.ax111_actual_full_matrix
+#print axioms EBP.AX111.ax111_full_block_det
+#print axioms EBP.AX111.ax111_actual_full_det
+#print axioms EBP.AX111.ax111_signedDet_smooth
+#print axioms EBP.AX111.ax111_delta_smooth
+#print axioms EBP.AX111.ax111_delta_actual
+#print axioms EBP.AX111.ax111_delta_diagonal
+#print axioms EBP.AX111.ax111_U_smooth
+#print axioms EBP.AX111.ax111_U_exact
+#print axioms EBP.AX111.ax111_U_exact_germ
+#print axioms EBP.AX111.ax111_projection_smooth
+#print axioms EBP.AX111.ax111_projection_cone
+#print axioms EBP.AX111.ax111_extendedU_smooth
+#print axioms EBP.AX111.ax111_extendedU_cone
+#print axioms EBP.AX111.ax111_extendedU_exact
+#print axioms EBP.AX111.ax111_U_cone_actual
+#print axioms EBP.AX111.ax111_remainder_smoothAt
+#print axioms EBP.AX111.ax111_pole_exact
+#print axioms EBP.AX111.ax111_distributional_realization
