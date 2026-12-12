@@ -36978,7 +36978,9 @@ theorem ax106_integral_finite (n : ℕ) : ∀ (W : Type) [NormedAddCommGroup W] 
   | zero =>
     intro W _ _ F hF
     rw [Nat.cast_zero,contDiff_zero] at hF ⊢
-    exact intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' (μ := volume) hF 0 1
+    apply intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' (μ := volume) _ 0 1
+    change Continuous F
+    exact hF
   | succ n ih =>
     intro W _ _ F hF
     have hs : ContDiff ℝ ((n : WithTop ENat)+1) F := by simpa only [Nat.cast_succ] using hF
@@ -37467,7 +37469,8 @@ theorem ax106_midN_smooth (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : 
   have hd : ContDiff ℝ smOrder (fun z : (ℝ × ℝ) × ℝ => z.2 / 2) := contDiff_snd.div_const 2
   have hmap : ContDiff ℝ smOrder (fun z : (ℝ × ℝ) × ℝ => (z.1.1,(z.1.2-z.2/2,z.1.2+z.2/2))) :=
     he.prodMk ((hm.sub hd).prodMk (hm.add hd))
-  simpa only [Function.comp_def, midN] using (ax106_normN_smooth a ha hp).comp hmap
+  change ContDiff ℝ smOrder (fun z : (ℝ × ℝ) × ℝ => normN a z.1.1 (z.1.2-z.2/2) (z.1.2+z.2/2))
+  exact (ax106_normN_smooth a ha hp).comp hmap
 
 theorem ax106_midN_even (a : ℝ → ℝ) (e m d : ℝ) : midN a ((e,m),-d)=midN a ((e,m),d) := by
   unfold midN
@@ -37867,7 +37870,7 @@ theorem ax106_shot_null_chart {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily 
       (lastDerivative σ ((x,y),(y-x)^2)*(2*(y-x))) (y-x) := by
     have hsq : HasDerivAt (fun r : ℝ => r^2) (2*(y-x)) (y-x) := by
       change HasDerivAt ((id : ℝ → ℝ)^2) _ (y-x)
-      simpa only [Nat.cast_ofNat, Nat.reduceSub, pow_one, id_eq] using (hasDerivAt_id (y-x)).pow 2
+      simpa only [Nat.cast_ofNat, Nat.reduceSub, pow_one, id_eq, mul_one] using (hasDerivAt_id (y-x)).pow 2
     exact (ax106_last_derivative σ hσ (x,y) ((y-x)^2)).comp (y-x) hsq
   have hR := (ax100_sigma_dr S ha hm hn x y (y-x) hz).congr_of_eventuallyEq hs
   have hder : lastDerivative σ ((x,y),(y-x)^2)*(2*(y-x))=nullA a x y := by
