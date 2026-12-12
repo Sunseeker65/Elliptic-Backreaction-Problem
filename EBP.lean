@@ -40392,7 +40392,7 @@ end EBP.AX110
 
 
 namespace EBP.AX111
-open EBP EBP.AX105 EBP.AX106 EBP.AX109 EBP.AX110
+open EBP EBP.AX79 EBP.AX85B EBP.AX85C EBP.AX87 EBP.AX105 EBP.AX106 EBP.AX109 EBP.AX110
 open Filter Set MeasureTheory
 open scoped Topology BigOperators
 noncomputable section
@@ -40416,8 +40416,8 @@ theorem ax111_sigmaFactor (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F
   by_cases h : s=coneGraph p
   · subst s
     rw [ax106_sigmaFactor_null _ (ax111_world_smooth F hF)]
-    have hf := (hF.comp (contDiff_const.prodMk contDiff_id)).differentiable (by simp [smOrder] : smOrder≠0) (coneGraph p)
-    have H := ((hasDerivAt_id (coneGraph p)).sub (hasDerivAt_const (coneGraph p) (coneGraph p))).mul hf.hasDerivAt
+    have hf := ax106_last_derivative F hF p (coneGraph p)
+    have H := ((hasDerivAt_id (coneGraph p)).sub (hasDerivAt_const (coneGraph p) (coneGraph p))).mul hf
     have he : (fun t : ℝ => 2*world F (p,t))=(fun t => (t-coneGraph p)*F (p,t)) := by
       funext t
       unfold world chartGap
@@ -40476,9 +40476,13 @@ theorem ax111_poly_mixed (S : RadialChart → ℝ) (hS : ContDiff ℝ smOrder S)
     funext (ax111_poly_right_formula S hS x y s p q L M A B C)
   dsimp only
   unfold mixedJet
-  rw [he,H.deriv]
-  have hP : P 0=((x,y),s) := ax110_poly_chart_zero _ _ _ _ _ _ _ _ _ _
-  rw [hP,ax110_partial_basis,ax110_partial_basis]
+  rw [he]
+  have HD : HasDerivAt (fun u : ℝ => q*chartPartial S ey (P u)+(M+B*u)*chartPartial S es (P u))
+      (q*chartPartial (chartPartial S ey) ((p,0),L) (P 0)+
+        (B*chartPartial S es (P 0)+(M+B*0)*chartPartial (chartPartial S es) ((p,0),L) (P 0))) 0 := H
+  rw [HD.deriv]
+  have hP : P 0=((x,y),s) := ax110_poly_chart_zero x y s p q L M A B C
+  rw [hP,ax110_partial_basis (chartPartial S ey),ax110_partial_basis (chartPartial S es)]
   unfold secondPartial
   ring
 
@@ -40505,7 +40509,7 @@ theorem ax111_actual_full_matrix (F : RadialChart → ℝ) (hF : ContDiff ℝ sm
     rw [ax110_cartesian_chart_exact]
   rw [he,ax111_poly_mixed _ (ax111_world_smooth F hF)]
   fin_cases i <;> fin_cases j <;>
-    simp [fullBlock,timeDir,radialL,radialM,radialB,spaceDir] <;> ring
+    (simp [fullBlock,timeDir,radialL,radialM,radialB,spaceDir]; ring)
 
 def signedDet (S : RadialChart → ℝ) (z : RadialChart) : ℝ :=
   (secondPartial S ex ey z*(-2*chartPartial S es z-4*z.2*secondPartial S es es z)+
@@ -40561,7 +40565,7 @@ def geometricU (a : ℝ → ℝ) (F : RadialChart → ℝ) (z : RadialChart) : �
 
 theorem ax111_U_smooth (a : ℝ → ℝ) (F : RadialChart → ℝ) (ha : ContDiff ℝ smOrder a)
     (hp : ∀ t, 0<a t) (hF : ContDiff ℝ smOrder F) : ContDiff ℝ smOrder (geometricU a F) :=
-  (ax106_clip_smooth.comp (ax111_delta_smooth a F ha hp hF)).sqrt (fun z => ne_of_gt (ax106_clip_pos _))
+  (ax106_clip_smooth.comp (ax111_delta_smooth a F ha hp hF)).sqrt (fun z => ne_of_gt (ax106_clip_pos (geometricDelta a F z)))
 
 theorem ax111_U_exact (a : ℝ → ℝ) (F : RadialChart → ℝ) (z : RadialChart)
     (hz : |geometricDelta a F z-1|≤1/2) : geometricU a F z=Real.sqrt (geometricDelta a F z) := by
@@ -40572,7 +40576,8 @@ theorem ax111_U_exact_germ (a : ℝ → ℝ) (F : RadialChart → ℝ) (ha : Con
     (hp : ∀ t, 0<a t) (hF : ContDiff ℝ smOrder F) (x : ℝ) (hf : F ((x,x),0)=(a x)^2) :
     ∀ᶠ z in 𝓝 (((x,x),0):RadialChart), geometricU a F z=Real.sqrt (geometricDelta a F z) := by
   have hd := ax111_delta_diagonal a F hF x (ne_of_gt (hp x)) hf
-  have hc := (ax111_delta_smooth a F ha hp hF).continuous.continuousAt
+  have hc : ContinuousAt (geometricDelta a F) (((x,x),0):RadialChart) :=
+    (ax111_delta_smooth a F ha hp hF).continuous.continuousAt
   have H : ∀ᶠ z in 𝓝 (((x,x),0):RadialChart), geometricDelta a F z∈Metric.ball (1:ℝ) (1/2) := by
     apply hc.eventually
     rw [hd]
