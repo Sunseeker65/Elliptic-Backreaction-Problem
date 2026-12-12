@@ -39173,14 +39173,14 @@ def endpointDerivativeEquiv (A J : ℝ) (hA : A≠0) : AuxState ≃L[ℝ] AuxSta
       simp
       constructor
       · first | (field_simp [hA]; done) | (field_simp [hA]; ring)
-      · first | (field_simp [hA]; done) | (field_simp [hA]; ring),
+      · field_simp [hA],
     right_inv := by
       intro z
       rcases z with ⟨⟨x,b⟩,k⟩
       simp
       constructor
       · first | (field_simp [hA]; done) | (field_simp [hA]; ring)
-      · first | (field_simp [hA]; done) | (field_simp [hA]; ring),
+      · field_simp [hA],
     map_add' := by
       intro z w
       apply Prod.ext
@@ -39405,3 +39405,262 @@ end EBP.AX108
 #print axioms EBP.AX108.ax108_endpoint_derivative
 #print axioms EBP.AX108.ax108_endpoint_inverse
 #print axioms EBP.AX108.ax108_elliptic_normal_action
+
+
+/-! AX109: Regular world-function factor and Cartesian mixed-Hessian algebra.
+The factor is constructed from the actual AX108 inverse, not by dividing
+by a potentially zero interval. Null matching of its derivatives and the
+physical stress-tensor identification are separate obligations. -/
+namespace EBP.AX109
+open EBP EBP.AX105 EBP.AX106 EBP.AX108
+open Filter Set MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+
+def normalGap (z : AuxState) : ℝ := z.2-z.1.2^2
+
+def normalDen (a : ℝ → ℝ) (T : AuxState → ℝ) (w : AuxState) : ℝ :=
+  (a w.1.1)^2+2*w.1.2*T w+w.2*(T w)^2
+
+def normalLength (U : AuxState → PathPair) (w : AuxState) : ℝ :=
+  endEval (pathIntegralCLM ((U w).1^2))
+
+def normalFactor (a : ℝ → ℝ) (T : AuxState → ℝ) (U : AuxState → PathPair)
+    (I : AuxState → AuxState) (z : AuxState) : ℝ :=
+  (normalLength U (I z))^2 / normalDen a T (I z)
+
+theorem ax109_gap_smooth : ContDiff ℝ smOrder normalGap := by
+  unfold normalGap
+  exact contDiff_snd.sub (contDiff_fst.snd.pow 2)
+
+theorem ax109_gap_endpoint (a : ℝ → ℝ) (T : AuxState → ℝ) (w : AuxState) :
+    normalGap (endpointMap a T w) = -w.2*normalDen a T w := by
+  unfold normalGap endpointMap normalDen
+  ring
+
+theorem ax109_den_rest (a : ℝ → ℝ) (T : AuxState → ℝ) (x : ℝ) :
+    normalDen a T ((x,0),0)=(a x)^2 := by
+  simp [normalDen]
+
+theorem ax109_den_smooth (a : ℝ → ℝ) (T : AuxState → ℝ) (x : ℝ)
+    (ha : ContDiff ℝ smOrder a) (hT : ContDiffAt ℝ smOrder T ((x,0),0)) :
+    ContDiffAt ℝ smOrder (normalDen a T) ((x,0),0) := by
+  unfold normalDen
+  exact (((ha.contDiffAt.comp _ contDiffAt_fst.fst).pow 2).add
+    ((contDiffAt_const.mul contDiffAt_fst.snd).mul hT)).add
+      (contDiffAt_snd.mul (hT.pow 2))
+
+theorem ax109_length_smooth (U : AuxState → PathPair) (x : ℝ)
+    (hU : ContDiffAt ℝ smOrder U ((x,0),0)) :
+    ContDiffAt ℝ smOrder (normalLength U) ((x,0),0) := by
+  unfold normalLength
+  exact endEval.contDiff.contDiffAt.comp _ (pathIntegralCLM.contDiff.contDiffAt.comp _ (hU.fst.pow 2))
+
+theorem ax109_length_rest (U : AuxState → PathPair) (x A B : ℝ)
+    (hU : U ((x,0),0)=restPath A B) : normalLength U ((x,0),0)=A^2 := by
+  unfold normalLength
+  rw [hU]
+  have H : (restPath A B).1^2=constPath (A^2) := by
+    ext t
+    change (constPath A t)^2=constPath (A^2) t
+    rw [ax108_constPath_apply,ax108_constPath_apply]
+  rw [H,ax108_const_integral_end]
+
+theorem ax109_factor_smooth (a : ℝ → ℝ) (T : AuxState → ℝ) (U : AuxState → PathPair)
+    (I : AuxState → AuxState) (x : ℝ) (ha : ContDiff ℝ smOrder a) (hx : a x≠0)
+    (hT : ContDiffAt ℝ smOrder T ((x,0),0)) (hU : ContDiffAt ℝ smOrder U ((x,0),0))
+    (hI : ContDiffAt ℝ smOrder I ((x,0),0)) (hI0 : I ((x,0),0)=((x,0),0)) :
+    ContDiffAt ℝ smOrder (normalFactor a T U I) ((x,0),0) := by
+  have hL := ax109_length_smooth U x hU
+  have hD := ax109_den_smooth a T x ha hT
+  have hL' : ContDiffAt ℝ smOrder (normalLength U) (I ((x,0),0)) := by rw [hI0]; exact hL
+  have hD' : ContDiffAt ℝ smOrder (normalDen a T) (I ((x,0),0)) := by rw [hI0]; exact hD
+  unfold normalFactor
+  exact ((hL'.comp _ hI).pow 2).div (hD'.comp _ hI) (by rw [hI0,ax109_den_rest]; exact pow_ne_zero _ hx)
+
+theorem ax109_factor_rest (a : ℝ → ℝ) (T : AuxState → ℝ) (U : AuxState → PathPair)
+    (I : AuxState → AuxState) (x B : ℝ) (hx : a x≠0)
+    (hI0 : I ((x,0),0)=((x,0),0)) (hU0 : U ((x,0),0)=restPath (a x) B) :
+    normalFactor a T U I ((x,0),0)=(a x)^2 := by
+  unfold normalFactor
+  rw [hI0,ax109_length_rest U x (a x) B hU0,ax109_den_rest]
+  field_simp [hx]
+
+theorem ax109_factor_action (a : ℝ → ℝ) (T : AuxState → ℝ) (U : AuxState → PathPair)
+    (I : AuxState → AuxState) (z : AuxState) (hE : endpointMap a T (I z)=z)
+    (hD : normalDen a T (I z)≠0) :
+    2*(-(I z).2*(normalLength U (I z))^2/2)=normalGap z*normalFactor a T U I z := by
+  have H := ax109_gap_endpoint a T (I z)
+  rw [hE] at H
+  rw [H]
+  unfold normalFactor
+  field_simp [hD]
+
+theorem ax109_factor_positive_near (F : AuxState → ℝ) (x : ℝ) (hF : ContinuousAt F ((x,0),0))
+    (h0 : 0<F ((x,0),0)) : ∀ᶠ z in 𝓝 (((x,0),0):AuxState), 0<F z := by
+  exact hF.eventually (lt_mem_nhds h0)
+
+-- Same path family, endpoint inverse and action as AX108, with explicit factor.
+set_option maxHeartbeats 16000000 in
+theorem ax109_factored_normal_action (K l : ℝ) (a ap : ℝ → ℝ) (x : ℝ)
+    (ha : ContDiff ℝ smOrder a) (hap : ContDiff ℝ smOrder ap)
+    (hA : ∀ t, HasDerivAt a (ap t) t)
+    (hB : ∀ t, HasDerivAt ap (-K*a t-2*l*(a t)^3) t) (hx : a x≠0) :
+    ∃ (F : AuxState → ℝ) (I : AuxState → AuxState) (U : AuxState → PathPair),
+      ContDiffAt ℝ smOrder F ((x,0),0) ∧ F ((x,0),0)=(a x)^2 ∧
+      (∀ᶠ z in 𝓝 (((x,0),0):AuxState),
+        let w := I z
+        let θ := extendPath (pathTime w.1.1 (geometricParam a ap w) (U w))
+        let v := extendPath (pathVelocity (geometricParam a ap w) (U w))
+        θ 0=z.1.1 ∧ θ 1=z.1.1+z.1.2 ∧
+        2*auxWorld a θ w.2=normalGap z*F z ∧ 0<F z ∧
+        ∀ t∈Ioo (-1:ℝ) 2, HasDerivAt θ (v t) t ∧
+          HasDerivAt v (w.2*a (θ t)*ap (θ t)) t ∧ (v t)^2-w.2*(a (θ t))^2=z.2) := by
+  obtain ⟨U,hU,hU0,hGeo⟩ := ax108_geometric_path_family K l a ap x ha hap hA hB
+  let T : AuxState → ℝ := endpointCorrection ∘ U
+  have hT : ContDiffAt ℝ smOrder T ((x,0),0) :=
+    ax108_endpointCorrection_smooth.contDiffAt.comp _ hU
+  obtain ⟨I,hI,hI0,hIr,hIl⟩ := ax108_endpoint_inverse a T x ha hx hT
+  let F := normalFactor a T U I
+  have hF : ContDiffAt ℝ smOrder F ((x,0),0) := ax109_factor_smooth a T U I x ha hx hT hU hI hI0
+  have hF0 : F ((x,0),0)=(a x)^2 := ax109_factor_rest a T U I x (ap x) hx hI0 hU0
+  have hFp := ax109_factor_positive_near F x hF.continuousAt (by rw [hF0]; exact sq_pos_of_ne_zero hx)
+  have hD := ax109_den_smooth a T x ha hT
+  have hD' : ContDiffAt ℝ smOrder (normalDen a T) (I ((x,0),0)) := by rw [hI0]; exact hD
+  have hDc := (hD'.comp _ hI).continuousAt
+  have hDp : ∀ᶠ z in 𝓝 (((x,0),0):AuxState), 0<normalDen a T (I z) :=
+    hDc.eventually (lt_mem_nhds (by rw [hI0,ax109_den_rest]; exact sq_pos_of_ne_zero hx))
+  refine ⟨F,I,U,hF,hF0,?_⟩
+  have hTi : Tendsto I (𝓝 (((x,0),0):AuxState)) (𝓝 (((x,0),0):AuxState)) := by
+    have H : Tendsto I (𝓝 (((x,0),0):AuxState)) (𝓝 (I ((x,0),0))) := hI.continuousAt
+    simpa only [hI0] using H
+  filter_upwards [hTi.eventually hGeo,hIr,hFp,hDp] with z hz hE hpos hden
+  let w := I z
+  let θ := extendPath (pathTime w.1.1 (geometricParam a ap w) (U w))
+  let v := extendPath (pathVelocity (geometricParam a ap w) (U w))
+  change endpointMap a T w=z at hE
+  change θ 0=w.1.1 ∧ v 0=w.1.2 ∧ (∀ t∈Ioo (-1:ℝ) 2,
+      HasDerivAt θ (v t) t ∧ HasDerivAt v (w.2*a (θ t)*ap (θ t)) t ∧
+      extendPath (U w).1 t=a (θ t) ∧ extendPath (U w).2 t=ap (θ t)) at hz
+  have hwx : w.1.1=z.1.1 := congrArg (fun u : AuxState => u.1.1) hE
+  have hwd : w.1.2+w.2*T w=z.1.2 := congrArg (fun u : AuxState => u.1.2) hE
+  have hwq : w.1.2^2-w.2*(a w.1.1)^2=z.2 := congrArg (fun u : AuxState => u.2) hE
+  have hθ1 : θ 1=z.1.1+z.1.2 := by
+    change extendPath (pathTime w.1.1 (geometricParam a ap w) (U w)) 1=_
+    rw [ax108_endpoint_exact]
+    change w.1.1+w.1.2+w.2*T w=_
+    rw [hwx,← hwd]; ring
+  have hLen : normalLength U w=auxAffineLength a θ := by
+    change (∫ t in (0:ℝ)..(pathClamp 1:ℝ), extendPath ((U w).1^2) t)=_
+    rw [ax108_clamp_exact 1 (by norm_num : (1:ℝ)∈Icc (-1:ℝ) 2)]
+    unfold auxAffineLength EBP.AX97.primitive
+    apply intervalIntegral.integral_congr
+    intro t ht
+    rw [Set.uIcc_of_le (by norm_num : (0:ℝ)≤1)] at ht
+    have ht' : t∈Ioo (-1:ℝ) 2 := ⟨by linarith [ht.1],by linarith [ht.2]⟩
+    change (extendPath (U w).1 t)^2=(a (θ t))^2
+    rw [(hz.2.2 t ht').2.2.1]
+  refine ⟨hz.1.trans hwx,hθ1,?_,hpos,?_⟩
+  · have H := ax109_factor_action a T U I z hE (ne_of_gt hden)
+    change 2*(-w.2*(normalLength U w)^2/2)=normalGap z*F z at H
+    rw [hLen] at H
+    exact H
+  · intro t ht
+    have h := hz.2.2 t ht
+    refine ⟨h.1,h.2.1,?_⟩
+    have hInv := ax108_aux_invariant_constant a ap θ v w.2 (Ioo (-1:ℝ) 2)
+      isOpen_Ioo (convex_Ioo _ _).isPreconnected hA
+      (fun u hu => ⟨(hz.2.2 u hu).1,(hz.2.2 u hu).2.1⟩) t 0 ht (by norm_num)
+    unfold auxInvariant at hInv
+    rw [hz.1,hz.2.1,hwq] at hInv
+    exact hInv
+
+-- Convert signed squared-distance coordinates to endpoint coordinates.
+def toNormal (z : RadialChart) : AuxState := ((z.1.1,z.1.2-z.1.1),z.2)
+
+theorem ax109_toNormal_smooth : ContDiff ℝ smOrder toNormal := by
+  unfold toNormal
+  exact (contDiff_fst.fst.prodMk (contDiff_fst.snd.sub contDiff_fst.fst)).prodMk contDiff_snd
+
+theorem ax109_toNormal_diagonal (x : ℝ) : toNormal ((x,x),0)=((x,0),0) := by simp [toNormal]
+
+theorem ax109_gap_chart (z : RadialChart) : normalGap (toNormal z)=chartGap z := by rfl
+
+theorem ax109_factor_pair_smooth (F : AuxState → ℝ) (x : avSpaceTime)
+    (hF : ContDiffAt ℝ smOrder F ((timeProjection x,0),0)) :
+    ContDiffAt ℝ smOrder (F ∘ toNormal ∘ pairRadialChart) (ax46Diagonal x) := by
+  have hE : toNormal (pairRadialChart (ax46Diagonal x))=((timeProjection x,0),0) := by
+    rw [ax106_pair_chart_diagonal,ax109_toNormal_diagonal]
+  have hF' : ContDiffAt ℝ smOrder F (toNormal (pairRadialChart (ax46Diagonal x))) := by rw [hE]; exact hF
+  exact hF'.comp _ ((ax109_toNormal_smooth.comp ax106_pair_chart_smooth).contDiffAt)
+
+-- Mixed Hessian of sigma=(r^2-d^2)*F/2 on the null cone.
+-- Fx,Fy,Fs are partial jets in independent x,y,s coordinates.
+def nullMixed00 (d F Fx Fy : ℝ) : ℝ := F+d*(Fy-Fx)
+def nullMixed01 (d Fx Fs : ℝ) : ℝ := d*Fx+2*d^2*Fs
+def nullMixed10 (d Fy Fs : ℝ) : ℝ := -d*Fy+2*d^2*Fs
+def nullMixed11 (d F Fs : ℝ) : ℝ := -F-4*d^2*Fs
+
+def nullMixedDet (d F Fx Fy Fs : ℝ) : ℝ :=
+  nullMixed00 d F Fx Fy*nullMixed11 d F Fs-nullMixed01 d Fx Fs*nullMixed10 d Fy Fs
+
+theorem ax109_null_det_algebra (d F Fx Fy Fs X Y : ℝ)
+    (hx : d*Fx-2*d^2*Fs=F-X) (hy : d*Fy+2*d^2*Fs=Y-F) :
+    nullMixedDet d F Fx Fy Fs = -X*Y := by
+  unfold nullMixedDet nullMixed00 nullMixed01 nullMixed10 nullMixed11
+  calc
+    _ = -(F-d*Fx+2*d^2*Fs)*(F+d*Fy+2*d^2*Fs) := by ring
+    _ = -X*Y := by rw [show F-d*Fx+2*d^2*Fs=X by linarith only [hx],show F+d*Fy+2*d^2*Fs=Y by linarith only [hy]]
+
+theorem ax109_null_four_det (d F Fx Fy Fs X Y : ℝ)
+    (hx : d*Fx-2*d^2*Fs=F-X) (hy : d*Fy+2*d^2*Fs=Y-F) :
+    nullMixedDet d F Fx Fy Fs * (-F)^2 = -X*Y*F^2 := by
+  rw [ax109_null_det_algebra d F Fx Fy Fs X Y hx hy]
+  ring
+
+theorem ax109_null_vanVleck (d F Fx Fy Fs A B : ℝ) (ha : A≠0) (hb : B≠0)
+    (hx : d*Fx-2*d^2*Fs=F-A^2) (hy : d*Fy+2*d^2*Fs=B^2-F) :
+    -(nullMixedDet d F Fx Fy Fs * (-F)^2)/(A^4*B^4)=(F/(A*B))^2 := by
+  rw [ax109_null_four_det d F Fx Fy Fs (A^2) (B^2) hx hy]
+  field_simp [ha,hb]
+  <;> ring
+
+theorem ax109_null_amplitude (d F Fx Fy Fs A B : ℝ) (ha : 0<A) (hb : 0<B) (hf : 0≤F)
+    (hx : d*Fx-2*d^2*Fs=F-A^2) (hy : d*Fy+2*d^2*Fs=B^2-F) :
+    Real.sqrt (-(nullMixedDet d F Fx Fy Fs * (-F)^2)/(A^4*B^4))=F/(A*B) := by
+  rw [ax109_null_vanVleck d F Fx Fy Fs A B (ne_of_gt ha) (ne_of_gt hb) hx hy,Real.sqrt_sq (div_nonneg hf (mul_nonneg ha.le hb.le))]
+
+theorem ax109_diagonal_mixed_det (F Fx Fy Fs : ℝ) : nullMixedDet 0 F Fx Fy Fs = -F^2 := by
+  unfold nullMixedDet nullMixed00 nullMixed01 nullMixed10 nullMixed11
+  ring
+
+theorem ax109_diagonal_vanVleck (A Fx Fy Fs : ℝ) (ha : A≠0) :
+    -(nullMixedDet 0 (A^2) Fx Fy Fs * (-(A^2))^2)/(A^4*A^4)=1 := by
+  rw [ax109_diagonal_mixed_det]
+  field_simp [ha]
+  <;> ring
+
+end
+end EBP.AX109
+
+#print axioms EBP.AX109.ax109_gap_smooth
+#print axioms EBP.AX109.ax109_gap_endpoint
+#print axioms EBP.AX109.ax109_den_rest
+#print axioms EBP.AX109.ax109_den_smooth
+#print axioms EBP.AX109.ax109_length_smooth
+#print axioms EBP.AX109.ax109_length_rest
+#print axioms EBP.AX109.ax109_factor_smooth
+#print axioms EBP.AX109.ax109_factor_rest
+#print axioms EBP.AX109.ax109_factor_action
+#print axioms EBP.AX109.ax109_factor_positive_near
+#print axioms EBP.AX109.ax109_factored_normal_action
+#print axioms EBP.AX109.ax109_toNormal_smooth
+#print axioms EBP.AX109.ax109_toNormal_diagonal
+#print axioms EBP.AX109.ax109_gap_chart
+#print axioms EBP.AX109.ax109_factor_pair_smooth
+#print axioms EBP.AX109.ax109_null_det_algebra
+#print axioms EBP.AX109.ax109_null_four_det
+#print axioms EBP.AX109.ax109_null_vanVleck
+#print axioms EBP.AX109.ax109_null_amplitude
+#print axioms EBP.AX109.ax109_diagonal_mixed_det
+#print axioms EBP.AX109.ax109_diagonal_vanVleck
