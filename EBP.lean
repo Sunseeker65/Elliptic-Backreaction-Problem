@@ -38688,7 +38688,7 @@ theorem ax108_aux_affine_time_acceleration (a ap θ v τ : ℝ → ℝ) (k A l :
   have hT := ax108_aux_affine_time θ v τ a A l hθ hτ
   have H := ((hv.comp l hτ).const_mul A).div ((hA.comp l hT).pow 2) (pow_ne_zero 2 ha)
   apply H.congr_deriv
-  simp only [Function.comp_apply, Pi.pow_apply, Pi.mul_apply, Nat.cast_ofNat, Nat.reduceSub]
+  simp only [Function.comp_apply, Pi.pow_apply, Nat.cast_ofNat, Nat.reduceSub]
   rw [← hI]
   field_simp [ha]
   all_goals ring
@@ -38702,7 +38702,7 @@ theorem ax108_aux_affine_spatial_acceleration (a ap θ v τ : ℝ → ℝ) (A p 
   have hT := ax108_aux_affine_time θ v τ a A l hθ hτ
   have H := (hasDerivAt_const l (A*p)).div ((hA.comp l hT).pow 2) (pow_ne_zero 2 ha)
   apply H.congr_deriv
-  simp only [Function.comp_apply, Pi.pow_apply, Pi.mul_apply, Nat.cast_ofNat, Nat.reduceSub, zero_mul, zero_sub]
+  simp only [Function.comp_apply, Pi.pow_apply, Nat.cast_ofNat, Nat.reduceSub, zero_mul, zero_sub]
   field_simp [ha]
 
 -- Constant-energy action of the reparameterized curve.
@@ -38744,7 +38744,10 @@ abbrev ScalarPath := C(PathInterval,ℝ)
 abbrev PathPair := ScalarPath × ScalarPath
 abbrev PathParam := (ℝ × ℝ) × (ℝ × ℝ)
 
-def pathClamp (t : ℝ) : PathInterval := ⟨max (-1) (min 2 t),by constructor <;> (simp; linarith)⟩
+def pathClamp (t : ℝ) : PathInterval := ⟨max (-1) (min 2 t), by
+  constructor
+  · exact le_max_left _ _
+  · exact max_le (by norm_num) (min_le_left _ _)⟩
 
 theorem ax108_clamp_continuous : Continuous pathClamp := by
   apply Continuous.subtype_mk
@@ -39164,17 +39167,33 @@ theorem ax108_endpoint_smooth (a : ℝ → ℝ) (T : AuxState → ℝ) (x : ℝ)
 def endpointDerivativeEquiv (A J : ℝ) (hA : A≠0) : AuxState ≃L[ℝ] AuxState :=
   ({toFun := fun z => ((z.1.1,z.1.2+J*z.2),-A^2*z.2),
     invFun := fun z => ((z.1.1,z.1.2+J*z.2/A^2),-z.2/A^2),
-    left_inv := by intro z; rcases z with ⟨⟨x,b⟩,k⟩; simp; constructor <;> (field_simp [hA]; ring),
-    right_inv := by intro z; rcases z with ⟨⟨x,b⟩,k⟩; simp; constructor <;> (field_simp [hA]; ring),
+    left_inv := by
+      intro z
+      rcases z with ⟨⟨x,b⟩,k⟩
+      simp
+      constructor
+      · first | (field_simp [hA]; done) | (field_simp [hA]; ring)
+      · first | (field_simp [hA]; done) | (field_simp [hA]; ring),
+    right_inv := by
+      intro z
+      rcases z with ⟨⟨x,b⟩,k⟩
+      simp
+      constructor
+      · first | (field_simp [hA]; done) | (field_simp [hA]; ring)
+      · first | (field_simp [hA]; done) | (field_simp [hA]; ring),
     map_add' := by
       intro z w
       apply Prod.ext
-      · apply Prod.ext <;> (simp; ring)
+      · apply Prod.ext
+        · simp
+        · first | (simp; done) | (simp; ring)
       · simp; ring,
     map_smul' := by
       intro c z
       apply Prod.ext
-      · apply Prod.ext <;> (simp [smul_eq_mul]; ring)
+      · apply Prod.ext
+        · simp
+        · first | (simp [smul_eq_mul]; done) | (simp [smul_eq_mul]; ring)
       · simp [smul_eq_mul]; ring
   } : AuxState ≃ₗ[ℝ] AuxState).toContinuousLinearEquiv
 
