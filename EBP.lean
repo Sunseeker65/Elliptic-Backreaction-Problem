@@ -37461,7 +37461,7 @@ def squaredN (a : ℝ → ℝ) (z : (ℝ × ℝ) × ℝ) : ℝ := divideSquare (
 def energyN (a : ℝ → ℝ) (z : (ℝ × ℝ) × ℝ) : ℝ := squaredN a ((z.2,z.1.1),z.1.2)
 def doubleQuotient (a : ℝ → ℝ) (e x y : ℝ) : ℝ := divideLast (energyN a) (((x+y)/2,y-x),e)
 
-set_option maxHeartbeats 12000000 in
+set_option maxHeartbeats 60000000 in
 theorem ax106_midN_smooth (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t, 0<a t) :
     ContDiff ℝ smOrder (midN a) := by
   have he : ContDiff ℝ smOrder (fun z : (ℝ × ℝ) × ℝ => z.1.1) := contDiff_fst.fst
@@ -37469,8 +37469,10 @@ theorem ax106_midN_smooth (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : 
   have hd : ContDiff ℝ smOrder (fun z : (ℝ × ℝ) × ℝ => z.2 / 2) := contDiff_snd.div_const 2
   have hmap : ContDiff ℝ smOrder (fun z : (ℝ × ℝ) × ℝ => (z.1.1,(z.1.2-z.2/2,z.1.2+z.2/2))) :=
     he.prodMk ((hm.sub hd).prodMk (hm.add hd))
-  change ContDiff ℝ smOrder (fun z : (ℝ × ℝ) × ℝ => normN a z.1.1 (z.1.2-z.2/2) (z.1.2+z.2/2))
-  exact (ax106_normN_smooth a ha hp).comp hmap
+  have H : ContDiff ℝ smOrder ((fun z : ℝ × ℝ × ℝ => normN a z.1 z.2.1 z.2.2) ∘
+      (fun z : (ℝ × ℝ) × ℝ => (z.1.1,(z.1.2-z.2/2,z.1.2+z.2/2)))) :=
+    (ax106_normN_smooth a ha hp).comp hmap
+  simpa only [Function.comp_def, midN] using H
 
 theorem ax106_midN_even (a : ℝ → ℝ) (e m d : ℝ) : midN a ((e,m),-d)=midN a ((e,m),d) := by
   unfold midN
@@ -37900,7 +37902,6 @@ theorem ax106_shot_null_chart {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily 
     change nullA a x y/(a x*a y*(y-x))=1/(a x*a y)*unitMean (fun t => (a t)^2) x y
     rw [ax105_nullA_mean]
     field_simp [hd,ne_of_gt (hpos x ⟨le_rfl,hxy.le⟩),ne_of_gt (hpos y ⟨hxy.le,le_rfl⟩)]
-    <;> ring
 
 -- Continuity transfers the null factor normalization to the diagonal;
 -- it is not a separately imposed coincidence value.
