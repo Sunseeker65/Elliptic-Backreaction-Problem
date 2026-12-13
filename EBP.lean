@@ -41765,20 +41765,14 @@ theorem ax115_general_path_variation (A B db dk : ℝ) (b k : ℝ → ℝ) (U : 
     exact hb.smul_const (1:ScalarPath)
   have hvel := hC.add (hk.smul hV)
   have hvel' := hvel.congr_deriv (show _ = constPath db + dk • pathIntegralCLM ((U 0).1*(U 0).2) from by
-    first
-    | (simp only [Function.comp_apply, Pi.mul_apply, Pi.smul_apply,
-        hk0,zero_smul,add_zero,zero_add]; done)
-    | (change constPath db + (dk • pathIntegralCLM ((U 0).1*(U 0).2) + k 0 • _) = _
-       rw [hk0,zero_smul,add_zero])
-    | (change constPath db + (k 0 • _ + dk • pathIntegralCLM ((U 0).1*(U 0).2)) = _
-       rw [hk0,zero_smul,zero_add]))
+    simp only [Function.comp_apply, Pi.mul_apply, hk0, zero_smul, zero_add])
   have hzero : constPath (b 0)+k 0 • pathIntegralCLM ((U 0).1*(U 0).2)=0 := by
     rw [hb0,hk0,zero_smul,add_zero]
     simp [constPath]
   have H := pathIntegralCLM.hasFDerivAt.comp_hasDerivAt 0 (h2.mul hvel')
   have HC := (hasDerivAt_const (0:ℝ) (constPath A)).add H
   apply (HC.congr_of_eventuallyEq hEq).congr_deriv
-  simp only [Function.comp_apply, Pi.mul_apply, Pi.add_apply, Pi.smul_apply, zero_add]
+  simp only [Pi.add_apply, zero_add]
   change pathIntegralCLM (deriv (fun s => (U s).2) 0 *
     (constPath (b 0)+k 0 • pathIntegralCLM ((U 0).1*(U 0).2)) +
     (U 0).2*(constPath db+dk • pathIntegralCLM ((U 0).1*(U 0).2))) = _
@@ -41787,7 +41781,7 @@ theorem ax115_general_path_variation (A B db dk : ℝ) (b k : ℝ → ℝ) (U : 
   rw [ax113_const_product A B,ax113_integral_const_path,ax115_monomial_smul,
     mul_add,map_add,ax113_const_product,ax113_integral_const_path,
     ax113_const_monomial,ax113_integral_monomial_path]
-  congr 2 <;> norm_num <;> ring
+  (congr 2; norm_num; ring)
 
 theorem ax115_general_length_variation (A B db dk : ℝ) (U : ℝ → PathPair)
     (h0 : U 0=restPath A B)
@@ -41851,7 +41845,7 @@ theorem ax115_factor_axis_slope (A B : ℝ) (hA : A≠0) (L D : ℝ → ℝ)
   have H' := H.congr_deriv (show _ = B^2/12 from by
     change (((B^2/6)*L 0+L 0*(B^2/6))*D 0-(L 0*L 0)*(B^2/4))/(D 0)^2 = _
     rw [hL0,hD0]
-    field_simp [hA] <;> ring)
+    (field_simp [hA]; ring))
   -- Rewrite only the pointwise function, not the derivative predicate.
   apply H'.congr_of_eventuallyEq
   filter_upwards [] with s
@@ -41921,10 +41915,10 @@ theorem ax115_inverse_curve_derivatives (a : ℝ → ℝ) (T : AuxState → ℝ)
     exact H
   have H1 := ((hb.add (hk.mul hdt)).congr_of_eventuallyEq he1.symm).unique (hasDerivAt_const (0:ℝ) (0:ℝ))
   have H2 := (((hb.pow 2).sub (hk.mul_const ((a x)^2))).congr_of_eventuallyEq he2.symm).unique (hasDerivAt_id (0:ℝ))
-  simp only [Function.comp_apply,hk0,hT0,zero_mul,mul_zero,add_zero,zero_add] at H1
+  simp only [Function.comp_apply,hk0,hT0,zero_mul,add_zero] at H1
   have H1' : deriv b 0+J*deriv k 0=0 := by linarith
   have H2' : -(a x)^2*deriv k 0=1 := by
-    simp only [hb0, Nat.cast_ofNat, Nat.reduceSub, pow_one, mul_zero, zero_mul, zero_sub, id_eq] at H2
+    simp only [hb0, Nat.cast_ofNat, Nat.reduceSub, pow_one, mul_zero, zero_mul, zero_sub] at H2
     nlinarith [H2]
   obtain ⟨hdb,hdk⟩ := ax115_inverse_slopes (a x) J _ _ hx H1' H2'
   rw [hdb] at hb
