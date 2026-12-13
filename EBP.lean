@@ -41391,7 +41391,7 @@ theorem ax113_path_scale_variation (A B : ℝ) (U : ℝ → PathPair)
   have he : (fun k : ℝ => (U k).1) =ᶠ[𝓝 0]
       (fun k => constPath A+pathIntegralCLM ((U k).2*(k • pathIntegralCLM ((U k).1*(U k).2)))) := hEq
   apply (HC.congr_of_eventuallyEq he).congr_deriv
-  simp only [Function.comp_apply, Pi.mul_apply, id_eq, one_smul, zero_smul, zero_add, add_zero]
+  simp only [Function.comp_apply, Pi.mul_apply, id_eq, one_smul, zero_smul, zero_add]
   change pathIntegralCLM (deriv (fun k => (U k).2) 0 *
     ((0:ℝ) • pathIntegralCLM ((U 0).1*(U 0).2)) +
     (U 0).2*pathIntegralCLM ((U 0).1*(U 0).2)) = _
@@ -41544,17 +41544,21 @@ end VectorTransport
 theorem ax114_periodic_temperate (a : ℝ → ℝ) (L : ℝ) (hL : 0<L)
     (ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a) (hp : Function.Periodic a L) : Function.HasTemperateGrowth a := by
   refine ⟨ha,fun n => ?_⟩
-  have hper : Function.Periodic (iteratedDeriv n a) L := by
-    induction n with
-    | zero => simpa only [iteratedDeriv_zero] using hp
-    | succ n ih =>
+  have hs (j : ℕ) : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (iteratedDeriv j a) ∧
+      Function.Periodic (iteratedDeriv j a) L := by
+    induction j with
+    | zero => simpa only [iteratedDeriv_zero] using And.intro ha hp
+    | succ j ih =>
       rw [iteratedDeriv_succ]
-      exact ih.deriv
-  have hc : Continuous (iteratedDeriv n a) := ha.continuous_iteratedDeriv (by simp)
+      obtain ⟨hj,hper⟩ := ih
+      have hd := contDiff_infty_iff_deriv.mp hj
+      exact ⟨hd.2, p_periodic_derivative_profile _ _ L hper
+        (fun t => (hd.1 t).hasDerivAt)⟩
+  obtain ⟨hc,hper⟩ := hs n
   obtain ⟨C,hC,hb⟩ := ax54_periodic_real_bound (fun t => |iteratedDeriv n a t|) L hL.ne'
-    hc.abs (fun t => congrArg abs (hper t))
+    hc.continuous.abs (fun t => congrArg abs (hper t))
   refine ⟨0,C,fun t => ?_⟩
-  simpa [norm_iteratedFDeriv_eq_norm_iteratedDeriv,Real.norm_eq_abs] using hb t
+  simpa only [norm_iteratedFDeriv_eq_norm_iteratedDeriv, Real.norm_eq_abs, pow_zero, mul_one] using hb t
 
 noncomputable def ax114ScaleWeight (a : ℝ → ℝ) (x : avSpaceTime) : ℂ :=
   (((a (timeProjection x))⁻¹ : ℝ):ℂ)
@@ -41565,7 +41569,7 @@ noncomputable def ax114ScaleInverse (a : ℝ → ℝ) (x : avSpaceTime) : ℂ :=
 theorem ax114_scale_inverse_growth (a : ℝ → ℝ) (L : ℝ) (hL : 0<L)
     (ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a) (hp : Function.Periodic a L) :
     Function.HasTemperateGrowth (ax114ScaleInverse a) :=
-  Complex.hasTemperateGrowth_ofReal.comp
+  Function.Complex.hasTemperateGrowth_ofReal.comp
     ((ax114_periodic_temperate a L hL ha hp).comp timeProjection.hasTemperateGrowth)
 
 theorem ax114_scale_weight_growth (a : ℝ → ℝ) (L : ℝ) (hL : 0<L)
@@ -41573,7 +41577,7 @@ theorem ax114_scale_weight_growth (a : ℝ → ℝ) (L : ℝ) (hL : 0<L)
     Function.HasTemperateGrowth (ax114ScaleWeight a) := by
   have hs : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun t => (a t)⁻¹) := ha.inv (fun t => (hpos t).ne')
   have hper : Function.Periodic (fun t => (a t)⁻¹) L := fun t => by simp only [hp t]
-  exact Complex.hasTemperateGrowth_ofReal.comp
+  exact Function.Complex.hasTemperateGrowth_ofReal.comp
     ((ax114_periodic_temperate _ L hL hs hper).comp timeProjection.hasTemperateGrowth)
 
 theorem ax114_scale_weight_inverse (a : ℝ → ℝ) (hpos : ∀ t, 0<a t) (x : avSpaceTime) :
@@ -41691,7 +41695,8 @@ theorem ax114_periodic_elliptic_geometric_jets (K l L : ℝ) (a ap : ℝ → ℝ
     simp [ax114ScaleWeight]
   obtain ⟨H,J,hJ,hS,hW,hEq,hjets⟩ := ax112_distributional_geometric_germ a G
     (ha.of_le le_top) hp hG (ax114ScaleWeight a) (ax114ScaleInverse a)
-    (ax114_scale_weight_growth a L hL ha hper hp) (ax114_scale_inverse_growth a L hL ha hper)
+    (ax114_scale_weight_growth a L hL (ha.of_le le_top) hper hp)
+    (ax114_scale_inverse_growth a L hL (ha.of_le le_top) hper)
     (ax114_scale_weight_inverse a hp) hga x hf hcone
   exact ⟨G,I,U,H,J,hG,hJ,hS,hW,hGeo.mono (fun _ h => ⟨h.1,h.2.1⟩),hEq,hjets⟩
 
