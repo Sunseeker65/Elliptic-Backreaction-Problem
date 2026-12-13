@@ -41764,14 +41764,16 @@ theorem ax115_general_path_variation (A B db dk : ℝ) (b k : ℝ → ℝ) (U : 
   have hC : HasDerivAt (fun s => constPath (b s)) (constPath db) 0 := by
     exact hb.smul_const (1:ScalarPath)
   have hvel := hC.add (hk.smul hV)
-  have H := pathIntegralCLM.hasFDerivAt.comp_hasDerivAt 0 (h2.mul hvel)
+  have hvel' := hvel.congr_deriv (show _ = constPath db + dk • pathIntegralCLM ((U 0).1*(U 0).2) from by
+    simp only [hk0, zero_smul, add_zero])
+  have H := pathIntegralCLM.hasFDerivAt.comp_hasDerivAt 0 (h2.mul hvel')
   have HC := (hasDerivAt_const (0:ℝ) (constPath A)).add H
   apply (HC.congr_of_eventuallyEq hEq).congr_deriv
   have hz : constPath 0=0 := by simp [constPath]
-  -- Normalize pointwise operations before evaluating the zero parameter.
   simp only [Function.comp_apply, Pi.mul_apply, Pi.add_apply, Pi.smul_apply,
     hb0, hk0, hz, zero_smul, mul_zero, zero_mul, add_zero, zero_add, h0]
-  change pathIntegralCLM (constPath B*(constPath db+dk • pathIntegralCLM (constPath A*constPath B)))=_
+  -- Evaluate the remaining continuous-map identity without requiring a
+  -- definitional equality between different presentations of the derivative.
   rw [ax113_const_product A B,ax113_integral_const_path,ax115_monomial_smul,
     mul_add,map_add,ax113_const_product,ax113_integral_const_path,
     ax113_const_monomial,ax113_integral_monomial_path]
@@ -41838,12 +41840,9 @@ theorem ax115_factor_axis_slope (A B : ℝ) (hA : A≠0) (L D : ℝ → ℝ)
   apply ((hL.pow 2).div hD hn).congr_deriv
   rw [hL0,hD0]
   simp only [Nat.cast_ofNat, Nat.reduceSub, pow_one]
-  have hsq : A^2 ≠ 0 := pow_ne_zero _ hA
-  have hfour : (A^2)^2 ≠ 0 := pow_ne_zero _ hsq
-  first
-  | apply (div_eq_iff hfour).2 <;> ring
-  | norm_num <;> field_simp [hA, hsq, hfour] <;> ring
-  | field_simp [hA, hsq, hfour] <;> ring_nf <;> field_simp [hA] <;> ring
+  -- Clear the actual denominator rather than committing to a partially
+  -- successful tactic branch. Normalize numeral powers before ring closure.
+  norm_num <;> field_simp [hA] <;> ring
 
 end
 end EBP.AX115
