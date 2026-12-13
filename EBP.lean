@@ -44976,3 +44976,553 @@ end EBP.AX119
 #print axioms EBP.AX119.ax119_pair_wick_value
 #print axioms EBP.AX119.ax119_periodic_actual_wick_and_jets
 #print axioms EBP.AX119.ax119_physical_fluid_tensor
+
+
+/-! AX120: QAR A16/A17 transfer. The analytic kernel calculus, Fubini and
+relative subtraction are imported as independent proofs (not as axioms).
+Kinematic point splitting is field independent; no minimal-coupling stress
+formula is identified with the conformally improved tensor. UV estimates
+are conditional on actual covariance and mode bounds, and the distributional
+identity hmode must be supplied for each physical state. No canonical
+logarithmic transport coefficient is established by this block. -/
+namespace EBP.AX120
+open EBP EBP.AX79 EBP.AX87 EBP.AX114
+open scoped SchwartzMap
+section A16KernelCalculus
+open Set Filter MeasureTheory Topology
+open scoped BigOperators Topology ENNReal
+noncomputable section
+set_option maxHeartbeats 8000000
+set_option synthInstance.maxHeartbeats 2000000
+
+-- All-order polynomial decay implies absolute integrability, with no
+-- assertion based on a totalized Bochner integral.
+theorem ax120_rapid_integrable (f : avSpatial → ℂ) (hm : Measurable f)
+    (h : ∀ n : ℕ, ∃ B : ℝ, 0≤B ∧ ∀ p, ‖f p‖≤B*avDecay n p) :
+    Integrable f volume := by
+  obtain ⟨n,hn⟩ := av_volume_decay_integrable
+  obtain ⟨B,_hB,hB'⟩ := h n
+  exact (hn.const_mul B).mono' hm.aestronglyMeasurable (Eventually.of_forall hB')
+
+theorem ax120_weighted_decay (p : avSpatial) (m n : ℕ) :
+    (1+‖p‖)^m*avDecay (m+n) p=avDecay n p := by
+  unfold avDecay
+  rw [pow_add]
+  have h : 1+‖p‖≠0 := by positivity
+  field_simp [h]
+
+theorem ax120_weighted_rapid_integrable (f : avSpatial → ℂ) (hm : Measurable f)
+    (h : ∀ n : ℕ, ∃ B : ℝ, 0≤B ∧ ∀ p, ‖f p‖≤B*avDecay n p) (m : ℕ) :
+    Integrable (fun p => (((1+‖p‖)^m:ℝ):ℂ)*f p) volume := by
+  apply ax120_rapid_integrable _ ((Complex.continuous_ofReal.comp ((continuous_const.add continuous_norm).pow m)).measurable.mul hm)
+  intro n
+  obtain ⟨B,hB,hb⟩ := h (m+n)
+  refine ⟨B,hB,fun p => ?_⟩
+  change ‖(((1+‖p‖)^m : ℝ) : ℂ)*f p‖≤B*avDecay n p
+  rw [norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg (by positivity : 0≤(1+‖p‖)^m)]
+  calc
+    _ ≤ (1+‖p‖)^m*(B*avDecay (m+n) p) := mul_le_mul_of_nonneg_left (hb p) (by positivity)
+    _ = B*((1+‖p‖)^m*avDecay (m+n) p) := by ring
+    _ = _ := by rw [ax120_weighted_decay]
+
+-- A generic all-order, joint (rather than separate) differentiation
+-- theorem for absolutely integrable families of momentum symbols.
+variable {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+variable {P : Type*} [MeasurableSpace P]
+variable {I : Type*} {d : ℕ}
+
+def ax120Kernel (μ : Measure P) (F : I → X → P → ℂ) (i : I) (x : X) : ℂ := ∫ p, F i x p ∂μ
+
+omit [NormedAddCommGroup X] [NormedSpace ℝ X] in
+theorem ax120_symbol_integrable (μ : Measure P) (F : I → X → P → ℂ)
+    (b : I → P → ℝ) (hm : ∀ i x, AEStronglyMeasurable (F i x) μ)
+    (hb : ∀ i, Integrable (b i) μ) (hB : ∀ i x p, ‖F i x p‖≤b i p) (i : I) (x : X) :
+    Integrable (F i x) μ :=
+  (hb i).mono' (hm i x) (Eventually.of_forall (hB i x))
+
+theorem ax120_kernel_bound (μ : Measure P) (F : I → X → P → ℂ)
+    (b : I → P → ℝ) (hm : ∀ i x, AEStronglyMeasurable (F i x) μ)
+    (hb : ∀ i, Integrable (b i) μ) (hB : ∀ i x p, ‖F i x p‖≤b i p) (i : I) (x : X) :
+    ‖ax120Kernel μ F i x‖≤∫ p, b i p ∂μ :=
+  (norm_integral_le_integral_norm _).trans
+    (integral_mono (ax120_symbol_integrable μ F b hm hb hB i x).norm (hb i) (hB i x))
+
+def ax120KernelDerivative (μ : Measure P) (F : I → X → P → ℂ)
+    (next : I → Fin d → I) (lift : Fin d → ℂ →L[ℝ] (X →L[ℝ] ℂ)) (i : I) (x : X) : X →L[ℝ] ℂ :=
+  ∑ j : Fin d, lift j (ax120Kernel μ F (next i j) x)
+
+theorem ax120_kernel_derivative (μ : Measure P) (F : I → X → P → ℂ)
+    (next : I → Fin d → I) (lift : Fin d → ℂ →L[ℝ] (X →L[ℝ] ℂ))
+    (b : I → P → ℝ) (hm : ∀ i x, AEStronglyMeasurable (F i x) μ)
+    (hb : ∀ i, Integrable (b i) μ) (hB : ∀ i x p, ‖F i x p‖≤b i p)
+    (hd : ∀ i x p, HasFDerivAt (fun y => F i y p) (∑ j : Fin d, lift j (F (next i j) x p)) x)
+    (i : I) (x : X) : HasFDerivAt (ax120Kernel μ F i) (ax120KernelDerivative μ F next lift i x) x := by
+  let G := fun y p => ∑ j : Fin d, lift j (F (next i j) y p)
+  let bound : P → ℝ := fun p => ∑ j : Fin d, ‖lift j‖*b (next i j) p
+  have hI (j : Fin d) (y : X) : Integrable (F (next i j) y) μ := ax120_symbol_integrable μ F b hm hb hB _ _
+  have hbound : Integrable bound μ := integrable_finsetSum _ (fun j _ => (hb (next i j)).const_mul _)
+  have hG (y : X) : Integrable (G y) μ := integrable_finsetSum _ (fun j _ => (lift j).integrable_comp (hI j y))
+  have hnorm (y : X) (p : P) : ‖G y p‖≤bound p := by
+    calc
+      _ ≤ ∑ j : Fin d, ‖lift j (F (next i j) y p)‖ := norm_sum_le _ _
+      _ ≤ _ := Finset.sum_le_sum (fun j _ => ((lift j).le_opNorm _).trans
+        (mul_le_mul_of_nonneg_left (hB (next i j) y p) (norm_nonneg _)))
+  have h := hasFDerivAt_integral_of_dominated_of_fderiv_le (μ := μ)
+    (F := F i) (F' := G) (s := Set.univ) (x₀ := x) (bound := bound)
+    Filter.univ_mem (Eventually.of_forall (hm i)) (ax120_symbol_integrable μ F b hm hb hB i x)
+    (hG x).aestronglyMeasurable (Eventually.of_forall (fun p y _ => hnorm y p)) hbound
+    (Eventually.of_forall (fun p y _ => hd i y p))
+  have he : (∫ p, G x p ∂μ)=ax120KernelDerivative μ F next lift i x := by
+    unfold ax120KernelDerivative ax120Kernel
+    change (∫ p, ∑ j : Fin d, lift j (F (next i j) x p) ∂μ)=_
+    rw [integral_finsetSum _ (fun j _ => (lift j).integrable_comp (hI j x))]
+    apply Finset.sum_congr rfl
+    intro j _
+    exact (lift j).integral_comp_comm (hI j x)
+  rw [he] at h
+  exact h
+
+theorem ax120_kernel_smooth (μ : Measure P) (F : I → X → P → ℂ)
+    (next : I → Fin d → I) (lift : Fin d → ℂ →L[ℝ] (X →L[ℝ] ℂ))
+    (b : I → P → ℝ) (hm : ∀ i x, AEStronglyMeasurable (F i x) μ)
+    (hb : ∀ i, Integrable (b i) μ) (hB : ∀ i x p, ‖F i x p‖≤b i p)
+    (hd : ∀ i x p, HasFDerivAt (fun y => F i y p) (∑ j : Fin d, lift j (F (next i j) x p)) x)
+    (i : I) : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (ax120Kernel μ F i) := by
+  have hc : ∀ n : ℕ, ∀ i, ContDiff ℝ (n : WithTop ENat) (ax120Kernel μ F i) := by
+    intro n
+    induction n with
+    | zero =>
+      intro i
+      exact contDiff_zero.mpr (continuous_iff_continuousAt.mpr (fun x =>
+        (ax120_kernel_derivative μ F next lift b hm hb hB hd i x).continuousAt))
+    | succ n ih =>
+      intro i
+      rw [Nat.cast_succ,contDiff_succ_iff_hasFDerivAt]
+      refine ⟨ax120KernelDerivative μ F next lift i,?_,fun x => ax120_kernel_derivative μ F next lift b hm hb hB hd i x⟩
+      unfold ax120KernelDerivative
+      apply ContDiff.sum
+      intro j _
+      exact (lift j).contDiff.comp (ih (next i j))
+  exact contDiff_iff_forall_nat_le.mpr (fun n _ => hc n i)
+
+-- Specialization to spatial momentum. Rapid estimates for the complete
+-- actual derivative family imply the integrable majorants needed above.
+theorem ax120_rapid_kernel_smooth (F : I → X → avSpatial → ℂ)
+    (next : I → Fin d → I) (lift : Fin d → ℂ →L[ℝ] (X →L[ℝ] ℂ))
+    (hm : ∀ i x, Measurable (F i x))
+    (hB : ∀ i (n : ℕ), ∃ B : ℝ, 0≤B ∧ ∀ x p, ‖F i x p‖≤B*avDecay n p)
+    (hd : ∀ i x p, HasFDerivAt (fun y => F i y p) (∑ j : Fin d, lift j (F (next i j) x p)) x)
+    (i : I) : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (ax120Kernel volume F i) := by
+  obtain ⟨n,hn⟩ := av_volume_decay_integrable
+  choose B _hB hb using fun i => hB i n
+  exact ax120_kernel_smooth volume F next lift (fun j p => B j*avDecay n p)
+    (fun j x => (hm j x).aestronglyMeasurable) (fun j => hn.const_mul (B j)) hb hd i
+
+end
+end A16KernelCalculus
+
+section A16Distribution
+open Set Filter MeasureTheory Topology
+open scoped BigOperators Topology ENNReal
+noncomputable section
+set_option maxHeartbeats 8000000
+
+-- Actual Fubini identification of the unregularized difference kernel.
+-- No use of a formal equality between divergent individual integrals.
+def ax120PairIntegrand (F : avPairSpace → avSpatial → ℂ) (f : SchwartzMap avPairSpace ℂ)
+    (z : avPairSpace × avSpatial) : ℂ := f z.1 * F z.1 z.2
+
+theorem ax120_pair_integrable (F : avPairSpace → avSpatial → ℂ)
+    (b : avSpatial → ℝ) (hm : Measurable (Function.uncurry F))
+    (hb : Integrable b volume) (hB : ∀ x p, ‖F x p‖≤b p) (f : SchwartzMap avPairSpace ℂ) :
+    Integrable (ax120PairIntegrand F f) ((volume : Measure avPairSpace).prod (volume : Measure avSpatial)) := by
+  have hi := (f.integrable (μ := (volume : Measure avPairSpace))).norm.mul_prod hb
+  apply hi.mono' ((f.continuous.measurable.comp measurable_fst).mul hm).aestronglyMeasurable
+  apply Eventually.of_forall
+  intro z
+  change ‖f z.1*F z.1 z.2‖≤‖f z.1‖*b z.2
+  rw [norm_mul]
+  exact mul_le_mul_of_nonneg_left (hB z.1 z.2) (norm_nonneg _)
+
+theorem ax120_pair_fubini (F : avPairSpace → avSpatial → ℂ)
+    (b : avSpatial → ℝ) (hm : Measurable (Function.uncurry F))
+    (hb : Integrable b volume) (hB : ∀ x p, ‖F x p‖≤b p) (f : SchwartzMap avPairSpace ℂ) :
+    (∫ p : avSpatial, ∫ x : avPairSpace, f x*F x p)=∫ x : avPairSpace, f x*(∫ p : avSpatial, F x p) := by
+  have hi := ax120_pair_integrable F b hm hb hB f
+  have hi' : Integrable (Function.uncurry (fun (x : avPairSpace) (p : avSpatial) =>
+      ax120PairIntegrand F f (x,p))) ((volume : Measure avPairSpace).prod (volume : Measure avSpatial)) := hi
+  change (∫ p : avSpatial, ∫ x : avPairSpace, ax120PairIntegrand F f (x,p))=_
+  calc
+    _ = ∫ x : avPairSpace, ∫ p : avSpatial, ax120PairIntegrand F f (x,p) := (integral_integral_swap hi').symm
+    _ = _ := by
+      apply integral_congr_ae
+      exact Eventually.of_forall (fun x => by simp only [ax120PairIntegrand,integral_const_mul])
+
+theorem ax120_difference_kernel (W V : TemperedDistribution avPairSpace ℂ)
+    (F : avPairSpace → avSpatial → ℂ) (b : avSpatial → ℝ)
+    (hm : Measurable (Function.uncurry F)) (hb : Integrable b volume) (hB : ∀ x p, ‖F x p‖≤b p)
+    (hmode : ∀ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace → ℂ) →
+      W f-V f=∫ p : avSpatial, ∫ x : avPairSpace, f x*F x p) :
+    SmoothDifference W V (fun x => ∫ p : avSpatial, F x p) := by
+  intro f hf
+  rw [hmode f hf,ax120_pair_fubini F b hm hb hB]
+
+theorem ax120_kernel_hadamard_transfer (W V : TemperedDistribution avPairSpace ℂ)
+    {I : Type*} {d : ℕ} (F : I → avPairSpace → avSpatial → ℂ)
+    (next : I → Fin d → I) (lift : Fin d → ℂ →L[ℝ] (avPairSpace →L[ℝ] ℂ))
+    (b : I → avSpatial → ℝ) (hm : ∀ i, Measurable (Function.uncurry (F i)))
+    (hs : ∀ i x, AEStronglyMeasurable (F i x) volume)
+    (hb : ∀ i, Integrable (b i) volume) (hB : ∀ i x p, ‖F i x p‖≤b i p)
+    (hd : ∀ i x p, HasFDerivAt (fun y => F i y p) (∑ j : Fin d, lift j (F (next i j) x p)) x)
+    (i : I) (hmode : ∀ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace → ℂ) →
+      W f-V f=∫ p : avSpatial, ∫ x : avPairSpace, f x*F i x p) :
+    ax47Wavefront W=ax47Wavefront V := by
+  apply ax79_wavefront_local_smooth_transfer W V (ax120Kernel volume F i)
+  · exact ax120_kernel_smooth volume F next lift b hs hb hB hd i
+  · exact ax120_difference_kernel W V (F i) (b i) (hm i) (hb i) (hB i) hmode
+
+end
+end A16Distribution
+
+section RelativeSubtraction
+open MeasureTheory Set Filter Topology
+noncomputable section
+theorem ax120_shared_subtraction {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (S : ℕ → Set X) (T J : X → ℝ) (H : ℕ → ℝ) (R V : ℝ)
+    (ht : ∀ k,IntegrableOn T (S k) μ) (hj : ∀ k,IntegrableOn J (S k) μ)
+    (hr : Tendsto (fun k => (∫ x in S k,T x ∂μ)-H k) atTop (𝓝 R))
+    (hv : Tendsto (fun k => (∫ x in S k,J x ∂μ)-H k) atTop (𝓝 V)) :
+    Tendsto (fun k => ∫ x in S k,T x-J x ∂μ) atTop (𝓝 (R-V)) := by
+  have hh := hr.sub hv
+  have he : (fun k => ∫ x in S k,T x-J x ∂μ)=
+      (fun k => ((∫ x in S k,T x ∂μ)-H k)-((∫ x in S k,J x ∂μ)-H k)) := by
+    funext k
+    rw [MeasureTheory.integral_sub (ht k) (hj k)]
+    ring
+  rw [he]
+  exact hh
+
+theorem ax120_shared_subtraction_nonnegative {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (S : ℕ → Set X) (T J : X → ℝ) (H : ℕ → ℝ) (R V : ℝ)
+    (ht : ∀ k,IntegrableOn T (S k) μ) (hj : ∀ k,IntegrableOn J (S k) μ)
+    (hS : ∀ k,MeasurableSet (S k)) (hp : ∀ k x,x∈S k → J x≤T x)
+    (hr : Tendsto (fun k => (∫ x in S k,T x ∂μ)-H k) atTop (𝓝 R))
+    (hv : Tendsto (fun k => (∫ x in S k,J x ∂μ)-H k) atTop (𝓝 V)) : V≤R := by
+  have hh := ax120_shared_subtraction μ S T J H R V ht hj hr hv
+  have hz : 0≤R-V := by
+    apply ge_of_tendsto hh
+    apply Eventually.of_forall
+    intro k
+    have h0 : IntegrableOn (fun _ : X => (0:ℝ)) (S k) μ := integrable_zero X ℝ (μ.restrict (S k))
+    have hdiff : IntegrableOn (fun x => T x-J x) (S k) μ := (ht k).sub (hj k)
+    have h := setIntegral_mono_on h0 hdiff (hS k) (fun x hx => sub_nonneg.mpr (hp k x hx))
+    simpa only [MeasureTheory.integral_zero] using h
+  linarith
+
+-- A finite difference relative to any fixed reference, plus one finite
+-- excess of that reference over the minimum, is sufficient. The
+-- minimizer itself need not be separately used as a distribution here.
+theorem ax120_reference_rebase {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (S : Set X) (T J F : X → ℝ)
+    (h1 : IntegrableOn (fun x => T x-F x) S μ) (h2 : IntegrableOn (fun x => F x-J x) S μ) :
+    IntegrableOn (fun x => T x-J x) S μ ∧
+      (∫ x in S,T x-J x ∂μ)=(∫ x in S,T x-F x ∂μ)+(∫ x in S,F x-J x ∂μ) := by
+  have he : (fun x => T x-J x)=(fun x => (T x-F x)+(F x-J x)) := by funext x; ring
+  rw [he]
+  exact ⟨h1.add h2,MeasureTheory.integral_add h1 h2⟩
+
+end
+end RelativeSubtraction
+
+section A16PointSplit
+open MeasureTheory Set Filter Topology
+open scoped BigOperators Topology
+noncomputable section
+
+def ax120Bilinear (C : ℝ × ℝ × ℝ) (x y u v : ℝ) : ℝ :=
+  C.1*x*u+C.2.1*(x*v+y*u)+C.2.2*y*v
+
+theorem ax120_bilinear_symm (C : ℝ × ℝ × ℝ) (x y u v : ℝ) :
+    ax120Bilinear C x y u v=ax120Bilinear C u v x y := by
+  unfold ax120Bilinear
+  ring
+
+theorem ax120_bilinear_diagonal (C : ℝ × ℝ × ℝ) (x y : ℝ) :
+    ax120Bilinear C x y x y=C.1*x^2+2*C.2.1*x*y+C.2.2*y^2 := by
+  unfold ax120Bilinear
+  ring
+
+theorem ax120_bilinear_difference (C D : ℝ × ℝ × ℝ) (x y u v : ℝ) :
+    ax120Bilinear C x y u v-ax120Bilinear D x y u v=
+    ax120Bilinear (C.1-D.1,C.2.1-D.2.1,C.2.2-D.2.2) x y u v := by
+  unfold ax120Bilinear
+  dsimp only
+  ring
+
+theorem ax120_bilinear_scale (C : ℝ × ℝ × ℝ) (x y u v a b : ℝ) :
+    ax120Bilinear C (a*x) (a*y) (b*u) (b*v)=a*b*ax120Bilinear C x y u v := by
+  unfold ax120Bilinear
+  ring
+
+theorem ax120_bilinear_deriv_left (C : ℝ × ℝ × ℝ) (f g : ℝ → ℝ) (df dg u v t : ℝ)
+    (hf : HasDerivAt f df t) (hg : HasDerivAt g dg t) :
+    HasDerivAt (fun s => ax120Bilinear C (f s) (g s) u v) (ax120Bilinear C df dg u v) t := by
+  have h := (((hf.mul_const u).const_mul C.1).add
+    (((hf.mul_const v).add (hg.mul_const u)).const_mul C.2.1)).add ((hg.mul_const v).const_mul C.2.2)
+  have he : (fun s => C.1*(f s*u)+C.2.1*(f s*v+g s*u)+C.2.2*(g s*v)) =
+      (fun s => ax120Bilinear C (f s) (g s) u v) := by
+    funext s
+    unfold ax120Bilinear
+    ring
+  change HasDerivAt (fun s => C.1*(f s*u)+C.2.1*(f s*v+g s*u)+C.2.2*(g s*v))
+    (C.1*(df*u)+C.2.1*(df*v+dg*u)+C.2.2*(dg*v)) t at h
+  rw [he] at h
+  exact h.congr_deriv (by unfold ax120Bilinear; ring)
+
+theorem ax120_bilinear_deriv_right (C : ℝ × ℝ × ℝ) (f g : ℝ → ℝ) (df dg u v t : ℝ)
+    (hf : HasDerivAt f df t) (hg : HasDerivAt g dg t) :
+    HasDerivAt (fun s => ax120Bilinear C u v (f s) (g s)) (ax120Bilinear C u v df dg) t := by
+  have h := ax120_bilinear_deriv_left C f g df dg u v t hf hg
+  rw [ax120_bilinear_symm C df dg u v] at h
+  have he : (fun s => ax120Bilinear C (f s) (g s) u v)=(fun s => ax120Bilinear C u v (f s) (g s)) :=
+    funext (fun s => ax120_bilinear_symm C (f s) (g s) u v)
+  rwa [he] at h
+
+def ax120PhysicalMode (f a : ℝ → ℝ) (t : ℝ) : ℝ := f t/a t
+
+def ax120PhysicalVelocity (f df a da : ℝ → ℝ) (t : ℝ) : ℝ :=
+  (df t-da t/a t*f t)/a t
+
+theorem ax120_physical_mode_derivative (f df a da : ℝ → ℝ) (t : ℝ)
+    (hf : HasDerivAt f (df t) t) (ha : HasDerivAt a (da t) t) (hp : a t≠0) :
+    HasDerivAt (ax120PhysicalMode f a) (ax120PhysicalVelocity f df a da t) t := by
+  apply (hf.div ha hp).congr_deriv
+  unfold ax120PhysicalVelocity
+  field_simp [hp]
+
+def ax120TimeKernel (C : ℝ × ℝ × ℝ) (f g a : ℝ → ℝ) (s t : ℝ) : ℝ :=
+  ax120Bilinear C (ax120PhysicalMode f a s) (ax120PhysicalMode g a s)
+    (ax120PhysicalMode f a t) (ax120PhysicalMode g a t)
+
+theorem ax120_time_left (C : ℝ × ℝ × ℝ) (f df g dg a da : ℝ → ℝ) (s t : ℝ)
+    (hf : HasDerivAt f (df s) s) (hg : HasDerivAt g (dg s) s) (ha : HasDerivAt a (da s) s) (hp : a s≠0) :
+    HasDerivAt (fun u => ax120TimeKernel C f g a u t)
+      (ax120Bilinear C (ax120PhysicalVelocity f df a da s) (ax120PhysicalVelocity g dg a da s)
+        (ax120PhysicalMode f a t) (ax120PhysicalMode g a t)) s :=
+  ax120_bilinear_deriv_left C _ _ _ _ _ _ _
+    (ax120_physical_mode_derivative f df a da s hf ha hp)
+    (ax120_physical_mode_derivative g dg a da s hg ha hp)
+
+theorem ax120_time_mixed (C : ℝ × ℝ × ℝ) (f df g dg a da : ℝ → ℝ) (s t : ℝ)
+    (hf : ∀ u, HasDerivAt f (df u) u) (hg : ∀ u, HasDerivAt g (dg u) u)
+    (ha : ∀ u, HasDerivAt a (da u) u) (hp : ∀ u,a u≠0) :
+    HasDerivAt (fun v => deriv (fun u => ax120TimeKernel C f g a u v) s)
+      (ax120Bilinear C (ax120PhysicalVelocity f df a da s) (ax120PhysicalVelocity g dg a da s)
+        (ax120PhysicalVelocity f df a da t) (ax120PhysicalVelocity g dg a da t)) t := by
+  have he : (fun v => deriv (fun u => ax120TimeKernel C f g a u v) s)=
+      (fun v => ax120Bilinear C (ax120PhysicalVelocity f df a da s) (ax120PhysicalVelocity g dg a da s)
+        (ax120PhysicalMode f a v) (ax120PhysicalMode g a v)) :=
+    funext (fun v => (ax120_time_left C f df g dg a da s v (hf s) (hg s) (ha s) (hp s)).deriv)
+  rw [he]
+  exact ax120_bilinear_deriv_right C _ _ _ _ _ _ _
+    (ax120_physical_mode_derivative f df a da t (hf t) (ha t) (hp t))
+    (ax120_physical_mode_derivative g dg a da t (hg t) (ha t) (hp t))
+
+-- A single spatial Fourier component. Summing its mixed derivatives
+-- gives the spatial momentum squared in the energy density.
+theorem ax120_spatial_left (k x y : ℝ) :
+    HasDerivAt (fun u => Real.cos (k*(u-y))) (-k*Real.sin (k*(x-y))) x := by
+  have h := (Real.hasDerivAt_cos (k*(x-y))).comp x (((hasDerivAt_id x).sub_const y).const_mul k)
+  exact h.congr_deriv (by simp; ring)
+
+theorem ax120_spatial_mixed (k x y : ℝ) :
+    HasDerivAt (fun v => deriv (fun u => Real.cos (k*(u-v))) x)
+      (k^2*Real.cos (k*(x-y))) y := by
+  have he : (fun v => deriv (fun u => Real.cos (k*(u-v))) x)=(fun v => -k*Real.sin (k*(x-v))) :=
+    funext (fun v => (ax120_spatial_left k x v).deriv)
+  rw [he]
+  have h := ((Real.hasDerivAt_sin (k*(x-y))).comp y (((hasDerivAt_const y x).sub (hasDerivAt_id y)).const_mul k)).const_mul (-k)
+  exact h.congr_deriv (by simp; ring)
+
+theorem ax120_spatial_coincidence (k x : ℝ) :
+    deriv (fun v => deriv (fun u => Real.cos (k*(u-v))) x) x=k^2 := by
+  rw [(ax120_spatial_mixed k x x).deriv]
+  simp
+
+
+end
+end A16PointSplit
+
+section A17DifferenceJets
+open Set Filter MeasureTheory Topology
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 8000000
+
+def ax120Delta (C : ℝ×ℝ×ℝ) : ℝ×ℝ×ℝ := (C.1-1/2,C.2.1,C.2.2-1/2)
+
+def ax120RelativeJet (C : ℝ×ℝ×ℝ) (y : ℝ → ℂ) (i j : ℕ) (s t : ℝ) : ℝ :=
+  2*ax120Bilinear (ax120Delta C) (agActual y i s).re (agActual y i s).im (agActual y j t).re (agActual y j t).im
+
+theorem ax120_relative_jet_left (C : ℝ×ℝ×ℝ) (y : ℝ → ℂ)
+    (h : ∀ n t, DifferentiableAt ℝ (agActual y n) t) (i j : ℕ) (s t : ℝ) :
+    HasDerivAt (fun u => ax120RelativeJet C y i j u t) (ax120RelativeJet C y (i+1) j s t) s := by
+  have hd : HasDerivAt (agActual y i) (agActual y (i+1) s) s := (h i s).hasDerivAt
+  exact (ax120_bilinear_deriv_left (ax120Delta C) _ _ _ _ _ _ _
+    (Complex.reCLM.hasFDerivAt.comp_hasDerivAt s hd) (Complex.imCLM.hasFDerivAt.comp_hasDerivAt s hd)).const_mul 2
+
+theorem ax120_relative_jet_right (C : ℝ×ℝ×ℝ) (y : ℝ → ℂ)
+    (h : ∀ n t, DifferentiableAt ℝ (agActual y n) t) (i j : ℕ) (s t : ℝ) :
+    HasDerivAt (fun u => ax120RelativeJet C y i j s u) (ax120RelativeJet C y i (j+1) s t) t := by
+  have hd : HasDerivAt (agActual y j) (agActual y (j+1) t) t := (h j t).hasDerivAt
+  exact (ax120_bilinear_deriv_right (ax120Delta C) _ _ _ _ _ _ _
+    (Complex.reCLM.hasFDerivAt.comp_hasDerivAt t hd) (Complex.imCLM.hasFDerivAt.comp_hasDerivAt t hd)).const_mul 2
+
+theorem ax120_bilinear_abs_bound (C : ℝ×ℝ×ℝ) (x y u v D A B : ℝ)
+    (hD : 0≤D) (hA : 0≤A) (_hB : 0≤B) (h1 : |C.1|≤D) (h2 : |C.2.1|≤D) (h3 : |C.2.2|≤D)
+    (hx : |x|≤A) (hy : |y|≤A) (hu : |u|≤B) (hv : |v|≤B) : |ax120Bilinear C x y u v|≤4*D*A*B := by
+  have hp (a b c : ℝ) (ha : |a|≤D) (hb : |b|≤A) (hc : |c|≤B) : |a*b*c|≤D*A*B := by
+    rw [abs_mul,abs_mul]
+    exact mul_le_mul (mul_le_mul ha hb (abs_nonneg _) hD) hc (abs_nonneg _) (mul_nonneg hD hA)
+  unfold ax120Bilinear
+  rw [show C.1*x*u+C.2.1*(x*v+y*u)+C.2.2*y*v=C.1*x*u+C.2.1*x*v+C.2.1*y*u+C.2.2*y*v by ring]
+  apply (abs_add_le _ _).trans
+  have ha := abs_add_le (C.1*x*u+C.2.1*x*v) (C.2.1*y*u)
+  have hb := abs_add_le (C.1*x*u) (C.2.1*x*v)
+  linarith only [ha,hb,hp C.1 x u h1 hx hu,hp C.2.1 x v h2 hx hv,hp C.2.1 y u h2 hy hu,hp C.2.2 y v h3 hy hv]
+
+theorem ax120_relative_jet_bound (C : ℝ×ℝ×ℝ) (y : ℝ → ℂ) (i j : ℕ) (s t D A B : ℝ)
+    (hD : 0≤D) (hA : 0≤A) (hB : 0≤B)
+    (h1 : |C.1-1/2|≤D) (h2 : |C.2.1|≤D) (h3 : |C.2.2-1/2|≤D)
+    (hs : ‖agActual y i s‖≤A) (ht : ‖agActual y j t‖≤B) : |ax120RelativeJet C y i j s t|≤8*D*A*B := by
+  unfold ax120RelativeJet
+  rw [abs_mul,abs_of_nonneg (by norm_num : (0:ℝ)≤2)]
+  have h := ax120_bilinear_abs_bound (ax120Delta C) _ _ _ _ D A B hD hA hB h1 h2 h3
+    ((Complex.abs_re_le_norm _).trans hs) ((Complex.abs_im_le_norm _).trans hs)
+    ((Complex.abs_re_le_norm _).trans ht) ((Complex.abs_im_le_norm _).trans ht)
+  linarith only [h,show 2*(4*D*A*B)=8*D*A*B by ring]
+
+
+end
+end A17DifferenceJets
+
+section RelativeUV
+open MeasureTheory Set Filter Topology
+open scoped BigOperators Topology
+noncomputable section
+
+theorem ax120_relative_jet_rapid (C : ℝ → ℝ×ℝ×ℝ) (y : ℝ → ℝ → ℂ)
+    (T D B E R : ℝ) (m i j : ℕ) (hD : 0≤D) (hB : 0≤B) (hE : 0≤E) (hR : 2≤R)
+    (hC : ∀ k≥R, k^(m+i+j)*|(C k).1-1/2|≤D ∧
+      k^(m+i+j)*|(C k).2.1|≤D ∧ k^(m+i+j)*|(C k).2.2-1/2|≤D)
+    (hs : ∀ k≥R, ∀ s∈Icc (-T) T, ‖agActual (y k) i s‖≤B*k^i)
+    (ht : ∀ k≥R, ∀ t∈Icc (-T) T, ‖agActual (y k) j t‖≤E*k^j) :
+    ∀ k≥R, ∀ s∈Icc (-T) T, ∀ t∈Icc (-T) T,
+      k^m*|ax120RelativeJet (C k) (y k) i j s t|≤8*D*B*E := by
+  intro k hk s hst t htt
+  have hk0 : 0<k := by linarith
+  have hpos : 0<k^(m+i+j) := pow_pos hk0 _
+  have hh := hC k hk
+  have h1 : |(C k).1-1/2|≤D/k^(m+i+j) := (le_div_iff₀ hpos).2 (by simpa only [mul_comm] using hh.1)
+  have h2 : |(C k).2.1|≤D/k^(m+i+j) := (le_div_iff₀ hpos).2 (by simpa only [mul_comm] using hh.2.1)
+  have h3 : |(C k).2.2-1/2|≤D/k^(m+i+j) := (le_div_iff₀ hpos).2 (by simpa only [mul_comm] using hh.2.2)
+  have h := ax120_relative_jet_bound (C k) (y k) i j s t (D/k^(m+i+j)) (B*k^i) (E*k^j)
+    (by positivity) (by positivity) (by positivity) h1 h2 h3 (hs k hk s hst) (ht k hk t htt)
+  calc
+    _ ≤ k^m*(8*(D/k^(m+i+j))*(B*k^i)*(E*k^j)) := mul_le_mul_of_nonneg_left h (by positivity)
+    _ = _ := by rw [pow_add,pow_add]; field_simp [hk0.ne']
+
+-- Same distributional subtraction as A16, now with the EBP physical reference.
+theorem ax120_periodic_kernel_renormalization (a : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a) (hp : Function.Periodic a L) (hpos : ∀ t, 0<a t)
+    (W : TemperedDistribution avPairSpace ℂ)
+    {I : Type*} {d : ℕ} (F : I → avPairSpace → avSpatial → ℂ)
+    (next : I → Fin d → I) (lift : Fin d → ℂ →L[ℝ] (avPairSpace →L[ℝ] ℂ))
+    (b : I → avSpatial → ℝ) (hm : ∀ i, Measurable (Function.uncurry (F i)))
+    (hs : ∀ i x, AEStronglyMeasurable (F i x) volume)
+    (hb : ∀ i, Integrable (b i) volume) (hB : ∀ i x p, ‖F i x p‖≤b i p)
+    (hd : ∀ i x p, HasFDerivAt (fun y => F i y p) (∑ j : Fin d, lift j (F (next i j) x p)) x)
+    (i : I) (hmode : ∀ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace → ℂ) →
+      W f-(avPairConformal (ax114ScaleWeight a) (avPairVacuum 0)) f=
+        ∫ p : avSpatial, ∫ x : avPairSpace, f x*F i x p) :
+    ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (ax120Kernel volume F i) ∧
+    SmoothDifference W (avPairConformal (ax114ScaleWeight a) (avPairVacuum 0)) (ax120Kernel volume F i) ∧
+    ax47Wavefront W=HadamardRelation ∧
+    ∀ (N : ℕ) (c : ℕ → avSpaceTime → ℂ) (vs : ℕ → List avPairSpace) (x : avSpaceTime),
+      Tendsto (fun q : avPairSpace => ∑ j ∈ Finset.range N, c j x*ax79SmoothJet (vs j) (ax120Kernel volume F i) q)
+        (𝓝 (ax46Diagonal x)) (𝓝 (ax79LocalSplit N c vs (ax120Kernel volume F i) x)) := by
+  have hK := ax120_kernel_smooth volume F next lift b hs hb hB hd i
+  have hS := ax120_difference_kernel W (avPairConformal (ax114ScaleWeight a) (avPairVacuum 0)) (F i) (b i) (hm i) (hb i) (hB i) hmode
+  exact ⟨hK,hS,ax114_periodic_relative_hadamard a L hL ha hp hpos W _ hK hS,
+    fun N c vs x => ax79_local_split_limit N c vs _ hK x⟩
+
+-- The same argument applies to an arbitrary reference already known Hadamard.
+theorem ax120_relative_kernel_renormalization (W H : TemperedDistribution avPairSpace ℂ)
+    {I : Type*} {d : ℕ} (F : I → avPairSpace → avSpatial → ℂ)
+    (next : I → Fin d → I) (lift : Fin d → ℂ →L[ℝ] (avPairSpace →L[ℝ] ℂ))
+    (b : I → avSpatial → ℝ) (hm : ∀ i, Measurable (Function.uncurry (F i)))
+    (hs : ∀ i x, AEStronglyMeasurable (F i x) volume)
+    (hb : ∀ i, Integrable (b i) volume) (hB : ∀ i x p, ‖F i x p‖≤b i p)
+    (hd : ∀ i x p, HasFDerivAt (fun y => F i y p) (∑ j : Fin d, lift j (F (next i j) x p)) x)
+    (i : I) (hmode : ∀ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace → ℂ) →
+      W f-H f=∫ p : avSpatial, ∫ x : avPairSpace, f x*F i x p)
+    (N : ℕ) (c : ℕ → avSpaceTime → ℂ) (vs : ℕ → List avPairSpace) (x : avSpaceTime) :
+    ax47Wavefront W=ax47Wavefront H ∧
+    Tendsto (fun q : avPairSpace => ∑ j ∈ Finset.range N, c j x*ax79SmoothJet (vs j) (ax120Kernel volume F i) q)
+      (𝓝 (ax46Diagonal x)) (𝓝 (ax79LocalSplit N c vs (ax120Kernel volume F i) x)) := by
+  exact ax79_relative_renormalization W H _
+    (ax120_kernel_smooth volume F next lift b hs hb hB hd i)
+    (ax120_difference_kernel W H (F i) (b i) (hm i) (hb i) (hB i) hmode) N c vs x
+
+-- Direct differential identity for the integrated, not merely formal, kernel.
+theorem ax120_kernel_actual_fderiv {I : Type*} {d : ℕ}
+    (F : I → avPairSpace → avSpatial → ℂ) (next : I → Fin d → I)
+    (lift : Fin d → ℂ →L[ℝ] (avPairSpace →L[ℝ] ℂ))
+    (b : I → avSpatial → ℝ) (hs : ∀ i x, AEStronglyMeasurable (F i x) volume)
+    (hb : ∀ i, Integrable (b i) volume) (hB : ∀ i x p, ‖F i x p‖≤b i p)
+    (hd : ∀ i x p, HasFDerivAt (fun y => F i y p) (∑ j : Fin d, lift j (F (next i j) x p)) x)
+    (i : I) (x v : avPairSpace) :
+    fderiv ℝ (ax120Kernel volume F i) x v=ax120KernelDerivative volume F next lift i x v :=
+  congrArg (fun A : avPairSpace →L[ℝ] ℂ => A v)
+    (ax120_kernel_derivative volume F next lift b hs hb hB hd i x).fderiv
+
+end
+end RelativeUV
+
+end EBP.AX120
+
+#print axioms EBP.AX120.ax120_rapid_integrable
+#print axioms EBP.AX120.ax120_weighted_decay
+#print axioms EBP.AX120.ax120_weighted_rapid_integrable
+#print axioms EBP.AX120.ax120_symbol_integrable
+#print axioms EBP.AX120.ax120_kernel_bound
+#print axioms EBP.AX120.ax120_kernel_derivative
+#print axioms EBP.AX120.ax120_kernel_smooth
+#print axioms EBP.AX120.ax120_rapid_kernel_smooth
+#print axioms EBP.AX120.ax120_pair_integrable
+#print axioms EBP.AX120.ax120_pair_fubini
+#print axioms EBP.AX120.ax120_difference_kernel
+#print axioms EBP.AX120.ax120_kernel_hadamard_transfer
+#print axioms EBP.AX120.ax120_shared_subtraction
+#print axioms EBP.AX120.ax120_shared_subtraction_nonnegative
+#print axioms EBP.AX120.ax120_reference_rebase
+#print axioms EBP.AX120.ax120_bilinear_symm
+#print axioms EBP.AX120.ax120_bilinear_diagonal
+#print axioms EBP.AX120.ax120_bilinear_difference
+#print axioms EBP.AX120.ax120_bilinear_scale
+#print axioms EBP.AX120.ax120_bilinear_deriv_left
+#print axioms EBP.AX120.ax120_bilinear_deriv_right
+#print axioms EBP.AX120.ax120_physical_mode_derivative
+#print axioms EBP.AX120.ax120_time_left
+#print axioms EBP.AX120.ax120_time_mixed
+#print axioms EBP.AX120.ax120_spatial_left
+#print axioms EBP.AX120.ax120_spatial_mixed
+#print axioms EBP.AX120.ax120_spatial_coincidence
+#print axioms EBP.AX120.ax120_relative_jet_left
+#print axioms EBP.AX120.ax120_relative_jet_right
+#print axioms EBP.AX120.ax120_bilinear_abs_bound
+#print axioms EBP.AX120.ax120_relative_jet_bound
+#print axioms EBP.AX120.ax120_relative_jet_rapid
+#print axioms EBP.AX120.ax120_periodic_kernel_renormalization
+#print axioms EBP.AX120.ax120_relative_kernel_renormalization
+#print axioms EBP.AX120.ax120_kernel_actual_fderiv
