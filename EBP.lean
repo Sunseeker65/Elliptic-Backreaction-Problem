@@ -41852,7 +41852,11 @@ theorem ax115_factor_axis_slope (A B : ℝ) (hA : A≠0) (L D : ℝ → ℝ)
     change (((B^2/6)*L 0+L 0*(B^2/6))*D 0-(L 0*L 0)*(B^2/4))/(D 0)^2 = _
     rw [hL0,hD0]
     field_simp [hA] <;> ring)
-  simpa only [pow_two] using H'
+  -- Rewrite only the pointwise function, not the derivative predicate.
+  apply H'.congr_of_eventuallyEq
+  filter_upwards [] with s
+  change (L s)^2/D s=(L s*L s)/D s
+  rw [pow_two]
 
 end
 end EBP.AX115
