@@ -41386,15 +41386,15 @@ theorem ax113_path_scale_variation (A B : ℝ) (U : ℝ → PathPair)
   have h2 := (hU.snd.differentiableAt hn).hasDerivAt
   have hV := pathIntegralCLM.hasFDerivAt.comp_hasDerivAt 0 (h1.mul h2)
   have hk := (hasDerivAt_id (0:ℝ)).smul hV
-  have H := pathIntegralCLM.hasFDerivAt.comp_hasDerivAt 0 (h2.mul hk)
+  have hk' : HasDerivAt (fun k : ℝ => k • pathIntegralCLM ((U k).1*(U k).2))
+      (pathIntegralCLM ((U 0).1*(U 0).2)) 0 := by
+    simpa only [Function.comp_apply, Pi.mul_apply, id_eq, zero_smul, one_smul, add_zero, zero_add] using hk
+  have H := pathIntegralCLM.hasFDerivAt.comp_hasDerivAt 0 (h2.mul hk')
   have HC := (hasDerivAt_const (0:ℝ) (constPath A)).add H
   have he : (fun k : ℝ => (U k).1) =ᶠ[𝓝 0]
       (fun k => constPath A+pathIntegralCLM ((U k).2*(k • pathIntegralCLM ((U k).1*(U k).2)))) := hEq
   apply (HC.congr_of_eventuallyEq he).congr_deriv
-  have hz : (id • (⇑pathIntegralCLM ∘ ((fun k : ℝ => (U k).1) * fun k => (U k).2))) 0 = (0:ScalarPath) := by
-    change (0:ℝ) • pathIntegralCLM ((U 0).1*(U 0).2) = 0
-    exact zero_smul ℝ _
-  simp only [Function.comp_apply, Pi.mul_apply, id_eq, zero_smul, one_smul, zero_add, h0, hz, mul_zero]
+  simp only [Function.comp_apply, Pi.mul_apply, zero_smul, mul_zero, zero_add, h0]
   change pathIntegralCLM (constPath B*pathIntegralCLM (constPath A*constPath B))=_
   rw [ax113_const_product,ax113_integral_const_path,ax113_const_monomial,ax113_integral_monomial_path]
   congr 1
@@ -41414,8 +41414,9 @@ theorem ax113_length_variation (A B : ℝ) (U : ℝ → PathPair)
   change endEval (pathIntegralCLM (2*constPath A*monomialPath (A*B^2/2) 2))=_
   have htwo : (2:ScalarPath)=constPath 2 := by
     ext t
-    change ((2:ScalarPath) t) = constPath 2 t
+    change ((1:ScalarPath)+(1:ScalarPath)) t = constPath 2 t
     rw [ax108_constPath_apply]
+    change (1:ℝ)+1=2
     norm_num
   rw [htwo,ax113_const_product,ax113_const_monomial,ax113_integral_monomial_path,ax113_eval_monomial]
   norm_num <;> ring
