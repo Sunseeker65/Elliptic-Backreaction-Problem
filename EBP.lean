@@ -41388,12 +41388,7 @@ theorem ax113_path_scale_variation (A B : ℝ) (U : ℝ → PathPair)
   have hk := (hasDerivAt_id (0:ℝ)).smul hV
   have hk' : HasDerivAt (fun k : ℝ => k • pathIntegralCLM ((U k).1*(U k).2))
       (pathIntegralCLM ((U 0).1*(U 0).2)) 0 := by
-    have heq : (fun k : ℝ => k • pathIntegralCLM ((U k).1*(U k).2)) =
-        (id : ℝ → ℝ) • (pathIntegralCLM ∘ (fun k : ℝ => (U k).1*(U k).2)) := by
-      funext k
-      rfl
-    rw [heq]
-    convert hk using 1 <;> simp
+    simpa only [id_eq, Function.comp_apply, one_smul, zero_smul, zero_add, add_zero] using hk
   have H := pathIntegralCLM.hasFDerivAt.comp_hasDerivAt 0 (h2.mul hk')
   have HC := (hasDerivAt_const (0:ℝ) (constPath A)).add H
   have he : (fun k : ℝ => (U k).1) =ᶠ[𝓝 0]
@@ -41403,7 +41398,7 @@ theorem ax113_path_scale_variation (A B : ℝ) (U : ℝ → PathPair)
   change pathIntegralCLM (constPath B*pathIntegralCLM (constPath A*constPath B))=_
   rw [ax113_const_product,ax113_integral_const_path,ax113_const_monomial,ax113_integral_monomial_path]
   congr 1
-  norm_num <;> ring
+  (norm_num; ring)
 
 -- The affine length slope is an actual derivative of the Banach-space
 -- integral, not an assumed Taylor coefficient.
@@ -41425,7 +41420,7 @@ theorem ax113_length_variation (A B : ℝ) (U : ℝ → PathPair)
     change (1:ℝ)+1=2
     norm_num
   rw [htwo,ax113_const_product,ax113_const_monomial,ax113_integral_monomial_path,ax113_eval_monomial]
-  norm_num <;> ring
+  (norm_num; ring)
 
 -- Obtain the actual slope from the analytic implicit function of AX112.
 theorem ax113_implicit_length_variation (K l A B : ℝ) :
