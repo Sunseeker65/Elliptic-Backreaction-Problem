@@ -41765,15 +41765,25 @@ theorem ax115_general_path_variation (A B db dk : ℝ) (b k : ℝ → ℝ) (U : 
     exact hb.smul_const (1:ScalarPath)
   have hvel := hC.add (hk.smul hV)
   have hvel' := hvel.congr_deriv (show _ = constPath db + dk • pathIntegralCLM ((U 0).1*(U 0).2) from by
-    simp only [hk0, zero_smul, add_zero])
+    first
+    | (simp only [Function.comp_apply, Pi.mul_apply, Pi.smul_apply,
+        hk0,zero_smul,add_zero,zero_add]; done)
+    | (change constPath db + (dk • pathIntegralCLM ((U 0).1*(U 0).2) + k 0 • _) = _
+       rw [hk0,zero_smul,add_zero])
+    | (change constPath db + (k 0 • _ + dk • pathIntegralCLM ((U 0).1*(U 0).2)) = _
+       rw [hk0,zero_smul,zero_add]))
+  have hzero : constPath (b 0)+k 0 • pathIntegralCLM ((U 0).1*(U 0).2)=0 := by
+    rw [hb0,hk0,zero_smul,add_zero]
+    simp [constPath]
   have H := pathIntegralCLM.hasFDerivAt.comp_hasDerivAt 0 (h2.mul hvel')
   have HC := (hasDerivAt_const (0:ℝ) (constPath A)).add H
   apply (HC.congr_of_eventuallyEq hEq).congr_deriv
-  have hz : constPath 0=0 := by simp [constPath]
-  simp only [Function.comp_apply, Pi.mul_apply, Pi.add_apply, Pi.smul_apply,
-    hb0, hk0, hz, zero_smul, mul_zero, zero_mul, add_zero, zero_add, h0]
-  -- Evaluate the remaining continuous-map identity without requiring a
-  -- definitional equality between different presentations of the derivative.
+  simp only [Function.comp_apply, Pi.mul_apply, Pi.add_apply, Pi.smul_apply, zero_add]
+  change pathIntegralCLM (deriv (fun s => (U s).2) 0 *
+    (constPath (b 0)+k 0 • pathIntegralCLM ((U 0).1*(U 0).2)) +
+    (U 0).2*(constPath db+dk • pathIntegralCLM ((U 0).1*(U 0).2))) = _
+  rw [hzero,mul_zero,zero_add,h0]
+  change pathIntegralCLM (constPath B*(constPath db+dk • pathIntegralCLM (constPath A*constPath B))) = _
   rw [ax113_const_product A B,ax113_integral_const_path,ax115_monomial_smul,
     mul_add,map_add,ax113_const_product,ax113_integral_const_path,
     ax113_const_monomial,ax113_integral_monomial_path]
@@ -41837,12 +41847,12 @@ theorem ax115_factor_axis_slope (A B : ℝ) (hA : A≠0) (L D : ℝ → ℝ)
     (hL0 : L 0=A^2) (hD0 : D 0=A^2) :
     HasDerivAt (fun s => (L s)^2/D s) (B^2/12) 0 := by
   have hn : D 0≠0 := by rw [hD0]; exact pow_ne_zero _ hA
-  apply ((hL.pow 2).div hD hn).congr_deriv
-  rw [hL0,hD0]
-  simp only [Nat.cast_ofNat, Nat.reduceSub, pow_one]
-  -- Clear the actual denominator rather than committing to a partially
-  -- successful tactic branch. Normalize numeral powers before ring closure.
-  norm_num <;> field_simp [hA] <;> ring
+  have H := (hL.mul hL).div hD hn
+  have H' := H.congr_deriv (show _ = B^2/12 from by
+    change (((B^2/6)*L 0+L 0*(B^2/6))*D 0-(L 0*L 0)*(B^2/4))/(D 0)^2 = _
+    rw [hL0,hD0]
+    field_simp [hA] <;> ring)
+  simpa only [pow_two] using H'
 
 end
 end EBP.AX115
