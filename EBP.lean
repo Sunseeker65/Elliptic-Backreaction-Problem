@@ -46764,6 +46764,7 @@ theorem ax122_safeDen_germ (F : RadialChart → ℝ) (hF : Continuous F) (p : Ra
   have hc : ContinuousAt (fun q => F q/F p) p := (hF.div_const _).continuousAt
   have H : ∀ᶠ q in 𝓝 p, F q/F p∈Metric.ball (1:ℝ) (1/2) := by
     apply hc.eventually
+    change Metric.ball (1:ℝ) (1/2) ∈ 𝓝 (F p/F p)
     rw [div_self hp]
     exact Metric.ball_mem_nhds _ (by norm_num)
   filter_upwards [H] with q hq
@@ -46840,10 +46841,10 @@ theorem ax122_gap_second (v w p : RadialChart) :
   all_goals ring
 
 theorem ax122_gap_x (p : RadialChart) : chartPartial chartGap ex p=2*(p.1.2-p.1.1) := by
-  rw [ax122_gap_partial]; norm_num [ex] <;> ring
+  rw [ax122_gap_partial]; norm_num [ex]
 
 theorem ax122_gap_y (p : RadialChart) : chartPartial chartGap ey p= -2*(p.1.2-p.1.1) := by
-  rw [ax122_gap_partial]; norm_num [ey] <;> ring
+  rw [ax122_gap_partial]; norm_num [ey]
 
 theorem ax122_gap_s (p : RadialChart) : chartPartial chartGap es p=1 := by
   rw [ax122_gap_partial]; norm_num [es]
@@ -46930,7 +46931,7 @@ theorem ax122_actual_conformal_field (a v w : ℝ → ℝ) (F : RadialChart → 
     ax121_weight_pure a v w ha hp hA hV,ax121_weight_left a v ha hp hA,
     ax121_weight_spatial a ha hp,ax122_weight_ss a ha hp]
   simp [chartWeight]
-  field_simp [(hp x).ne',(hp y).ne'] <;> ring
+  field_simp [(hp x).ne',(hp y).ne']; ring
 
 -- The actual reciprocal of the flat null separation solves the flat
 -- equation off the cone. The differentiable witness is smooth globally
@@ -46948,7 +46949,7 @@ theorem ax122_flat_inverse_solution (p : RadialChart) (hp : chartGap p≠0) :
     ax122_inverse_second chartGap I ax122_gap_smooth hI p es es hprod,
     ax122_gap_x,ax122_gap_xx,ax122_gap_s,ax122_gap_ss,he.eq_of_nhds]
   unfold chartGap coneGraph at *
-  field_simp [hp] <;> ring
+  field_simp [hp]; ring
 
 def conformalPole (a : ℝ → ℝ) (q : RadialChart) := chartWeight a q/chartGap q
 
@@ -47059,7 +47060,8 @@ theorem ax122_geometric_pole_defect (a v w : ℝ → ℝ) (G : RadialChart → �
   have hP : ContDiff ℝ smOrder (physicalChart a I) := ax121_physical_chart_smooth a I ha hp hI
   have he : physicalChart a I =ᶠ[𝓝 q] conformalPole a := by
     filter_upwards [ax122_safeInv_germ _ ax122_gap_smooth.continuous q hgap] with p hp'
-    unfold physicalChart conformalPole
+    change safeInv (chartGap q) chartGap p=(chartGap p)⁻¹ at hp'
+    change chartWeight a p*safeInv (chartGap q) chartGap p=chartWeight a p/chartGap p
     rw [hp',div_eq_mul_inv]
   have hE : geometricPole a G =ᶠ[𝓝 q] (fun p => physicalChart a I p-R p) := by
     filter_upwards [hO.mem_nhds hq,ax122_gap_smooth.continuous.continuousAt.eventually_ne hgap,he] with p hpO hpGap hpI
@@ -47258,7 +47260,7 @@ theorem ax122_quotient_diag_xy (a : ℝ → ℝ) (G : RadialChart → ℝ)
   rw [ax122_numerator_third a G ha hp hG,ax122_gap_xs,ax122_gap_second ey es,ax122_gap_s,ax122_gap_xy,
     ax122_gap_diagonal_y,ax122_gap_diagonal_x,ax122_gap_diagonal,ax122_numerator_second a G ha hp hG,
     ax122_gap_ss,ax122_gap_s,ax122_gap_diagonal]
-  all_goals norm_num [ey,es] <;> ring
+  all_goals norm_num [ey,es]; ring
 
 theorem ax122_reference_product_first (a : ℝ → ℝ) (G : RadialChart → ℝ)
     (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t) (hG : ContDiff ℝ smOrder G)
@@ -47350,7 +47352,7 @@ theorem ax122_defect_trace_raw (a v w : ℝ → ℝ) (R : RadialChart → ℝ) (
     -radialDensity a v R x+3*radialPressure a v w R x=defect a v w R x := by
   rw [ax121_radial_trace_formula]
   unfold defect curvedField flatField coincidence
-  simp <;> ring
+  simp; ring
 
 theorem ax122_defect_trace_corrected (a v w : ℝ → ℝ) (R : RadialChart → ℝ) (x : ℝ) :
     -defectDensity a v w R x+3*defectPressure a v w R x= -defect a v w R x/(12*Real.pi^2) := by
@@ -47358,13 +47360,13 @@ theorem ax122_defect_trace_corrected (a v w : ℝ → ℝ) (R : RadialChart → 
   have H := ax122_defect_trace_raw a v w R x
   calc
     _ = ((-radialDensity a v R x+3*radialPressure a v w R x)-4*defect a v w R x/3)/(4*Real.pi^2) := by ring
-    _ = _ := by rw [H]; field_simp [Real.pi_ne_zero] <;> ring
+    _ = _ := by rw [H]; field_simp [Real.pi_ne_zero]; ring
 
 theorem ax122_defect_diagonal_formula (a v w : ℝ → ℝ) (R : RadialChart → ℝ) (x : ℝ) :
     defect a v w R x=(-secondPartial R ex ex (coincidence x)-2*(v x/a x)*chartPartial R ex (coincidence x)+
       6*chartPartial R es (coincidence x)-(w x/a x)*R (coincidence x))/(a x)^2 := by
   unfold defect curvedField flatField coincidence
-  simp <;> ring
+  simp; ring
 
 theorem ax122_reference_wick (a v w : ℝ → ℝ) (G : RadialChart → ℝ) (x : ℝ)
     (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t) (hv : ContDiff ℝ smOrder v) (hG : ContDiff ℝ smOrder G)
@@ -47446,8 +47448,10 @@ theorem ax122_relative_bisolution_defect (a v w : ℝ → ℝ) (F : RadialChart 
     (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t) (hF : ContDiff ℝ smOrder F)
     (hA : ∀ t,HasDerivAt a (v t) t) (hV : ∀ t,HasDerivAt v (w t) t)
     (x : ℝ) (hflat : flatField F (coincidence x)=0) : defect a v w (physicalChart a F) x=0 := by
-  unfold defect coincidence
-  rw [ax122_actual_conformal_field a v w F ha hp hF hA hV,hflat,zero_div]
+  change curvedField a v w (physicalChart a F) ((x,x),0)=0
+  rw [ax122_actual_conformal_field a v w F ha hp hF hA hV x x 0]
+  change flatField F (coincidence x)/((a x)^3*a x)=0
+  rw [hflat,zero_div]
 
 theorem ax122_relative_actual_stress (a v w : ℝ → ℝ) (F : RadialChart → ℝ) (x : ℝ)
     (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t) (hF : ContDiff ℝ smOrder F)
@@ -47458,9 +47462,9 @@ theorem ax122_relative_actual_stress (a v w : ℝ → ℝ) (F : RadialChart → 
     defectDensity a v w (physicalChart a F) x=D/((a x)^4*(4*Real.pi^2)) ∧
     defectPressure a v w (physicalChart a F) x=D/(3*(a x)^4*(4*Real.pi^2)) := by
   have he : secondPartial F ex ex (coincidence x)=6*chartPartial F es (coincidence x) := by
-    unfold flatField coincidence at hflat ⊢
-    simp at hflat
-    all_goals linarith only [hflat]
+    have H : -secondPartial F ex ex (coincidence x)+6*chartPartial F es (coincidence x)=0 := by
+      simpa [flatField,coincidence] using hflat
+    linarith only [H]
   have h := ax121_actual_relative_radial_stress a v w F x ha hp hF hA hV hsym he
   have hd := ax122_relative_bisolution_defect a v w F ha hp hF hA hV x hflat
   dsimp only at h ⊢
@@ -47490,7 +47494,9 @@ theorem ax122_total_actual_stress (a v w : ℝ → ℝ) (R F : RadialChart → �
   have H := ax122_relative_actual_stress a v w F x ha hp hF hA hV hsym hflat
   have hP := ax121_physical_chart_smooth a F ha hp hF
   dsimp only at H ⊢
-  rw [ax122_defectDensity_add a v w R _ hR hP,ax122_defectPressure_add a v w R _ hR hP,H.1,H.2]
+  constructor
+  · rw [ax122_defectDensity_add a v w R _ hR hP,H.1]
+  · rw [ax122_defectPressure_add a v w R _ hR hP,H.2]
 
 -- Absolute coefficient normalization: coordinate rescaling a(x)=1 in
 -- the finite transport calculation is tied to the original physical
@@ -47505,23 +47511,23 @@ theorem ax122_normalized_H (A V : ℝ) : nA A V=cH A V := rfl
 
 theorem ax122_normalized_Y (A V W : ℝ) (hn : A≠0) : 2*nB A W-(nA A V)^2=cY A V W := by
   unfold nA nB cY
-  field_simp [hn] <;> ring
+  field_simp [hn]
 
 theorem ax122_normalized_R (A V W Z Q : ℝ) (hn : A≠0) : geomR (nA A V) (nB A W) (nC A Z) (nD A Q)=cR A W := by
   unfold geomR nB cR
-  field_simp [hn] <;> ring
+  field_simp [hn]; ring
 
 theorem ax122_normalized_DR (A V W Z Q : ℝ) (hn : A≠0) : geomDR (nA A V) (nB A W) (nC A Z) (nD A Q)=cDR A V W Z := by
   unfold geomDR nA nB nC cDR
-  field_simp [hn] <;> ring
+  field_simp [hn]; ring
 
 theorem ax122_normalized_DDR (A V W Z Q : ℝ) (hn : A≠0) : geomDDR (nA A V) (nB A W) (nC A Z) (nD A Q)=cDDR A V W Z Q := by
   unfold geomDDR nA nB nC nD cDDR
-  field_simp [hn] <;> ring
+  field_simp [hn]; ring
 
 theorem ax122_normalized_wick (A V W Z Q : ℝ) (hn : A≠0) : regular0 (nA A V) (nB A W) (nC A Z) (nD A Q) 0 0= -W/(12*A^3) := by
   unfold regular0 nB
-  field_simp [hn] <;> ring
+  field_simp [hn]; ring
 
 theorem ax122_normalized_vone (A V W Z Q : ℝ) (hn : A≠0) :
     vOne (nA A V) (nB A W) (nC A Z) (nD A Q) 0 0/(4*Real.pi^2)=cTrace asB standardB A V W Z Q := by
@@ -47535,14 +47541,14 @@ theorem ax122_normalized_density (A V W Z Q : ℝ) (hn : A≠0) :
   rw [ax94_corrected_density_geometry,ax122_normalized_Y A V W hn,
     ax122_normalized_R A V W Z Q hn,ax122_normalized_DR A V W Z Q hn,ax122_normalized_H,
     ax119_cDensity_geometry standardB 0 A V W Z hn]
-  ring
+  simp [standardB]
 
 theorem ax122_normalized_pressure (A V W Z Q : ℝ) (hn : A≠0) :
     correctedPressure (nA A V) (nB A W) (nC A Z) (nD A Q)=cPressure asB standardB 0 A V W Z Q := by
   rw [ax94_corrected_pressure_geometry,ax122_normalized_Y A V W hn,
     ax122_normalized_R A V W Z Q hn,ax122_normalized_DR A V W Z Q hn,ax122_normalized_DDR A V W Z Q hn,ax122_normalized_H,
     ax119_cPressure_geometry standardB 0 A V W Z Q hn]
-  ring
+  simp [standardB]
 
 -- Exact algebraic targets for the actual physical radial jet. The
 -- conditions below are explicit finite differential identities to be
@@ -47556,7 +47562,7 @@ theorem ax122_absolute_raw_trace (a v w : ℝ → ℝ) (R : RadialChart → ℝ)
     defect a v w R x= -3*vOne A B C D 0 0 := by
   rw [ax122_defect_diagonal_formula,hA,hB,h0,hx,hxx,hs]
   unfold regular0 regularT regularTT regularR vOne
-  field_simp [hn] <;> ring
+  field_simp [hn]; ring
 
 theorem ax122_absolute_raw_density (a v : ℝ → ℝ) (R : RadialChart → ℝ) (x A B C D : ℝ)
     (hn : a x≠0) (hA : v x=A*(a x)^2)
@@ -47570,7 +47576,7 @@ theorem ax122_absolute_raw_density (a v : ℝ → ℝ) (R : RadialChart → ℝ)
     v x/a x*chartPartial R ex (coincidence x)+(v x/a x)^2*R (coincidence x)/2)/(a x)^2=rawDensity A B C D
   rw [hA,h0,hx,hxy,hs,ax94_rawdensity_formula,ax94_mixedtime_formula]
   unfold regular0 regularT regularR
-  field_simp [hn] <;> ring
+  field_simp [hn]; ring
 
 theorem ax122_absolute_density_from_jets (a v w : ℝ → ℝ) (R : RadialChart → ℝ) (x A B C D : ℝ)
     (hn : a x≠0) (hA : v x=A*(a x)^2) (hB : w x=2*B*(a x)^3)
@@ -47597,7 +47603,7 @@ theorem ax122_absolute_pressure_from_jets (a v w : ℝ → ℝ) (R : RadialChart
   rw [ax122_absolute_density_from_jets a v w R x A B C D hn hA hB h0 hx hxx hxy hs,
     ax122_absolute_raw_trace a v w R x A B C D hn hA hB h0 hx hxx hs] at H
   have J := ax94_correction_trace A B C D
-  have he : -(-3*vOne A B C D 0 0)/(12*Real.pi^2)=vOne A B C D 0 0/(4*Real.pi^2) := by field_simp [Real.pi_ne_zero] <;> ring
+  have he : -(-3*vOne A B C D 0 0)/(12*Real.pi^2)=vOne A B C D 0 0/(4*Real.pi^2) := by field_simp [Real.pi_ne_zero]; ring
   rw [he] at H
   linarith only [H,J]
 
@@ -47631,7 +47637,7 @@ theorem ax122_anomaly_from_defect (a v w z q : ℝ → ℝ) (R : RadialChart →
     -defectDensity a v w R x+3*defectPressure a v w R x=cTrace asB standardB (a x) (v x) (w x) (z x) (q x) := by
   rw [ax122_defect_trace_corrected,h]
   calc
-    _ = vOne (nA (a x) (v x)) (nB (a x) (w x)) (nC (a x) (z x)) (nD (a x) (q x)) 0 0/(4*Real.pi^2) := by field_simp [Real.pi_ne_zero] <;> ring
+    _ = vOne (nA (a x) (v x)) (nB (a x) (w x)) (nC (a x) (z x)) (nD (a x) (q x)) 0 0/(4*Real.pi^2) := by field_simp [Real.pi_ne_zero]; ring
     _ = _ := ax122_normalized_vone (a x) (v x) (w x) (z x) (q x) hn
 
 -- Full radial product/quotient transport identity. The eikonal and
@@ -47684,6 +47690,8 @@ theorem ax122_curved_quotient (a v w : ℝ → ℝ) (F S : RadialChart → ℝ)
   have hprod : (fun q => S q*I q) =ᶠ[𝓝 p] (fun _ => 1) := ax122_safeInv_product S hS.continuous p hn
   have hEq : (fun q => F q*I q) =ᶠ[𝓝 p] (fun q => F q/S q) := by
     filter_upwards [ax122_safeInv_germ S hS.continuous p hn] with q hq
+    change safeInv (S p) S q=(S q)⁻¹ at hq
+    change F q*safeInv (S p) S q=F q/S q
     rw [hq,div_eq_mul_inv]
   rw [← ax122_curvedField_germ a v w _ _ p hEq,ax122_curved_product a v w F I hF hI,
     ax122_box_inverse a v S I hS hI p hprod,ax122_grad_inverse a F S I hS hI p hprod]
@@ -47699,7 +47707,7 @@ theorem ax122_transport_pole_cancellation (a v w : ℝ → ℝ) (U S : RadialCha
   have hcancel : U p*boxField a v S p+2*gradProduct a U S p=4*U p := by
     linear_combination ht
   rw [ax122_curved_quotient a v w U S hU hS p hn,he,hcancel]
-  field_simp [hn] <;> ring
+  field_simp [hn]; ring
 
 theorem ax122_curved_const_mul (a v w : ℝ → ℝ) (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (c : ℝ) (p : RadialChart) :
     curvedField a v w (fun q => c*F q) p=c*curvedField a v w F p := by
@@ -47745,7 +47753,7 @@ theorem ax122_transport_source_divisible (a v w : ℝ → ℝ) (G : RadialChart 
     change U r/(2*S r)=((1/2:ℝ)*U r)/S r
     by_cases h : S r=0
     · simp [h]
-    · field_simp [h] <;> ring
+    · field_simp [h]
   have hUh : ContDiff ℝ smOrder Uh := contDiff_const.mul hU
   have hg : gradProduct a Uh S q=gradProduct a U S q/2 := by
     unfold gradProduct Uh
@@ -47772,10 +47780,10 @@ def pairReference (R : RadialChart → ℝ) (q : avPairSpace) : ℂ :=
   (R (pairRadialChart q):ℂ)/(4*(Real.pi:ℂ)^2)
 
 theorem ax122_pairReference_germ (a : ℝ → ℝ) (G : RadialChart → ℝ) (hG : ContDiff ℝ smOrder G) (x : avSpaceTime)
-    (hn : G (coincidence (timeProjection x))≠0) :
-    pairReference (regularReference a G (coincidence (timeProjection x))) =ᶠ[𝓝 (ax46Diagonal x)]
+    (hn : G (coincidence (EBP.AX85C.timeProjection x))≠0) :
+    pairReference (regularReference a G (coincidence (EBP.AX85C.timeProjection x))) =ᶠ[𝓝 (ax46Diagonal x)]
       pairChartRemainder a (world G) (extendedU a G) := by
-  have hT : Tendsto pairRadialChart (𝓝 (ax46Diagonal x)) (𝓝 (coincidence (timeProjection x))) := by
+  have hT : Tendsto pairRadialChart (𝓝 (ax46Diagonal x)) (𝓝 (coincidence (EBP.AX85C.timeProjection x))) := by
     unfold coincidence
     rw [← ax106_pair_chart_diagonal x]
     exact ax106_pair_chart_smooth.continuous.continuousAt
@@ -47784,7 +47792,7 @@ theorem ax122_pairReference_germ (a : ℝ → ℝ) (G : RadialChart → ℝ) (hG
   rw [hq]
 
 theorem ax122_pairReference_value (R : RadialChart → ℝ) (x : avSpaceTime) :
-    pairReference R (ax46Diagonal x)=(R (coincidence (timeProjection x)):ℂ)/(4*(Real.pi:ℂ)^2) := by
+    pairReference R (ax46Diagonal x)=(R (coincidence (EBP.AX85C.timeProjection x)):ℂ)/(4*(Real.pi:ℂ)^2) := by
   unfold pairReference coincidence
   rw [ax106_pair_chart_diagonal]
 
@@ -47798,15 +47806,15 @@ theorem ax122_elliptic_joint_reference (K l L : ℝ) (a v : ℝ → ℝ) (x : av
       SmoothDifference (avPairConformal (ax114ScaleWeight a) (avPairVacuum 0)) H J ∧
       ax47Wavefront H=HadamardRelation ∧
       (J =ᶠ[𝓝 (ax46Diagonal x)] pairReference R) ∧
-      R (coincidence (timeProjection x))= -(-K*a (timeProjection x)-2*l*(a (timeProjection x))^3)/(12*(a (timeProjection x))^3) ∧
-      (∀ᶠ q in 𝓝 (coincidence (timeProjection x)), chartGap q≠0 → conformalPole a q=geometricPole a G q+R q) ∧
-      (∀ᶠ q in 𝓝 (coincidence (timeProjection x)), chartGap q≠0 →
+      R (coincidence (EBP.AX85C.timeProjection x))= -(-K*a (EBP.AX85C.timeProjection x)-2*l*(a (EBP.AX85C.timeProjection x))^3)/(12*(a (EBP.AX85C.timeProjection x))^3) ∧
+      (∀ᶠ q in 𝓝 (coincidence (EBP.AX85C.timeProjection x)), chartGap q≠0 → conformalPole a q=geometricPole a G q+R q) ∧
+      (∀ᶠ q in 𝓝 (coincidence (EBP.AX85C.timeProjection x)), chartGap q≠0 →
         curvedField a v (fun t => -K*a t-2*l*(a t)^3) (geometricPole a G) q=
           -curvedField a v (fun t => -K*a t-2*l*(a t)^3) R q) ∧
       (∀ N : ℕ, ∀ c : ℕ → avSpaceTime → ℂ, ∀ vs : ℕ → List avPairSpace,
         Tendsto (fun q : avPairSpace => ∑ i ∈ Finset.range N,c i x*ax79SmoothJet (vs i) J q)
           (𝓝 (ax46Diagonal x)) (𝓝 (ax79LocalSplit N c vs (pairReference R) x))) := by
-  let t := timeProjection x
+  let t := EBP.AX85C.timeProjection x
   obtain ⟨G,I,U,hG,hf,hs,hgeo⟩ := ax116_actual_factor_extension_jet K l a v t ha hv hA hV (hp t).ne'
   have hc := ax112_cone_germ a G t (hgeo.mono (fun _ h => h.2.2))
   have hsa : ContDiff ℝ smOrder a := ha.of_le le_top
@@ -47814,7 +47822,7 @@ theorem ax122_elliptic_joint_reference (K l L : ℝ) (a v : ℝ → ℝ) (x : av
   have hn : G (coincidence t)≠0 := by change G ((t,t),0)≠0; rw [hf]; exact pow_ne_zero _ (hp t).ne'
   let R := regularReference a G (coincidence t)
   have hR := ax122_regularReference_smooth a G hsa hp hG _ hn
-  have hga : ∀ y, ax114ScaleWeight a y=((a (timeProjection y))⁻¹:ℂ) := by intro y; simp [ax114ScaleWeight]
+  have hga : ∀ y, ax114ScaleWeight a y=((a (EBP.AX85C.timeProjection y))⁻¹:ℂ) := by intro y; simp [ax114ScaleWeight]
   obtain ⟨H,J,r,hr,hJ,hS,hW,hEq,hjets⟩ := ax111_distributional_realization a G hsa hp hG
     (ax114ScaleWeight a) (ax114ScaleInverse a) (ax114_scale_weight_growth a L hL hsa hper hp)
     (ax114_scale_inverse_growth a L hL hsa hper) (ax114_scale_weight_inverse a hp) hga x hf
