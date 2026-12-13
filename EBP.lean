@@ -41386,15 +41386,16 @@ theorem ax113_path_scale_variation (A B : ℝ) (U : ℝ → PathPair)
   have h2 := (hU.snd.differentiableAt hn).hasDerivAt
   have hV := pathIntegralCLM.hasFDerivAt.comp_hasDerivAt 0 (h1.mul h2)
   have hk := (hasDerivAt_id (0:ℝ)).smul hV
-  have hk' : HasDerivAt (fun k : ℝ => k • pathIntegralCLM ((U k).1*(U k).2))
-      (pathIntegralCLM ((U 0).1*(U 0).2)) 0 := by
-    simpa only [id_eq, Function.comp_apply, one_smul, zero_smul, zero_add, add_zero] using hk
-  have H := pathIntegralCLM.hasFDerivAt.comp_hasDerivAt 0 (h2.mul hk')
+  have H := pathIntegralCLM.hasFDerivAt.comp_hasDerivAt 0 (h2.mul hk)
   have HC := (hasDerivAt_const (0:ℝ) (constPath A)).add H
   have he : (fun k : ℝ => (U k).1) =ᶠ[𝓝 0]
       (fun k => constPath A+pathIntegralCLM ((U k).2*(k • pathIntegralCLM ((U k).1*(U k).2)))) := hEq
   apply (HC.congr_of_eventuallyEq he).congr_deriv
-  simp only [zero_smul, mul_zero, zero_add, h0]
+  simp only [Function.comp_apply, Pi.mul_apply, id_eq, one_smul, zero_smul, zero_add, add_zero]
+  change pathIntegralCLM (deriv (fun k => (U k).2) 0 *
+    ((0:ℝ) • pathIntegralCLM ((U 0).1*(U 0).2)) +
+    (U 0).2*pathIntegralCLM ((U 0).1*(U 0).2)) = _
+  rw [zero_smul,mul_zero,zero_add,h0]
   change pathIntegralCLM (constPath B*pathIntegralCLM (constPath A*constPath B))=_
   rw [ax113_const_product,ax113_integral_const_path,ax113_const_monomial,ax113_integral_monomial_path]
   congr 1
@@ -41456,3 +41457,264 @@ end EBP.AX113
 #print axioms EBP.AX113.ax113_path_scale_variation
 #print axioms EBP.AX113.ax113_length_variation
 #print axioms EBP.AX113.ax113_implicit_length_variation
+
+
+/-! AX114: cross-project transfer. FHT N13C vector transport and QAR A7
+periodic conformal reference, adapted to EBP's own definitions. -/
+namespace EBP.AX114
+open EBP EBP.AX79 EBP.AX81 EBP.AX84 EBP.AX85B EBP.AX85C EBP.AX87 EBP.AX87B EBP.AX93C EBP.AX94
+open EBP.AX97 EBP.AX105 EBP.AX106 EBP.AX108 EBP.AX109 EBP.AX110 EBP.AX111 EBP.AX112
+open Filter Topology MeasureTheory Set
+open scoped BigOperators SchwartzMap
+noncomputable section
+set_option maxHeartbeats 8000000
+section VectorTransport
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+
+theorem vector_integrating_factor (n : ℕ) (w : ℝ → E) (r : ℝ)
+    (hw : DifferentiableAt ℝ w r) :
+    HasDerivAt (fun s => s^(n+1) • w s)
+      (r^n • (r • deriv w r + ((n:ℝ)+1) • w r)) r := by
+  have hp : HasDerivAt (fun s : ℝ => s^(n+1)) (((n:ℝ)+1)*r^n) r := by
+    simpa using (hasDerivAt_pow (n+1) r)
+  apply (hp.smul hw.hasDerivAt).congr_deriv
+  simp only [smul_add,smul_smul,pow_succ]
+  module
+
+theorem vector_radial_unique (n : ℕ) (F u v : ℝ → E)
+    (hu : Differentiable ℝ u) (hv : Differentiable ℝ v)
+    (he : ∀ r, r • deriv u r + ((n:ℝ)+1) • u r = F r)
+    (hf : ∀ r, r • deriv v r + ((n:ℝ)+1) • v r = F r) : u = v := by
+  have hd (r : ℝ) : HasDerivAt (fun s => s^(n+1) • u s - s^(n+1) • v s) 0 r := by
+    have h := (vector_integrating_factor n u r (hu r)).sub (vector_integrating_factor n v r (hv r))
+    rw [he r,hf r,sub_self] at h
+    exact h
+  funext r
+  have h := is_const_of_deriv_eq_zero (fun s => (hd s).differentiableAt) (fun s => (hd s).deriv) r 0
+  have hz : (0:ℝ)^(n+1)=0 := by simp
+  rw [hz,zero_smul,zero_smul,sub_self] at h
+  by_cases hr : r=0
+  · subst r
+    have h₁ := he 0
+    have h₂ := hf 0
+    simp only [zero_smul,zero_add] at h₁ h₂
+    have hn : ((n:ℝ)+1) ≠ 0 := by positivity
+    have hh : ((n:ℝ)+1) • (u 0-v 0)=0 := by rw [smul_sub,h₁,h₂,sub_self]
+    exact sub_eq_zero.mp ((smul_eq_zero.mp hh).resolve_left hn)
+  · have hh : r^(n+1) • (u r-v r)=0 := by rw [smul_sub]; exact h
+    exact sub_eq_zero.mp ((smul_eq_zero.mp hh).resolve_left (pow_ne_zero _ hr))
+
+theorem vector_radial_coincidence (n : ℕ) (F u : ℝ → E)
+    (h : ∀ r, r • deriv u r + ((n:ℝ)+1) • u r = F r) :
+    u 0 = (((n:ℝ)+1)⁻¹) • F 0 := by
+  have hh := h 0
+  simp only [zero_smul,zero_add] at hh
+  rw [← hh,smul_smul,inv_mul_cancel₀ (by positivity : ((n:ℝ)+1) ≠ 0),one_smul]
+
+-- Construct and check the unique regular solution for a monomial source.
+def monomialSolution (n j : ℕ) (A : E) (r : ℝ) : E :=
+  (r^j / ((n:ℝ)+(j:ℝ)+1)) • A
+
+theorem monomial_solution_derivative (n j : ℕ) (A : E) (r : ℝ) :
+    HasDerivAt (monomialSolution n j A)
+      (((j:ℝ)*r^(j-1)/((n:ℝ)+(j:ℝ)+1)) • A) r := by
+  unfold monomialSolution
+  exact ((hasDerivAt_pow j r).div_const ((n:ℝ)+(j:ℝ)+1)).smul_const A
+
+theorem monomial_solution_transport (n j : ℕ) (A : E) (r : ℝ) :
+    r • deriv (monomialSolution n j A) r + ((n:ℝ)+1) • monomialSolution n j A r = r^j • A := by
+  rw [(monomial_solution_derivative n j A r).deriv,monomialSolution,smul_smul,smul_smul,← add_smul]
+  congr 1
+  have hden : ((n:ℝ)+(j:ℝ)+1) ≠ 0 := by positivity
+  cases j with
+  | zero => simp; field_simp [hden]
+  | succ j =>
+    simp only [Nat.cast_succ,Nat.succ_sub_one]
+    rw [pow_succ]
+    field_simp [hden]; ring
+
+theorem monomial_solution_differentiable (n j : ℕ) (A : E) : Differentiable ℝ (monomialSolution n j A) :=
+  fun r => (monomial_solution_derivative n j A r).differentiableAt
+
+theorem monomial_solution_unique (n j : ℕ) (A : E) (u : ℝ → E) (hu : Differentiable ℝ u)
+    (h : ∀ r, r • deriv u r + ((n:ℝ)+1) • u r = r^j • A) : u = monomialSolution n j A :=
+  vector_radial_unique n (fun r => r^j • A) u _ hu (monomial_solution_differentiable n j A) h (monomial_solution_transport n j A)
+
+end VectorTransport
+theorem ax114_periodic_temperate (a : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a) (hp : Function.Periodic a L) : Function.HasTemperateGrowth a := by
+  refine ⟨ha,fun n => ?_⟩
+  have hper : Function.Periodic (iteratedDeriv n a) L := by
+    induction n with
+    | zero => simpa only [iteratedDeriv_zero] using hp
+    | succ n ih =>
+      rw [iteratedDeriv_succ]
+      exact ih.deriv
+  have hc : Continuous (iteratedDeriv n a) := ha.continuous_iteratedDeriv (by simp)
+  obtain ⟨C,hC,hb⟩ := ax54_periodic_real_bound (fun t => |iteratedDeriv n a t|) L hL.ne'
+    hc.abs (fun t => congrArg abs (hper t))
+  refine ⟨0,C,fun t => ?_⟩
+  simpa [norm_iteratedFDeriv_eq_norm_iteratedDeriv,Real.norm_eq_abs] using hb t
+
+noncomputable def ax114ScaleWeight (a : ℝ → ℝ) (x : avSpaceTime) : ℂ :=
+  (((a (timeProjection x))⁻¹ : ℝ):ℂ)
+
+noncomputable def ax114ScaleInverse (a : ℝ → ℝ) (x : avSpaceTime) : ℂ :=
+  (a (timeProjection x):ℂ)
+
+theorem ax114_scale_inverse_growth (a : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a) (hp : Function.Periodic a L) :
+    Function.HasTemperateGrowth (ax114ScaleInverse a) :=
+  Complex.hasTemperateGrowth_ofReal.comp
+    ((ax114_periodic_temperate a L hL ha hp).comp timeProjection.hasTemperateGrowth)
+
+theorem ax114_scale_weight_growth (a : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a) (hp : Function.Periodic a L) (hpos : ∀ t, 0<a t) :
+    Function.HasTemperateGrowth (ax114ScaleWeight a) := by
+  have hs : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun t => (a t)⁻¹) := ha.inv (fun t => (hpos t).ne')
+  have hper : Function.Periodic (fun t => (a t)⁻¹) L := fun t => by simp only [hp t]
+  exact Complex.hasTemperateGrowth_ofReal.comp
+    ((ax114_periodic_temperate _ L hL hs hper).comp timeProjection.hasTemperateGrowth)
+
+theorem ax114_scale_weight_inverse (a : ℝ → ℝ) (hpos : ∀ t, 0<a t) (x : avSpaceTime) :
+    ax114ScaleWeight a x*ax114ScaleInverse a x=1 := by
+  unfold ax114ScaleWeight ax114ScaleInverse
+  rw [← Complex.ofReal_mul,inv_mul_cancel₀ (hpos (timeProjection x)).ne',Complex.ofReal_one]
+
+theorem ax114_periodic_conformal_hadamard (a : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a) (hp : Function.Periodic a L) (hpos : ∀ t, 0<a t) :
+    ax47Wavefront (avPairConformal (ax114ScaleWeight a) (avPairVacuum 0))=HadamardRelation :=
+  ax93c_conformal_hadamard _ _ (ax114_scale_weight_growth a L hL ha hp hpos)
+    (ax114_scale_inverse_growth a L hL ha hp) (ax114_scale_weight_inverse a hpos)
+
+theorem ax114_periodic_conformal_bisolution (a : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a) (hp : Function.Periodic a L) (hpos : ∀ t, 0<a t) :
+    ax79ConjugateField (ax114ScaleWeight a) (ax114ScaleInverse a) avPairFirst
+      (avPairConformal (ax114ScaleWeight a) (avPairVacuum 0))=0 ∧
+    ax79ConjugateField (ax114ScaleWeight a) (ax114ScaleInverse a) avPairSecond
+      (avPairConformal (ax114ScaleWeight a) (avPairVacuum 0))=0 :=
+  ax79_conformal_vacuum_bisolution _ _ (ax114_scale_weight_growth a L hL ha hp hpos)
+    (ax114_scale_inverse_growth a L hL ha hp) (ax114_scale_weight_inverse a hpos)
+
+theorem ax114_periodic_relative_hadamard (a : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a) (hp : Function.Periodic a L) (hpos : ∀ t, 0<a t)
+    (W : TemperedDistribution avPairSpace ℂ) (K : avPairSpace → ℂ)
+    (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K)
+    (h : SmoothDifference W (avPairConformal (ax114ScaleWeight a) (avPairVacuum 0)) K) :
+    ax47Wavefront W=HadamardRelation := by
+  rw [ax79_wavefront_local_smooth_transfer _ _ K hK h]
+  exact ax114_periodic_conformal_hadamard a L hL ha hp hpos
+
+theorem ax114_periodic_relative_renormalization (a : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a) (hp : Function.Periodic a L) (hpos : ∀ t, 0<a t)
+    (W : TemperedDistribution avPairSpace ℂ) (K : avPairSpace → ℂ)
+    (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K)
+    (h : SmoothDifference W (avPairConformal (ax114ScaleWeight a) (avPairVacuum 0)) K)
+    (N : ℕ) (c : ℕ → avSpaceTime → ℂ) (vs : ℕ → List avPairSpace) (x : avSpaceTime) :
+    ax47Wavefront W=HadamardRelation ∧
+    Tendsto (fun q : avPairSpace => ∑ i ∈ Finset.range N, c i x*ax79SmoothJet (vs i) K q)
+      (𝓝 (ax46Diagonal x)) (𝓝 (ax79LocalSplit N c vs K x)) :=
+  ⟨ax114_periodic_relative_hadamard a L hL ha hp hpos W K hK h,
+   (ax79_relative_renormalization _ _ K hK h N c vs x).2⟩
+
+-- The wavefront condition for the conformal reference does not force a
+-- constant scale factor. This is not a claim about arbitrary massive states.
+theorem ax114_nonconstant_periodic_hadamard_reference :
+    ∃ (a : ℝ → ℝ) (L : ℝ), 0<L ∧ ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a ∧ Function.Periodic a L ∧
+      (∀ t, 0<a t) ∧ (∃ t, a t≠a 0) ∧
+      ax47Wavefront (avPairConformal (ax114ScaleWeight a) (avPairVacuum 0))=HadamardRelation := by
+  let a : ℝ → ℝ := fun t => 2+Real.cos t
+  have hL : 0<2*Real.pi := mul_pos (by norm_num) Real.pi_pos
+  have ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a := contDiff_const.add Real.contDiff_cos
+  have hp : Function.Periodic a (2*Real.pi) := fun t => by simp [a,Real.cos_add_two_pi]
+  have hpos : ∀ t, 0<a t := fun t => by dsimp [a]; linarith [Real.neg_one_le_cos t]
+  refine ⟨a,2*Real.pi,hL,ha,hp,hpos,⟨Real.pi,?_⟩,ax114_periodic_conformal_hadamard a _ hL ha hp hpos⟩
+  norm_num [a,Real.cos_pi]
+
+
+section ZeroTransport
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+
+/-- Homogeneous regular transport has no nonzero solution. -/
+theorem ax114_zero_transport (n : ℕ) (u : ℝ → E) (hu : Differentiable ℝ u)
+    (h : ∀ r, r • deriv u r + ((n:ℝ)+1) • u r = 0) : u = 0 := by
+  apply vector_radial_unique n (fun _ => 0) u 0 hu
+  · exact differentiable_const _
+  · exact h
+  · intro r
+    simp
+
+/-- If the actual source vanishes at the first step and subsequent sources
+are obtained by a zero-preserving operator, every regular coefficient vanishes.
+The geometric identification of that source is a separate obligation. -/
+theorem ax114_zero_log_hierarchy (V : ℕ → ℝ → E) (P : (ℝ → E) → (ℝ → E))
+    (hP : P 0 = 0) (hd : ∀ n, Differentiable ℝ (V n))
+    (h0 : ∀ r, r • deriv (V 0) r + (1:ℝ) • V 0 r = 0)
+    (hs : ∀ n r, r • deriv (V (n+1)) r + (((n+1:ℕ):ℝ)+1) • V (n+1) r = P (V n) r) :
+    ∀ n, V n = 0 := by
+  intro n
+  induction n with
+  | zero => apply ax114_zero_transport 0 _ (hd 0); simpa using h0
+  | succ n ih =>
+    apply ax114_zero_transport (n+1) _ (hd (n+1))
+    intro r
+    rw [hs,ih,hP]
+    all_goals rfl
+end ZeroTransport
+
+/-- Periodicity supplies the global multiplier hypotheses in the actual
+elliptic geometric construction; retain all finite point-split limits. -/
+theorem ax114_periodic_elliptic_geometric_jets (K l L : ℝ) (a ap : ℝ → ℝ)
+    (hL : 0<L) (ha : ContDiff ℝ (⊤ : WithTop ENat) a)
+    (hap : ContDiff ℝ (⊤ : WithTop ENat) ap) (hper : Function.Periodic a L)
+    (hA : ∀ t, HasDerivAt a (ap t) t)
+    (hB : ∀ t, HasDerivAt ap (-K*a t-2*l*(a t)^3) t) (hp : ∀ t, 0<a t)
+    (x : avSpaceTime) :
+    ∃ (G : RadialChart → ℝ) (I : AuxState → AuxState) (U : AuxState → PathPair)
+      (H : TemperedDistribution avPairSpace ℂ) (J : avPairSpace → ℂ),
+      ContDiff ℝ smOrder G ∧ Function.HasTemperateGrowth J ∧
+      SmoothDifference (avPairConformal (ax114ScaleWeight a) (avPairVacuum 0)) H J ∧
+      ax47Wavefront H=HadamardRelation ∧
+      (∀ᶠ z in 𝓝 (((timeProjection x,timeProjection x),0):RadialChart),
+        let w := I (toNormal z)
+        let θ := extendPath (pathTime w.1.1 (geometricParam a ap w) (U w))
+        world G z=auxWorld a θ w.2 ∧ 0<G z) ∧
+      (∀ᶠ q in 𝓝 (ax46Diagonal x), avPairWeight (ax114ScaleWeight a) q-pairDenominator q*J q=
+        ((Real.sqrt (geometricDelta a G (pairRadialChart q))/G (pairRadialChart q):ℝ):ℂ)) ∧
+      ∀ (N : ℕ) (c : ℕ → avSpaceTime → ℂ) (vs : ℕ → List avPairSpace),
+        Tendsto (fun q : avPairSpace => ∑ i ∈ Finset.range N, c i x*ax79SmoothJet (vs i) J q)
+          (𝓝 (ax46Diagonal x)) (𝓝 (ax79LocalSplit N c vs (pairChartRemainder a (world G) (extendedU a G)) x)) := by
+  obtain ⟨G,I,U,hG,hf,hGeo⟩ := ax112_actual_factor_extension K l a ap (timeProjection x) ha hap hA hB (ne_of_gt (hp _))
+  have hcone := ax112_cone_germ a G (timeProjection x) (hGeo.mono (fun _ h => h.2.2))
+  have hga : ∀ y, ax114ScaleWeight a y=((a (timeProjection y))⁻¹:ℂ) := by
+    intro y
+    simp [ax114ScaleWeight]
+  obtain ⟨H,J,hJ,hS,hW,hEq,hjets⟩ := ax112_distributional_geometric_germ a G
+    (ha.of_le le_top) hp hG (ax114ScaleWeight a) (ax114ScaleInverse a)
+    (ax114_scale_weight_growth a L hL ha hper hp) (ax114_scale_inverse_growth a L hL ha hper)
+    (ax114_scale_weight_inverse a hp) hga x hf hcone
+  exact ⟨G,I,U,H,J,hG,hJ,hS,hW,hGeo.mono (fun _ h => ⟨h.1,h.2.1⟩),hEq,hjets⟩
+
+end
+end EBP.AX114
+
+#print axioms EBP.AX114.vector_integrating_factor
+#print axioms EBP.AX114.vector_radial_unique
+#print axioms EBP.AX114.vector_radial_coincidence
+#print axioms EBP.AX114.monomial_solution_derivative
+#print axioms EBP.AX114.monomial_solution_transport
+#print axioms EBP.AX114.monomial_solution_differentiable
+#print axioms EBP.AX114.monomial_solution_unique
+#print axioms EBP.AX114.ax114_periodic_temperate
+#print axioms EBP.AX114.ax114_scale_inverse_growth
+#print axioms EBP.AX114.ax114_scale_weight_growth
+#print axioms EBP.AX114.ax114_scale_weight_inverse
+#print axioms EBP.AX114.ax114_periodic_conformal_hadamard
+#print axioms EBP.AX114.ax114_periodic_conformal_bisolution
+#print axioms EBP.AX114.ax114_periodic_relative_hadamard
+#print axioms EBP.AX114.ax114_periodic_relative_renormalization
+#print axioms EBP.AX114.ax114_nonconstant_periodic_hadamard_reference
+#print axioms EBP.AX114.ax114_zero_transport
+#print axioms EBP.AX114.ax114_zero_log_hierarchy
+
+#print axioms EBP.AX114.ax114_periodic_elliptic_geometric_jets
