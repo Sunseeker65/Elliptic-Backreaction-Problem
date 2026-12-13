@@ -42391,7 +42391,8 @@ theorem ax118_exp_derivative (z : ℂ) (w : ℝ) :
       (-z*Complex.exp (-z*(w:ℂ))) w := by
   have h := (((hasDerivAt_id w).ofReal_comp).const_mul (-z)).cexp
   apply h.congr_deriv
-  simp only [id_eq,Complex.ofReal_one,mul_one] <;> ring
+  simp only [id_eq,Complex.ofReal_one,mul_one]
+  ring
 
 theorem ax118_exp_norm (z : ℂ) (w : ℝ) :
     ‖Complex.exp (-z*(w:ℂ))‖=Real.exp (-z.re*w) := by
@@ -42411,7 +42412,7 @@ theorem ax118_monomial_decay (z : ℂ) (hz : 0<z.re) (n : ℕ) :
     exact Eventually.of_forall (fun w => by
       change ((z.re*w)^n*Real.exp (-(z.re*w)))/(z.re^n)=_
       simp only [mul_pow,neg_mul]
-      field_simp [hz.ne'] <;> ring)
+      field_simp [hz.ne'])
   apply squeeze_zero_norm' _ h'
   filter_upwards [eventually_ge_atTop (0:ℝ)] with w hw
   exact le_of_eq (by rw [norm_mul,norm_pow,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hw,ax118_exp_norm])
@@ -42423,15 +42424,19 @@ def momentPrimitive0 (z : ℂ) (w : ℝ) : ℂ :=
 
 theorem ax118_moment_poly0_derivative (z : ℂ) (w : ℝ) :
     HasDerivAt (momentPoly0 z) (0) w := by
-  have h : HasDerivAt (fun _ : ℝ => (1:ℂ)/z) 0 w := hasDerivAt_const w _
-  simpa only [momentPoly0,pow_zero,pow_one,mul_one] using h
+  have he : momentPoly0 z = (fun _ : ℝ => (1:ℂ)/z) := by
+    funext t
+    simp [momentPoly0]
+  rw [he]
+  exact hasDerivAt_const w _
 
 theorem ax118_moment0_derivative (z : ℂ) (hz : z≠0) (w : ℝ) :
     HasDerivAt (momentPrimitive0 z) ((w:ℂ)^0*Complex.exp (-z*(w:ℂ))) w := by
   unfold momentPrimitive0
   apply ((ax118_moment_poly0_derivative z w).neg.mul (ax118_exp_derivative z w)).congr_deriv
   simp only [Pi.neg_apply, momentPoly0]
-  field_simp [hz] <;> ring
+  field_simp [hz]
+  ring
 
 theorem ax118_moment0_finite (z : ℂ) (hz : z≠0) (a b : ℝ) :
     (∫ w in a..b, (w:ℂ)^0*Complex.exp (-z*(w:ℂ)))=
@@ -42444,7 +42449,7 @@ theorem ax118_moment0_decay (z : ℂ) (hz : 0<z.re) :
     Tendsto (momentPrimitive0 z) atTop (𝓝 0) := by
   have h1 := (ax118_monomial_decay z hz 0).const_mul (-(1:ℂ)/z^1)
   have H := h1
-  simp only [mul_zero,add_zero] at H
+  simp only [mul_zero] at H
   apply H.congr'
   exact Eventually.of_forall (fun w => by unfold momentPrimitive0 momentPoly0; ring)
 
@@ -42473,14 +42478,15 @@ theorem ax118_moment_poly1_derivative (z : ℂ) (w : ℝ) :
   have H := (h1.add h2)
   unfold momentPoly1
   apply H.congr_deriv
-  simp <;> ring
+  simp
 
 theorem ax118_moment1_derivative (z : ℂ) (hz : z≠0) (w : ℝ) :
     HasDerivAt (momentPrimitive1 z) ((w:ℂ)^1*Complex.exp (-z*(w:ℂ))) w := by
   unfold momentPrimitive1
   apply ((ax118_moment_poly1_derivative z w).neg.mul (ax118_exp_derivative z w)).congr_deriv
   simp only [Pi.neg_apply, momentPoly1]
-  field_simp [hz] <;> ring
+  field_simp [hz]
+  ring
 
 theorem ax118_moment1_finite (z : ℂ) (hz : z≠0) (a b : ℝ) :
     (∫ w in a..b, (w:ℂ)^1*Complex.exp (-z*(w:ℂ)))=
@@ -42524,14 +42530,15 @@ theorem ax118_moment_poly2_derivative (z : ℂ) (w : ℝ) :
   have H := ((h1.add h2).add h3)
   unfold momentPoly2
   apply H.congr_deriv
-  simp <;> ring
+  simp
 
 theorem ax118_moment2_derivative (z : ℂ) (hz : z≠0) (w : ℝ) :
     HasDerivAt (momentPrimitive2 z) ((w:ℂ)^2*Complex.exp (-z*(w:ℂ))) w := by
   unfold momentPrimitive2
   apply ((ax118_moment_poly2_derivative z w).neg.mul (ax118_exp_derivative z w)).congr_deriv
   simp only [Pi.neg_apply, momentPoly2]
-  field_simp [hz] <;> ring
+  field_simp [hz]
+  ring
 
 theorem ax118_moment2_finite (z : ℂ) (hz : z≠0) (a b : ℝ) :
     (∫ w in a..b, (w:ℂ)^2*Complex.exp (-z*(w:ℂ)))=
@@ -42577,14 +42584,16 @@ theorem ax118_moment_poly3_derivative (z : ℂ) (w : ℝ) :
   have H := (((h1.add h2).add h3).add h4)
   unfold momentPoly3
   apply H.congr_deriv
-  simp <;> ring
+  simp
+  ring
 
 theorem ax118_moment3_derivative (z : ℂ) (hz : z≠0) (w : ℝ) :
     HasDerivAt (momentPrimitive3 z) ((w:ℂ)^3*Complex.exp (-z*(w:ℂ))) w := by
   unfold momentPrimitive3
   apply ((ax118_moment_poly3_derivative z w).neg.mul (ax118_exp_derivative z w)).congr_deriv
   simp only [Pi.neg_apply, momentPoly3]
-  field_simp [hz] <;> ring
+  field_simp [hz]
+  ring
 
 theorem ax118_moment3_finite (z : ℂ) (hz : z≠0) (a b : ℝ) :
     (∫ w in a..b, (w:ℂ)^3*Complex.exp (-z*(w:ℂ)))=
@@ -42632,14 +42641,16 @@ theorem ax118_moment_poly4_derivative (z : ℂ) (w : ℝ) :
   have H := ((((h1.add h2).add h3).add h4).add h5)
   unfold momentPoly4
   apply H.congr_deriv
-  simp <;> ring
+  simp
+  ring
 
 theorem ax118_moment4_derivative (z : ℂ) (hz : z≠0) (w : ℝ) :
     HasDerivAt (momentPrimitive4 z) ((w:ℂ)^4*Complex.exp (-z*(w:ℂ))) w := by
   unfold momentPrimitive4
   apply ((ax118_moment_poly4_derivative z w).neg.mul (ax118_exp_derivative z w)).congr_deriv
   simp only [Pi.neg_apply, momentPoly4]
-  field_simp [hz] <;> ring
+  field_simp [hz]
+  ring
 
 theorem ax118_moment4_finite (z : ℂ) (hz : z≠0) (a b : ℝ) :
     (∫ w in a..b, (w:ℂ)^4*Complex.exp (-z*(w:ℂ)))=
@@ -42756,7 +42767,9 @@ theorem ax118_boundary_zero_exp (r k : ℝ) :
   calc
     _ = Complex.exp (((-(r*k):ℝ):ℂ)*Complex.I) := congrArg Complex.exp h
     _ = (Real.cos (-(r*k)):ℂ)+(Real.sin (-(r*k)):ℂ)*Complex.I := Complex.exp_ofReal_mul_I _
-    _ = _ := by simp only [Real.cos_neg,Real.sin_neg,Complex.ofReal_neg] <;> ring
+    _ = _ := by
+      simp only [Real.cos_neg,Real.sin_neg,Complex.ofReal_neg]
+      ring
 
 theorem ax118_boundary_zero_factor (r k : ℝ) (hr : r≠0) :
     8*(k:ℂ)^2/(spectralZ 0 r)^3+24*(k:ℂ)/(spectralZ 0 r)^4+24/(spectralZ 0 r)^5=
@@ -43108,14 +43121,32 @@ theorem ax118_angular_product_expansion (p q P Q u : ℝ) :
 
 theorem ax118_angular_bilinear_integral (p q P Q : ℝ) :
     (∫ u in (0:ℝ)..(2*Real.pi), angularVertex p q u*angularVertex P Q u)=Real.pi*(p*P+q*Q) := by
-  simp_rw [ax118_angular_product_expansion]
-  have h1 : Continuous (fun u : ℝ => p*P*Real.cos (2*u)^2) := by fun_prop
-  have h2 : Continuous (fun u : ℝ => (p*Q+q*P)*(Real.cos (2*u)*Real.sin (2*u))) := by fun_prop
-  have h3 : Continuous (fun u : ℝ => q*Q*Real.sin (2*u)^2) := by fun_prop
-  rw [intervalIntegral.integral_add ((h1.add h2).intervalIntegrable 0 (2*Real.pi)) (h3.intervalIntegrable 0 (2*Real.pi)),
-    intervalIntegral.integral_add (h1.intervalIntegrable 0 (2*Real.pi)) (h2.intervalIntegrable 0 (2*Real.pi))]
-  simp only [intervalIntegral.integral_const_mul,aw_spin2_azimuth_integral,ax118_angular_cross_integral,ax118_angular_sin_integral]
-  ring
+  have h1 : IntervalIntegrable (fun u : ℝ => p*P*Real.cos (2*u)^2) volume 0 (2*Real.pi) :=
+    (show Continuous (fun u : ℝ => p*P*Real.cos (2*u)^2) by fun_prop).intervalIntegrable _ _
+  have h2 : IntervalIntegrable (fun u : ℝ => (p*Q+q*P)*(Real.cos (2*u)*Real.sin (2*u))) volume 0 (2*Real.pi) :=
+    (show Continuous (fun u : ℝ => (p*Q+q*P)*(Real.cos (2*u)*Real.sin (2*u))) by fun_prop).intervalIntegrable _ _
+  have h3 : IntervalIntegrable (fun u : ℝ => q*Q*Real.sin (2*u)^2) volume 0 (2*Real.pi) :=
+    (show Continuous (fun u : ℝ => q*Q*Real.sin (2*u)^2) by fun_prop).intervalIntegrable _ _
+  have h12 : IntervalIntegrable (fun u : ℝ => p*P*Real.cos (2*u)^2+
+      (p*Q+q*P)*(Real.cos (2*u)*Real.sin (2*u))) volume 0 (2*Real.pi) := h1.add h2
+  calc
+    _ = (∫ u in (0:ℝ)..(2*Real.pi), p*P*Real.cos (2*u)^2+
+        (p*Q+q*P)*(Real.cos (2*u)*Real.sin (2*u))+q*Q*Real.sin (2*u)^2) := by
+      apply intervalIntegral.integral_congr
+      intro u _
+      exact ax118_angular_product_expansion p q P Q u
+    _ = (∫ u in (0:ℝ)..(2*Real.pi), p*P*Real.cos (2*u)^2+
+        (p*Q+q*P)*(Real.cos (2*u)*Real.sin (2*u)))+
+        (∫ u in (0:ℝ)..(2*Real.pi), q*Q*Real.sin (2*u)^2) := intervalIntegral.integral_add h12 h3
+    _ = ((∫ u in (0:ℝ)..(2*Real.pi), p*P*Real.cos (2*u)^2)+
+        (∫ u in (0:ℝ)..(2*Real.pi), (p*Q+q*P)*(Real.cos (2*u)*Real.sin (2*u))))+
+        (∫ u in (0:ℝ)..(2*Real.pi), q*Q*Real.sin (2*u)^2) :=
+      congrArg (fun x : ℝ => x+(∫ u in (0:ℝ)..(2*Real.pi), q*Q*Real.sin (2*u)^2))
+        (intervalIntegral.integral_add h1 h2)
+    _ = _ := by
+      simp only [intervalIntegral.integral_const_mul,aw_spin2_azimuth_integral,
+        ax118_angular_cross_integral,ax118_angular_sin_integral]
+      ring
 
 theorem ax118_angular_positive (p q : ℝ) (h : p≠0 ∨ q≠0) :
     0 < ∫ u in (0:ℝ)..(2*Real.pi), angularVertex p q u*angularVertex p q u := by
@@ -43180,21 +43211,25 @@ theorem ax118_polarized_spectrum (p q P Q k : ℝ) :
     polarizedSpectrum p q P Q k=((p*P+q*Q:ℝ):ℂ) • awStressSpectrum k := by
   apply ContinuousLinearMap.ext
   intro f
-  unfold polarizedSpectrum awStressSpectrum
-  rw [TemperedDistribution.smulLeftCLM_apply_apply]
-  change awOddSpectrum k (SchwartzMap.smulLeftCLM ℂ (fun w => (polarizedDensity p q P Q k w:ℂ)) f)=
-    ((p*P+q*Q:ℝ):ℂ) * (TemperedDistribution.smulLeftCLM ℂ (awStressMultiplier k) (awOddSpectrum k)) f
-  rw [TemperedDistribution.smulLeftCLM_apply_apply]
+  change polarizedSpectrum p q P Q k f = ((p*P+q*Q:ℝ):ℂ) • awStressSpectrum k f
   have he : SchwartzMap.smulLeftCLM ℂ (fun w => (polarizedDensity p q P Q k w:ℂ)) f=
       ((p*P+q*Q:ℝ):ℂ) • SchwartzMap.smulLeftCLM ℂ (awStressMultiplier k) f := by
     ext w
-    rw [SchwartzMap.smulLeftCLM_apply_apply (ax118_polarized_growth p q P Q k)]
-    change (polarizedDensity p q P Q k w:ℂ) • f w = ((p*P+q*Q:ℝ):ℂ) • (SchwartzMap.smulLeftCLM ℂ (awStressMultiplier k) f) w
-    rw [SchwartzMap.smulLeftCLM_apply_apply (aw_stress_multiplier_temperate k),ax118_polarized_density_factor,Complex.ofReal_mul,ax99_density_multiplier]
+    change (SchwartzMap.smulLeftCLM ℂ (fun w => (polarizedDensity p q P Q k w:ℂ)) f) w =
+      ((p*P+q*Q:ℝ):ℂ) • (SchwartzMap.smulLeftCLM ℂ (awStressMultiplier k) f) w
+    rw [SchwartzMap.smulLeftCLM_apply_apply (ax118_polarized_growth p q P Q k),
+      SchwartzMap.smulLeftCLM_apply_apply (aw_stress_multiplier_temperate k),
+      ax118_polarized_density_factor,Complex.ofReal_mul,ax99_density_multiplier]
     simp only [smul_eq_mul]
     ring
-  rw [he,map_smul]
-  all_goals rfl
+  calc
+    _ = awOddSpectrum k (SchwartzMap.smulLeftCLM ℂ (fun w => (polarizedDensity p q P Q k w:ℂ)) f) :=
+      TemperedDistribution.smulLeftCLM_apply_apply _ _ _
+    _ = awOddSpectrum k (((p*P+q*Q:ℝ):ℂ) • SchwartzMap.smulLeftCLM ℂ (awStressMultiplier k) f) := congrArg (fun g : SchwartzMap ℝ ℂ => awOddSpectrum k g) he
+    _ = ((p*P+q*Q:ℝ):ℂ) • awOddSpectrum k (SchwartzMap.smulLeftCLM ℂ (awStressMultiplier k) f) := map_smul _ _ _
+    _ = _ := congrArg (fun x : ℂ => ((p*P+q*Q:ℝ):ℂ) • x)
+      (show awStressSpectrum k f = awOddSpectrum k (SchwartzMap.smulLeftCLM ℂ (awStressMultiplier k) f) from
+        TemperedDistribution.smulLeftCLM_apply_apply _ _ _).symm
 
 -- An explicit physical-interface premise: the regulator limits of the actual
 -- stress response are those of the Wick spectral integral with the indicated
