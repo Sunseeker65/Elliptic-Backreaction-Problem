@@ -41768,8 +41768,9 @@ theorem ax115_general_path_variation (A B db dk : ℝ) (b k : ℝ → ℝ) (U : 
   have HC := (hasDerivAt_const (0:ℝ) (constPath A)).add H
   apply (HC.congr_of_eventuallyEq hEq).congr_deriv
   have hz : constPath 0=0 := by simp [constPath]
-  simp only [Function.comp_apply, Pi.mul_apply, Pi.add_apply, hb0, hk0, hz, zero_smul,
-    mul_zero, zero_mul, add_zero, zero_add, h0]
+  -- Normalize pointwise operations before evaluating the zero parameter.
+  simp only [Function.comp_apply, Pi.mul_apply, Pi.add_apply, Pi.smul_apply,
+    hb0, hk0, hz, zero_smul, mul_zero, zero_mul, add_zero, zero_add, h0]
   change pathIntegralCLM (constPath B*(constPath db+dk • pathIntegralCLM (constPath A*constPath B)))=_
   rw [ax113_const_product A B,ax113_integral_const_path,ax115_monomial_smul,
     mul_add,map_add,ax113_const_product,ax113_integral_const_path,
@@ -41807,7 +41808,7 @@ theorem ax115_den_variation (A J db dk : ℝ) (b k T : ℝ → ℝ)
   have H := ((hasDerivAt_const (0:ℝ) (A^2)).add ((hb.const_mul 2).mul hT.hasDerivAt)).add
     (hk.mul (hT.hasDerivAt.pow 2))
   apply H.congr_deriv
-  simp [hb0,hk0,hT0] <;> ring
+  simp [hb0,hk0,hT0]
 
 theorem ax115_inverse_slopes (A J db dk : ℝ) (hA : A≠0)
     (hb : db+J*dk=0) (hk : -A^2*dk=1) :
@@ -41823,11 +41824,11 @@ theorem ax115_inverse_slopes (A J db dk : ℝ) (hA : A≠0)
 
 theorem ax115_length_axis_slope (A B : ℝ) (hA : A≠0) :
     A*B*(B/(2*A))+A^2*B^2*(-1/A^2)/3=B^2/6 := by
-  field_simp <;> ring
+  (field_simp; ring)
 
 theorem ax115_den_axis_slope (A B : ℝ) (hA : A≠0) :
     2*(B/(2*A))*(A*B/2)+(-1/A^2)*(A*B/2)^2=B^2/4 := by
-  field_simp <;> ring
+  (field_simp; ring)
 
 theorem ax115_factor_axis_slope (A B : ℝ) (hA : A≠0) (L D : ℝ → ℝ)
     (hL : HasDerivAt L (B^2/6) 0) (hD : HasDerivAt D (B^2/4) 0)
@@ -41837,7 +41838,12 @@ theorem ax115_factor_axis_slope (A B : ℝ) (hA : A≠0) (L D : ℝ → ℝ)
   apply ((hL.pow 2).div hD hn).congr_deriv
   rw [hL0,hD0]
   simp only [Nat.cast_ofNat, Nat.reduceSub, pow_one]
-  field_simp [hA] <;> ring
+  have hsq : A^2 ≠ 0 := pow_ne_zero _ hA
+  have hfour : (A^2)^2 ≠ 0 := pow_ne_zero _ hsq
+  first
+  | apply (div_eq_iff hfour).2 <;> ring
+  | norm_num <;> field_simp [hA, hsq, hfour] <;> ring
+  | field_simp [hA, hsq, hfour] <;> ring_nf <;> field_simp [hA] <;> ring
 
 end
 end EBP.AX115
@@ -41968,7 +41974,7 @@ theorem ax115_actual_normal_axis (K l : ℝ) (a ap : ℝ → ℝ) (x : ℝ)
     rw [hU0,ax113_endpointCorrection_rest]
   obtain ⟨hb,hk,hxg⟩ := ax115_inverse_curve_derivatives a T I x hx (hI.of_le le_top) (hT.of_le le_top) hI0 hIr
   rw [hT0] at hb
-  have hdb : (a x*ap x/2)/(a x)^2=ap x/(2*a x) := by field_simp [hx] <;> ring
+  have hdb : (a x*ap x/2)/(a x)^2=ap x/(2*a x) := by field_simp [hx]
   rw [hdb] at hb
   have hb0 : b 0=0 := congrArg (fun z : AuxState => z.1.2) hw0
   have hk0 : k 0=0 := congrArg Prod.snd hw0
@@ -42006,7 +42012,7 @@ end EBP.AX115
 /-! AX116: identification of the transverse jet and the local geometric action
     using a single implicit path and endpoint inverse. -/
 namespace EBP.AX116
-open EBP EBP.AX85C EBP.AX79 EBP.AX94 EBP.AX87 EBP.AX97 EBP.AX105 EBP.AX106 EBP.AX108 EBP.AX109 EBP.AX110 EBP.AX111 EBP.AX112 EBP.AX113 EBP.AX114 EBP.AX115
+open EBP EBP.AX85B EBP.AX85C EBP.AX79 EBP.AX94 EBP.AX87 EBP.AX97 EBP.AX105 EBP.AX106 EBP.AX108 EBP.AX109 EBP.AX110 EBP.AX111 EBP.AX112 EBP.AX113 EBP.AX114 EBP.AX115
 open Filter Set MeasureTheory
 open scoped Topology
 noncomputable section
