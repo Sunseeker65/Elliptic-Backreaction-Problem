@@ -42186,3 +42186,1251 @@ end EBP.AX116
 #print axioms EBP.AX116.ax116_normal_factor_cone_and_jet
 #print axioms EBP.AX116.ax116_actual_factor_extension_jet
 #print axioms EBP.AX116.ax116_periodic_elliptic_actual_jets
+
+/-! AX117: structural response obstruction on the same positive periodic
+conformal background as AX114. The lag is r = t - t'. The exponent n is
+explicit: no tensor conformal weight or physical Kubo identification is
+assumed to have been proved by this reduced model. The physical transfer
+below requires only separated-time identification, not a choice of extension
+at coincidence. -/
+namespace EBP.AX117
+open EBP EBP.AX79 EBP.AX84 EBP.AX85B EBP.AX85C EBP.AX87 EBP.AX87B EBP.AX93C EBP.AX97 EBP.AX99 EBP.AX114
+open Filter Set MeasureTheory
+open scoped Topology SchwartzMap
+noncomputable section
+set_option maxHeartbeats 20000000
+
+def lagScale (a : ℝ → ℝ) (t : ℝ) (n : ℕ) (r : ℝ) : ℝ :=
+  (a t * a (t-r))^n
+
+def lagWeight (a : ℝ → ℝ) (t : ℝ) (n : ℕ) (r : ℝ) : ℂ :=
+  (((lagScale a t n r)⁻¹ : ℝ):ℂ)
+
+def lagInverse (a : ℝ → ℝ) (t : ℝ) (n : ℕ) (r : ℝ) : ℂ :=
+  (lagScale a t n r : ℂ)
+
+theorem ax117_lag_scale_positive (a : ℝ → ℝ) (hp : ∀ x, 0<a x)
+    (t : ℝ) (n : ℕ) (r : ℝ) : 0<lagScale a t n r := by
+  unfold lagScale
+  exact pow_pos (mul_pos (hp t) (hp (t-r))) n
+
+theorem ax117_lag_scale_periodic (a : ℝ → ℝ) (L t : ℝ) (n : ℕ)
+    (hp : Function.Periodic a L) : Function.Periodic (lagScale a t n) L := by
+  intro r
+  unfold lagScale
+  have H := hp (t-(r+L))
+  rw [show t-(r+L)+L=t-r by ring] at H
+  exact congrArg (fun z : ℝ => (a t*z)^n) H.symm
+
+theorem ax117_lag_scale_smooth (a : ℝ → ℝ) (t : ℝ) (n : ℕ)
+    (ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a) :
+    ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (lagScale a t n) := by
+  have H : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun r : ℝ => t-r) :=
+    contDiff_const.sub contDiff_id
+  exact (contDiff_const.mul (ha.comp H)).pow n
+
+theorem ax117_lag_growth (a : ℝ → ℝ) (L t : ℝ) (n : ℕ) (hL : 0<L)
+    (ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a)
+    (hper : Function.Periodic a L) (hp : ∀ x, 0<a x) :
+    Function.HasTemperateGrowth (lagWeight a t n) ∧
+    Function.HasTemperateGrowth (lagInverse a t n) := by
+  have hs := ax117_lag_scale_smooth a t n ha
+  have hper' := ax117_lag_scale_periodic a L t n hper
+  have hi : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun r => (lagScale a t n r)⁻¹) :=
+    hs.inv (fun r => (ax117_lag_scale_positive a hp t n r).ne')
+  have hip : Function.Periodic (fun r => (lagScale a t n r)⁻¹) L :=
+    fun r => by simp only [hper' r]
+  exact ⟨Function.Complex.hasTemperateGrowth_ofReal.comp (ax114_periodic_temperate _ L hL hi hip),
+    Function.Complex.hasTemperateGrowth_ofReal.comp (ax114_periodic_temperate _ L hL hs hper')⟩
+
+theorem ax117_lag_inverse (a : ℝ → ℝ) (t : ℝ) (n : ℕ) (hp : ∀ x, 0<a x) (r : ℝ) :
+    lagWeight a t n r*lagInverse a t n r=1 := by
+  unfold lagWeight lagInverse
+  rw [← Complex.ofReal_mul,inv_mul_cancel₀ (ax117_lag_scale_positive a hp t n r).ne',Complex.ofReal_one]
+
+def periodicResponse (a : ℝ → ℝ) (t k : ℝ) (n : ℕ) (C : TemperedDistribution ℝ ℂ) :
+    TemperedDistribution ℝ ℂ :=
+  TemperedDistribution.smulLeftCLM ℂ (lagWeight a t n) (awRetardedTensor k)+C
+
+/-- Nonzero separated witnesses occur in every positive lag window, even
+with arbitrary germ-local counterterms. -/
+theorem ax117_periodic_response_short (a : ℝ → ℝ) (L t k T : ℝ) (n : ℕ)
+    (hL : 0<L) (hT : 0<T) (ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a)
+    (hper : Function.Periodic a L) (hp : ∀ x, 0<a x)
+    (C : TemperedDistribution ℝ ℂ) (hC : germLocal C) :
+    ∃ (u v : ℝ) (f : SchwartzMap ℝ ℂ), 0<u ∧ u<v ∧ v<T ∧
+      tsupport (f : ℝ → ℂ) ⊆ Ioo u v ∧ (f : ℝ → ℂ)=ᶠ[𝓝 (0:ℝ)] (fun _ => 0) ∧
+      (periodicResponse a t k n C f).re<0 := by
+  obtain ⟨hg,hgi⟩ := ax117_lag_growth a L t n hL ha hper hp
+  exact ax97_weighted_response_short k T hT _ _ hg hgi (ax117_lag_inverse a t n hp) C hC
+
+/-- Same scale factor for the microlocal reference, its conjugated field
+    equations and the causal nonlocal reduced response. -/
+theorem ax117_joint_hadamard_response (a : ℝ → ℝ) (L t k : ℝ) (n : ℕ)
+    (hL : 0<L) (ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a)
+    (hper : Function.Periodic a L) (hp : ∀ x, 0<a x)
+    (C : TemperedDistribution ℝ ℂ) (hC : germLocal C) (hc : awCausal C) :
+    ax47Wavefront (avPairConformal (ax114ScaleWeight a) (avPairVacuum 0))=HadamardRelation ∧
+    (ax79ConjugateField (ax114ScaleWeight a) (ax114ScaleInverse a) avPairFirst
+      (avPairConformal (ax114ScaleWeight a) (avPairVacuum 0))=0 ∧
+     ax79ConjugateField (ax114ScaleWeight a) (ax114ScaleInverse a) avPairSecond
+      (avPairConformal (ax114ScaleWeight a) (avPairVacuum 0))=0) ∧
+    awCausal (periodicResponse a t k n C) ∧ ¬ germLocal (periodicResponse a t k n C) := by
+  obtain ⟨hg,hgi⟩ := ax117_lag_growth a L t n hL ha hper hp
+  exact ⟨ax114_periodic_conformal_hadamard a L hL ha hper hp,
+    ax114_periodic_conformal_bisolution a L hL ha hper hp,
+    ax97_weighted_response_causal k _ hg C hc,
+    ax97_weighted_response_nonlocal k _ _ hg hgi (ax117_lag_inverse a t n hp) C hC⟩
+
+/-- The exact separated-time representative, independent of the contact
+    extension. -/
+theorem ax117_periodic_response_tail (a : ℝ → ℝ) (L t k u v : ℝ) (n : ℕ)
+    (hL : 0<L) (hu : 0<u) (huv : u<v)
+    (ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a)
+    (hper : Function.Periodic a L) (hp : ∀ x, 0<a x)
+    (C : TemperedDistribution ℝ ℂ) (hC : germLocal C) :
+    awRepresentsOn (periodicResponse a t k n C)
+      (fun r => lagWeight a t n r*(xTensorTail k r:ℂ)) u v :=
+  ax99_weighted_tail k u v hu huv _ (ax117_lag_growth a L t n hL ha hper hp).1 C hC
+
+/-- Structural physical-transfer theorem. Identification of the physical
+response on separated positive-lag tests is an explicit premise. Neither
+its full extension at coincidence nor its contact normalization is needed.
+The premise is not established here by a physical stress-tensor calculation. -/
+theorem ax117_physical_response_obstruction (a : ℝ → ℝ) (L t k T : ℝ) (n : ℕ)
+    (hL : 0<L) (hT : 0<T) (ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a)
+    (hper : Function.Periodic a L) (hp : ∀ x, 0<a x)
+    (R C : TemperedDistribution ℝ ℂ) (hC : germLocal C)
+    (hphys : ∀ u v : ℝ, 0<u → u<v → v<T →
+      awRepresentsOn R (fun r => lagWeight a t n r*(xTensorTail k r:ℂ)) u v) :
+    ∃ (u v : ℝ) (f : SchwartzMap ℝ ℂ), 0<u ∧ u<v ∧ v<T ∧
+      tsupport (f : ℝ → ℂ) ⊆ Ioo u v ∧ (f : ℝ → ℂ)=ᶠ[𝓝 (0:ℝ)] (fun _ => 0) ∧
+      ((R+C) f).re<0 := by
+  have hz : germLocal (0 : TemperedDistribution ℝ ℂ) := by simp [germLocal]
+  obtain ⟨u,v,f,hu,huv,hv,hs,hf,hn⟩ :=
+    ax117_periodic_response_short a L t k T n hL hT ha hper hp 0 hz
+  have htail := ax117_periodic_response_tail a L t k u v n hL hu huv ha hper hp 0 hz
+  have he : R f=periodicResponse a t k n 0 f :=
+    (hphys u v hu huv hv f hs).trans (htail f hs).symm
+  refine ⟨u,v,f,hu,huv,hv,hs,hf,?_⟩
+  change (R f+C f).re<0
+  rw [hC f hf,add_zero,he]
+  exact hn
+
+/-- No contact renormalization can turn the identified physical response
+    into a germ-local distribution. -/
+theorem ax117_physical_no_local_renormalization (a : ℝ → ℝ) (L t k T : ℝ) (n : ℕ)
+    (hL : 0<L) (hT : 0<T) (ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a)
+    (hper : Function.Periodic a L) (hp : ∀ x, 0<a x)
+    (R : TemperedDistribution ℝ ℂ)
+    (hphys : ∀ u v : ℝ, 0<u → u<v → v<T →
+      awRepresentsOn R (fun r => lagWeight a t n r*(xTensorTail k r:ℂ)) u v) :
+    ∀ C : TemperedDistribution ℝ ℂ, germLocal C → ¬ germLocal (R+C) := by
+  intro C hC hlocal
+  obtain ⟨u,v,f,_,_,_,_,hf,hn⟩ :=
+    ax117_physical_response_obstruction a L t k T n hL hT ha hper hp R C hC hphys
+  rw [hlocal f hf] at hn
+  simp at hn
+
+end
+end EBP.AX117
+#print axioms EBP.AX117.ax117_lag_scale_positive
+#print axioms EBP.AX117.ax117_lag_scale_periodic
+#print axioms EBP.AX117.ax117_lag_scale_smooth
+#print axioms EBP.AX117.ax117_lag_growth
+#print axioms EBP.AX117.ax117_lag_inverse
+#print axioms EBP.AX117.ax117_periodic_response_short
+#print axioms EBP.AX117.ax117_joint_hadamard_response
+#print axioms EBP.AX117.ax117_periodic_response_tail
+#print axioms EBP.AX117.ax117_physical_response_obstruction
+#print axioms EBP.AX117.ax117_physical_no_local_renormalization
+
+/-! AX118: separated spectral reconstruction and conformal tensor vertex.
+The regulated continuum spectral integrals are computed, not postulated.
+The TT vertex uses a spatially homogeneous conformal factor and a transverse,
+trace-free polarization. The covariant/mixed/contravariant weights differ.
+The metric-response normalization, state variation and identification of the
+physical distribution with the reduced Wick spectral density remain explicit
+physical inputs. No axiom or imported sister-project obligation is introduced. -/
+namespace EBP.AX118
+open EBP EBP.AX79 EBP.AX81 EBP.AX84 EBP.AX85B EBP.AX85C EBP.AX87 EBP.AX87B EBP.AX93C EBP.AX97 EBP.AX98 EBP.AX99 EBP.AX114 EBP.AX117
+open Filter Set MeasureTheory
+open scoped Topology SchwartzMap
+noncomputable section
+set_option maxHeartbeats 20000000
+
+section SpectralAbel
+
+def spectralZ (e r : ℝ) : ℂ := (e:ℂ)+(r:ℂ)*Complex.I
+
+theorem ax118_z_re (e r : ℝ) : (spectralZ e r).re=e := by
+  simp [spectralZ,Complex.mul_re]
+
+theorem ax118_z_im (e r : ℝ) : (spectralZ e r).im=r := by
+  simp [spectralZ,Complex.mul_im]
+
+theorem ax118_z_ne_of_real (e r : ℝ) (he : e≠0) : spectralZ e r≠0 := by
+  intro h
+  apply he
+  rw [← ax118_z_re e r,h,Complex.zero_re]
+
+theorem ax118_z_ne_of_lag (e r : ℝ) (hr : r≠0) : spectralZ e r≠0 := by
+  intro h
+  apply hr
+  rw [← ax118_z_im e r,h,Complex.zero_im]
+
+theorem ax118_z_continuous (r : ℝ) : Continuous (fun e => spectralZ e r) := by
+  unfold spectralZ
+  fun_prop
+
+theorem ax118_z_zero (r : ℝ) : spectralZ 0 r=(r:ℂ)*Complex.I := by
+  simp [spectralZ]
+
+theorem ax118_exp_derivative (z : ℂ) (w : ℝ) :
+    HasDerivAt (fun x : ℝ => Complex.exp (-z*(x:ℂ)))
+      (-z*Complex.exp (-z*(w:ℂ))) w := by
+  simpa only [id_eq,Complex.ofReal_one,mul_one] using
+    (((hasDerivAt_id w).ofReal_comp).const_mul (-z)).cexp
+
+theorem ax118_exp_norm (z : ℂ) (w : ℝ) :
+    ‖Complex.exp (-z*(w:ℂ))‖=Real.exp (-z.re*w) := by
+  rw [Complex.norm_exp]
+  congr 1
+  simp [Complex.mul_re]
+
+theorem ax118_monomial_decay (z : ℂ) (hz : 0<z.re) (n : ℕ) :
+    Tendsto (fun w : ℝ => (w:ℂ)^n*Complex.exp (-z*(w:ℂ))) atTop (𝓝 0) := by
+  have h := (Real.tendsto_pow_mul_exp_neg_atTop_nhds_zero n).comp
+    ((tendsto_const_mul_atTop_of_pos hz).2 tendsto_id)
+  have h' : Tendsto (fun w : ℝ => w^n*Real.exp (-z.re*w)) atTop (𝓝 0) := by
+    have H := h.div_const (z.re^n)
+    simp only [zero_div] at H
+    apply H.congr'
+    exact Eventually.of_forall (fun w => by
+      change ((z.re*w)^n*Real.exp (-(z.re*w)))/(z.re^n)=_
+      rw [mul_pow,neg_mul]
+      field_simp [hz.ne'])
+  apply squeeze_zero_norm' _ h'
+  filter_upwards [eventually_ge_atTop (0:ℝ)] with w hw
+  rw [norm_mul,norm_pow,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hw,ax118_exp_norm]
+
+def momentPoly0 (z : ℂ) (w : ℝ) : ℂ := 1*(w:ℂ)^0/z^1
+
+def momentPrimitive0 (z : ℂ) (w : ℝ) : ℂ :=
+  -momentPoly0 z w*Complex.exp (-z*(w:ℂ))
+
+theorem ax118_moment_poly0_derivative (z : ℂ) (w : ℝ) :
+    HasDerivAt (momentPoly0 z) (0) w := by
+  simpa [momentPoly0] using (hasDerivAt_const w (1/z : ℂ))
+
+theorem ax118_moment0_derivative (z : ℂ) (hz : z≠0) (w : ℝ) :
+    HasDerivAt (momentPrimitive0 z) ((w:ℂ)^0*Complex.exp (-z*(w:ℂ))) w := by
+  unfold momentPrimitive0
+  apply ((ax118_moment_poly0_derivative z w).neg.mul (ax118_exp_derivative z w)).congr_deriv
+  unfold momentPoly0
+  field_simp [hz]
+  all_goals ring
+
+theorem ax118_moment0_finite (z : ℂ) (hz : z≠0) (a b : ℝ) :
+    (∫ w in a..b, (w:ℂ)^0*Complex.exp (-z*(w:ℂ)))=
+      momentPrimitive0 z b-momentPrimitive0 z a := by
+  have h : Continuous (fun w : ℝ => (w:ℂ)^0*Complex.exp (-z*(w:ℂ))) := by fun_prop
+  exact intervalIntegral.integral_eq_sub_of_hasDerivAt
+    (fun w _ => ax118_moment0_derivative z hz w) h.intervalIntegrable
+
+theorem ax118_moment0_decay (z : ℂ) (hz : 0<z.re) :
+    Tendsto (momentPrimitive0 z) atTop (𝓝 0) := by
+  have h1 := (ax118_monomial_decay z hz 0).const_mul (-(1:ℂ)/z^1)
+  have H := h1
+  simp only [mul_zero,add_zero] at H
+  apply H.congr'
+  exact Eventually.of_forall (fun w => by unfold momentPrimitive0 momentPoly0; ring)
+
+theorem ax118_moment0_cutoff (z : ℂ) (hz : 0<z.re) (a : ℝ) :
+    Tendsto (fun b : ℝ => ∫ w in a..b, (w:ℂ)^0*Complex.exp (-z*(w:ℂ)))
+      atTop (𝓝 (-momentPrimitive0 z a)) := by
+  have hn : z≠0 := by
+    intro he
+    rw [he,Complex.zero_re] at hz
+    exact (lt_irrefl 0) hz
+  have h := (ax118_moment0_decay z hz).sub (tendsto_const_nhds (x:=momentPrimitive0 z a))
+  simp only [zero_sub] at h
+  apply h.congr'
+  exact Eventually.of_forall (fun b => (ax118_moment0_finite z hn a b).symm)
+
+def momentPoly1 (z : ℂ) (w : ℝ) : ℂ := 1*(w:ℂ)^1/z^1+1*(w:ℂ)^0/z^2
+
+def momentPrimitive1 (z : ℂ) (w : ℝ) : ℂ :=
+  -momentPoly1 z w*Complex.exp (-z*(w:ℂ))
+
+theorem ax118_moment_poly1_derivative (z : ℂ) (w : ℝ) :
+    HasDerivAt (momentPoly1 z) (1*(w:ℂ)^0/z^1) w := by
+  have h := (hasDerivAt_id w).ofReal_comp
+  have h1 := ((h.pow 1).const_mul (1:ℂ)).div_const (z^1)
+  have h2 := ((h.pow 0).const_mul (1:ℂ)).div_const (z^2)
+  have H := (h1.add h2)
+  unfold momentPoly1
+  apply H.congr_deriv
+  simp only [id_eq, Complex.ofReal_one, Nat.cast_ofNat, Nat.reduceSub, pow_zero, pow_one, mul_zero, mul_one, zero_mul, add_zero, zero_add]
+  all_goals ring
+
+theorem ax118_moment1_derivative (z : ℂ) (hz : z≠0) (w : ℝ) :
+    HasDerivAt (momentPrimitive1 z) ((w:ℂ)^1*Complex.exp (-z*(w:ℂ))) w := by
+  unfold momentPrimitive1
+  apply ((ax118_moment_poly1_derivative z w).neg.mul (ax118_exp_derivative z w)).congr_deriv
+  unfold momentPoly1
+  field_simp [hz]
+  all_goals ring
+
+theorem ax118_moment1_finite (z : ℂ) (hz : z≠0) (a b : ℝ) :
+    (∫ w in a..b, (w:ℂ)^1*Complex.exp (-z*(w:ℂ)))=
+      momentPrimitive1 z b-momentPrimitive1 z a := by
+  have h : Continuous (fun w : ℝ => (w:ℂ)^1*Complex.exp (-z*(w:ℂ))) := by fun_prop
+  exact intervalIntegral.integral_eq_sub_of_hasDerivAt
+    (fun w _ => ax118_moment1_derivative z hz w) h.intervalIntegrable
+
+theorem ax118_moment1_decay (z : ℂ) (hz : 0<z.re) :
+    Tendsto (momentPrimitive1 z) atTop (𝓝 0) := by
+  have h1 := (ax118_monomial_decay z hz 1).const_mul (-(1:ℂ)/z^1)
+  have h2 := (ax118_monomial_decay z hz 0).const_mul (-(1:ℂ)/z^2)
+  have H := (h1.add h2)
+  simp only [mul_zero,add_zero] at H
+  apply H.congr'
+  exact Eventually.of_forall (fun w => by unfold momentPrimitive1 momentPoly1; ring)
+
+theorem ax118_moment1_cutoff (z : ℂ) (hz : 0<z.re) (a : ℝ) :
+    Tendsto (fun b : ℝ => ∫ w in a..b, (w:ℂ)^1*Complex.exp (-z*(w:ℂ)))
+      atTop (𝓝 (-momentPrimitive1 z a)) := by
+  have hn : z≠0 := by
+    intro he
+    rw [he,Complex.zero_re] at hz
+    exact (lt_irrefl 0) hz
+  have h := (ax118_moment1_decay z hz).sub (tendsto_const_nhds (x:=momentPrimitive1 z a))
+  simp only [zero_sub] at h
+  apply h.congr'
+  exact Eventually.of_forall (fun b => (ax118_moment1_finite z hn a b).symm)
+
+def momentPoly2 (z : ℂ) (w : ℝ) : ℂ := 1*(w:ℂ)^2/z^1+2*(w:ℂ)^1/z^2+2*(w:ℂ)^0/z^3
+
+def momentPrimitive2 (z : ℂ) (w : ℝ) : ℂ :=
+  -momentPoly2 z w*Complex.exp (-z*(w:ℂ))
+
+theorem ax118_moment_poly2_derivative (z : ℂ) (w : ℝ) :
+    HasDerivAt (momentPoly2 z) (2*(w:ℂ)^1/z^1+2*(w:ℂ)^0/z^2) w := by
+  have h := (hasDerivAt_id w).ofReal_comp
+  have h1 := ((h.pow 2).const_mul (1:ℂ)).div_const (z^1)
+  have h2 := ((h.pow 1).const_mul (2:ℂ)).div_const (z^2)
+  have h3 := ((h.pow 0).const_mul (2:ℂ)).div_const (z^3)
+  have H := ((h1.add h2).add h3)
+  unfold momentPoly2
+  apply H.congr_deriv
+  simp only [id_eq, Complex.ofReal_one, Nat.cast_ofNat, Nat.reduceSub, pow_zero, pow_one, mul_zero, mul_one, zero_mul, add_zero, zero_add]
+  all_goals ring
+
+theorem ax118_moment2_derivative (z : ℂ) (hz : z≠0) (w : ℝ) :
+    HasDerivAt (momentPrimitive2 z) ((w:ℂ)^2*Complex.exp (-z*(w:ℂ))) w := by
+  unfold momentPrimitive2
+  apply ((ax118_moment_poly2_derivative z w).neg.mul (ax118_exp_derivative z w)).congr_deriv
+  unfold momentPoly2
+  field_simp [hz]
+  all_goals ring
+
+theorem ax118_moment2_finite (z : ℂ) (hz : z≠0) (a b : ℝ) :
+    (∫ w in a..b, (w:ℂ)^2*Complex.exp (-z*(w:ℂ)))=
+      momentPrimitive2 z b-momentPrimitive2 z a := by
+  have h : Continuous (fun w : ℝ => (w:ℂ)^2*Complex.exp (-z*(w:ℂ))) := by fun_prop
+  exact intervalIntegral.integral_eq_sub_of_hasDerivAt
+    (fun w _ => ax118_moment2_derivative z hz w) h.intervalIntegrable
+
+theorem ax118_moment2_decay (z : ℂ) (hz : 0<z.re) :
+    Tendsto (momentPrimitive2 z) atTop (𝓝 0) := by
+  have h1 := (ax118_monomial_decay z hz 2).const_mul (-(1:ℂ)/z^1)
+  have h2 := (ax118_monomial_decay z hz 1).const_mul (-(2:ℂ)/z^2)
+  have h3 := (ax118_monomial_decay z hz 0).const_mul (-(2:ℂ)/z^3)
+  have H := ((h1.add h2).add h3)
+  simp only [mul_zero,add_zero] at H
+  apply H.congr'
+  exact Eventually.of_forall (fun w => by unfold momentPrimitive2 momentPoly2; ring)
+
+theorem ax118_moment2_cutoff (z : ℂ) (hz : 0<z.re) (a : ℝ) :
+    Tendsto (fun b : ℝ => ∫ w in a..b, (w:ℂ)^2*Complex.exp (-z*(w:ℂ)))
+      atTop (𝓝 (-momentPrimitive2 z a)) := by
+  have hn : z≠0 := by
+    intro he
+    rw [he,Complex.zero_re] at hz
+    exact (lt_irrefl 0) hz
+  have h := (ax118_moment2_decay z hz).sub (tendsto_const_nhds (x:=momentPrimitive2 z a))
+  simp only [zero_sub] at h
+  apply h.congr'
+  exact Eventually.of_forall (fun b => (ax118_moment2_finite z hn a b).symm)
+
+def momentPoly3 (z : ℂ) (w : ℝ) : ℂ := 1*(w:ℂ)^3/z^1+3*(w:ℂ)^2/z^2+6*(w:ℂ)^1/z^3+6*(w:ℂ)^0/z^4
+
+def momentPrimitive3 (z : ℂ) (w : ℝ) : ℂ :=
+  -momentPoly3 z w*Complex.exp (-z*(w:ℂ))
+
+theorem ax118_moment_poly3_derivative (z : ℂ) (w : ℝ) :
+    HasDerivAt (momentPoly3 z) (3*(w:ℂ)^2/z^1+6*(w:ℂ)^1/z^2+6*(w:ℂ)^0/z^3) w := by
+  have h := (hasDerivAt_id w).ofReal_comp
+  have h1 := ((h.pow 3).const_mul (1:ℂ)).div_const (z^1)
+  have h2 := ((h.pow 2).const_mul (3:ℂ)).div_const (z^2)
+  have h3 := ((h.pow 1).const_mul (6:ℂ)).div_const (z^3)
+  have h4 := ((h.pow 0).const_mul (6:ℂ)).div_const (z^4)
+  have H := (((h1.add h2).add h3).add h4)
+  unfold momentPoly3
+  apply H.congr_deriv
+  simp only [id_eq, Complex.ofReal_one, Nat.cast_ofNat, Nat.reduceSub, pow_zero, pow_one, mul_zero, mul_one, zero_mul, add_zero, zero_add]
+  all_goals ring
+
+theorem ax118_moment3_derivative (z : ℂ) (hz : z≠0) (w : ℝ) :
+    HasDerivAt (momentPrimitive3 z) ((w:ℂ)^3*Complex.exp (-z*(w:ℂ))) w := by
+  unfold momentPrimitive3
+  apply ((ax118_moment_poly3_derivative z w).neg.mul (ax118_exp_derivative z w)).congr_deriv
+  unfold momentPoly3
+  field_simp [hz]
+  all_goals ring
+
+theorem ax118_moment3_finite (z : ℂ) (hz : z≠0) (a b : ℝ) :
+    (∫ w in a..b, (w:ℂ)^3*Complex.exp (-z*(w:ℂ)))=
+      momentPrimitive3 z b-momentPrimitive3 z a := by
+  have h : Continuous (fun w : ℝ => (w:ℂ)^3*Complex.exp (-z*(w:ℂ))) := by fun_prop
+  exact intervalIntegral.integral_eq_sub_of_hasDerivAt
+    (fun w _ => ax118_moment3_derivative z hz w) h.intervalIntegrable
+
+theorem ax118_moment3_decay (z : ℂ) (hz : 0<z.re) :
+    Tendsto (momentPrimitive3 z) atTop (𝓝 0) := by
+  have h1 := (ax118_monomial_decay z hz 3).const_mul (-(1:ℂ)/z^1)
+  have h2 := (ax118_monomial_decay z hz 2).const_mul (-(3:ℂ)/z^2)
+  have h3 := (ax118_monomial_decay z hz 1).const_mul (-(6:ℂ)/z^3)
+  have h4 := (ax118_monomial_decay z hz 0).const_mul (-(6:ℂ)/z^4)
+  have H := (((h1.add h2).add h3).add h4)
+  simp only [mul_zero,add_zero] at H
+  apply H.congr'
+  exact Eventually.of_forall (fun w => by unfold momentPrimitive3 momentPoly3; ring)
+
+theorem ax118_moment3_cutoff (z : ℂ) (hz : 0<z.re) (a : ℝ) :
+    Tendsto (fun b : ℝ => ∫ w in a..b, (w:ℂ)^3*Complex.exp (-z*(w:ℂ)))
+      atTop (𝓝 (-momentPrimitive3 z a)) := by
+  have hn : z≠0 := by
+    intro he
+    rw [he,Complex.zero_re] at hz
+    exact (lt_irrefl 0) hz
+  have h := (ax118_moment3_decay z hz).sub (tendsto_const_nhds (x:=momentPrimitive3 z a))
+  simp only [zero_sub] at h
+  apply h.congr'
+  exact Eventually.of_forall (fun b => (ax118_moment3_finite z hn a b).symm)
+
+def momentPoly4 (z : ℂ) (w : ℝ) : ℂ := 1*(w:ℂ)^4/z^1+4*(w:ℂ)^3/z^2+12*(w:ℂ)^2/z^3+24*(w:ℂ)^1/z^4+24*(w:ℂ)^0/z^5
+
+def momentPrimitive4 (z : ℂ) (w : ℝ) : ℂ :=
+  -momentPoly4 z w*Complex.exp (-z*(w:ℂ))
+
+theorem ax118_moment_poly4_derivative (z : ℂ) (w : ℝ) :
+    HasDerivAt (momentPoly4 z) (4*(w:ℂ)^3/z^1+12*(w:ℂ)^2/z^2+24*(w:ℂ)^1/z^3+24*(w:ℂ)^0/z^4) w := by
+  have h := (hasDerivAt_id w).ofReal_comp
+  have h1 := ((h.pow 4).const_mul (1:ℂ)).div_const (z^1)
+  have h2 := ((h.pow 3).const_mul (4:ℂ)).div_const (z^2)
+  have h3 := ((h.pow 2).const_mul (12:ℂ)).div_const (z^3)
+  have h4 := ((h.pow 1).const_mul (24:ℂ)).div_const (z^4)
+  have h5 := ((h.pow 0).const_mul (24:ℂ)).div_const (z^5)
+  have H := ((((h1.add h2).add h3).add h4).add h5)
+  unfold momentPoly4
+  apply H.congr_deriv
+  simp only [id_eq, Complex.ofReal_one, Nat.cast_ofNat, Nat.reduceSub, pow_zero, pow_one, mul_zero, mul_one, zero_mul, add_zero, zero_add]
+  all_goals ring
+
+theorem ax118_moment4_derivative (z : ℂ) (hz : z≠0) (w : ℝ) :
+    HasDerivAt (momentPrimitive4 z) ((w:ℂ)^4*Complex.exp (-z*(w:ℂ))) w := by
+  unfold momentPrimitive4
+  apply ((ax118_moment_poly4_derivative z w).neg.mul (ax118_exp_derivative z w)).congr_deriv
+  unfold momentPoly4
+  field_simp [hz]
+  all_goals ring
+
+theorem ax118_moment4_finite (z : ℂ) (hz : z≠0) (a b : ℝ) :
+    (∫ w in a..b, (w:ℂ)^4*Complex.exp (-z*(w:ℂ)))=
+      momentPrimitive4 z b-momentPrimitive4 z a := by
+  have h : Continuous (fun w : ℝ => (w:ℂ)^4*Complex.exp (-z*(w:ℂ))) := by fun_prop
+  exact intervalIntegral.integral_eq_sub_of_hasDerivAt
+    (fun w _ => ax118_moment4_derivative z hz w) h.intervalIntegrable
+
+theorem ax118_moment4_decay (z : ℂ) (hz : 0<z.re) :
+    Tendsto (momentPrimitive4 z) atTop (𝓝 0) := by
+  have h1 := (ax118_monomial_decay z hz 4).const_mul (-(1:ℂ)/z^1)
+  have h2 := (ax118_monomial_decay z hz 3).const_mul (-(4:ℂ)/z^2)
+  have h3 := (ax118_monomial_decay z hz 2).const_mul (-(12:ℂ)/z^3)
+  have h4 := (ax118_monomial_decay z hz 1).const_mul (-(24:ℂ)/z^4)
+  have h5 := (ax118_monomial_decay z hz 0).const_mul (-(24:ℂ)/z^5)
+  have H := ((((h1.add h2).add h3).add h4).add h5)
+  simp only [mul_zero,add_zero] at H
+  apply H.congr'
+  exact Eventually.of_forall (fun w => by unfold momentPrimitive4 momentPoly4; ring)
+
+theorem ax118_moment4_cutoff (z : ℂ) (hz : 0<z.re) (a : ℝ) :
+    Tendsto (fun b : ℝ => ∫ w in a..b, (w:ℂ)^4*Complex.exp (-z*(w:ℂ)))
+      atTop (𝓝 (-momentPrimitive4 z a)) := by
+  have hn : z≠0 := by
+    intro he
+    rw [he,Complex.zero_re] at hz
+    exact (lt_irrefl 0) hz
+  have h := (ax118_moment4_decay z hz).sub (tendsto_const_nhds (x:=momentPrimitive4 z a))
+  simp only [zero_sub] at h
+  apply h.congr'
+  exact Eventually.of_forall (fun b => (ax118_moment4_finite z hn a b).symm)
+
+def spin2Primitive (z : ℂ) (k w : ℝ) : ℂ :=
+  momentPrimitive4 z w-2*(k:ℂ)^2*momentPrimitive2 z w+(k:ℂ)^4*momentPrimitive0 z w
+
+def spin2Boundary (z : ℂ) (k : ℝ) : ℂ :=
+  Complex.exp (-z*(k:ℂ))*(8*(k:ℂ)^2/z^3+24*(k:ℂ)/z^4+24/z^5)
+
+theorem ax118_spin2_primitive (z : ℂ) (hz : z≠0) (k w : ℝ) :
+    HasDerivAt (spin2Primitive z k) (((w:ℂ)^2-(k:ℂ)^2)^2*Complex.exp (-z*(w:ℂ))) w := by
+  unfold spin2Primitive
+  apply (((ax118_moment4_derivative z hz w).sub
+    ((ax118_moment2_derivative z hz w).const_mul (2*(k:ℂ)^2))).add
+    ((ax118_moment0_derivative z hz w).const_mul ((k:ℂ)^4))).congr_deriv
+  ring
+
+theorem ax118_spin2_finite (z : ℂ) (hz : z≠0) (k R : ℝ) :
+    (∫ w in k..R, ((w:ℂ)^2-(k:ℂ)^2)^2*Complex.exp (-z*(w:ℂ)))=
+      spin2Primitive z k R-spin2Primitive z k k := by
+  have hc : Continuous (fun w : ℝ => ((w:ℂ)^2-(k:ℂ)^2)^2*Complex.exp (-z*(w:ℂ))) := by fun_prop
+  exact intervalIntegral.integral_eq_sub_of_hasDerivAt (fun w _ => ax118_spin2_primitive z hz k w) hc.intervalIntegrable
+
+theorem ax118_spin2_boundary_exact (z : ℂ) (k : ℝ) : -spin2Primitive z k k=spin2Boundary z k := by
+  unfold spin2Primitive spin2Boundary momentPrimitive4 momentPrimitive2 momentPrimitive0 momentPoly4 momentPoly2 momentPoly0
+  ring
+
+theorem ax118_spin2_decay (z : ℂ) (hz : 0<z.re) (k : ℝ) :
+    Tendsto (spin2Primitive z k) atTop (𝓝 0) := by
+  have H := ((ax118_moment4_decay z hz).sub
+    ((ax118_moment2_decay z hz).const_mul (2*(k:ℂ)^2))).add
+    ((ax118_moment0_decay z hz).const_mul ((k:ℂ)^4))
+  simpa only [mul_zero,sub_zero,add_zero] using H
+
+theorem ax118_spin2_cutoff (z : ℂ) (hz : 0<z.re) (k : ℝ) :
+    Tendsto (fun R : ℝ => ∫ w in k..R, ((w:ℂ)^2-(k:ℂ)^2)^2*Complex.exp (-z*(w:ℂ)))
+      atTop (𝓝 (spin2Boundary z k)) := by
+  have hn : z≠0 := by
+    intro he
+    rw [he,Complex.zero_re] at hz
+    exact (lt_irrefl 0) hz
+  have H := (ax118_spin2_decay z hz k).sub (tendsto_const_nhds (x:=spin2Primitive z k k))
+  rw [zero_sub,ax118_spin2_boundary_exact] at H
+  apply H.congr'
+  exact Eventually.of_forall (fun R => (ax118_spin2_finite z hn k R).symm)
+
+theorem ax118_spin2_regulated_cutoff (e r k : ℝ) (he : 0<e) :
+    Tendsto (fun R : ℝ => ∫ w in k..R, ((w:ℂ)^2-(k:ℂ)^2)^2*Complex.exp (-spectralZ e r*(w:ℂ)))
+      atTop (𝓝 (spin2Boundary (spectralZ e r) k)) :=
+  ax118_spin2_cutoff _ (by rwa [ax118_z_re]) k
+
+theorem ax118_spin2_boundary_continuous (r k : ℝ) (hr : r≠0) :
+    Continuous (fun e : ℝ => spin2Boundary (spectralZ e r) k) := by
+  have hz := ax118_z_continuous r
+  have hne : ∀ e : ℝ, spectralZ e r≠0 := fun e => ax118_z_ne_of_lag e r hr
+  unfold spin2Boundary
+  exact ((hz.neg.mul continuous_const).cexp).mul
+    (((continuous_const.div (hz.pow 3) (fun e => pow_ne_zero _ (hne e))).add
+      (continuous_const.div (hz.pow 4) (fun e => pow_ne_zero _ (hne e)))).add
+      (continuous_const.div (hz.pow 5) (fun e => pow_ne_zero _ (hne e))))
+
+theorem ax118_spin2_abel_limit (r k : ℝ) (hr : r≠0) :
+    Tendsto (fun e : ℝ => spin2Boundary (spectralZ e r) k) (𝓝 0)
+      (𝓝 (spin2Boundary (spectralZ 0 r) k)) :=
+  (ax118_spin2_boundary_continuous r k hr).continuousAt
+
+theorem ax118_I_cube : Complex.I^3=-Complex.I := by
+  rw [pow_succ,Complex.I_sq]; ring
+
+theorem ax118_I_fourth : Complex.I^4=1 := by
+  rw [show (4:ℕ)=2+2 by decide,pow_add,Complex.I_sq]; norm_num
+
+theorem ax118_I_fifth : Complex.I^5=Complex.I := by
+  rw [pow_succ,ax118_I_fourth,one_mul]
+
+theorem ax118_boundary_zero_exp (r k : ℝ) :
+    Complex.exp (-spectralZ 0 r*(k:ℂ))=
+      (Real.cos (r*k):ℂ)-(Real.sin (r*k):ℂ)*Complex.I := by
+  rw [ax118_z_zero,show -((r:ℂ)*Complex.I)*(k:ℂ)=((-(r*k):ℝ):ℂ)*Complex.I by push_cast; ring,
+    Complex.exp_ofReal_mul_I,Real.cos_neg,Real.sin_neg]
+  ring
+
+theorem ax118_boundary_zero_factor (r k : ℝ) (hr : r≠0) :
+    8*(k:ℂ)^2/(spectralZ 0 r)^3+24*(k:ℂ)/(spectralZ 0 r)^4+24/(spectralZ 0 r)^5=
+    ((24*k/r^4:ℝ):ℂ)+((8*k^2/r^3-24/r^5:ℝ):ℂ)*Complex.I := by
+  have hrc : (r:ℂ)≠0 := by exact_mod_cast hr
+  have h3 : (spectralZ 0 r)^3= -(r:ℂ)^3*Complex.I := by
+    rw [ax118_z_zero,mul_pow,ax118_I_cube]
+    ring
+  have h4 : (spectralZ 0 r)^4=(r:ℂ)^4 := by rw [ax118_z_zero,mul_pow,ax118_I_fourth,mul_one]
+  have h5 : (spectralZ 0 r)^5=(r:ℂ)^5*Complex.I := by rw [ax118_z_zero,mul_pow,ax118_I_fifth]
+  have h3' : 8*(k:ℂ)^2/(spectralZ 0 r)^3=(8*(k:ℂ)^2/(r:ℂ)^3)*Complex.I := by
+    rw [h3]
+    field_simp [hrc,Complex.I_ne_zero]
+    all_goals ring_nf
+    all_goals simp [Complex.I_sq]
+  have h5' : (24:ℂ)/(spectralZ 0 r)^5= -(24/(r:ℂ)^5)*Complex.I := by
+    rw [h5]
+    field_simp [hrc,Complex.I_ne_zero]
+    all_goals ring_nf
+    all_goals simp [Complex.I_sq]
+  rw [h3',h4,h5']
+  push_cast
+  ring
+
+theorem ax118_spin2_boundary_tail (r k : ℝ) (hr : r≠0) :
+    2*(spin2Boundary (spectralZ 0 r) k).im=xTensorTail k r := by
+  unfold spin2Boundary
+  rw [ax118_boundary_zero_exp,ax118_boundary_zero_factor r k hr]
+  simp only [Complex.mul_im,Complex.sub_re,Complex.sub_im,Complex.add_re,Complex.add_im,
+    Complex.mul_re,Complex.ofReal_re,Complex.ofReal_im,Complex.I_re,Complex.I_im]
+  unfold xTensorTail
+  rw [mul_comm r k]
+  field_simp [hr]
+  all_goals ring
+
+def regulatedTail (e r k : ℝ) : ℝ := 2*(spin2Boundary (spectralZ e r) k).im
+
+theorem ax118_regulated_tail_limit (r k : ℝ) (hr : r≠0) :
+    Tendsto (fun e : ℝ => regulatedTail e r k) (𝓝 0) (𝓝 (xTensorTail k r)) := by
+  have H := (Complex.continuous_im.continuousAt.tendsto.comp (ax118_spin2_abel_limit r k hr)).const_mul (2:ℝ)
+  simpa only [Function.comp_def,ax118_spin2_boundary_tail r k hr] using H
+
+theorem ax118_regulated_spectral_im_cutoff (e r k : ℝ) (he : 0<e) :
+    Tendsto (fun R : ℝ => 2*(∫ w in k..R, ((w:ℂ)^2-(k:ℂ)^2)^2*
+      Complex.exp (-spectralZ e r*(w:ℂ))).im) atTop (𝓝 (regulatedTail e r k)) := by
+  exact (Complex.continuous_im.continuousAt.tendsto.comp (ax118_spin2_regulated_cutoff e r k he)).const_mul 2
+
+end SpectralAbel
+
+section WeakAbel
+
+-- A positive lower lag cutoff is used only to obtain a globally continuous
+-- extension for the parameter-dependent integral; on the test interval it is exact.
+def clippedZ (u : ℝ) (q : ℝ × ℝ) : ℂ := spectralZ q.1 (max (u/2) q.2)
+
+theorem ax118_clipped_z_continuous (u : ℝ) : Continuous (clippedZ u) := by
+  unfold clippedZ spectralZ
+  fun_prop
+
+theorem ax118_clipped_z_nonzero (u : ℝ) (hu : 0<u) (q : ℝ × ℝ) : clippedZ u q≠0 := by
+  apply ax118_z_ne_of_lag
+  exact (lt_of_lt_of_le (by linarith : 0<u/2) (le_max_left _ _)).ne'
+
+theorem ax118_clipped_z_exact (u r e : ℝ) (hu : 0<u) (hr : u≤r) :
+    clippedZ u (e,r)=spectralZ e r := by
+  unfold clippedZ
+  rw [max_eq_right (by linarith : u/2≤r)]
+
+def clippedTail (u k : ℝ) (q : ℝ × ℝ) : ℝ := 2*(spin2Boundary (clippedZ u q) k).im
+
+theorem ax118_clipped_tail_continuous (u k : ℝ) (hu : 0<u) : Continuous (clippedTail u k) := by
+  have hz := ax118_clipped_z_continuous u
+  have hn : ∀ q, clippedZ u q≠0 := ax118_clipped_z_nonzero u hu
+  have H : Continuous (fun q => spin2Boundary (clippedZ u q) k) := by
+    unfold spin2Boundary
+    exact ((hz.neg.mul continuous_const).cexp).mul
+      (((continuous_const.div (hz.pow 3) (fun q => pow_ne_zero _ (hn q))).add
+        (continuous_const.div (hz.pow 4) (fun q => pow_ne_zero _ (hn q)))).add
+        (continuous_const.div (hz.pow 5) (fun q => pow_ne_zero _ (hn q))))
+  exact continuous_const.mul (Complex.continuous_im.comp H)
+
+theorem ax118_clipped_tail_exact (u k e r : ℝ) (hu : 0<u) (hr : u≤r) :
+    clippedTail u k (e,r)=regulatedTail e r k := by
+  unfold clippedTail regulatedTail
+  rw [ax118_clipped_z_exact u r e hu hr]
+
+theorem ax118_clipped_tail_zero (u k r : ℝ) (hu : 0<u) (hr : u≤r) :
+    clippedTail u k (0,r)=xTensorTail k r := by
+  rw [ax118_clipped_tail_exact u k 0 r hu hr]
+  exact ax118_spin2_boundary_tail r k (lt_of_lt_of_le hu hr).ne'
+
+theorem ax118_clipped_pair_continuous (u v k : ℝ) (hu : 0<u) (f : ℝ → ℂ) (hf : Continuous f) :
+    Continuous (fun e : ℝ => ∫ r in u..v, (clippedTail u k (e,r):ℂ)*f r) := by
+  apply intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' (μ := volume) _ u v
+  exact (Complex.continuous_ofReal.comp (ax118_clipped_tail_continuous u k hu)).mul (hf.comp continuous_snd)
+
+theorem ax118_clipped_pair_exact (u v k e : ℝ) (hu : 0<u) (huv : u<v) (f : ℝ → ℂ) :
+    (∫ r in u..v, (clippedTail u k (e,r):ℂ)*f r)=
+      ∫ r in u..v, (regulatedTail e r k:ℂ)*f r := by
+  apply intervalIntegral.integral_congr
+  intro r hr
+  rw [Set.uIcc_of_le huv.le] at hr
+  rw [ax118_clipped_tail_exact u k e r hu hr.1]
+
+theorem ax118_clipped_pair_zero (u v k : ℝ) (hu : 0<u) (huv : u<v) (f : ℝ → ℂ) :
+    (∫ r in u..v, (clippedTail u k (0,r):ℂ)*f r)=
+      ∫ r in u..v, (xTensorTail k r:ℂ)*f r := by
+  apply intervalIntegral.integral_congr
+  intro r hr
+  rw [Set.uIcc_of_le huv.le] at hr
+  rw [ax118_clipped_tail_zero u k r hu hr.1]
+
+/-- Weak regulator removal on every separated compact positive interval. -/
+theorem ax118_weak_abel_limit (u v k : ℝ) (hu : 0<u) (huv : u<v) (f : ℝ → ℂ) (hf : Continuous f) :
+    Tendsto (fun e : ℝ => ∫ r in u..v, (regulatedTail e r k:ℂ)*f r) (𝓝 0)
+      (𝓝 (∫ r in u..v, (xTensorTail k r:ℂ)*f r)) := by
+  have H := (ax118_clipped_pair_continuous u v k hu f hf).continuousAt (x:= (0:ℝ))
+  have J := H.tendsto
+  rw [ax118_clipped_pair_zero u v k hu huv f] at J
+  apply J.congr'
+  exact Eventually.of_forall (fun e => ax118_clipped_pair_exact u v k e hu huv f)
+
+theorem ax118_weak_retarded_identification (u v k : ℝ) (hu : 0<u) (huv : u<v)
+    (f : SchwartzMap ℝ ℂ) (hf : tsupport (f : ℝ → ℂ) ⊆ Ioo u v) :
+    Tendsto (fun e : ℝ => ∫ r in u..v, (regulatedTail e r k:ℂ)*f r) (𝓝 0)
+      (𝓝 (awRetardedTensor k f)) := by
+  rw [aw_retarded_tensor_represents k u v hu huv f hf]
+  exact ax118_weak_abel_limit u v k hu huv f f.continuous
+
+theorem ax118_weighted_weak_retarded (u v k : ℝ) (hu : 0<u) (huv : u<v)
+    (g : ℝ → ℂ) (hg : Function.HasTemperateGrowth g) (C : TemperedDistribution ℝ ℂ) (hC : germLocal C)
+    (f : SchwartzMap ℝ ℂ) (hf : tsupport (f : ℝ → ℂ) ⊆ Ioo u v) :
+    Tendsto (fun e : ℝ => ∫ r in u..v, (regulatedTail e r k:ℂ)*(g r*f r)) (𝓝 0)
+      (𝓝 ((TemperedDistribution.smulLeftCLM ℂ g (awRetardedTensor k)+C) f)) := by
+  rw [ax99_weighted_tail k u v hu huv g hg C hC f hf]
+  have H := ax118_weak_abel_limit u v k hu huv (fun r => g r*f r) (hg.1.continuous.mul f.continuous)
+  have he : (∫ r in u..v, (xTensorTail k r:ℂ)*(g r*f r))=
+      ∫ r in u..v, (g r*(xTensorTail k r:ℂ))*f r := by
+    apply intervalIntegral.integral_congr
+    intro r _
+    ring
+  rwa [he] at H
+
+end WeakAbel
+
+section TTVertex
+
+-- Two-dimensional transverse plane, momentum direction along the third axis.
+def ttVertex (p q x y u v : ℝ) : ℝ := p*(x*u-y*v)+q*(x*v+y*u)
+
+def ttSquare (p q x y : ℝ) : ℝ := ttVertex p q x y x y
+
+-- A trace term is diagonal in the transverse plane; its contraction vanishes.
+theorem ax118_tt_trace_zero (p q c : ℝ) : p*c+(-p)*c+q*0+q*0=0 := by ring
+
+theorem ax118_tt_symmetric (p q x y u v : ℝ) : ttVertex p q x y u v=ttVertex p q u v x y := by
+  unfold ttVertex
+  ring
+
+theorem ax118_tt_add_left (p q x y u v X Y : ℝ) :
+    ttVertex p q (x+X) (y+Y) u v=ttVertex p q x y u v+ttVertex p q X Y u v := by
+  unfold ttVertex
+  ring
+
+theorem ax118_tt_add_right (p q x y u v U V : ℝ) :
+    ttVertex p q x y (u+U) (v+V)=ttVertex p q x y u v+ttVertex p q x y U V := by
+  unfold ttVertex
+  ring
+
+theorem ax118_tt_scale_left (p q a x y u v : ℝ) :
+    ttVertex p q (a*x) (a*y) u v=a*ttVertex p q x y u v := by
+  unfold ttVertex
+  ring
+
+theorem ax118_tt_scale_right (p q a x y u v : ℝ) :
+    ttVertex p q x y (a*u) (a*v)=a*ttVertex p q x y u v := by
+  unfold ttVertex
+  ring
+
+theorem ax118_tt_scale_both (p q a b x y u v : ℝ) :
+    ttVertex p q (a*x) (a*y) (b*u) (b*v)=a*b*ttVertex p q x y u v := by
+  unfold ttVertex
+  ring
+
+theorem ax118_tt_polarization_linear (p q P Q x y u v : ℝ) :
+    ttVertex (p+P) (q+Q) x y u v=ttVertex p q x y u v+ttVertex P Q x y u v := by
+  unfold ttVertex
+  ring
+
+theorem ax118_tt_pair_opposite (p q x y : ℝ) : ttVertex p q x y (-x) (-y)= -ttSquare p q x y := by
+  unfold ttVertex ttSquare
+  ring
+
+theorem ax118_tt_total_momentum (p q x y u v : ℝ) (hx : x+u=0) (hy : y+v=0) :
+    ttSquare p q (x+u) (y+v)=0 := by
+  rw [hx,hy]
+  simp [ttSquare,ttVertex]
+
+-- Fourier vertex for the derivative part of the improved scalar tensor:
+-- the xi-dependent term is the TT projection of a total spatial derivative.
+def improvedVertex (xi p q x y u v : ℝ) : ℝ :=
+  ttVertex p q x y u v-xi*ttSquare p q (x+u) (y+v)
+
+theorem ax118_improvement_cancel (xi p q x y u v : ℝ) (hx : x+u=0) (hy : y+v=0) :
+    improvedVertex xi p q x y u v=ttVertex p q x y u v := by
+  unfold improvedVertex
+  rw [ax118_tt_total_momentum p q x y u v hx hy,mul_zero,sub_zero]
+
+theorem ax118_improved_pair (xi p q x y : ℝ) :
+    improvedVertex xi p q x y (-x) (-y)= -ttSquare p q x y := by
+  rw [ax118_improvement_cancel xi p q x y (-x) (-y) (by ring) (by ring),ax118_tt_pair_opposite]
+
+theorem ax118_improvement_independent (xi eta p q x y : ℝ) :
+    improvedVertex xi p q x y (-x) (-y)=improvedVertex eta p q x y (-x) (-y) := by
+  rw [ax118_improved_pair,ax118_improved_pair]
+
+theorem ax118_tt_plus_square (x y : ℝ) : ttSquare 1 0 x y=x^2-y^2 := by
+  unfold ttSquare ttVertex
+  ring
+
+theorem ax118_tt_cross_square (x y : ℝ) : ttSquare 0 1 x y=2*x*y := by
+  unfold ttSquare ttVertex
+  ring
+
+theorem ax118_tt_polarization_norm (x y : ℝ) :
+    (ttSquare 1 0 x y)^2+(ttSquare 0 1 x y)^2=(x^2+y^2)^2 := by
+  rw [ax118_tt_plus_square,ax118_tt_cross_square]
+  ring
+
+theorem ax118_tt_square_scale (p q a x y : ℝ) :
+    ttSquare p q (a*x) (a*y)=a^2*ttSquare p q x y := by
+  unfold ttSquare ttVertex
+  ring
+
+-- Spatial derivatives of phi=a^{-1}chi have this scaling because a is
+-- spatially homogeneous. Trace and total-momentum terms are killed above.
+def covVertex (a p q x y u v : ℝ) : ℝ := improvedVertex (1/6) p q (x/a) (y/a) (u/a) (v/a)
+def mixedVertex (a p q x y u v : ℝ) : ℝ := covVertex a p q x y u v/a^2
+def upperVertex (a p q x y u v : ℝ) : ℝ := mixedVertex a p q x y u v/a^2
+
+theorem ax118_cov_vertex (a p q x y : ℝ) (ha : a≠0) :
+    covVertex a p q x y (-x) (-y)= -ttSquare p q x y/a^2 := by
+  unfold covVertex
+  rw [neg_div,neg_div,ax118_improved_pair]
+  unfold ttSquare ttVertex
+  field_simp [ha]
+  all_goals ring
+
+theorem ax118_mixed_vertex (a p q x y : ℝ) (ha : a≠0) :
+    mixedVertex a p q x y (-x) (-y)= -ttSquare p q x y/a^4 := by
+  unfold mixedVertex
+  rw [ax118_cov_vertex a p q x y ha]
+  field_simp [ha]
+  all_goals ring
+
+theorem ax118_upper_vertex (a p q x y : ℝ) (ha : a≠0) :
+    upperVertex a p q x y (-x) (-y)= -ttSquare p q x y/a^6 := by
+  unfold upperVertex
+  rw [ax118_mixed_vertex a p q x y ha]
+  field_simp [ha]
+  all_goals ring
+
+theorem ax118_cov_pair_weight (a b p q P Q x y : ℝ) (ha : a≠0) (hb : b≠0) :
+    covVertex a p q x y (-x) (-y)*covVertex b P Q x y (-x) (-y)=
+      ttSquare p q x y*ttSquare P Q x y/(a*b)^2 := by
+  rw [ax118_cov_vertex a p q x y ha,ax118_cov_vertex b P Q x y hb]
+  field_simp [ha,hb]
+  all_goals ring
+
+theorem ax118_mixed_pair_weight (a b p q P Q x y : ℝ) (ha : a≠0) (hb : b≠0) :
+    mixedVertex a p q x y (-x) (-y)*mixedVertex b P Q x y (-x) (-y)=
+      ttSquare p q x y*ttSquare P Q x y/(a*b)^4 := by
+  rw [ax118_mixed_vertex a p q x y ha,ax118_mixed_vertex b P Q x y hb]
+  field_simp [ha,hb]
+  all_goals ring
+
+theorem ax118_upper_pair_weight (a b p q P Q x y : ℝ) (ha : a≠0) (hb : b≠0) :
+    upperVertex a p q x y (-x) (-y)*upperVertex b P Q x y (-x) (-y)=
+      ttSquare p q x y*ttSquare P Q x y/(a*b)^6 := by
+  rw [ax118_upper_vertex a p q x y ha,ax118_upper_vertex b P Q x y hb]
+  field_simp [ha,hb]
+  all_goals ring
+
+-- A dimensionless metric source h has delta g_ij=a^2 h_ij, so its upper
+-- stress vertex enters the four-volume factor a^4 with an additional a^2.
+theorem ax118_metric_source_weight (a p q x y : ℝ) (ha : a≠0) :
+    a^4*a^2*upperVertex a p q x y (-x) (-y)= -ttSquare p q x y := by
+  rw [ax118_upper_vertex a p q x y ha]
+  field_simp [ha]
+  all_goals ring
+
+theorem ax118_mixed_metric_response_weight (a b p q P Q x y : ℝ) (ha : a≠0) (hb : b≠0) :
+    mixedVertex a p q x y (-x) (-y)*(b^4*b^2*upperVertex b P Q x y (-x) (-y))=
+      ttSquare p q x y*ttSquare P Q x y/a^4 := by
+  rw [ax118_mixed_vertex a p q x y ha,ax118_metric_source_weight b P Q x y hb]
+  ring
+
+theorem ax118_cov_metric_response_weight (a b p q P Q x y : ℝ) (ha : a≠0) (hb : b≠0) :
+    covVertex a p q x y (-x) (-y)*(b^4*b^2*upperVertex b P Q x y (-x) (-y))=
+      ttSquare p q x y*ttSquare P Q x y/a^2 := by
+  rw [ax118_cov_vertex a p q x y ha,ax118_metric_source_weight b P Q x y hb]
+  ring
+
+theorem ax118_upper_metric_response_weight (a b p q P Q x y : ℝ) (ha : a≠0) (hb : b≠0) :
+    upperVertex a p q x y (-x) (-y)*(b^4*b^2*upperVertex b P Q x y (-x) (-y))=
+      ttSquare p q x y*ttSquare P Q x y/a^6 := by
+  rw [ax118_upper_vertex a p q x y ha,ax118_metric_source_weight b P Q x y hb]
+  ring
+
+-- Both polarizations and their mixed angular average, in the same
+-- normalization as the already verified EBP spin-2 spectral density.
+def angularVertex (p q u : ℝ) : ℝ := p*Real.cos (2*u)+q*Real.sin (2*u)
+
+theorem ax118_angular_vertex (p q R u : ℝ) :
+    ttSquare p q (R*Real.cos u) (R*Real.sin u)=R^2*angularVertex p q u := by
+  unfold ttSquare ttVertex angularVertex
+  rw [Real.cos_two_mul,Real.sin_two_mul]
+  linear_combination (-p*R^2) * (Real.sin_sq_add_cos_sq u)
+
+theorem ax118_angular_cross_primitive (u : ℝ) :
+    HasDerivAt (fun t : ℝ => Real.sin (2*t)^2/4) (Real.cos (2*u)*Real.sin (2*u)) u := by
+  have h : HasDerivAt (fun t : ℝ => 2*t) 2 u := by simpa using (hasDerivAt_id u).const_mul (2:ℝ)
+  apply ((h.sin.pow 2).div_const 4).congr_deriv
+  norm_num
+  all_goals ring
+
+theorem ax118_angular_cross_integral :
+    (∫ u in (0:ℝ)..(2*Real.pi), Real.cos (2*u)*Real.sin (2*u))=0 := by
+  have hc : Continuous (fun u : ℝ => Real.cos (2*u)*Real.sin (2*u)) := by fun_prop
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (fun u _ => ax118_angular_cross_primitive u) hc.intervalIntegrable]
+  have h : Real.sin (2*(2*Real.pi))=0 := by
+    rw [show 2*(2*Real.pi)=4*Real.pi by ring]
+    simpa using Real.sin_nat_mul_pi 4
+  simp [h]
+
+theorem ax118_angular_sin_integral :
+    (∫ u in (0:ℝ)..(2*Real.pi), Real.sin (2*u)^2)=Real.pi := by
+  have h : (fun u : ℝ => Real.sin (2*u)^2)=(fun u => 1-Real.cos (2*u)^2) := by
+    funext u
+    linarith [Real.sin_sq_add_cos_sq (2*u)]
+  rw [h,intervalIntegral.integral_sub,aw_spin2_azimuth_integral,intervalIntegral.integral_const]
+  · simp
+    all_goals ring
+  · exact continuous_const.intervalIntegrable _ _
+  · exact (show Continuous (fun u : ℝ => Real.cos (2*u)^2) by fun_prop).intervalIntegrable _ _
+
+theorem ax118_angular_product_expansion (p q P Q u : ℝ) :
+    angularVertex p q u*angularVertex P Q u=
+      p*P*Real.cos (2*u)^2+(p*Q+q*P)*(Real.cos (2*u)*Real.sin (2*u))+q*Q*Real.sin (2*u)^2 := by
+  unfold angularVertex
+  ring
+
+theorem ax118_angular_bilinear_integral (p q P Q : ℝ) :
+    (∫ u in (0:ℝ)..(2*Real.pi), angularVertex p q u*angularVertex P Q u)=Real.pi*(p*P+q*Q) := by
+  simp_rw [ax118_angular_product_expansion]
+  have h1 : Continuous (fun u : ℝ => p*P*Real.cos (2*u)^2) := by fun_prop
+  have h2 : Continuous (fun u : ℝ => (p*Q+q*P)*(Real.cos (2*u)*Real.sin (2*u))) := by fun_prop
+  have h3 : Continuous (fun u : ℝ => q*Q*Real.sin (2*u)^2) := by fun_prop
+  rw [intervalIntegral.integral_add (h1.add h2).intervalIntegrable h3.intervalIntegrable,
+    intervalIntegral.integral_add h1.intervalIntegrable h2.intervalIntegrable]
+  simp only [intervalIntegral.integral_const_mul,aw_spin2_azimuth_integral,ax118_angular_cross_integral,ax118_angular_sin_integral]
+  ring
+
+theorem ax118_angular_positive (p q : ℝ) (h : p≠0 ∨ q≠0) :
+    0 < ∫ u in (0:ℝ)..(2*Real.pi), angularVertex p q u*angularVertex p q u := by
+  rw [ax118_angular_bilinear_integral]
+  apply mul_pos Real.pi_pos
+  rcases h with h|h <;> nlinarith [sq_pos_of_ne_zero h,sq_nonneg p,sq_nonneg q]
+
+end TTVertex
+
+section StructuralClosure
+
+-- The polarization-dependent angular density, with the exact EBP
+-- normalization of the already integrated transverse phase space.
+def polarizedDensity (p q P Q k w : ℝ) : ℝ :=
+  ((∫ u in (-1:ℝ)..1, (1-u^2)^2)*
+    (∫ v in (0:ℝ)..(2*Real.pi), angularVertex p q v*angularVertex P Q v))/(4*Real.pi)
+      *((w^2-k^2)/4)^2/(16*Real.pi^2)
+
+theorem ax118_polarized_density_factor (p q P Q k w : ℝ) :
+    polarizedDensity p q P Q k w=(p*P+q*Q)*reducedWickDensity k w := by
+  unfold polarizedDensity reducedWickDensity
+  rw [ax118_angular_bilinear_integral,aw_spin2_azimuth_integral]
+  ring
+
+theorem ax118_polarized_density_exact (p q P Q k w : ℝ) :
+    polarizedDensity p q P Q k w=(p*P+q*Q)*(2*ySpin2Coefficient*(w^2-k^2)^2) := by
+  rw [ax118_polarized_density_factor,ax97_reducedWickDensity_exact]
+
+theorem ax118_polarized_density_diagonal (p q k w : ℝ) :
+    0≤polarizedDensity p q p q k w := by
+  rw [ax118_polarized_density_factor]
+  exact mul_nonneg (by nlinarith [sq_nonneg p,sq_nonneg q]) (ax99_density_nonnegative k w)
+
+theorem ax118_polarized_density_strict (p q k w : ℝ) (hp : p≠0 ∨ q≠0) (hw : |k| < |w|) :
+    0<polarizedDensity p q p q k w := by
+  rw [ax118_polarized_density_factor]
+  apply mul_pos _ (ax99_density_strict k w hw)
+  rcases hp with h|h <;> nlinarith [sq_pos_of_ne_zero h,sq_nonneg p,sq_nonneg q]
+
+theorem ax118_polarized_density_orthogonal (p q P Q k w : ℝ) (h : p*P+q*Q=0) :
+    polarizedDensity p q P Q k w=0 := by
+  rw [ax118_polarized_density_factor,h,zero_mul]
+
+theorem ax118_polarized_density_symmetry (p q P Q k w : ℝ) :
+    polarizedDensity p q P Q k w=polarizedDensity P Q p q k w := by
+  rw [ax118_polarized_density_factor,ax118_polarized_density_factor]
+  ring
+
+def polarizedSpectrum (p q P Q k : ℝ) : TemperedDistribution ℝ ℂ :=
+  TemperedDistribution.smulLeftCLM ℂ (fun w => (polarizedDensity p q P Q k w:ℂ)) (awOddSpectrum k)
+
+theorem ax118_polarized_growth (p q P Q k : ℝ) :
+    Function.HasTemperateGrowth (fun w => (polarizedDensity p q P Q k w:ℂ)) := by
+  have he : (fun w => (polarizedDensity p q P Q k w:ℂ))=
+      (fun w => ((p*P+q*Q:ℝ):ℂ)*(reducedWickDensity k w:ℂ)) := by
+    funext w
+    rw [ax118_polarized_density_factor,Complex.ofReal_mul]
+  rw [he]
+  exact (Function.HasTemperateGrowth.const _).fun_mul (ax99_density_temperate k)
+
+theorem ax118_polarized_spectrum (p q P Q k : ℝ) :
+    polarizedSpectrum p q P Q k=((p*P+q*Q:ℝ):ℂ) • awStressSpectrum k := by
+  ext f
+  unfold polarizedSpectrum awStressSpectrum
+  rw [TemperedDistribution.smulLeftCLM_apply_apply]
+  change awOddSpectrum k (SchwartzMap.smulLeftCLM ℂ (fun w => (polarizedDensity p q P Q k w:ℂ)) f)=
+    ((p*P+q*Q:ℝ):ℂ) * (TemperedDistribution.smulLeftCLM ℂ (awStressMultiplier k) (awOddSpectrum k)) f
+  rw [TemperedDistribution.smulLeftCLM_apply_apply]
+  have he : SchwartzMap.smulLeftCLM ℂ (fun w => (polarizedDensity p q P Q k w:ℂ)) f=
+      ((p*P+q*Q:ℝ):ℂ) • SchwartzMap.smulLeftCLM ℂ (awStressMultiplier k) f := by
+    ext w
+    rw [SchwartzMap.smulLeftCLM_apply_apply (ax118_polarized_growth p q P Q k)]
+    change (polarizedDensity p q P Q k w:ℂ) • f w = ((p*P+q*Q:ℝ):ℂ) • (SchwartzMap.smulLeftCLM ℂ (awStressMultiplier k) f) w
+    rw [SchwartzMap.smulLeftCLM_apply_apply (aw_stress_multiplier_temperate k),ax118_polarized_density_factor,Complex.ofReal_mul,ax99_density_multiplier]
+    simp only [smul_eq_mul]
+    ring
+  rw [he,map_smul]
+
+-- An explicit physical-interface premise: the regulator limits of the actual
+-- stress response are those of the Wick spectral integral with the indicated
+-- multiplier. No equality with the desired conclusion is assumed.
+def AbelPhysical (R : TemperedDistribution ℝ ℂ) (g : ℝ → ℂ) (k T : ℝ) : Prop :=
+  ∀ (u v : ℝ), 0<u → u<v → v<T → ∀ f : SchwartzMap ℝ ℂ,
+    tsupport (f : ℝ → ℂ) ⊆ Ioo u v →
+    Tendsto (fun e : ℝ => ∫ r in u..v, (regulatedTail e r k:ℂ)*(g r*f r)) (𝓝 0) (𝓝 (R f))
+
+theorem ax118_abel_physical_tail (R : TemperedDistribution ℝ ℂ) (g : ℝ → ℂ) (k T : ℝ)
+    (hg : Function.HasTemperateGrowth g) (hR : AbelPhysical R g k T) :
+    ∀ u v : ℝ, 0<u → u<v → v<T → awRepresentsOn R (fun r => g r*(xTensorTail k r:ℂ)) u v := by
+  intro u v hu huv hv f hf
+  have H := ax118_weak_abel_limit u v k hu huv (fun r => g r*f r) (hg.1.continuous.mul f.continuous)
+  calc
+    R f = ∫ r in u..v, (xTensorTail k r:ℂ)*(g r*f r) := tendsto_nhds_unique (hR u v hu huv hv f hf) H
+    _ = ∫ r in u..v, (g r*(xTensorTail k r:ℂ))*f r := by
+      apply intervalIntegral.integral_congr
+      intro r _
+      ring
+
+theorem ax118_abel_contact_invariant (R C : TemperedDistribution ℝ ℂ) (g : ℝ → ℂ) (k T : ℝ)
+    (hR : AbelPhysical R g k T) (hC : germLocal C) : AbelPhysical (R+C) g k T := by
+  intro u v hu huv hv f hf
+  change Tendsto _ _ (𝓝 (R f+C f))
+  rw [ax99_germ_separated C hC u v hu f hf,add_zero]
+  exact hR u v hu huv hv f hf
+
+theorem ax118_abel_physical_witness (R C : TemperedDistribution ℝ ℂ) (g gi : ℝ → ℂ) (k T : ℝ)
+    (hT : 0<T) (hg : Function.HasTemperateGrowth g) (hgi : Function.HasTemperateGrowth gi)
+    (hi : ∀ r, g r*gi r=1) (hR : AbelPhysical R g k T) (hC : germLocal C) :
+    ∃ (u v : ℝ) (f : SchwartzMap ℝ ℂ), 0<u ∧ u<v ∧ v<T ∧
+      tsupport (f : ℝ → ℂ) ⊆ Ioo u v ∧ (f : ℝ → ℂ)=ᶠ[𝓝 (0:ℝ)] (fun _ => 0) ∧ ((R+C) f).re<0 := by
+  obtain ⟨u,v,f,hu,huv,hv,hs,hf,hn⟩ := ax97_weighted_response_short k T hT g gi hg hgi hi C hC
+  have h1 := ax118_abel_physical_tail R g k T hg hR u v hu huv hv f hs
+  have h2 := ax99_weighted_tail k u v hu huv g hg C hC f hs
+  have he : (R+C) f=(TemperedDistribution.smulLeftCLM ℂ g (awRetardedTensor k)+C) f := by
+    change R f+C f=_
+    rw [hC f hf,add_zero,h1,h2]
+  exact ⟨u,v,f,hu,huv,hv,hs,hf,by rw [he]; exact hn⟩
+
+theorem ax118_abel_physical_nonlocal (R : TemperedDistribution ℝ ℂ) (g gi : ℝ → ℂ) (k T : ℝ)
+    (hT : 0<T) (hg : Function.HasTemperateGrowth g) (hgi : Function.HasTemperateGrowth gi)
+    (hi : ∀ r, g r*gi r=1) (hR : AbelPhysical R g k T) :
+    ∀ C : TemperedDistribution ℝ ℂ, germLocal C → ¬germLocal (R+C) := by
+  intro C hC hL
+  obtain ⟨u,v,f,_,_,_,_,hf,hn⟩ := ax118_abel_physical_witness R C g gi k T hT hg hgi hi hR hC
+  rw [hL f hf] at hn
+  simp at hn
+
+-- A dimensionless metric perturbation, mixed spatial stress output,
+-- conformally transported fixed state: the vertex coefficient is a(t)^-4.
+-- c retains the explicit physical normalization and polarization amplitude.
+def metricResponseCoefficient (a : ℝ → ℝ) (t c : ℝ) : ℂ := (c/(a t)^4:ℝ)
+
+theorem ax118_metric_coefficient_ne (a : ℝ → ℝ) (t c : ℝ) (ha : a t≠0) (hc : c≠0) :
+    metricResponseCoefficient a t c≠0 := by
+  unfold metricResponseCoefficient
+  exact_mod_cast div_ne_zero hc (pow_ne_zero 4 ha)
+
+theorem ax118_metric_abel_obstruction (a : ℝ → ℝ) (t c k T : ℝ) (ha : a t≠0) (hc : c≠0) (hT : 0<T)
+    (R : TemperedDistribution ℝ ℂ)
+    (hR : AbelPhysical R (fun _ => metricResponseCoefficient a t c) k T) :
+    ∀ C : TemperedDistribution ℝ ℂ, germLocal C → ¬germLocal (R+C) := by
+  let d := metricResponseCoefficient a t c
+  exact ax118_abel_physical_nonlocal R (fun _ => d) (fun _ => d⁻¹) k T hT
+    (Function.HasTemperateGrowth.const d) (Function.HasTemperateGrowth.const d⁻¹)
+    (fun _ => mul_inv_cancel₀ (ax118_metric_coefficient_ne a t c ha hc)) hR
+
+/-- Conditional joint main theorem, with physical-interface hypothesis
+    isolated from the established microlocal reference construction. -/
+theorem ax118_joint_metric_obstruction (a : ℝ → ℝ) (L t c k T : ℝ) (hL : 0<L) (hT : 0<T) (hc : c≠0)
+    (ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a) (hp : ∀ x, 0<a x) (hper : Function.Periodic a L)
+    (R : TemperedDistribution ℝ ℂ) (hR : AbelPhysical R (fun _ => metricResponseCoefficient a t c) k T) :
+    ax47Wavefront (avPairConformal (ax114ScaleWeight a) (avPairVacuum 0))=HadamardRelation ∧
+    (∀ C : TemperedDistribution ℝ ℂ, germLocal C → ¬germLocal (R+C)) := by
+  exact ⟨ax114_periodic_conformal_hadamard a L hL ha hper hp,
+    ax118_metric_abel_obstruction a t c k T (hp t).ne' hc hT R hR⟩
+
+end StructuralClosure
+
+section PhysicalThreshold
+
+/-- The physical spectral threshold is |k|, not a signed lower cutoff. -/
+theorem ax118_tail_k_even (k r : ℝ) : xTensorTail (-k) r=xTensorTail k r := by
+  unfold xTensorTail
+  rw [show (-k)^2=k^2 by ring,show -k*r=-(k*r) by ring,Real.cos_neg,Real.sin_neg]
+  ring
+
+theorem ax118_tail_abs_k (k r : ℝ) : xTensorTail |k| r=xTensorTail k r := by
+  by_cases h : 0≤k
+  · rw [abs_of_nonneg h]
+  · rw [abs_of_neg (lt_of_not_ge h),ax118_tail_k_even]
+
+theorem ax118_physical_threshold_limit (r k : ℝ) (hr : r≠0) :
+    Tendsto (fun e : ℝ => regulatedTail e r |k|) (𝓝 0) (𝓝 (xTensorTail k r)) := by
+  simpa only [ax118_tail_abs_k] using ax118_regulated_tail_limit r |k| hr
+
+theorem ax118_physical_threshold_weak (u v k : ℝ) (hu : 0<u) (huv : u<v)
+    (f : SchwartzMap ℝ ℂ) (hf : tsupport (f : ℝ → ℂ) ⊆ Ioo u v) :
+    Tendsto (fun e : ℝ => ∫ r in u..v, (regulatedTail e r |k|:ℂ)*f r) (𝓝 0)
+      (𝓝 (awRetardedTensor k f)) := by
+  rw [aw_retarded_tensor_represents k u v hu huv f hf]
+  simpa only [ax118_tail_abs_k] using ax118_weak_abel_limit u v |k| hu huv f f.continuous
+
+theorem ax118_threshold_abel_physical_tail (R : TemperedDistribution ℝ ℂ) (g : ℝ → ℂ) (k T : ℝ)
+    (hg : Function.HasTemperateGrowth g) (hR : AbelPhysical R g |k| T) :
+    ∀ u v : ℝ, 0<u → u<v → v<T → awRepresentsOn R (fun r => g r*(xTensorTail k r:ℂ)) u v := by
+  simpa only [ax118_tail_abs_k] using ax118_abel_physical_tail R g |k| T hg hR
+
+theorem ax118_metric_threshold_obstruction (a : ℝ → ℝ) (t c k T : ℝ) (ha : a t≠0)
+    (hc : c≠0) (hT : 0<T) (R : TemperedDistribution ℝ ℂ)
+    (hR : AbelPhysical R (fun _ => metricResponseCoefficient a t c) |k| T) :
+    ∀ C : TemperedDistribution ℝ ℂ, germLocal C → ¬germLocal (R+C) :=
+  ax118_metric_abel_obstruction a t c |k| T ha hc hT R hR
+
+end PhysicalThreshold
+
+end
+end EBP.AX118
+
+
+#print axioms EBP.AX118.ax118_z_re
+#print axioms EBP.AX118.ax118_z_im
+#print axioms EBP.AX118.ax118_z_ne_of_real
+#print axioms EBP.AX118.ax118_z_ne_of_lag
+#print axioms EBP.AX118.ax118_z_continuous
+#print axioms EBP.AX118.ax118_z_zero
+#print axioms EBP.AX118.ax118_exp_derivative
+#print axioms EBP.AX118.ax118_exp_norm
+#print axioms EBP.AX118.ax118_monomial_decay
+#print axioms EBP.AX118.ax118_moment_poly0_derivative
+#print axioms EBP.AX118.ax118_moment0_derivative
+#print axioms EBP.AX118.ax118_moment0_finite
+#print axioms EBP.AX118.ax118_moment0_decay
+#print axioms EBP.AX118.ax118_moment0_cutoff
+#print axioms EBP.AX118.ax118_moment_poly1_derivative
+#print axioms EBP.AX118.ax118_moment1_derivative
+#print axioms EBP.AX118.ax118_moment1_finite
+#print axioms EBP.AX118.ax118_moment1_decay
+#print axioms EBP.AX118.ax118_moment1_cutoff
+#print axioms EBP.AX118.ax118_moment_poly2_derivative
+#print axioms EBP.AX118.ax118_moment2_derivative
+#print axioms EBP.AX118.ax118_moment2_finite
+#print axioms EBP.AX118.ax118_moment2_decay
+#print axioms EBP.AX118.ax118_moment2_cutoff
+#print axioms EBP.AX118.ax118_moment_poly3_derivative
+#print axioms EBP.AX118.ax118_moment3_derivative
+#print axioms EBP.AX118.ax118_moment3_finite
+#print axioms EBP.AX118.ax118_moment3_decay
+#print axioms EBP.AX118.ax118_moment3_cutoff
+#print axioms EBP.AX118.ax118_moment_poly4_derivative
+#print axioms EBP.AX118.ax118_moment4_derivative
+#print axioms EBP.AX118.ax118_moment4_finite
+#print axioms EBP.AX118.ax118_moment4_decay
+#print axioms EBP.AX118.ax118_moment4_cutoff
+#print axioms EBP.AX118.ax118_spin2_primitive
+#print axioms EBP.AX118.ax118_spin2_finite
+#print axioms EBP.AX118.ax118_spin2_boundary_exact
+#print axioms EBP.AX118.ax118_spin2_decay
+#print axioms EBP.AX118.ax118_spin2_cutoff
+#print axioms EBP.AX118.ax118_spin2_regulated_cutoff
+#print axioms EBP.AX118.ax118_spin2_boundary_continuous
+#print axioms EBP.AX118.ax118_spin2_abel_limit
+#print axioms EBP.AX118.ax118_I_cube
+#print axioms EBP.AX118.ax118_I_fourth
+#print axioms EBP.AX118.ax118_I_fifth
+#print axioms EBP.AX118.ax118_boundary_zero_exp
+#print axioms EBP.AX118.ax118_boundary_zero_factor
+#print axioms EBP.AX118.ax118_spin2_boundary_tail
+#print axioms EBP.AX118.ax118_regulated_tail_limit
+#print axioms EBP.AX118.ax118_regulated_spectral_im_cutoff
+#print axioms EBP.AX118.ax118_clipped_z_continuous
+#print axioms EBP.AX118.ax118_clipped_z_nonzero
+#print axioms EBP.AX118.ax118_clipped_z_exact
+#print axioms EBP.AX118.ax118_clipped_tail_continuous
+#print axioms EBP.AX118.ax118_clipped_tail_exact
+#print axioms EBP.AX118.ax118_clipped_tail_zero
+#print axioms EBP.AX118.ax118_clipped_pair_continuous
+#print axioms EBP.AX118.ax118_clipped_pair_exact
+#print axioms EBP.AX118.ax118_clipped_pair_zero
+#print axioms EBP.AX118.ax118_weak_abel_limit
+#print axioms EBP.AX118.ax118_weak_retarded_identification
+#print axioms EBP.AX118.ax118_weighted_weak_retarded
+#print axioms EBP.AX118.ax118_tt_trace_zero
+#print axioms EBP.AX118.ax118_tt_symmetric
+#print axioms EBP.AX118.ax118_tt_add_left
+#print axioms EBP.AX118.ax118_tt_add_right
+#print axioms EBP.AX118.ax118_tt_scale_left
+#print axioms EBP.AX118.ax118_tt_scale_right
+#print axioms EBP.AX118.ax118_tt_scale_both
+#print axioms EBP.AX118.ax118_tt_polarization_linear
+#print axioms EBP.AX118.ax118_tt_pair_opposite
+#print axioms EBP.AX118.ax118_tt_total_momentum
+#print axioms EBP.AX118.ax118_improvement_cancel
+#print axioms EBP.AX118.ax118_improved_pair
+#print axioms EBP.AX118.ax118_improvement_independent
+#print axioms EBP.AX118.ax118_tt_plus_square
+#print axioms EBP.AX118.ax118_tt_cross_square
+#print axioms EBP.AX118.ax118_tt_polarization_norm
+#print axioms EBP.AX118.ax118_tt_square_scale
+#print axioms EBP.AX118.ax118_cov_vertex
+#print axioms EBP.AX118.ax118_mixed_vertex
+#print axioms EBP.AX118.ax118_upper_vertex
+#print axioms EBP.AX118.ax118_cov_pair_weight
+#print axioms EBP.AX118.ax118_mixed_pair_weight
+#print axioms EBP.AX118.ax118_upper_pair_weight
+#print axioms EBP.AX118.ax118_metric_source_weight
+#print axioms EBP.AX118.ax118_mixed_metric_response_weight
+#print axioms EBP.AX118.ax118_cov_metric_response_weight
+#print axioms EBP.AX118.ax118_upper_metric_response_weight
+#print axioms EBP.AX118.ax118_angular_vertex
+#print axioms EBP.AX118.ax118_angular_cross_primitive
+#print axioms EBP.AX118.ax118_angular_cross_integral
+#print axioms EBP.AX118.ax118_angular_sin_integral
+#print axioms EBP.AX118.ax118_angular_product_expansion
+#print axioms EBP.AX118.ax118_angular_bilinear_integral
+#print axioms EBP.AX118.ax118_angular_positive
+#print axioms EBP.AX118.ax118_polarized_density_factor
+#print axioms EBP.AX118.ax118_polarized_density_exact
+#print axioms EBP.AX118.ax118_polarized_density_diagonal
+#print axioms EBP.AX118.ax118_polarized_density_strict
+#print axioms EBP.AX118.ax118_polarized_density_orthogonal
+#print axioms EBP.AX118.ax118_polarized_density_symmetry
+#print axioms EBP.AX118.ax118_polarized_growth
+#print axioms EBP.AX118.ax118_polarized_spectrum
+#print axioms EBP.AX118.ax118_abel_physical_tail
+#print axioms EBP.AX118.ax118_abel_contact_invariant
+#print axioms EBP.AX118.ax118_abel_physical_witness
+#print axioms EBP.AX118.ax118_abel_physical_nonlocal
+#print axioms EBP.AX118.ax118_metric_coefficient_ne
+#print axioms EBP.AX118.ax118_metric_abel_obstruction
+#print axioms EBP.AX118.ax118_joint_metric_obstruction
+#print axioms EBP.AX118.ax118_tail_k_even
+#print axioms EBP.AX118.ax118_tail_abs_k
+#print axioms EBP.AX118.ax118_physical_threshold_limit
+#print axioms EBP.AX118.ax118_physical_threshold_weak
+#print axioms EBP.AX118.ax118_threshold_abel_physical_tail
+#print axioms EBP.AX118.ax118_metric_threshold_obstruction
