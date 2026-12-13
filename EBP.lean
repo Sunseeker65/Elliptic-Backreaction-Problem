@@ -41277,7 +41277,7 @@ theorem ax113_transverse_jet (a ap : ℝ → ℝ) (F : RadialChart → ℝ)
   have J := h0.const_mul ((a x)^2)
   have he' : (fun s : ℝ => (F ((x,x),s)+s*chartPartial F es ((x,x),s))^2-s*(chartPartial F ey ((x,x),s))^2/4) =ᶠ[𝓝 0] (fun s => (a x)^2*F ((x,x),s)) := he
   have hh := (H.congr_of_eventuallyEq he'.symm).unique J
-  simp only [id_eq,zero_mul,one_mul,add_zero,hf,hy] at hh
+  simp only [Pi.add_apply, Pi.mul_apply, Pi.pow_apply, id_eq, zero_mul, one_mul, add_zero, Nat.cast_ofNat, Nat.reduceSub, pow_one, hf, hy] at hh
   have hsq : (a x)^2≠0 := pow_ne_zero _ hx
   apply (mul_left_cancel₀ hsq)
   linear_combination hh / 3
@@ -41287,7 +41287,7 @@ theorem ax113_curvature_jet_algebra (A B C Fs Fxy Fx Fy : ℝ) (hA : A≠0)
     (hs : Fs=B^2/12) (hm : Fxy=B^2/2+A*C/3) (hx : Fx=A*B) (hy : Fy=A*B) :
     -9*Fs/(2*(A^2)^2)-Fxy/(4*(A^2)^2)+Fx*Fy/(2*(A^2)^3)=-C/(12*A^3) := by
   rw [hs,hm,hx,hy]
-  field_simp <;> ring
+  field_simp; ring
 
 -- The exact cone value of the smooth remainder is its actual normal jet.
 theorem ax113_remainder_normal_jet (a : ℝ → ℝ) (F : RadialChart → ℝ)
@@ -41297,8 +41297,9 @@ theorem ax113_remainder_normal_jet (a : ℝ → ℝ) (F : RadialChart → ℝ)
       chartPartial (chartNumerator a (world F) (extendedU a F)) es (p,coneGraph p)/F (p,coneGraph p) := by
   have hN := ((ax106_chartWeight_smooth a ha hp).mul
     (ax106_sigmaFactor_smooth _ (ax111_world_smooth F hF))).sub (ax111_extendedU_smooth a F ha hp hF)
+  have hN' : ContDiff ℝ smOrder (chartNumerator a (world F) (extendedU a F)) := hN
   unfold chartRemainder
-  rw [ax106_surface_value _ _ hN ax106_cone_smooth,ax111_sigmaFactor F hF]
+  rw [ax106_surface_value _ _ hN' ax106_cone_smooth, ax111_sigmaFactor F hF]
   all_goals rfl
 
 end
@@ -41390,7 +41391,7 @@ theorem ax113_path_scale_variation (A B : ℝ) (U : ℝ → PathPair)
   have he : (fun k : ℝ => (U k).1) =ᶠ[𝓝 0]
       (fun k => constPath A+pathIntegralCLM ((U k).2*(k • pathIntegralCLM ((U k).1*(U k).2)))) := hEq
   apply (HC.congr_of_eventuallyEq he).congr_deriv
-  simp only [id_eq,zero_smul,one_smul,mul_zero,zero_add,add_zero,h0]
+  simp only [Function.comp_apply, Pi.mul_apply, Pi.smul_apply, id_eq, zero_smul, one_smul, mul_zero, zero_add, add_zero, h0]
   change pathIntegralCLM (constPath B*pathIntegralCLM (constPath A*constPath B))=_
   rw [ax113_const_product,ax113_integral_const_path,ax113_const_monomial,ax113_integral_monomial_path]
   congr 1
@@ -41406,6 +41407,7 @@ theorem ax113_length_variation (A B : ℝ) (U : ℝ → PathPair)
     (pathIntegralCLM.hasFDerivAt.comp_hasDerivAt 0 (h1.pow 2))
   apply H.congr_deriv
   rw [h0]
+  simp only [Nat.cast_ofNat, Nat.reduceSub, pow_one]
   change endEval (pathIntegralCLM (2*constPath A*monomialPath (A*B^2/2) 2))=_
   have htwo : (2:ScalarPath)=constPath 2 := by
     ext t
