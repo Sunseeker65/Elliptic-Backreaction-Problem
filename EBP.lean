@@ -44985,6 +44985,10 @@ formula is identified with the conformally improved tensor. UV estimates
 are conditional on actual covariance and mode bounds, and the distributional
 identity hmode must be supplied for each physical state. No canonical
 logarithmic transport coefficient is established by this block. -/
+-- AX120a: resource budget also covers namespace-external dependency audits.
+set_option maxHeartbeats 20000000
+set_option synthInstance.maxHeartbeats 2000000
+
 namespace EBP.AX120
 open EBP EBP.AX79 EBP.AX87 EBP.AX114
 open scoped SchwartzMap
@@ -45040,6 +45044,7 @@ theorem ax120_symbol_integrable (μ : Measure P) (F : I → X → P → ℂ)
     Integrable (F i x) μ :=
   (hb i).mono' (hm i x) (Eventually.of_forall (hB i x))
 
+omit [NormedAddCommGroup X] [NormedSpace ℝ X] in
 theorem ax120_kernel_bound (μ : Measure P) (F : I → X → P → ℂ)
     (b : I → P → ℝ) (hm : ∀ i x, AEStronglyMeasurable (F i x) μ)
     (hb : ∀ i, Integrable (b i) μ) (hB : ∀ i x p, ‖F i x p‖≤b i p) (i : I) (x : X) :
@@ -45526,3 +45531,1113 @@ end EBP.AX120
 #print axioms EBP.AX120.ax120_periodic_kernel_renormalization
 #print axioms EBP.AX120.ax120_relative_kernel_renormalization
 #print axioms EBP.AX120.ax120_kernel_actual_fderiv
+
+/-! AX121. Logarithmic singularity separation and improved conformal
+point splitting. The logarithmic coefficient is the TOTAL analytic log
+amplitude, not the individual terms of a nonunique off-cone expansion.
+The stress calculation is the state-dependent, symmetric two-point
+contribution. The absolute locally covariant anomaly still needs its
+canonical geometric identification; it is not inferred from mode algebra. -/
+namespace EBP.AX121
+open EBP EBP.AX79 EBP.AX94 EBP.AX105 EBP.AX106 EBP.AX110 EBP.AX111 EBP.AX112 EBP.AX114 EBP.AX119 EBP.AX120
+open Filter Topology Set MeasureTheory
+open scoped Topology BigOperators SchwartzMap
+noncomputable section
+set_option maxHeartbeats 20000000
+set_option synthInstance.maxHeartbeats 4000000
+
+-- Smooth division with no loss of differentiability. Reuse AX106, rather
+-- than treating Taylor coefficients as independent variables.
+def smoothQuotient (f : ℝ → ℝ) (t : ℝ) : ℝ := divideLast (fun z : ℝ × ℝ => f z.2) (0,t)
+
+theorem ax121_smooth_quotient (f : ℝ → ℝ) (hf : ContDiff ℝ smOrder f) :
+    ContDiff ℝ smOrder (smoothQuotient f) :=
+  (ax106_divide_smooth _ (hf.comp contDiff_snd)).comp (contDiff_const.prodMk contDiff_id)
+
+theorem ax121_smooth_division (f : ℝ → ℝ) (hf : ContDiff ℝ smOrder f) (t : ℝ) :
+    f t-f 0=t*smoothQuotient f t :=
+  ax106_divide_exact (fun z : ℝ × ℝ => f z.2) (hf.comp contDiff_snd) 0 t
+
+-- A logarithm multiplied by a continuous unit cannot have a continuous
+-- extension. Work with the actual one-sided filter, not a formal series.
+theorem ax121_log_unit_impossible (R u : ℝ → ℝ) (hR : ContinuousAt R 0)
+    (hu : ContinuousAt u 0) (hn : u 0≠0)
+    (he : ∀ᶠ t in 𝓝[>] (0:ℝ), R t=u t*Real.log t) : False := by
+  have ht : Tendsto (fun t => R t/u t) (𝓝[>] (0:ℝ)) (𝓝 (R 0/u 0)) :=
+    (hR.div hu hn).mono_left nhdsWithin_le_nhds
+  have hl : Tendsto Real.log (𝓝[>] (0:ℝ)) (𝓝 (R 0/u 0)) := by
+    apply ht.congr'
+    filter_upwards [he,(hu.eventually_ne hn).filter_mono nhdsWithin_le_nhds] with t h ht'
+    rw [h]
+    field_simp [ht']
+  have hlow := hl (gt_mem_nhds (show R 0/u 0-1<R 0/u 0 by linarith))
+  have hhigh := tendsto_atBot.1 Real.tendsto_log_nhdsGT_zero (R 0/u 0-1)
+  obtain ⟨t,h1,h2⟩ := (hlow.and hhigh).exists
+  exact (not_lt_of_ge h2) h1
+
+-- A positive power times the logarithm tends to zero; the unit is only
+-- assumed continuous. This is the analytic input in the induction below.
+theorem ax121_power_log_limit (u : ℝ → ℝ) (hu : ContinuousAt u 0) (n : ℕ) :
+    Tendsto (fun t : ℝ => t^(n+1)*u t*Real.log t) (𝓝[>] (0:ℝ)) (𝓝 0) := by
+  have h : Tendsto (fun t : ℝ => Real.log t*t^(n+1)) (𝓝[>] (0:ℝ)) (𝓝 0) := by
+    simpa only [Real.rpow_natCast] using
+      (tendsto_log_mul_rpow_nhdsGT_zero (show (0:ℝ)<((n+1:ℕ):ℝ) by positivity))
+  have H := h.mul (hu.mono_left nhdsWithin_le_nhds : Tendsto u (𝓝[>] (0:ℝ)) (𝓝 (u 0)))
+  rw [zero_mul] at H
+  apply H.congr'
+  exact Eventually.of_forall (fun t => by ring)
+
+-- No finite-order nonzero logarithmic amplitude can be hidden in a smooth
+-- remainder. Repeated exact smooth division is valid for EVERY order.
+theorem ax121_log_finite_order_impossible (n : ℕ) (R u : ℝ → ℝ)
+    (hR : ContDiff ℝ smOrder R) (hu : ContinuousAt u 0) (hn : u 0≠0)
+    (he : ∀ᶠ t in 𝓝[>] (0:ℝ), R t=t^n*u t*Real.log t) : False := by
+  induction n generalizing R with
+  | zero =>
+    exact ax121_log_unit_impossible R u hR.continuous.continuousAt hu hn
+      (he.mono (fun t ht => by simpa only [pow_zero,one_mul] using ht))
+  | succ n ih =>
+    have hlim : Tendsto R (𝓝[>] (0:ℝ)) (𝓝 0) :=
+      (ax121_power_log_limit u hu n).congr' he.symm
+    have h0 : R 0=0 := tendsto_nhds_unique
+      (hR.continuous.continuousAt.mono_left nhdsWithin_le_nhds) hlim
+    apply ih (smoothQuotient R) (ax121_smooth_quotient R hR)
+    filter_upwards [he,self_mem_nhdsWithin] with t ht hp
+    have htp : 0<t := hp
+    have hd := ax121_smooth_division R hR t
+    rw [h0,sub_zero,ht,pow_succ] at hd
+    apply (mul_left_cancel₀ htp.ne')
+    calc
+      t*smoothQuotient R t=(t^n*t)*u t*Real.log t := hd.symm
+      _=t*(t^n*u t*Real.log t) := by ring
+
+-- Local smooth germs can be replaced by globally smooth functions with
+-- a genuine cutoff; no additional differentiability at the boundary.
+theorem ax121_real_smooth_cutoff (f : ℝ → ℝ) (O : Set ℝ) (hO : IsOpen O)
+    (h0 : (0:ℝ)∈O) (hf : ∀ t∈O, ContDiffAt ℝ smOrder f t) :
+    ∃ J : ℝ → ℝ, ContDiff ℝ smOrder J ∧ J=ᶠ[𝓝 (0:ℝ)] f := by
+  obtain ⟨R,hR,hRO⟩ := Metric.isOpen_iff.mp hO 0 h0
+  let b : ContDiffBump (0:ℝ) := ⟨R/4,R/2,by positivity,by linarith⟩
+  let J := fun t : ℝ => b t*f t
+  have hs : tsupport (b : ℝ → ℝ)⊆Metric.closedBall 0 (R/2) := by
+    apply closure_minimal _ Metric.isClosed_closedBall
+    rw [b.support_eq]
+    exact Metric.ball_subset_closedBall
+  have hJ : ContDiff ℝ smOrder J := by
+    rw [contDiff_iff_contDiffAt]
+    intro t
+    by_cases ht : t∈tsupport (b : ℝ → ℝ)
+    · have hc := hs ht
+      rw [Metric.mem_closedBall] at hc
+      have hb : t∈Metric.ball (0:ℝ) R := by rw [Metric.mem_ball]; linarith
+      exact b.contDiff.contDiffAt.mul (hf t (hRO hb))
+    · apply (contDiff_const (c := (0:ℝ))).contDiffAt.congr_of_eventuallyEq
+      filter_upwards [isClosed_closure.isOpen_compl.mem_nhds ht] with t' ht'
+      have hz : b t'=0 := image_eq_zero_of_notMem_tsupport ht'
+      simp [J,hz]
+  refine ⟨J,hJ,?_⟩
+  filter_upwards [Metric.ball_mem_nhds (0:ℝ) (show 0<R/4 by positivity)] with t ht
+  change b t*f t=f t
+  rw [b.one_of_mem_closedBall (Metric.ball_subset_closedBall ht),one_mul]
+
+-- For an actual analytic logarithmic amplitude, smooth absorbability implies
+-- a zero analytic germ. This uses local analytic order, as in QAR A2.
+theorem ax121_analytic_log_unique (V R : ℝ → ℝ) (hV : AnalyticAt ℝ V 0)
+    (hR : ContDiff ℝ smOrder R)
+    (he : ∀ᶠ t in 𝓝[>] (0:ℝ), R t=V t*Real.log t) : V=ᶠ[𝓝 (0:ℝ)] 0 := by
+  by_cases htop : analyticOrderAt V 0=⊤
+  · exact analyticOrderAt_eq_top.mp htop
+  · let n := analyticOrderNatAt V 0
+    have ho : analyticOrderAt V 0=(n:ENat) := (Nat.cast_analyticOrderNatAt htop).symm
+    obtain ⟨u,hu,hn,huV⟩ := (hV.analyticOrderAt_eq_natCast).1 ho
+    exfalso
+    apply ax121_log_finite_order_impossible n R u hR hu.continuousAt hn
+    filter_upwards [he,huV.filter_mono nhdsWithin_le_nhds] with t ht h
+    rw [ht]
+    have h' : V t=t^n*u t := by simpa only [sub_zero,smul_eq_mul] using h
+    rw [h']
+
+-- Local version of the same uniqueness theorem for a canonical smooth
+-- remainder on an open interval.
+theorem ax121_local_analytic_log_unique (V R : ℝ → ℝ) (O : Set ℝ) (hO : IsOpen O)
+    (h0 : (0:ℝ)∈O) (hV : AnalyticAt ℝ V 0)
+    (hR : ∀ t∈O, ContDiffAt ℝ smOrder R t)
+    (he : ∀ᶠ t in 𝓝[>] (0:ℝ), R t=V t*Real.log t) : V=ᶠ[𝓝 (0:ℝ)] 0 := by
+  obtain ⟨J,hJ,hEq⟩ := ax121_real_smooth_cutoff R O hO h0 hR
+  apply ax121_analytic_log_unique V J hV hJ
+  filter_upwards [he,hEq.filter_mono nhdsWithin_le_nhds] with t ht hj
+  exact hj.trans ht
+
+-- The actual signed world function on a transverse line is t times a
+-- nonzero smooth unit; the logarithm of the unit is regular there.
+def coneLine (p : ℝ × ℝ) (t : ℝ) : RadialChart := (p,coneGraph p+t)
+
+theorem ax121_cone_line_smooth (p : ℝ × ℝ) : ContDiff ℝ smOrder (coneLine p) := by
+  unfold coneLine
+  fun_prop
+
+theorem ax121_cone_line_zero (p : ℝ × ℝ) : coneLine p 0=coneEmbed p := by simp [coneLine,coneEmbed]
+
+theorem ax121_cone_line_gap (p : ℝ × ℝ) (t : ℝ) : chartGap (coneLine p t)=t := by
+  unfold coneLine chartGap
+  ring
+
+theorem ax121_cone_line_world (G : RadialChart → ℝ) (p : ℝ × ℝ) (t : ℝ) :
+    world G (coneLine p t)=t*(G (coneLine p t)/2) := by
+  unfold world
+  rw [ax121_cone_line_gap]
+  ring
+
+theorem ax121_cone_line_log (G : RadialChart → ℝ) (p : ℝ × ℝ) (t : ℝ)
+    (ht : 0<t) (hG : 0<G (coneLine p t)) :
+    Real.log |world G (coneLine p t)|=Real.log t+Real.log (G (coneLine p t)/2) := by
+  rw [ax121_cone_line_world,abs_of_pos (mul_pos ht (by positivity)),Real.log_mul ht.ne' (by positivity)]
+
+-- The canonical analytic amplitude on an actual cone transverse slice must
+-- vanish when BOTH the canonical and geometric pole-subtracted kernels have
+-- regular remainders. The canonical transport-existence/compatibility input
+-- is explicit, not replaced by a freely chosen zero amplitude.
+theorem ax121_actual_cone_log_unique (a : ℝ → ℝ) (G V S : RadialChart → ℝ) (p : ℝ × ℝ)
+    (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t) (hG : ContDiff ℝ smOrder G)
+    (hpos : 0<G (coneLine p 0)) (hV : AnalyticAt ℝ (fun t => V (coneLine p t)) 0)
+    (hVs : ContDiff ℝ smOrder V) (hS : ContDiff ℝ smOrder S)
+    (hEq : ∀ᶠ t in 𝓝[>] (0:ℝ),
+      chartRemainder a (world G) (extendedU a G) (coneLine p t)-S (coneLine p t)=
+        V (coneLine p t)*Real.log |world G (coneLine p t)|) :
+    (fun t => V (coneLine p t))=ᶠ[𝓝 (0:ℝ)] 0 := by
+  let c := coneLine p
+  let O := {t : ℝ | 0<G (c t)}
+  let R := fun t => chartRemainder a (world G) (extendedU a G) (c t)-S (c t)-V (c t)*Real.log (G (c t)/2)
+  have hc : ContDiff ℝ smOrder c := ax121_cone_line_smooth p
+  have hO : IsOpen O := isOpen_lt continuous_const (hG.continuous.comp hc.continuous)
+  have h0 : (0:ℝ)∈O := hpos
+  apply ax121_local_analytic_log_unique (fun t => V (c t)) R O hO h0 hV
+  · intro t ht
+    have hp' : 0<G (c t) := ht
+    have h1 := (ax111_remainder_smoothAt a G ha hp hG (c t) hp'.ne').comp t hc.contDiffAt
+    have h2 : ContDiffAt ℝ smOrder (fun t => Real.log (G (c t)/2)) t := by
+      apply ContDiffAt.log
+      · exact ((hG.comp hc).div_const 2).contDiffAt
+      · exact ne_of_gt (by positivity)
+    exact (h1.sub (hS.comp hc).contDiffAt).sub ((hVs.comp hc).contDiffAt.mul h2)
+  · filter_upwards [hEq,(hO.mem_nhds h0).filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with t ht htp ht0
+    have ht' : 0<t := ht0
+    have hG' : 0<G (c t) := htp
+    dsimp [R,c] at ht ⊢
+    rw [ht,ax121_cone_line_log G p t ht' hG']
+    ring
+
+-- The total analytic logarithmic coefficient has zero coincidence value,
+-- independent of arbitrary off-cone coefficient decompositions.
+theorem ax121_log_germ_value (V : ℝ → ℝ) (h : V=ᶠ[𝓝 (0:ℝ)] 0) : V 0=0 := h.self_of_nhds
+
+end
+end EBP.AX121
+
+namespace EBP.AX121
+open EBP EBP.AX79 EBP.AX94 EBP.AX105 EBP.AX106 EBP.AX114 EBP.AX119 EBP.AX120
+open Filter Topology Set MeasureTheory
+open scoped Topology BigOperators SchwartzMap
+noncomputable section
+set_option maxHeartbeats 20000000
+set_option synthInstance.maxHeartbeats 4000000
+
+-- Symmetric state-dependent covariance (the difference of states need not
+-- be positive). All products below denote the corresponding bilinear jet.
+def diagCov (C : ℝ×ℝ×ℝ) (x y : ℝ) := ax120Bilinear C x y x y
+
+theorem ax121_diag_cov_formula (C : ℝ×ℝ×ℝ) (x y : ℝ) :
+    diagCov C x y=C.1*x^2+2*C.2.1*x*y+C.2.2*y^2 := ax120_bilinear_diagonal C x y
+
+theorem ax121_diag_cov_derivative (C : ℝ×ℝ×ℝ) (f g : ℝ → ℝ) (df dg t : ℝ)
+    (hf : HasDerivAt f df t) (hg : HasDerivAt g dg t) :
+    HasDerivAt (fun s => diagCov C (f s) (g s)) (2*ax120Bilinear C (f t) (g t) df dg) t := by
+  have H := (((hf.pow 2).const_mul C.1).add ((hf.mul hg).const_mul (2*C.2.1))).add ((hg.pow 2).const_mul C.2.2)
+  have he : (fun s => C.1*(f s)^2+2*C.2.1*(f s*g s)+C.2.2*(g s)^2)=(fun s => diagCov C (f s) (g s)) := by
+    funext s
+    rw [ax121_diag_cov_formula]
+    ring
+  change HasDerivAt (fun s => C.1*(f s)^2+2*C.2.1*(f s*g s)+C.2.2*(g s)^2) _ t at H
+  rw [he] at H
+  apply H.congr_deriv
+  simp only [ax120Bilinear,Nat.cast_ofNat,Nat.reduceSub,pow_one]
+  ring
+
+theorem ax121_diag_cov_scale (C : ℝ×ℝ×ℝ) (x y a : ℝ) :
+    diagCov C (a*x) (a*y)=a^2*diagCov C x y := by
+  unfold diagCov
+  rw [ax120_bilinear_scale]
+  ring
+
+theorem ax121_bilinear_scale_second (C : ℝ×ℝ×ℝ) (x y u v a : ℝ) :
+    ax120Bilinear C x y (a*u) (a*v)=a*ax120Bilinear C x y u v := by unfold ax120Bilinear; ring
+
+theorem ax121_bilinear_scale_first (C : ℝ×ℝ×ℝ) (x y u v a : ℝ) :
+    ax120Bilinear C (a*x) (a*y) u v=a*ax120Bilinear C x y u v := by unfold ax120Bilinear; ring
+
+-- Geometric acceleration of a conformally rescaled mode. Here A'=v and
+-- A''=w; the flat mode solves f''=-k^2 f. All these are actual derivatives.
+theorem ax121_physical_acceleration (f df a v : ℝ → ℝ) (w k t : ℝ)
+    (hf : HasDerivAt f (df t) t) (hdf : HasDerivAt df (-k^2*f t) t)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v w t) (hn : a t≠0) :
+    HasDerivAt (ax120PhysicalVelocity f df a v)
+      (-2*(v t/a t)*ax120PhysicalVelocity f df a v t-
+        (k^2+w/a t)*ax120PhysicalMode f a t) t := by
+  have H := (hdf.sub ((hv.div ha hn).mul hf)).div ha hn
+  apply H.congr_deriv
+  unfold ax120PhysicalVelocity ax120PhysicalMode
+  (field_simp [hn]; ring)
+
+theorem ax121_physical_second_deriv (f df a v : ℝ → ℝ) (w k t : ℝ)
+    (hf : ∀ s,HasDerivAt f (df s) s) (hdf : HasDerivAt df (-k^2*f t) t)
+    (ha : ∀ s,HasDerivAt a (v s) s) (hv : HasDerivAt v w t) (hn : ∀ s,a s≠0) :
+    HasDerivAt (deriv (ax120PhysicalMode f a))
+      (-2*(v t/a t)*ax120PhysicalVelocity f df a v t-
+        (k^2+w/a t)*ax120PhysicalMode f a t) t := by
+  rw [show deriv (ax120PhysicalMode f a)=ax120PhysicalVelocity f df a v from
+    funext (fun s => (ax120_physical_mode_derivative f df a v s (hf s) (ha s) (hn s)).deriv)]
+  exact ax121_physical_acceleration f df a v w k t (hf t) hdf (ha t) hv (hn t)
+
+-- Unprimed second time derivative of the actual two-point mode.
+theorem ax121_time_pure_second (C : ℝ×ℝ×ℝ) (f df g dg a v : ℝ → ℝ) (w k s t : ℝ)
+    (hf : ∀ u,HasDerivAt f (df u) u) (hg : ∀ u,HasDerivAt g (dg u) u)
+    (hdf : HasDerivAt df (-k^2*f s) s) (hdg : HasDerivAt dg (-k^2*g s) s)
+    (ha : ∀ u,HasDerivAt a (v u) u) (hv : HasDerivAt v w s) (hn : ∀ u,a u≠0) :
+    HasDerivAt (deriv (fun u => ax120TimeKernel C f g a u t))
+      (ax120Bilinear C
+        (-2*(v s/a s)*ax120PhysicalVelocity f df a v s-(k^2+w/a s)*ax120PhysicalMode f a s)
+        (-2*(v s/a s)*ax120PhysicalVelocity g dg a v s-(k^2+w/a s)*ax120PhysicalMode g a s)
+        (ax120PhysicalMode f a t) (ax120PhysicalMode g a t)) s := by
+  rw [show deriv (fun u => ax120TimeKernel C f g a u t)=
+      (fun u => ax120Bilinear C (ax120PhysicalVelocity f df a v u) (ax120PhysicalVelocity g dg a v u)
+        (ax120PhysicalMode f a t) (ax120PhysicalMode g a t)) from
+    funext (fun u => (ax120_time_left C f df g dg a v u t (hf u) (hg u) (ha u) (hn u)).deriv)]
+  exact ax120_bilinear_deriv_left C _ _ _ _ _ _ _
+    (ax121_physical_acceleration f df a v w k s (hf s) hdf (ha s) hv (hn s))
+    (ax121_physical_acceleration g dg a v w k s (hg s) hdg (ha s) hv (hn s))
+
+-- Geometric spatial second derivative with the same endpoint twice.
+theorem ax121_spatial_pure_second (k x y : ℝ) :
+    HasDerivAt (deriv (fun u => Real.cos (k*(u-y)))) (-k^2*Real.cos (k*(x-y))) x := by
+  rw [show deriv (fun u => Real.cos (k*(u-y)))=(fun u => -k*Real.sin (k*(u-y))) from
+    funext (fun u => (ax120_spatial_left k u y).deriv)]
+  apply (((Real.hasDerivAt_sin (k*(x-y))).comp x (((hasDerivAt_id x).sub_const y).const_mul k)).const_mul (-k)).congr_deriv
+  (simp; ring)
+
+theorem ax121_spatial_pure_coincidence (k x : ℝ) :
+    deriv (deriv (fun u => Real.cos (k*(u-x)))) x= -k^2 := by
+  rw [(ax121_spatial_pure_second k x x).deriv]
+  simp
+
+-- Point-split entries before use of the equation of motion. Q=<phi phi>,
+-- M=<phi' phi'>, J=<phi phi'>, N=<phi phi''>, S=<grad phi grad phi>,
+-- L=<phi Delta phi>, h=a'/a and d=h'. These are coordinate components;
+-- dividing by A^2 gives orthonormal-frame density and pressure.
+def improvedDensity (A h Q M J N S L : ℝ) : ℝ :=
+  ((2/3:ℝ)*M+(1/6:ℝ)*(-M+S)-(1/3:ℝ)*(N-h*J)-
+    (1/3:ℝ)*(-N-2*h*J+L)+(1/6:ℝ)*(3*h^2)*Q)/A^2
+
+def improvedPressure (A h d Q M J N S L : ℝ) : ℝ :=
+  ((2/9:ℝ)*S-(1/6:ℝ)*(-M+S)-(1/3:ℝ)*(L/3-h*J)+
+    (1/3:ℝ)*(-N-2*h*J+L)+(1/6:ℝ)*(-2*d-h^2)*Q)/A^2
+
+theorem ax121_density_contraction (A h Q M J N S L : ℝ) :
+    improvedDensity A h Q M J N S L=(M/2+S/6-L/3+h*J+h^2*Q/2)/A^2 := by
+  unfold improvedDensity
+  ring
+
+theorem ax121_pressure_contraction (A h d Q M J N S L : ℝ) :
+    improvedPressure A h d Q M J N S L=(M/6+S/18+2*L/9-N/3-h*J/3-(2*d+h^2)*Q/6)/A^2 := by
+  unfold improvedPressure
+  ring
+
+theorem ax121_improved_trace (A h d Q M J N S L : ℝ) :
+    -improvedDensity A h Q M J N S L+3*improvedPressure A h d Q M J N S L=
+      (-N-2*h*J+L-(d+h^2)*Q)/A^2 := by
+  unfold improvedDensity improvedPressure
+  ring
+
+theorem ax121_improved_mode_trace (A h d Q M J N S L k : ℝ)
+    (hL : L= -k^2*Q) (hN : N= -2*h*J-(k^2+d+h^2)*Q) :
+    -improvedDensity A h Q M J N S L+3*improvedPressure A h d Q M J N S L=0 := by
+  rw [ax121_improved_trace,hL,hN]
+  ring
+
+theorem ax121_improved_mode_density (A h Q M J N k : ℝ) :
+    improvedDensity A h Q M J N (k^2*Q) (-k^2*Q)=
+      (M/2+k^2*Q/2+h*J+h^2*Q/2)/A^2 := by
+  rw [ax121_density_contraction]
+  ring
+
+theorem ax121_improved_mode_pressure (A h d Q M J k : ℝ) :
+    improvedPressure A h d Q M J (-2*h*J-(k^2+d+h^2)*Q) (k^2*Q) (-k^2*Q)=
+      improvedDensity A h Q M J (-2*h*J-(k^2+d+h^2)*Q) (k^2*Q) (-k^2*Q)/3 := by
+  have H := ax121_improved_mode_trace A h d Q M J (-2*h*J-(k^2+d+h^2)*Q) (k^2*Q) (-k^2*Q) k rfl rfl
+  linarith only [H]
+
+-- Polarized conformal stress: the mixed terms in the improved operator
+-- cancel the derivatives of the conformal factors, for arbitrary covariance.
+def flatEnergy (C : ℝ×ℝ×ℝ) (f g df dg k : ℝ) := (diagCov C df dg+k^2*diagCov C f g)/2
+
+theorem ax121_mode_density_conformal (C : ℝ×ℝ×ℝ) (A v f g df dg k N : ℝ) (hA : A≠0) :
+    improvedDensity A (v/A) (diagCov C (f/A) (g/A))
+      (diagCov C ((df-v/A*f)/A) ((dg-v/A*g)/A))
+      (ax120Bilinear C (f/A) (g/A) ((df-v/A*f)/A) ((dg-v/A*g)/A)) N
+      (k^2*diagCov C (f/A) (g/A)) (-k^2*diagCov C (f/A) (g/A))=
+      flatEnergy C f g df dg k/A^4 := by
+  rw [ax121_improved_mode_density]
+  unfold flatEnergy diagCov ax120Bilinear
+  (field_simp [hA]; ring)
+
+theorem ax121_mode_pressure_conformal (C : ℝ×ℝ×ℝ) (A v d f g df dg k : ℝ) (hA : A≠0) :
+    let Q := diagCov C (f/A) (g/A)
+    let M := diagCov C ((df-v/A*f)/A) ((dg-v/A*g)/A)
+    let J := ax120Bilinear C (f/A) (g/A) ((df-v/A*f)/A) ((dg-v/A*g)/A)
+    improvedPressure A (v/A) d Q M J (-2*(v/A)*J-(k^2+d+(v/A)^2)*Q) (k^2*Q) (-k^2*Q)=
+      flatEnergy C f g df dg k/(3*A^4) := by
+  dsimp only
+  rw [ax121_improved_mode_pressure,ax121_mode_density_conformal C A v f g df dg k _ hA]
+  (field_simp [hA]; ring)
+
+-- Actual mode jets agree with the N input used in the physical pressure.
+theorem ax121_mode_acceleration_covariance (C : ℝ×ℝ×ℝ) (h k d f g df dg : ℝ) :
+    ax120Bilinear C (-2*h*df-(k^2+d+h^2)*f) (-2*h*dg-(k^2+d+h^2)*g) f g=
+      -2*h*ax120Bilinear C f g df dg-(k^2+d+h^2)*diagCov C f g := by
+  unfold diagCov ax120Bilinear
+  ring
+
+theorem ax121_conformal_h_derivative (a v : ℝ → ℝ) (w t : ℝ) (ha : HasDerivAt a (v t) t)
+    (hv : HasDerivAt v w t) (hn : a t≠0) :
+    HasDerivAt (fun s => v s/a s) (w/a t-(v t/a t)^2) t := by
+  apply (hv.div ha hn).congr_deriv
+  (field_simp [hn]; ring)
+
+-- Conservation of flat polarized oscillator energy for every covariance,
+-- including a signed difference of two quasifree states.
+theorem ax121_flat_energy_derivative (C : ℝ×ℝ×ℝ) (f g df dg : ℝ → ℝ) (k t : ℝ)
+    (hf : HasDerivAt f (df t) t) (hg : HasDerivAt g (dg t) t)
+    (hdf : HasDerivAt df (-k^2*f t) t) (hdg : HasDerivAt dg (-k^2*g t) t) :
+    HasDerivAt (fun s => flatEnergy C (f s) (g s) (df s) (dg s) k) 0 t := by
+  have H := ((ax121_diag_cov_derivative C df dg _ _ t hdf hdg).add
+    ((ax121_diag_cov_derivative C f g _ _ t hf hg).const_mul (k^2))).div_const 2
+  apply H.congr_deriv
+  unfold ax120Bilinear
+  ring
+
+theorem ax121_flat_energy_constant (C : ℝ×ℝ×ℝ) (f g df dg : ℝ → ℝ) (k t s : ℝ)
+    (hf : ∀ u,HasDerivAt f (df u) u) (hg : ∀ u,HasDerivAt g (dg u) u)
+    (hdf : ∀ u,HasDerivAt df (-k^2*f u) u) (hdg : ∀ u,HasDerivAt dg (-k^2*g u) u) :
+    flatEnergy C (f t) (g t) (df t) (dg t) k=flatEnergy C (f s) (g s) (df s) (dg s) k := by
+  have H (u : ℝ) := ax121_flat_energy_derivative C f g df dg k u (hf u) (hg u) (hdf u) (hdg u)
+  exact is_const_of_deriv_eq_zero (fun u => (H u).differentiableAt) (fun u => (H u).deriv) t s
+
+theorem ax121_radiation_derivative (a v : ℝ → ℝ) (D t : ℝ) (ha : HasDerivAt a (v t) t) (hn : a t≠0) :
+    HasDerivAt (fun s => D/(a s)^4) (-4*(v t/a t)*(D/(a t)^4)) t := by
+  apply ((hasDerivAt_const t D).div (ha.pow 4) (pow_ne_zero 4 hn)).congr_deriv
+  simp only [Nat.cast_ofNat,Nat.reduceSub,zero_mul,zero_sub]
+  (field_simp [hn]; ring)
+
+theorem ax121_radiation_ward (a v : ℝ → ℝ) (D t : ℝ) (ha : HasDerivAt a (v t) t) (hn : a t≠0) :
+    deriv (fun s => D/(a s)^4) t+3*(v t/a t)*(D/(a t)^4+D/(3*(a t)^4))=0 := by
+  rw [(ax121_radiation_derivative a v D t ha hn).deriv]
+  (field_simp [hn]; ring)
+
+-- Direct sum/integral of the physical relative mode energies. Integrability
+-- is an explicit input (UV and IR); no subtraction of divergent integrals.
+theorem ax121_integrated_relative_density {P : Type*} [MeasurableSpace P] (μ : Measure P)
+    (E : P → ℝ) (A : ℝ) :
+    (∫ k,E k/A^4 ∂μ)=(∫ k,E k ∂μ)/A^4 := by
+  simp only [div_eq_mul_inv,MeasureTheory.integral_mul_const]
+
+theorem ax121_integrated_relative_pressure {P : Type*} [MeasurableSpace P] (μ : Measure P)
+    (E : P → ℝ) (A : ℝ) :
+    (∫ k,E k/(3*A^4) ∂μ)=(∫ k,E k ∂μ)/(3*A^4) := by
+  simp only [div_eq_mul_inv,MeasureTheory.integral_mul_const]
+
+theorem ax121_integrated_relative_integrable {P : Type*} [MeasurableSpace P] (μ : Measure P)
+    (E : P → ℝ) (A : ℝ) (hE : Integrable E μ) : Integrable (fun k => E k/A^4) μ := by
+  simpa only [div_eq_mul_inv] using hE.mul_const ((A^4)⁻¹)
+
+theorem ax121_integrated_relative_trace {P : Type*} [MeasurableSpace P] (μ : Measure P)
+    (E : P → ℝ) (A : ℝ) :
+    -(∫ k,E k/A^4 ∂μ)+3*(∫ k,E k/(3*A^4) ∂μ)=0 := by
+  rw [ax121_integrated_relative_density,ax121_integrated_relative_pressure]
+  by_cases hA : A=0
+  · subst A; simp
+  · (field_simp [hA]; ring)
+
+theorem ax121_integrated_relative_ward {P : Type*} [MeasurableSpace P] (μ : Measure P)
+    (E : P → ℝ) (a v : ℝ → ℝ) (t : ℝ) (ha : HasDerivAt a (v t) t) (hn : a t≠0) :
+    deriv (fun s => ∫ k,E k/(a s)^4 ∂μ) t+
+      3*(v t/a t)*((∫ k,E k/(a t)^4 ∂μ)+(∫ k,E k/(3*(a t)^4) ∂μ))=0 := by
+  rw [show (fun s => ∫ k,E k/(a s)^4 ∂μ)=(fun s => (∫ k,E k ∂μ)/(a s)^4) from
+    funext (fun s => ax121_integrated_relative_density μ E (a s)),
+    ax121_integrated_relative_density,ax121_integrated_relative_pressure]
+  exact ax121_radiation_ward a v (∫ k,E k ∂μ) t ha hn
+
+-- Absolute state normalization: relative improved point splitting adds a
+-- unique radiation constant to the already classified geometric tensor.
+-- This uses the geometric reference normalization; it does not prove the
+-- anomaly coefficient of the canonical absolute prescription.
+theorem ax121_reference_plus_radiation_density (B b C D A V W Z : ℝ) :
+    cDensity B b C A V W Z+D/A^4=cDensity B b (C+D) A V W Z := by
+  unfold cDensity
+  ring
+
+theorem ax121_reference_plus_radiation_pressure (B b C D A V W Z Q : ℝ) :
+    cPressure B b C A V W Z Q+D/(3*A^4)=cPressure B b (C+D) A V W Z Q := by
+  unfold cPressure
+  rw [← ax121_reference_plus_radiation_density B b C D A V W Z]
+  by_cases hA : A=0
+  · subst A; simp
+  · (field_simp [hA]; ring)
+
+theorem ax121_reference_plus_radiation_tensor (B b C D A V W Z Q : ℝ) (i j : Fin 4) :
+    auFluid (cDensity B b C A V W Z) (cPressure B b C A V W Z Q) i j+
+      auFluid (D/A^4) (D/(3*A^4)) i j=
+      auFluid (cDensity B b (C+D) A V W Z) (cPressure B b (C+D) A V W Z Q) i j := by
+  by_cases hij : i=j
+  · subst j
+    by_cases hi : i=0
+    · simp only [auFluid,if_pos rfl,if_pos hi,ax121_reference_plus_radiation_density]
+    · simp only [auFluid,if_pos rfl,if_neg hi,ax121_reference_plus_radiation_pressure]
+  · simp [auFluid,hij]
+
+theorem ax121_reference_plus_radiation_trace (B b C D A V W Z Q : ℝ) :
+    -(cDensity B b C A V W Z+D/A^4)+3*(cPressure B b C A V W Z Q+D/(3*A^4))=cTrace B b A V W Z Q := by
+  rw [ax121_reference_plus_radiation_density,ax121_reference_plus_radiation_pressure,ax119_cWard_trace]
+
+-- The full isotropic relative stress of an actual family of oscillator
+-- modes, including conservation, with the reference kept fixed.
+theorem ax121_mode_family_stress (C : ℝ×ℝ×ℝ) (f g df dg a v : ℝ → ℝ) (k t₀ t : ℝ)
+    (hf : ∀ u,HasDerivAt f (df u) u) (hg : ∀ u,HasDerivAt g (dg u) u)
+    (hdf : ∀ u,HasDerivAt df (-k^2*f u) u) (hdg : ∀ u,HasDerivAt dg (-k^2*g u) u)
+    (ha : ∀ u,HasDerivAt a (v u) u) (hn : ∀ u,a u≠0) :
+    let D := flatEnergy C (f t₀) (g t₀) (df t₀) (dg t₀) k
+    let Q := diagCov C (ax120PhysicalMode f a t) (ax120PhysicalMode g a t)
+    let M := diagCov C (ax120PhysicalVelocity f df a v t) (ax120PhysicalVelocity g dg a v t)
+    let J := ax120Bilinear C (ax120PhysicalMode f a t) (ax120PhysicalMode g a t)
+      (ax120PhysicalVelocity f df a v t) (ax120PhysicalVelocity g dg a v t)
+    ∀ d : ℝ, improvedDensity (a t) (v t/a t) Q M J (-2*(v t/a t)*J-(k^2+d+(v t/a t)^2)*Q) (k^2*Q) (-k^2*Q)=D/(a t)^4 ∧
+      improvedPressure (a t) (v t/a t) d Q M J (-2*(v t/a t)*J-(k^2+d+(v t/a t)^2)*Q) (k^2*Q) (-k^2*Q)=D/(3*(a t)^4) ∧
+      deriv (fun s => D/(a s)^4) t+3*(v t/a t)*(D/(a t)^4+D/(3*(a t)^4))=0 := by
+  dsimp only [ax120PhysicalMode,ax120PhysicalVelocity]
+  intro d
+  have hE := ax121_flat_energy_constant C f g df dg k t t₀ hf hg hdf hdg
+  refine ⟨?_,?_,ax121_radiation_ward a v _ t (ha t) (hn t)⟩
+  · rw [ax121_mode_density_conformal C _ _ _ _ _ _ _ _ (hn t),hE]
+  · rw [ax121_mode_pressure_conformal C _ _ _ _ _ _ _ _ (hn t),hE]
+
+end
+end EBP.AX121
+
+namespace EBP.AX121
+open EBP EBP.AX79 EBP.AX94 EBP.AX105 EBP.AX106 EBP.AX110 EBP.AX111 EBP.AX112 EBP.AX114 EBP.AX119 EBP.AX120
+open Filter Topology Set MeasureTheory
+open scoped Topology BigOperators SchwartzMap
+noncomputable section
+set_option maxHeartbeats 20000000
+set_option synthInstance.maxHeartbeats 4000000
+
+-- Connect the uniqueness argument to the proved actual geometric pole,
+-- rather than to an independent scalar model of a pole.
+theorem ax121_canonical_diagonal_log_germ (a : ℝ → ℝ) (G V S : RadialChart → ℝ) (x : ℝ)
+    (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t) (hG : ContDiff ℝ smOrder G)
+    (hf : G ((x,x),0)=(a x)^2)
+    (hcone : ∀ᶠ p : ℝ × ℝ in 𝓝 (x,x), G (coneEmbed p)=unitMean (fun t => (a t)^2) p.1 p.2)
+    (hV : AnalyticAt ℝ (fun t => V (coneLine (x,x) t)) 0)
+    (hVs : ContDiff ℝ smOrder V) (hS : ContDiff ℝ smOrder S)
+    (hCanonical : ∀ᶠ z in 𝓝 (((x,x),0):RadialChart), chartGap z≠0 →
+      chartWeight a z/chartGap z=Real.sqrt (geometricDelta a G z)/(2*world G z)+V z*Real.log |world G z|+S z) :
+    (fun t => V (coneLine (x,x) t))=ᶠ[𝓝 (0:ℝ)] 0 := by
+  have hzero : coneLine (x,x) 0=((x,x),0) := by simp [coneLine,coneGraph]
+  have hT : Tendsto (coneLine (x,x)) (𝓝[>] (0:ℝ)) (𝓝 (((x,x),0):RadialChart)) := by
+    rw [← hzero]
+    exact (ax121_cone_line_smooth (x,x)).continuous.continuousAt.mono_left nhdsWithin_le_nhds
+  have hPole : ∀ᶠ z in 𝓝 (((x,x),0):RadialChart), chartGap z≠0 →
+      chartWeight a z/chartGap z-Real.sqrt (geometricDelta a G z)/(2*world G z)=
+        chartRemainder a (world G) (extendedU a G) z := by
+    filter_upwards [ax112_geometric_amplitude_germ a G x ha hp hG hf hcone,
+      ax112_positive_germ a G x (hp x) hG hf] with z hU hz
+    intro hg
+    rcases z with ⟨p,s⟩
+    rw [← hU]
+    exact ax111_pole_exact a G ha hp hG p s hz.ne' hg
+  apply ax121_actual_cone_log_unique a G V S (x,x) ha hp hG _ hV hVs hS
+  · rw [hzero,hf]
+    positivity
+  · filter_upwards [hT.eventually hPole,hT.eventually hCanonical,self_mem_nhdsWithin] with t hP hC ht
+    have htn : t≠0 := ne_of_gt (show 0<t from ht)
+    have hg : chartGap (coneLine (x,x) t)≠0 := by rw [ax121_cone_line_gap]; exact htn
+    linarith only [hP hg,hC hg]
+
+-- Full actual mixed derivatives at coincidence for a radial regular
+-- remainder. The spatial derivative is -2 times the squared-radius jet,
+-- including at the spatial axis; it is not a limit of a divided radius.
+theorem ax121_radial_mixed_time (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x : ℝ) :
+    mixedJet (fun t => F (polyChart x x 0 1 1 0 0 0 0 0 t))=secondPartial F ex ey ((x,x),0) := by
+  rw [ax111_poly_mixed F hF]
+  ring
+
+theorem ax121_radial_mixed_space (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x : ℝ) :
+    mixedJet (fun t => F (polyChart x x 0 0 0 0 0 1 (-2) 1 t))= -2*chartPartial F es ((x,x),0) := by
+  rw [ax111_poly_mixed F hF]
+  ring
+
+theorem ax121_radial_mixed_time_space (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x : ℝ) :
+    mixedJet (fun t => F (polyChart x x 0 1 0 0 0 0 0 1 t))=0 := by
+  rw [ax111_poly_mixed F hF]
+  ring
+
+theorem ax121_radial_mixed_orthogonal_space (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x : ℝ) :
+    mixedJet (fun t => F (polyChart x x 0 0 0 0 0 1 0 1 t))=0 := by
+  rw [ax111_poly_mixed F hF]
+  ring
+
+def leftTimeLine (x y s u : ℝ) : RadialChart := ((x+u,y),s)
+
+theorem ax121_left_time_line_derivative (x y s u : ℝ) :
+    HasDerivAt (leftTimeLine x y s) ex u := by
+  have h1 : HasDerivAt (fun t : ℝ => x+t) 1 u := (hasDerivAt_id u).const_add x
+  exact (h1.prodMk (hasDerivAt_const u y)).prodMk (hasDerivAt_const u s)
+
+theorem ax121_radial_left_time (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x y s u : ℝ) :
+    HasDerivAt (fun t => F (leftTimeLine x y s t)) (chartPartial F ex (leftTimeLine x y s u)) u :=
+  ax110_partial_chain F hF _ _ _ (ax121_left_time_line_derivative x y s u)
+
+theorem ax121_radial_pure_time (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x y s u : ℝ) :
+    HasDerivAt (deriv (fun t => F (leftTimeLine x y s t))) (secondPartial F ex ex (leftTimeLine x y s u)) u := by
+  rw [show deriv (fun t => F (leftTimeLine x y s t))=fun t => chartPartial F ex (leftTimeLine x y s t) from
+    funext (fun t => (ax121_radial_left_time F hF x y s t).deriv)]
+  exact ax110_partial_chain (chartPartial F ex) (ax110_partial_smooth F ex hF) _ _ _
+    (ax121_left_time_line_derivative x y s u)
+
+def leftSpaceLine (x y u : ℝ) : RadialChart := ((x,y),u^2)
+
+theorem ax121_left_space_line_derivative (x y u : ℝ) :
+    HasDerivAt (leftSpaceLine x y) ((0,0),2*u) u := by
+  have h := (hasDerivAt_const u (x,y)).prodMk (hasDerivAt_pow 2 u)
+  simpa only [Nat.cast_ofNat,Nat.reduceSub,pow_one] using h
+
+theorem ax121_radial_left_space (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x y u : ℝ) :
+    HasDerivAt (fun t => F (leftSpaceLine x y t)) (2*u*chartPartial F es (leftSpaceLine x y u)) u := by
+  apply (ax110_partial_chain F hF _ _ _ (ax121_left_space_line_derivative x y u)).congr_deriv
+  rw [ax110_partial_basis]
+  ring
+
+theorem ax121_radial_pure_space (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x y : ℝ) :
+    deriv (deriv (fun t => F (leftSpaceLine x y t))) 0=2*chartPartial F es ((x,y),0) := by
+  rw [show deriv (fun t => F (leftSpaceLine x y t))=fun t => 2*t*chartPartial F es (leftSpaceLine x y t) from
+    funext (fun t => (ax121_radial_left_space F hF x y t).deriv)]
+  have h1 := ((hasDerivAt_id (0:ℝ)).const_mul 2).mul
+    (ax110_partial_chain (chartPartial F es) (ax110_partial_smooth F es hF) _ _ _ (ax121_left_space_line_derivative x y 0))
+  rw [h1.deriv]
+  norm_num [leftSpaceLine]
+
+-- Actual stress point splitting for the isotropic radial kernel in the
+-- frame. The geometric coefficient array is explicitly constructed from
+-- the actual first, pure second, and mixed second derivatives above.
+def radialDensity (a v : ℝ → ℝ) (F : RadialChart → ℝ) (x : ℝ) : ℝ :=
+  let z : RadialChart := ((x,x),0)
+  improvedDensity (a x) (v x/a x) (F z) (secondPartial F ex ey z) (chartPartial F ex z)
+    (secondPartial F ex ex z) (-6*chartPartial F es z) (6*chartPartial F es z)
+
+def radialPressure (a v w : ℝ → ℝ) (F : RadialChart → ℝ) (x : ℝ) : ℝ :=
+  let z : RadialChart := ((x,x),0)
+  improvedPressure (a x) (v x/a x) (w x/a x-(v x/a x)^2) (F z) (secondPartial F ex ey z) (chartPartial F ex z)
+    (secondPartial F ex ex z) (-6*chartPartial F es z) (6*chartPartial F es z)
+
+theorem ax121_radial_density_formula (a v : ℝ → ℝ) (F : RadialChart → ℝ) (x : ℝ) :
+    radialDensity a v F x=
+      (secondPartial F ex ey ((x,x),0)/2-3*chartPartial F es ((x,x),0)+
+        v x/a x*chartPartial F ex ((x,x),0)+(v x/a x)^2*F ((x,x),0)/2)/(a x)^2 := by
+  unfold radialDensity
+  rw [ax121_density_contraction]
+  ring
+
+theorem ax121_radial_trace_formula (a v w : ℝ → ℝ) (F : RadialChart → ℝ) (x : ℝ) :
+    -radialDensity a v F x+3*radialPressure a v w F x=
+      (-secondPartial F ex ex ((x,x),0)-2*(v x/a x)*chartPartial F ex ((x,x),0)+
+        6*chartPartial F es ((x,x),0)-(w x/a x)*F ((x,x),0))/(a x)^2 := by
+  unfold radialDensity radialPressure
+  rw [ax121_improved_trace]
+  ring
+
+-- On the actual flat-to-conformal field equation, the point-split trace
+-- of a smooth state difference is zero, NOT the trace of the absolute
+-- renormalized tensor (which includes the geometric anomaly).
+theorem ax121_radial_relative_trace_zero (a v w : ℝ → ℝ) (F : RadialChart → ℝ) (x : ℝ)
+    (he : -secondPartial F ex ex ((x,x),0)-2*(v x/a x)*chartPartial F ex ((x,x),0)+
+        6*chartPartial F es ((x,x),0)-(w x/a x)*F ((x,x),0)=0) :
+    -radialDensity a v F x+3*radialPressure a v w F x=0 := by
+  rw [ax121_radial_trace_formula,he,zero_div]
+
+theorem ax121_radial_relative_pressure (a v w : ℝ → ℝ) (F : RadialChart → ℝ) (x : ℝ)
+    (he : -secondPartial F ex ex ((x,x),0)-2*(v x/a x)*chartPartial F ex ((x,x),0)+
+        6*chartPartial F es ((x,x),0)-(w x/a x)*F ((x,x),0)=0) :
+    radialPressure a v w F x=radialDensity a v F x/3 := by
+  linarith only [ax121_radial_relative_trace_zero a v w F x he]
+
+-- The density and pressure are actual limits of the smooth radial chart
+-- bidifferential expressions at the diagonal (scale fixed at observation).
+theorem ax121_radial_density_limit (a v : ℝ → ℝ) (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x : ℝ) :
+    Tendsto (fun z : RadialChart => improvedDensity (a x) (v x/a x) (F z) (secondPartial F ex ey z)
+      (chartPartial F ex z) (secondPartial F ex ex z) (-6*chartPartial F es z) (6*chartPartial F es z))
+      (𝓝 (((x,x),0):RadialChart)) (𝓝 (radialDensity a v F x)) := by
+  have h0 := hF.continuous
+  have h1 := (ax111_second_smooth F hF ex ey).continuous
+  have h2 := (ax110_partial_smooth F ex hF).continuous
+  have h3 := (ax111_second_smooth F hF ex ex).continuous
+  have h4 := (ax110_partial_smooth F es hF).continuous
+  apply Continuous.continuousAt
+  unfold improvedDensity
+  fun_prop
+
+theorem ax121_radial_pressure_limit (a v w : ℝ → ℝ) (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x : ℝ) :
+    Tendsto (fun z : RadialChart => improvedPressure (a x) (v x/a x) (w x/a x-(v x/a x)^2)
+      (F z) (secondPartial F ex ey z) (chartPartial F ex z) (secondPartial F ex ex z)
+      (-6*chartPartial F es z) (6*chartPartial F es z))
+      (𝓝 (((x,x),0):RadialChart)) (𝓝 (radialPressure a v w F x)) := by
+  have h0 := hF.continuous
+  have h1 := (ax111_second_smooth F hF ex ey).continuous
+  have h2 := (ax110_partial_smooth F ex hF).continuous
+  have h3 := (ax111_second_smooth F hF ex ex).continuous
+  have h4 := (ax110_partial_smooth F es hF).continuous
+  apply Continuous.continuousAt
+  unfold improvedPressure
+  fun_prop
+
+-- Algebraic conformal transformation of the entire radial jet array,
+-- compatible with the preceding actual derivatives. This is independent
+-- of the oscillator representation of the state.
+theorem ax121_radial_conformal_jet_density (A v F Fx Fy Fxy Fs Fxx : ℝ) (hA : A≠0) (hSym : Fx=Fy) :
+    improvedDensity A (v/A) (F/A^2)
+      (Fxy/A^2-v*(Fx+Fy)/A^3+v^2*F/A^4) (Fx/A^2-v*F/A^3) Fxx (-6*Fs/A^2) (6*Fs/A^2)=
+      (Fxy/2-3*Fs)/A^4 := by
+  rw [ax121_density_contraction,← hSym]
+  (field_simp [hA]; ring)
+
+theorem ax121_radial_conformal_jet_trace (A v w F Fx Fxx Fs M : ℝ) (hA : A≠0) :
+    -improvedDensity A (v/A) (F/A^2) M (Fx/A^2-v*F/A^3)
+      (Fxx/A^2-2*v*Fx/A^3+(2*v^2/A^4-w/A^3)*F) (-6*Fs/A^2) (6*Fs/A^2)+
+    3*improvedPressure A (v/A) (w/A-(v/A)^2) (F/A^2) M (Fx/A^2-v*F/A^3)
+      (Fxx/A^2-2*v*Fx/A^3+(2*v^2/A^4-w/A^3)*F) (-6*Fs/A^2) (6*Fs/A^2)=
+      (-Fxx+6*Fs)/A^4 := by
+  rw [ax121_improved_trace]
+  (field_simp [hA]; ring)
+
+end
+end EBP.AX121
+
+namespace EBP.AX121
+open EBP EBP.AX79 EBP.AX94 EBP.AX105 EBP.AX106 EBP.AX110 EBP.AX111 EBP.AX112 EBP.AX114 EBP.AX119 EBP.AX120
+open Filter Topology Set MeasureTheory
+open scoped Topology BigOperators SchwartzMap
+noncomputable section
+set_option maxHeartbeats 20000000
+set_option synthInstance.maxHeartbeats 4000000
+
+def coneCoordinates (z : RadialChart) : RadialChart := coneLine z.1 z.2
+def unconeCoordinates (z : RadialChart) : RadialChart := (z.1,chartGap z)
+
+theorem ax121_cone_coordinates_continuous : Continuous coneCoordinates := by
+  unfold coneCoordinates coneLine coneGraph
+  fun_prop
+
+theorem ax121_uncone_coordinates_continuous : Continuous unconeCoordinates := by
+  unfold unconeCoordinates chartGap coneGraph
+  fun_prop
+
+theorem ax121_cone_uncone (z : RadialChart) : coneCoordinates (unconeCoordinates z)=z := by
+  rcases z with ⟨p,s⟩
+  unfold coneCoordinates unconeCoordinates coneLine chartGap
+  change (p,coneGraph p+(s-coneGraph p))=(p,s)
+  congr 1
+  ring
+
+theorem ax121_cone_coordinates_center (x : ℝ) : coneCoordinates ((x,x),0)=((x,x),0) := by
+  simp [coneCoordinates,coneLine,coneGraph]
+
+theorem ax121_uncone_coordinates_center (x : ℝ) : unconeCoordinates ((x,x),0)=((x,x),0) := by
+  simp [unconeCoordinates,chartGap,coneGraph]
+
+theorem ax121_cone_line_analytic (p : ℝ×ℝ) (t : ℝ) : AnalyticAt ℝ (coneLine p) t := by
+  unfold coneLine
+  exact analyticAt_const.prod (analyticAt_const.add analyticAt_id)
+
+-- Promote all one-dimensional transverse results to an OPEN three-variable
+-- germ. This is important: a single axis is not sufficient for transport.
+theorem ax121_canonical_log_full_germ (a : ℝ → ℝ) (G V S : RadialChart → ℝ) (x : ℝ)
+    (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t) (hG : ContDiff ℝ smOrder G)
+    (hf : G ((x,x),0)=(a x)^2)
+    (hcone : ∀ᶠ p : ℝ × ℝ in 𝓝 (x,x), G (coneEmbed p)=unitMean (fun t => (a t)^2) p.1 p.2)
+    (hVa : ∀ᶠ z in 𝓝 (((x,x),0):RadialChart), AnalyticAt ℝ V z)
+    (hVs : ContDiff ℝ smOrder V) (hS : ContDiff ℝ smOrder S)
+    (hCanonical : ∀ᶠ z in 𝓝 (((x,x),0):RadialChart), chartGap z≠0 →
+      chartWeight a z/chartGap z=Real.sqrt (geometricDelta a G z)/(2*world G z)+V z*Real.log |world G z|+S z) :
+    V=ᶠ[𝓝 (((x,x),0):RadialChart)] 0 := by
+  let c : RadialChart := ((x,x),0)
+  have hPole : ∀ᶠ z in 𝓝 c, chartGap z≠0 →
+      chartWeight a z/chartGap z-Real.sqrt (geometricDelta a G z)/(2*world G z)=
+        chartRemainder a (world G) (extendedU a G) z := by
+    filter_upwards [ax112_geometric_amplitude_germ a G x ha hp hG hf hcone,
+      ax112_positive_germ a G x (hp x) hG hf] with z hU hz
+    intro hg
+    rcases z with ⟨p,s⟩
+    rw [← hU]
+    exact ax111_pole_exact a G ha hp hG p s hz.ne' hg
+  have hpos : ∀ᶠ z in 𝓝 c, 0<G z := ax112_positive_germ a G x (hp x) hG hf
+  have hT : Tendsto coneCoordinates (𝓝 c) (𝓝 c) := by
+    have H := ax121_cone_coordinates_continuous.continuousAt (x := c)
+    change Tendsto coneCoordinates (𝓝 c) (𝓝 (coneCoordinates c)) at H
+    rw [show coneCoordinates c=c from ax121_cone_coordinates_center x] at H
+    exact H
+  have hAll : ∀ᶠ z in 𝓝 c,
+      0<G (coneCoordinates z) ∧ AnalyticAt ℝ V (coneCoordinates z) ∧
+      (chartGap (coneCoordinates z)≠0 →
+        chartRemainder a (world G) (extendedU a G) (coneCoordinates z)-S (coneCoordinates z)=
+          V (coneCoordinates z)*Real.log |world G (coneCoordinates z)|) := by
+    filter_upwards [hT.eventually hpos,hT.eventually hVa,hT.eventually hPole,hT.eventually hCanonical] with z h1 h2 h3 h4
+    refine ⟨h1,h2,?_⟩
+    intro hz
+    linarith only [h3 hz,h4 hz]
+  obtain ⟨ε,hε,hB⟩ := Metric.eventually_nhds_iff_ball.mp hAll
+  have hRect (p : ℝ×ℝ) (t : ℝ) (hp' : p∈Metric.ball (x,x) ε) (ht : t∈Metric.ball (0:ℝ) ε) :
+      (p,t)∈Metric.ball c ε := by
+    change dist (p,t) ((x,x),(0:ℝ))<ε
+    rw [Prod.dist_eq,max_lt_iff]
+    exact ⟨hp',ht⟩
+  have hZero (p : ℝ×ℝ) (hp' : p∈Metric.ball (x,x) ε) :
+      ∀ t∈Metric.ball (0:ℝ) ε, V (coneLine p t)=0 := by
+    have h0 : (0:ℝ)∈Metric.ball (0:ℝ) ε := Metric.mem_ball_self hε
+    have hB0 := hB (p,0) (hRect p 0 hp' h0)
+    have hA (t : ℝ) (ht : t∈Metric.ball (0:ℝ) ε) : AnalyticAt ℝ (fun s => V (coneLine p s)) t :=
+      ((hB (p,t) (hRect p t hp' ht)).2.1).comp (ax121_cone_line_analytic p t)
+    have hE : ∀ᶠ t in 𝓝[>] (0:ℝ), chartRemainder a (world G) (extendedU a G) (coneLine p t)-S (coneLine p t)=
+        V (coneLine p t)*Real.log |world G (coneLine p t)| := by
+      filter_upwards [(Metric.ball_mem_nhds (0:ℝ) hε).filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with t ht htn
+      have hg : chartGap (coneLine p t)≠0 := by rw [ax121_cone_line_gap]; exact ne_of_gt (show 0<t from htn)
+      exact (hB (p,t) (hRect p t hp' ht)).2.2 hg
+    have hlocal := ax121_actual_cone_log_unique a G V S p ha hp hG hB0.1 (hA 0 h0) hVs hS hE
+    exact (show AnalyticOnNhd ℝ (fun s => V (coneLine p s)) (Metric.ball (0:ℝ) ε) from hA).eqOn_zero_of_preconnected_of_eventuallyEq_zero
+      (convex_ball (0:ℝ) ε).isPreconnected h0 hlocal
+  have hT' : Tendsto unconeCoordinates (𝓝 c) (𝓝 c) := by
+    have H := ax121_uncone_coordinates_continuous.continuousAt (x := c)
+    change Tendsto unconeCoordinates (𝓝 c) (𝓝 (unconeCoordinates c)) at H
+    rw [show unconeCoordinates c=c from ax121_uncone_coordinates_center x] at H
+    exact H
+  filter_upwards [hT'.eventually (Metric.ball_mem_nhds c hε)] with z hz
+  let q := unconeCoordinates z
+  have hq : max (dist q.1 (x,x)) (dist q.2 (0:ℝ))<ε := by
+    change dist q c<ε at hz
+    rwa [Prod.dist_eq] at hz
+  have hh := hZero q.1 (lt_of_le_of_lt (le_max_left _ _) hq) q.2 (lt_of_le_of_lt (le_max_right _ _) hq)
+  change V (coneCoordinates (unconeCoordinates z))=0 at hh
+  rw [ax121_cone_uncone] at hh
+  exact hh
+
+-- The first actual directional derivative of the total logarithmic
+-- amplitude at coincidence vanishes, not just its value. No assertion is made that an
+-- arbitrary off-cone coefficient decomposition has all coefficients zero.
+theorem ax121_log_first_chart_derivative (V : RadialChart → ℝ) (x : ℝ)
+    (h : V=ᶠ[𝓝 (((x,x),0):RadialChart)] 0) (v : RadialChart) :
+    chartPartial V v ((x,x),0)=0 := by
+  unfold chartPartial
+  rw [h.fderiv_eq]
+  simp
+
+theorem ax121_log_zero_geometric_parametrix (a : ℝ → ℝ) (G V S : RadialChart → ℝ) (x : ℝ)
+    (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t) (hG : ContDiff ℝ smOrder G)
+    (hf : G ((x,x),0)=(a x)^2)
+    (hcone : ∀ᶠ p : ℝ × ℝ in 𝓝 (x,x), G (coneEmbed p)=unitMean (fun t => (a t)^2) p.1 p.2)
+    (hVa : ∀ᶠ z in 𝓝 (((x,x),0):RadialChart), AnalyticAt ℝ V z)
+    (hVs : ContDiff ℝ smOrder V) (hS : ContDiff ℝ smOrder S)
+    (hCanonical : ∀ᶠ z in 𝓝 (((x,x),0):RadialChart), chartGap z≠0 →
+      chartWeight a z/chartGap z=Real.sqrt (geometricDelta a G z)/(2*world G z)+V z*Real.log |world G z|+S z) :
+    V=ᶠ[𝓝 (((x,x),0):RadialChart)] 0 ∧
+      ∃ R : RadialChart → ℝ, ContDiffAt ℝ smOrder R ((x,x),0) ∧
+        ∀ᶠ z in 𝓝 (((x,x),0):RadialChart), chartGap z≠0 →
+          chartWeight a z/chartGap z-(Real.sqrt (geometricDelta a G z)/(2*world G z)+V z*Real.log |world G z|)=R z := by
+  have hV := ax121_canonical_log_full_germ a G V S x ha hp hG hf hcone hVa hVs hS hCanonical
+  exact ⟨hV,ax119_log_free_parametrix a G V x ha hp hG hf hcone hV⟩
+
+end
+end EBP.AX121
+
+namespace EBP.AX121
+open EBP EBP.AX79 EBP.AX94 EBP.AX98 EBP.AX105 EBP.AX106 EBP.AX110 EBP.AX111 EBP.AX112 EBP.AX114 EBP.AX119 EBP.AX120
+open Filter Topology Set MeasureTheory
+open scoped Topology BigOperators SchwartzMap
+noncomputable section
+set_option maxHeartbeats 20000000
+set_option synthInstance.maxHeartbeats 4000000
+
+-- Actual conformal weight derivatives. The independent endpoint weights
+-- are differentiated BEFORE restriction to the diagonal.
+def rightTimeLine (x y s u : ℝ) : RadialChart := ((x,y+u),s)
+def radiusSquareLine (x y s u : ℝ) : RadialChart := ((x,y),s+u)
+
+theorem ax121_right_time_line_derivative (x y s u : ℝ) : HasDerivAt (rightTimeLine x y s) ey u := by
+  have h1 : HasDerivAt (fun t : ℝ => y+t) 1 u := (hasDerivAt_id u).const_add y
+  exact ((hasDerivAt_const u x).prodMk h1).prodMk (hasDerivAt_const u s)
+
+theorem ax121_radius_square_line_derivative (x y s u : ℝ) : HasDerivAt (radiusSquareLine x y s) es u := by
+  have h1 : HasDerivAt (fun t : ℝ => s+t) 1 u := (hasDerivAt_id u).const_add s
+  exact (hasDerivAt_const u (x,y)).prodMk h1
+
+theorem ax121_weight_left (a v : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t)
+    (hA : ∀ t,HasDerivAt a (v t) t) (x y s : ℝ) :
+    chartPartial (chartWeight a) ex ((x,y),s)= -v x/((a x)^2*a y) := by
+  have hx : HasDerivAt (fun t : ℝ => x+t) 1 0 := (hasDerivAt_id (0:ℝ)).const_add x
+  have h1 := ((reciprocal_scale_derivative a x (v x) (hA x) (hp x).ne').comp 0 hx).mul_const (1/a y)
+  have h2 := ax121_radial_left_time (chartWeight a) (ax106_chartWeight_smooth a ha hp) x y s 0
+  have he : (fun t => chartWeight a (leftTimeLine x y s t))=(fun t => (1/a (x+t))*(1/a y)) := by
+    funext t
+    unfold chartWeight leftTimeLine
+    field_simp [(hp (x+t)).ne',(hp y).ne']
+  rw [he] at h2
+  have H := h2.unique h1
+  simp only [leftTimeLine,add_zero,Function.comp_def,mul_one] at H
+  rw [H]
+  field_simp [(hp x).ne',(hp y).ne']
+
+theorem ax121_weight_right (a v : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t)
+    (hA : ∀ t,HasDerivAt a (v t) t) (x y s : ℝ) :
+    chartPartial (chartWeight a) ey ((x,y),s)= -v y/(a x*(a y)^2) := by
+  have hy : HasDerivAt (fun t : ℝ => y+t) 1 0 := (hasDerivAt_id (0:ℝ)).const_add y
+  have h1 := ((reciprocal_scale_derivative a y (v y) (hA y) (hp y).ne').comp 0 hy).const_mul (1/a x)
+  have h2 := ax110_partial_chain (chartWeight a) (ax106_chartWeight_smooth a ha hp) _ _ _
+    (ax121_right_time_line_derivative x y s 0)
+  have he : (fun t => chartWeight a (rightTimeLine x y s t))=(fun t => (1/a x)*(1/a (y+t))) := by
+    funext t
+    unfold chartWeight rightTimeLine
+    field_simp [(hp x).ne',(hp (y+t)).ne']
+  rw [he] at h2
+  have H := h2.unique h1
+  simp only [rightTimeLine,add_zero,Function.comp_def,mul_one] at H
+  rw [H]
+  field_simp [(hp x).ne',(hp y).ne']
+
+theorem ax121_weight_spatial (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t) (x y s : ℝ) :
+    chartPartial (chartWeight a) es ((x,y),s)=0 := by
+  have H := ax110_partial_chain (chartWeight a) (ax106_chartWeight_smooth a ha hp) _ _ _
+    (ax121_radius_square_line_derivative x y s 0)
+  change HasDerivAt (fun _ : ℝ => 1/(a x*a y)) _ 0 at H
+  have he := H.unique (hasDerivAt_const (0:ℝ) (1/(a x*a y)))
+  simpa only [radiusSquareLine,add_zero] using he
+
+theorem ax121_weight_mixed (a v : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t)
+    (hA : ∀ t,HasDerivAt a (v t) t) (x y s : ℝ) :
+    secondPartial (chartWeight a) ex ey ((x,y),s)=v x*v y/((a x)^2*(a y)^2) := by
+  have hx : HasDerivAt (fun t : ℝ => x+t) 1 0 := (hasDerivAt_id (0:ℝ)).const_add x
+  have H := ((reciprocal_scale_derivative a x (v x) (hA x) (hp x).ne').comp 0 hx).mul_const (-v y/(a y)^2)
+  have h2 := ax121_radial_left_time (chartPartial (chartWeight a) ey)
+    (ax110_partial_smooth _ _ (ax106_chartWeight_smooth a ha hp)) x y s 0
+  have he : (fun t => chartPartial (chartWeight a) ey (leftTimeLine x y s t))=
+      (fun t => (1/a (x+t))*(-v y/(a y)^2)) := by
+    funext t
+    unfold leftTimeLine
+    rw [ax121_weight_right a v ha hp hA]
+    field_simp [(hp (x+t)).ne',(hp y).ne']
+  rw [he] at h2
+  have hEq := h2.unique H
+  simp only [leftTimeLine,add_zero,Function.comp_def,mul_one] at hEq
+  unfold secondPartial
+  rw [hEq]
+  (field_simp [(hp x).ne',(hp y).ne']; ring)
+
+theorem ax121_weight_pure (a v w : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t)
+    (hA : ∀ t,HasDerivAt a (v t) t) (hV : ∀ t,HasDerivAt v (w t) t) (x y s : ℝ) :
+    secondPartial (chartWeight a) ex ex ((x,y),s)=
+      (2*(v x)^2/(a x)^3-w x/(a x)^2)/a y := by
+  have hx : HasDerivAt (fun t : ℝ => x+t) 1 0 := (hasDerivAt_id (0:ℝ)).const_add x
+  have H := ((((hV x).neg.div ((hA x).pow 2) (pow_ne_zero 2 (hp x).ne')).comp 0 hx)).div_const (a y)
+  have h2 := ax121_radial_left_time (chartPartial (chartWeight a) ex)
+    (ax110_partial_smooth _ _ (ax106_chartWeight_smooth a ha hp)) x y s 0
+  have he : (fun t => chartPartial (chartWeight a) ex (leftTimeLine x y s t))=
+      (fun t => (-v (x+t)/(a (x+t))^2)/a y) := by
+    funext t
+    unfold leftTimeLine
+    rw [ax121_weight_left a v ha hp hA]
+    field_simp [(hp (x+t)).ne',(hp y).ne']
+  rw [he] at h2
+  have hEq := h2.unique H
+  simp only [leftTimeLine,add_zero,Function.comp_def,mul_one] at hEq
+  unfold secondPartial
+  rw [hEq]
+  (field_simp [(hp x).ne',(hp y).ne']; ring)
+
+def physicalChart (a : ℝ → ℝ) (F : RadialChart → ℝ) (z : RadialChart) : ℝ := chartWeight a z*F z
+
+theorem ax121_physical_chart_smooth (a : ℝ → ℝ) (F : RadialChart → ℝ)
+    (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t) (hF : ContDiff ℝ smOrder F) :
+    ContDiff ℝ smOrder (physicalChart a F) := (ax106_chartWeight_smooth a ha hp).mul hF
+
+theorem ax121_physical_chart_value (a : ℝ → ℝ) (F : RadialChart → ℝ) (x : ℝ) :
+    physicalChart a F ((x,x),0)=F ((x,x),0)/(a x)^2 := by
+  unfold physicalChart chartWeight
+  ring
+
+theorem ax121_physical_chart_left (a v : ℝ → ℝ) (F : RadialChart → ℝ) (x : ℝ)
+    (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t) (hF : ContDiff ℝ smOrder F)
+    (hA : ∀ t,HasDerivAt a (v t) t) :
+    chartPartial (physicalChart a F) ex ((x,x),0)=chartPartial F ex ((x,x),0)/(a x)^2-v x*F ((x,x),0)/(a x)^3 := by
+  unfold physicalChart
+  rw [ax119_partial_mul _ _ (ax106_chartWeight_smooth a ha hp) hF,ax121_weight_left a v ha hp hA]
+  unfold chartWeight
+  (field_simp [(hp x).ne']; ring)
+
+theorem ax121_physical_chart_space (a : ℝ → ℝ) (F : RadialChart → ℝ) (x : ℝ)
+    (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t) (hF : ContDiff ℝ smOrder F) :
+    chartPartial (physicalChart a F) es ((x,x),0)=chartPartial F es ((x,x),0)/(a x)^2 := by
+  unfold physicalChart
+  rw [ax119_partial_mul _ _ (ax106_chartWeight_smooth a ha hp) hF,ax121_weight_spatial a ha hp]
+  unfold chartWeight
+  ring
+
+theorem ax121_physical_chart_mixed (a v : ℝ → ℝ) (F : RadialChart → ℝ) (x : ℝ)
+    (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t) (hF : ContDiff ℝ smOrder F)
+    (hA : ∀ t,HasDerivAt a (v t) t) :
+    secondPartial (physicalChart a F) ex ey ((x,x),0)=secondPartial F ex ey ((x,x),0)/(a x)^2-
+      v x*(chartPartial F ex ((x,x),0)+chartPartial F ey ((x,x),0))/(a x)^3+(v x)^2*F ((x,x),0)/(a x)^4 := by
+  unfold physicalChart
+  rw [ax119_partial_second_product _ _ (ax106_chartWeight_smooth a ha hp) hF,
+    ax121_weight_mixed a v ha hp hA,ax121_weight_right a v ha hp hA,ax121_weight_left a v ha hp hA]
+  unfold chartWeight
+  (field_simp [(hp x).ne']; ring)
+
+theorem ax121_physical_chart_pure (a v w : ℝ → ℝ) (F : RadialChart → ℝ) (x : ℝ)
+    (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t) (hF : ContDiff ℝ smOrder F)
+    (hA : ∀ t,HasDerivAt a (v t) t) (hV : ∀ t,HasDerivAt v (w t) t) :
+    secondPartial (physicalChart a F) ex ex ((x,x),0)=secondPartial F ex ex ((x,x),0)/(a x)^2-
+      2*v x*chartPartial F ex ((x,x),0)/(a x)^3+(2*(v x)^2/(a x)^4-w x/(a x)^3)*F ((x,x),0) := by
+  unfold physicalChart
+  rw [ax119_partial_second_product _ _ (ax106_chartWeight_smooth a ha hp) hF,
+    ax121_weight_pure a v w ha hp hA hV,ax121_weight_left a v ha hp hA]
+  unfold chartWeight
+  (field_simp [(hp x).ne']; ring)
+
+-- Central relative stress result: actual mixed and pure derivatives of the
+-- conformally rescaled smooth kernel, not an assumed jet array.
+theorem ax121_actual_relative_radial_stress (a v w : ℝ → ℝ) (F : RadialChart → ℝ) (x : ℝ)
+    (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t) (hF : ContDiff ℝ smOrder F)
+    (hA : ∀ t,HasDerivAt a (v t) t) (hV : ∀ t,HasDerivAt v (w t) t)
+    (hSym : chartPartial F ex ((x,x),0)=chartPartial F ey ((x,x),0))
+    (hEq : secondPartial F ex ex ((x,x),0)=6*chartPartial F es ((x,x),0)) :
+    let D := secondPartial F ex ey ((x,x),0)/2-3*chartPartial F es ((x,x),0)
+    radialDensity a v (physicalChart a F) x=D/(a x)^4 ∧
+    radialPressure a v w (physicalChart a F) x=D/(3*(a x)^4) := by
+  have hρ : radialDensity a v (physicalChart a F) x=
+      (secondPartial F ex ey ((x,x),0)/2-3*chartPartial F es ((x,x),0))/(a x)^4 := by
+    unfold radialDensity
+    dsimp only
+    rw [ax121_physical_chart_value,ax121_physical_chart_mixed a v F x ha hp hF hA,
+      ax121_physical_chart_left a v F x ha hp hF hA,ax121_physical_chart_space a F x ha hp hF]
+    exact ax121_radial_conformal_jet_density _ _ _ _ _ _ _ _ (hp x).ne' hSym
+  have ht : -radialDensity a v (physicalChart a F) x+3*radialPressure a v w (physicalChart a F) x=0 := by
+    unfold radialDensity radialPressure
+    dsimp only
+    rw [ax121_physical_chart_value,ax121_physical_chart_pure a v w F x ha hp hF hA hV,
+      ax121_physical_chart_left a v F x ha hp hF hA,ax121_physical_chart_space a F x ha hp hF]
+    rw [ax121_radial_conformal_jet_trace _ _ _ _ _ _ _ _ (hp x).ne',hEq]
+    ring
+  dsimp only
+  refine ⟨hρ,?_⟩
+  rw [hρ] at ht
+  linarith only [ht,show (secondPartial F ex ey ((x,x),0)/2-3*chartPartial F es ((x,x),0))/(3*(a x)^4)=
+    ((secondPartial F ex ey ((x,x),0)/2-3*chartPartial F es ((x,x),0))/(a x)^4)/3 by (field_simp [(hp x).ne']; ring)]
+
+end
+end EBP.AX121
+
+#print axioms EBP.AX121.ax121_smooth_quotient
+#print axioms EBP.AX121.ax121_smooth_division
+#print axioms EBP.AX121.ax121_log_unit_impossible
+#print axioms EBP.AX121.ax121_power_log_limit
+#print axioms EBP.AX121.ax121_log_finite_order_impossible
+#print axioms EBP.AX121.ax121_real_smooth_cutoff
+#print axioms EBP.AX121.ax121_analytic_log_unique
+#print axioms EBP.AX121.ax121_local_analytic_log_unique
+#print axioms EBP.AX121.ax121_cone_line_smooth
+#print axioms EBP.AX121.ax121_cone_line_zero
+#print axioms EBP.AX121.ax121_cone_line_gap
+#print axioms EBP.AX121.ax121_cone_line_world
+#print axioms EBP.AX121.ax121_cone_line_log
+#print axioms EBP.AX121.ax121_actual_cone_log_unique
+#print axioms EBP.AX121.ax121_log_germ_value
+#print axioms EBP.AX121.ax121_diag_cov_formula
+#print axioms EBP.AX121.ax121_diag_cov_derivative
+#print axioms EBP.AX121.ax121_diag_cov_scale
+#print axioms EBP.AX121.ax121_bilinear_scale_second
+#print axioms EBP.AX121.ax121_bilinear_scale_first
+#print axioms EBP.AX121.ax121_physical_acceleration
+#print axioms EBP.AX121.ax121_physical_second_deriv
+#print axioms EBP.AX121.ax121_time_pure_second
+#print axioms EBP.AX121.ax121_spatial_pure_second
+#print axioms EBP.AX121.ax121_spatial_pure_coincidence
+#print axioms EBP.AX121.ax121_density_contraction
+#print axioms EBP.AX121.ax121_pressure_contraction
+#print axioms EBP.AX121.ax121_improved_trace
+#print axioms EBP.AX121.ax121_improved_mode_trace
+#print axioms EBP.AX121.ax121_improved_mode_density
+#print axioms EBP.AX121.ax121_improved_mode_pressure
+#print axioms EBP.AX121.ax121_mode_density_conformal
+#print axioms EBP.AX121.ax121_mode_pressure_conformal
+#print axioms EBP.AX121.ax121_mode_acceleration_covariance
+#print axioms EBP.AX121.ax121_conformal_h_derivative
+#print axioms EBP.AX121.ax121_flat_energy_derivative
+#print axioms EBP.AX121.ax121_flat_energy_constant
+#print axioms EBP.AX121.ax121_radiation_derivative
+#print axioms EBP.AX121.ax121_radiation_ward
+#print axioms EBP.AX121.ax121_integrated_relative_density
+#print axioms EBP.AX121.ax121_integrated_relative_pressure
+#print axioms EBP.AX121.ax121_integrated_relative_integrable
+#print axioms EBP.AX121.ax121_integrated_relative_trace
+#print axioms EBP.AX121.ax121_integrated_relative_ward
+#print axioms EBP.AX121.ax121_reference_plus_radiation_density
+#print axioms EBP.AX121.ax121_reference_plus_radiation_pressure
+#print axioms EBP.AX121.ax121_reference_plus_radiation_tensor
+#print axioms EBP.AX121.ax121_reference_plus_radiation_trace
+#print axioms EBP.AX121.ax121_mode_family_stress
+#print axioms EBP.AX121.ax121_canonical_diagonal_log_germ
+#print axioms EBP.AX121.ax121_radial_mixed_time
+#print axioms EBP.AX121.ax121_radial_mixed_space
+#print axioms EBP.AX121.ax121_radial_mixed_time_space
+#print axioms EBP.AX121.ax121_radial_mixed_orthogonal_space
+#print axioms EBP.AX121.ax121_left_time_line_derivative
+#print axioms EBP.AX121.ax121_radial_left_time
+#print axioms EBP.AX121.ax121_radial_pure_time
+#print axioms EBP.AX121.ax121_left_space_line_derivative
+#print axioms EBP.AX121.ax121_radial_left_space
+#print axioms EBP.AX121.ax121_radial_pure_space
+#print axioms EBP.AX121.ax121_radial_density_formula
+#print axioms EBP.AX121.ax121_radial_trace_formula
+#print axioms EBP.AX121.ax121_radial_relative_trace_zero
+#print axioms EBP.AX121.ax121_radial_relative_pressure
+#print axioms EBP.AX121.ax121_radial_density_limit
+#print axioms EBP.AX121.ax121_radial_pressure_limit
+#print axioms EBP.AX121.ax121_radial_conformal_jet_density
+#print axioms EBP.AX121.ax121_radial_conformal_jet_trace
+#print axioms EBP.AX121.ax121_cone_coordinates_continuous
+#print axioms EBP.AX121.ax121_uncone_coordinates_continuous
+#print axioms EBP.AX121.ax121_cone_uncone
+#print axioms EBP.AX121.ax121_cone_coordinates_center
+#print axioms EBP.AX121.ax121_uncone_coordinates_center
+#print axioms EBP.AX121.ax121_cone_line_analytic
+#print axioms EBP.AX121.ax121_canonical_log_full_germ
+#print axioms EBP.AX121.ax121_log_first_chart_derivative
+#print axioms EBP.AX121.ax121_log_zero_geometric_parametrix
+#print axioms EBP.AX121.ax121_right_time_line_derivative
+#print axioms EBP.AX121.ax121_radius_square_line_derivative
+#print axioms EBP.AX121.ax121_weight_left
+#print axioms EBP.AX121.ax121_weight_right
+#print axioms EBP.AX121.ax121_weight_spatial
+#print axioms EBP.AX121.ax121_weight_mixed
+#print axioms EBP.AX121.ax121_weight_pure
+#print axioms EBP.AX121.ax121_physical_chart_smooth
+#print axioms EBP.AX121.ax121_physical_chart_value
+#print axioms EBP.AX121.ax121_physical_chart_left
+#print axioms EBP.AX121.ax121_physical_chart_space
+#print axioms EBP.AX121.ax121_physical_chart_mixed
+#print axioms EBP.AX121.ax121_physical_chart_pure
+#print axioms EBP.AX121.ax121_actual_relative_radial_stress
