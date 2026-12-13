@@ -43528,7 +43528,7 @@ theorem ax119_density_derivative (n : ℕ) (a v T : ℝ → ℝ) (t₀ C t : ℝ
   rw [he] at H
   apply H.congr_deriv
   unfold wardDensity
-  simp [Pi.mul_apply, Pi.div_apply]
+  simp
   all_goals ring
 
 theorem ax119_flux_division (n : ℕ) (a v T : ℝ → ℝ) (t : ℝ) (hn : 0<n) (ha : a t≠0) :
@@ -43741,6 +43741,7 @@ theorem ax119_cone_mixed (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
   change HasDerivAt (fun u => chartPartial F ey ((u,x),(x-u)^2)+2*(x-u)*chartPartial F es ((u,x),(x-u)^2)) _ x at H
   rw [H.deriv]
   simp [secondPartial]
+  ring
 
 theorem ax119_mixed_germ (F G : ℝ × ℝ → ℝ) (x : ℝ) (h : F =ᶠ[𝓝 (x,x)] G) :
     deriv (fun u => deriv (fun v => F (u,v)) x) x=deriv (fun u => deriv (fun v => G (u,v)) x) x := by
@@ -44001,7 +44002,7 @@ theorem ax119_remainder_axis_value (a : ℝ → ℝ) (F : RadialChart → ℝ) (
   rw [hQ,hder,ax111_sigmaFactor F hF]
   change _ / F (axis x 0)=_
   rw [hf]
-  simp [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.sub_apply, axis]
+  simp [axis]
   field_simp [hx]
   all_goals ring
 
@@ -44443,7 +44444,6 @@ theorem ax119_jet_Radiation_1 (C : ℝ) (a v : ℝ → ℝ) (t : ℝ) (ha : a t�
   apply H.congr_deriv
   norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
   all_goals field_simp [ha]
-  all_goals ring
 
 theorem ax119_jet_Radiation_2 (C : ℝ) (a v w : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
