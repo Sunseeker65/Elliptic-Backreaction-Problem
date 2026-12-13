@@ -47468,15 +47468,16 @@ theorem ax122_relative_actual_stress (a v w : ℝ → ℝ) (F : RadialChart → 
   have h := ax121_actual_relative_radial_stress a v w F x ha hp hF hA hV hsym he
   have hd := ax122_relative_bisolution_defect a v w F ha hp hF hA hV x hflat
   dsimp only at h ⊢
+  have hscale (d b c : ℝ) : d / b / c = d / (b * c) := by
+    simp only [div_eq_mul_inv, mul_inv_rev]
+    ring
   constructor
   · unfold defectDensity
-    rw [h.1,hd]
-    field_simp [(hp x).ne',Real.pi_ne_zero]
-    ring
+    rw [h.1,hd,zero_div,add_zero]
+    exact hscale _ _ _
   · unfold defectPressure
-    rw [h.2,hd]
-    field_simp [(hp x).ne',Real.pi_ne_zero]
-    ring
+    rw [h.2,hd,zero_div,sub_zero]
+    exact hscale _ _ _
 
 theorem ax122_relative_anomaly_invariant (a v w : ℝ → ℝ) (R F : RadialChart → ℝ) (x : ℝ)
     (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t) (hR : ContDiff ℝ smOrder R) (hF : ContDiff ℝ smOrder F)
@@ -47811,7 +47812,7 @@ theorem ax122_elliptic_joint_reference (K l L : ℝ) (a v : ℝ → ℝ) (x : av
       ContDiff ℝ smOrder G ∧ ContDiff ℝ smOrder R ∧
       Function.HasTemperateGrowth J ∧
       SmoothDifference (avPairConformal (ax114ScaleWeight a) (avPairVacuum 0)) H J ∧
-      ax47Wavefront H=HadamardRelation ∧
+      ax47Wavefront H=EBP.AX87.HadamardRelation ∧
       (J =ᶠ[𝓝 (ax46Diagonal x)] pairReference R) ∧
       R (coincidence (EBP.AX85C.timeProjection x))= -(-K*a (EBP.AX85C.timeProjection x)-2*l*(a (EBP.AX85C.timeProjection x))^3)/(12*(a (EBP.AX85C.timeProjection x))^3) ∧
       (∀ᶠ q in 𝓝 (coincidence (EBP.AX85C.timeProjection x)), chartGap q≠0 → conformalPole a q=geometricPole a G q+R q) ∧
@@ -47832,7 +47833,7 @@ theorem ax122_elliptic_joint_reference (K l L : ℝ) (a v : ℝ → ℝ) (x : av
   have hga : ∀ y : avSpaceTime,
       ax114ScaleWeight a y=((a (EBP.AX85C.timeProjection y))⁻¹:ℂ) := by
     intro y
-    rfl
+    simp [ax114ScaleWeight]
   obtain ⟨H,J,r,hr,hJ,hS,hW,hEq,hjets⟩ := ax111_distributional_realization a G hsa hp hG
     (ax114ScaleWeight a) (ax114ScaleInverse a) (ax114_scale_weight_growth a L hL hsa hper hp)
     (ax114_scale_inverse_growth a L hL hsa hper) (ax114_scale_weight_inverse a hp) hga x hf
