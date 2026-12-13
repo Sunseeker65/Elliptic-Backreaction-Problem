@@ -41388,7 +41388,12 @@ theorem ax113_path_scale_variation (A B : ℝ) (U : ℝ → PathPair)
   have hk := (hasDerivAt_id (0:ℝ)).smul hV
   have hk' : HasDerivAt (fun k : ℝ => k • pathIntegralCLM ((U k).1*(U k).2))
       (pathIntegralCLM ((U 0).1*(U 0).2)) 0 := by
-    simpa only [Pi.smul_apply, Function.comp_apply, Pi.mul_apply, id_eq, zero_smul, one_smul, add_zero, zero_add] using hk
+    have heq : (fun k : ℝ => k • pathIntegralCLM ((U k).1*(U k).2)) =
+        (id : ℝ → ℝ) • (pathIntegralCLM ∘ (fun k : ℝ => (U k).1*(U k).2)) := by
+      funext k
+      rfl
+    rw [heq]
+    convert hk using 1 <;> simp
   have H := pathIntegralCLM.hasFDerivAt.comp_hasDerivAt 0 (h2.mul hk')
   have HC := (hasDerivAt_const (0:ℝ) (constPath A)).add H
   have he : (fun k : ℝ => (U k).1) =ᶠ[𝓝 0]
@@ -41415,6 +41420,9 @@ theorem ax113_length_variation (A B : ℝ) (U : ℝ → PathPair)
   have htwo : (2:ScalarPath)=constPath 2 := by
     ext t
     rw [ax108_constPath_apply]
+    have h : (2:ScalarPath) = (1:ScalarPath) + 1 := by norm_num
+    rw [h]
+    change (1:ℝ)+1=2
     norm_num
   rw [htwo,ax113_const_product,ax113_const_monomial,ax113_integral_monomial_path,ax113_eval_monomial]
   norm_num <;> ring
