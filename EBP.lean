@@ -40946,14 +40946,14 @@ theorem ax112_analytic_open (F : RadialChart → ℝ) (p : RadialChart)
     (hF : ContDiffAt ℝ (⊤ : WithTop ENat) F p) :
     ∃ O : Set RadialChart, IsOpen O ∧ p∈O ∧ ∀ q∈O, ContDiffAt ℝ smOrder F q := by
   have hA : AnalyticAt ℝ F p := by
-    first | exact hF.analyticAt | exact? 
+    exact hF.analyticAt 
   have hE : ∀ᶠ q in 𝓝 p, AnalyticAt ℝ F q := by
-    first | exact hA.eventually_analyticAt | exact?
+    exact hA.eventually_analyticAt
   obtain ⟨O,hsub,hO,hp⟩ := mem_nhds_iff.mp hE
   refine ⟨O,hO,hp,?_⟩
   intro q hq
   have H : AnalyticAt ℝ F q := hsub hq
-  first | exact H.contDiffAt | exact (H.contDiffAt.of_le le_top) | exact?
+  exact H.contDiffAt
 
 theorem ax112_analytic_cutoff (F : RadialChart → ℝ) (p : RadialChart)
     (hF : ContDiffAt ℝ (⊤ : WithTop ENat) F p) :
@@ -41200,3 +41200,250 @@ end EBP.AX112
 #print axioms EBP.AX112.ax112_geometric_pole_germ
 #print axioms EBP.AX112.ax112_distributional_geometric_germ
 #print axioms EBP.AX112.ax112_elliptic_geometric_pole
+
+/-! AX113: coincidence derivatives of the geometric subtraction.
+The cone identities are used as actual germ identities. The transverse
+jet reduction explicitly records the remaining eikonal obligation. -/
+namespace EBP.AX113
+open EBP EBP.AX105 EBP.AX106 EBP.AX110 EBP.AX111 EBP.AX112
+open Filter Set
+open scoped Topology
+noncomputable section
+
+theorem ax113_axis_derivative (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
+    (x y s : ℝ) : HasDerivAt (fun t : ℝ => F ((x,y),t))
+      (chartPartial F es ((x,y),s)) s :=
+  ax106_last_derivative F hF (x,y) s
+
+theorem ax113_left_cone_diagonal (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
+    (a ap : ℝ → ℝ) (ha : Continuous a) (hA : ∀ t, HasDerivAt a (ap t) t)
+    (x : ℝ) (hc : ∀ᶠ p : ℝ × ℝ in 𝓝 (x,x),
+      F (coneEmbed p)=unitMean (fun t => (a t)^2) p.1 p.2) :
+    chartPartial F ex ((x,x),0)=a x*ap x := by
+  have ht : Tendsto (fun t : ℝ => (t,x)) (𝓝 x) (𝓝 (x,x)) :=
+    (continuous_id.prodMk continuous_const).continuousAt
+  have he : ∀ᶠ t in 𝓝 x,
+      (x-t)*chartPartial F ex ((t,x),(x-t)^2)-2*(x-t)^2*chartPartial F es ((t,x),(x-t)^2)=
+      F ((t,x),(x-t)^2)-(a t)^2 := by
+    filter_upwards [ht.eventually (ax112_cone_slices a F x hc)] with t h
+    exact ax110_cone_left_constraint F hF a ha t x h.1
+  have hd : HasDerivAt (fun t : ℝ => x-t) (-1) x := by
+    exact ((hasDerivAt_const x x).sub (hasDerivAt_id x)).congr_deriv (by ring)
+  have H := (hd.mul (ax110_cone_left_derivative _ (ax110_partial_smooth F ex hF) x x)).sub
+    (((hd.pow 2).const_mul 2).mul (ax110_cone_left_derivative _ (ax110_partial_smooth F es hF) x x))
+  have J := (ax110_cone_left_derivative F hF x x).sub ((hA x).pow 2)
+  have he' : (fun t : ℝ => (x-t)*chartPartial F ex ((t,x),(x-t)^2)-2*(x-t)^2*chartPartial F es ((t,x),(x-t)^2)) =ᶠ[𝓝 x] (fun t => F ((t,x),(x-t)^2)-(a t)^2) := he
+  have hh := (H.congr_of_eventuallyEq he'.symm).unique J
+  norm_num at hh
+  linarith
+
+theorem ax113_right_cone_diagonal (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
+    (a ap : ℝ → ℝ) (ha : Continuous a) (hA : ∀ t, HasDerivAt a (ap t) t)
+    (x : ℝ) (hc : ∀ᶠ p : ℝ × ℝ in 𝓝 (x,x),
+      F (coneEmbed p)=unitMean (fun t => (a t)^2) p.1 p.2) :
+    chartPartial F ey ((x,x),0)=a x*ap x := by
+  have ht : Tendsto (fun t : ℝ => (x,t)) (𝓝 x) (𝓝 (x,x)) :=
+    (continuous_const.prodMk continuous_id).continuousAt
+  have he : ∀ᶠ t in 𝓝 x,
+      (t-x)*chartPartial F ey ((x,t),(t-x)^2)+2*(t-x)^2*chartPartial F es ((x,t),(t-x)^2)=
+      (a t)^2-F ((x,t),(t-x)^2) := by
+    filter_upwards [ht.eventually (ax112_cone_slices a F x hc)] with t h
+    exact ax110_cone_right_constraint F hF a ha x t h.2
+  have hd : HasDerivAt (fun t : ℝ => t-x) 1 x := by
+    exact ((hasDerivAt_id x).sub (hasDerivAt_const x x)).congr_deriv (by ring)
+  have H := (hd.mul (ax110_cone_right_derivative _ (ax110_partial_smooth F ey hF) x x)).add
+    (((hd.pow 2).const_mul 2).mul (ax110_cone_right_derivative _ (ax110_partial_smooth F es hF) x x))
+  have J := ((hA x).pow 2).sub (ax110_cone_right_derivative F hF x x)
+  have he' : (fun t : ℝ => (t-x)*chartPartial F ey ((x,t),(t-x)^2)+2*(t-x)^2*chartPartial F es ((x,t),(t-x)^2)) =ᶠ[𝓝 x] (fun t => (a t)^2-F ((x,t),(t-x)^2)) := he
+  have hh := (H.congr_of_eventuallyEq he'.symm).unique J
+  norm_num at hh
+  linarith
+
+-- The radial eikonal identity after cancellation of the signed radius.
+def axisEikonal (a : ℝ → ℝ) (F : RadialChart → ℝ) (x s : ℝ) : Prop :=
+  (F ((x,x),s)+s*chartPartial F es ((x,x),s))^2-
+    s*(chartPartial F ey ((x,x),s))^2/4=(a x)^2*F ((x,x),s)
+
+theorem ax113_transverse_jet (a ap : ℝ → ℝ) (F : RadialChart → ℝ)
+    (hF : ContDiff ℝ smOrder F) (x : ℝ) (hx : a x≠0)
+    (hf : F ((x,x),0)=(a x)^2) (hy : chartPartial F ey ((x,x),0)=a x*ap x)
+    (he : ∀ᶠ s in 𝓝 (0:ℝ), axisEikonal a F x s) :
+    chartPartial F es ((x,x),0)=(ap x)^2/12 := by
+  have h0 := ax113_axis_derivative F hF x x 0
+  have hs := ax113_axis_derivative _ (ax110_partial_smooth F es hF) x x 0
+  have hy' := ax113_axis_derivative _ (ax110_partial_smooth F ey hF) x x 0
+  have H := ((h0.add ((hasDerivAt_id (0:ℝ)).mul hs)).pow 2).sub
+    (((hasDerivAt_id (0:ℝ)).mul (hy'.pow 2)).div_const 4)
+  have J := h0.const_mul ((a x)^2)
+  have he' : (fun s : ℝ => (F ((x,x),s)+s*chartPartial F es ((x,x),s))^2-s*(chartPartial F ey ((x,x),s))^2/4) =ᶠ[𝓝 0] (fun s => (a x)^2*F ((x,x),s)) := he
+  have hh := (H.congr_of_eventuallyEq he'.symm).unique J
+  simp only [id_eq,zero_mul,one_mul,add_zero,hf,hy] at hh
+  have hsq : (a x)^2≠0 := pow_ne_zero _ hx
+  apply (mul_left_cancel₀ hsq)
+  linear_combination hh / 3
+
+-- Algebraic cancellation of all first-scale-derivative contributions.
+theorem ax113_curvature_jet_algebra (A B C Fs Fxy Fx Fy : ℝ) (hA : A≠0)
+    (hs : Fs=B^2/12) (hm : Fxy=B^2/2+A*C/3) (hx : Fx=A*B) (hy : Fy=A*B) :
+    -9*Fs/(2*(A^2)^2)-Fxy/(4*(A^2)^2)+Fx*Fy/(2*(A^2)^3)=-C/(12*A^3) := by
+  rw [hs,hm,hx,hy]
+  field_simp <;> ring
+
+-- The exact cone value of the smooth remainder is its actual normal jet.
+theorem ax113_remainder_normal_jet (a : ℝ → ℝ) (F : RadialChart → ℝ)
+    (ha : ContDiff ℝ smOrder a) (hp : ∀ t, 0<a t) (hF : ContDiff ℝ smOrder F)
+    (p : ℝ × ℝ) :
+    chartRemainder a (world F) (extendedU a F) (p,coneGraph p)=
+      chartPartial (chartNumerator a (world F) (extendedU a F)) es (p,coneGraph p)/F (p,coneGraph p) := by
+  have hN := ((ax106_chartWeight_smooth a ha hp).mul
+    (ax106_sigmaFactor_smooth _ (ax111_world_smooth F hF))).sub (ax111_extendedU_smooth a F ha hp hF)
+  unfold chartRemainder
+  rw [ax106_surface_value _ _ hN ax106_cone_smooth,ax111_sigmaFactor F hF]
+  all_goals rfl
+
+end
+end EBP.AX113
+
+#print axioms EBP.AX113.ax113_axis_derivative
+#print axioms EBP.AX113.ax113_left_cone_diagonal
+#print axioms EBP.AX113.ax113_right_cone_diagonal
+#print axioms EBP.AX113.ax113_transverse_jet
+#print axioms EBP.AX113.ax113_curvature_jet_algebra
+#print axioms EBP.AX113.ax113_remainder_normal_jet
+
+namespace EBP.AX113
+open EBP EBP.AX97 EBP.AX105 EBP.AX106 EBP.AX108 EBP.AX109 EBP.AX110 EBP.AX111 EBP.AX112
+open Filter Set MeasureTheory
+open scoped Topology
+noncomputable section
+
+-- Exact integration of monomials in the same Banach path space used by
+-- the implicit elliptic flow. No finite-difference approximation is used.
+def monomialPath (c : ℝ) (n : ℕ) : ScalarPath :=
+  ⟨fun t => c*(t:ℝ)^n, by fun_prop⟩
+
+theorem ax113_monomial_integral (c : ℝ) (n : ℕ) (t : PathInterval) :
+    pathIntegralCLM (monomialPath c n) t=c*(t:ℝ)^(n+1)/(n+1) := by
+  change (∫ u in (0:ℝ)..(t:ℝ), extendPath (monomialPath c n) u)=_
+  calc
+    _ = ∫ u in (0:ℝ)..(t:ℝ), c*u^n := by
+      apply intervalIntegral.integral_congr
+      intro u hu
+      have hsub : u∈Icc (-1:ℝ) 2 := by
+        rw [mem_uIcc] at hu
+        rcases hu with h|h
+        · exact ⟨by linarith [h.1],by linarith [h.2,t.property.2]⟩
+        · exact ⟨by linarith [h.1,t.property.1],by linarith [h.2]⟩
+      change c*(pathClamp u:ℝ)^n=c*u^n
+      rw [ax108_clamp_exact u hsub]
+    _ = _ := by rw [intervalIntegral.integral_const_mul,integral_pow]; simp; ring
+
+theorem ax113_const_product (A B : ℝ) : constPath A*constPath B=constPath (A*B) := by
+  ext t
+  change constPath A t*constPath B t=constPath (A*B) t
+  rw [ax108_constPath_apply,ax108_constPath_apply,ax108_constPath_apply]
+
+theorem ax113_const_monomial (A c : ℝ) (n : ℕ) :
+    constPath A*monomialPath c n=monomialPath (A*c) n := by
+  ext t
+  change constPath A t*(c*(t:ℝ)^n)=(A*c)*(t:ℝ)^n
+  rw [ax108_constPath_apply]
+  ring
+
+theorem ax113_integral_monomial_path (c : ℝ) (n : ℕ) :
+    pathIntegralCLM (monomialPath c n)=monomialPath (c/(n+1)) (n+1) := by
+  ext t
+  rw [ax113_monomial_integral]
+  change _=c/(n+1)*(t:ℝ)^(n+1)
+  ring
+
+theorem ax113_integral_const_path (c : ℝ) : pathIntegralCLM (constPath c)=monomialPath c 1 := by
+  ext t
+  rw [ax108_const_integral]
+  change _=c*(t:ℝ)^1
+  ring
+
+theorem ax113_eval_monomial (c : ℝ) (n : ℕ) : endEval (monomialPath c n)=c := by
+  change c*(pathClamp 1:ℝ)^n=c
+  rw [ax108_clamp_exact 1 (by norm_num : (1:ℝ)∈Icc (-1:ℝ) 2),one_pow,mul_one]
+
+theorem ax113_endpointCorrection_rest (A B : ℝ) : endpointCorrection (restPath A B)=A*B/2 := by
+  change endEval (pathIntegralCLM (pathIntegralCLM (constPath A*constPath B)))=_
+  rw [ax113_const_product,ax113_integral_const_path,ax113_integral_monomial_path,ax113_eval_monomial]
+  norm_num
+
+-- Differentiation of the actual Volterra equation with respect to the
+-- signed energy k, at the stationary path. The derivative of U itself
+-- disappears from the right hand side because k=0.
+theorem ax113_path_scale_variation (A B : ℝ) (U : ℝ → PathPair)
+    (hU : ContDiffAt ℝ smOrder U 0) (h0 : U 0=restPath A B)
+    (hEq : ∀ᶠ k in 𝓝 (0:ℝ), (U k).1=constPath A+
+      pathIntegralCLM ((U k).2*(k • pathIntegralCLM ((U k).1*(U k).2)))) :
+    HasDerivAt (fun k => (U k).1) (monomialPath (A*B^2/2) 2) 0 := by
+  have hn : smOrder≠0 := by simp [smOrder]
+  have h1 := (hU.fst.differentiableAt hn).hasDerivAt
+  have h2 := (hU.snd.differentiableAt hn).hasDerivAt
+  have hV := pathIntegralCLM.hasFDerivAt.comp_hasDerivAt 0 (h1.mul h2)
+  have hk := (hasDerivAt_id (0:ℝ)).smul hV
+  have H := pathIntegralCLM.hasFDerivAt.comp_hasDerivAt 0 (h2.mul hk)
+  have HC := (hasDerivAt_const (0:ℝ) (constPath A)).add H
+  have he : (fun k : ℝ => (U k).1) =ᶠ[𝓝 0]
+      (fun k => constPath A+pathIntegralCLM ((U k).2*(k • pathIntegralCLM ((U k).1*(U k).2)))) := hEq
+  apply (HC.congr_of_eventuallyEq he).congr_deriv
+  simp only [id_eq,zero_smul,one_smul,mul_zero,zero_add,add_zero,h0]
+  change pathIntegralCLM (constPath B*pathIntegralCLM (constPath A*constPath B))=_
+  rw [ax113_const_product,ax113_integral_const_path,ax113_const_monomial,ax113_integral_monomial_path]
+  congr 1
+  norm_num <;> ring
+
+-- The affine length slope is an actual derivative of the Banach-space
+-- integral, not an assumed Taylor coefficient.
+theorem ax113_length_variation (A B : ℝ) (U : ℝ → PathPair)
+    (h0 : U 0=restPath A B)
+    (h1 : HasDerivAt (fun k => (U k).1) (monomialPath (A*B^2/2) 2) 0) :
+    HasDerivAt (fun k => endEval (pathIntegralCLM ((U k).1^2))) (A^2*B^2/3) 0 := by
+  have H := endEval.hasFDerivAt.comp_hasDerivAt 0
+    (pathIntegralCLM.hasFDerivAt.comp_hasDerivAt 0 (h1.pow 2))
+  apply H.congr_deriv
+  rw [h0]
+  change endEval (pathIntegralCLM (2*constPath A*monomialPath (A*B^2/2) 2))=_
+  have htwo : (2:ScalarPath)=constPath 2 := by
+    ext t
+    simp [ax108_constPath_apply]
+  rw [htwo,ax113_const_product,ax113_const_monomial,ax113_integral_monomial_path,ax113_eval_monomial]
+  norm_num <;> ring
+
+-- Obtain the actual slope from the analytic implicit function of AX112.
+theorem ax113_implicit_length_variation (K l A B : ℝ) :
+    ∃ U : ℝ → PathPair, ContDiffAt ℝ smOrder U 0 ∧ U 0=restPath A B ∧
+      (∀ᶠ k in 𝓝 (0:ℝ), pathResidual K l (((A,B),(0,k)),U k)=0) ∧
+      HasDerivAt (fun k => endEval (pathIntegralCLM ((U k).1^2))) (A^2*B^2/3) 0 := by
+  obtain ⟨W,hW,hW0,hWr⟩ := ax112_elliptic_path_exists_analytic K l A B
+  let P : ℝ → PathParam := fun k => ((A,B),(0,k))
+  have hP : ContDiff ℝ smOrder P := by unfold P; fun_prop
+  let U := W ∘ P
+  have hWs : ContDiffAt ℝ smOrder W (P 0) := hW.of_le le_top
+  have hU : ContDiffAt ℝ smOrder U 0 := hWs.comp _ hP.contDiffAt
+  have h0 : U 0=restPath A B := hW0
+  have ht : Tendsto P (𝓝 (0:ℝ)) (𝓝 (restParam A B)) := hP.continuous.continuousAt
+  have hres : ∀ᶠ k in 𝓝 (0:ℝ), pathResidual K l (P k,U k)=0 := ht.eventually hWr
+  have hEq : ∀ᶠ k in 𝓝 (0:ℝ), (U k).1=constPath A+
+      pathIntegralCLM ((U k).2*(k • pathIntegralCLM ((U k).1*(U k).2))) := by
+    filter_upwards [hres] with k hk
+    have H := (ax108_path_equations K l (P k) (U k) hk).1
+    simpa [P,pathVelocity,constPath] using H
+  exact ⟨U,hU,h0,hres,ax113_length_variation A B U h0 (ax113_path_scale_variation A B U hU h0 hEq)⟩
+
+end
+end EBP.AX113
+
+#print axioms EBP.AX113.ax113_monomial_integral
+#print axioms EBP.AX113.ax113_const_product
+#print axioms EBP.AX113.ax113_const_monomial
+#print axioms EBP.AX113.ax113_integral_monomial_path
+#print axioms EBP.AX113.ax113_integral_const_path
+#print axioms EBP.AX113.ax113_eval_monomial
+#print axioms EBP.AX113.ax113_endpointCorrection_rest
+#print axioms EBP.AX113.ax113_path_scale_variation
+#print axioms EBP.AX113.ax113_length_variation
+#print axioms EBP.AX113.ax113_implicit_length_variation
