@@ -46067,7 +46067,7 @@ theorem ax121_canonical_diagonal_log_germ (a : ℝ → ℝ) (G V S : RadialChart
     exact ax111_pole_exact a G ha hp hG p s hz.ne' hg
   have hpos : 0<G (coneLine (x,x) 0) := by
     rw [hzero,hf]
-    positivity
+    exact pow_pos (hp x) 2
   apply ax121_actual_cone_log_unique a G V S (x,x) ha hp hG hpos hV hVs hS
   filter_upwards [hT.eventually hPole,hT.eventually hCanonical,self_mem_nhdsWithin] with t hP hC ht
   have htn : t≠0 := ne_of_gt (show 0<t from ht)
@@ -46119,8 +46119,10 @@ def leftSpaceLine (x y u : ℝ) : RadialChart := ((x,y),u^2)
 
 theorem ax121_left_space_line_derivative (x y u : ℝ) :
     HasDerivAt (leftSpaceLine x y) ((0,0),2*u) u := by
-  have h := (hasDerivAt_const u (x,y)).prodMk (hasDerivAt_pow 2 u)
-  convert h using 1 <;> norm_num [leftSpaceLine]
+  have hpow : HasDerivAt (fun t : ℝ => t^2) (2*u) u := by
+    apply (hasDerivAt_pow 2 u).congr_deriv
+    norm_num
+  exact ((hasDerivAt_const u x).prodMk (hasDerivAt_const u y)).prodMk hpow
 
 theorem ax121_radial_left_space (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x y u : ℝ) :
     HasDerivAt (fun t => F (leftSpaceLine x y t)) (2*u*chartPartial F es (leftSpaceLine x y u)) u := by
@@ -46319,9 +46321,7 @@ theorem ax121_canonical_log_full_germ (a : ℝ → ℝ) (G V S : RadialChart →
     have hB0 := hB (hRect p 0 hp' h0)
     have hA (t : ℝ) (ht : t∈Metric.ball (0:ℝ) ε) : AnalyticAt ℝ (fun s => V (coneLine p s)) t := by
       have hVt : AnalyticAt ℝ V (coneLine p t) := (hB (hRect p t hp' ht)).2.1
-      first
-      | exact hVt.comp (ax121_cone_line_analytic p t)
-      | exact hVt.comp t (ax121_cone_line_analytic p t)
+      exact hVt.comp (ax121_cone_line_analytic p t)
     have hE : ∀ᶠ t in 𝓝[>] (0:ℝ), chartRemainder a (world G) (extendedU a G) (coneLine p t)-S (coneLine p t)=
         V (coneLine p t)*Real.log |world G (coneLine p t)| := by
       filter_upwards [mem_nhdsWithin_of_mem_nhds (Metric.ball_mem_nhds (0:ℝ) hε),self_mem_nhdsWithin] with t ht htn
@@ -46462,7 +46462,7 @@ theorem ax121_weight_mixed (a v : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp
   simp [leftTimeLine] at hEq
   unfold secondPartial
   rw [hEq]
-  (field_simp [(hp x).ne',(hp y).ne']; ring)
+  field_simp [(hp x).ne',(hp y).ne']
 
 theorem ax121_weight_pure (a v w : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t)
     (hA : ∀ t,HasDerivAt a (v t) t) (hV : ∀ t,HasDerivAt v (w t) t) (x y s : ℝ) :
@@ -46491,7 +46491,7 @@ theorem ax121_weight_pure (a v w : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (h
   simp [leftTimeLine] at hEq
   unfold secondPartial
   rw [hEq]
-  (field_simp [(hp x).ne',(hp y).ne']; ring)
+  field_simp [(hp x).ne',(hp y).ne']
 
 def physicalChart (a : ℝ → ℝ) (F : RadialChart → ℝ) (z : RadialChart) : ℝ := chartWeight a z*F z
 
@@ -46572,7 +46572,6 @@ theorem ax121_actual_relative_radial_stress (a v w : ℝ → ℝ) (F : RadialCha
   have hdiv : (secondPartial F ex ey ((x,x),0)/2-3*chartPartial F es ((x,x),0))/(3*(a x)^4)=
       ((secondPartial F ex ey ((x,x),0)/2-3*chartPartial F es ((x,x),0))/(a x)^4)/3 := by
     field_simp [(hp x).ne']
-    all_goals ring
   rw [hdiv]
   linarith only [ht]
 
