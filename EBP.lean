@@ -43516,7 +43516,7 @@ theorem ax119_pressure_difference (n : ℕ) (a v T : ℝ → ℝ) (t₀ C D t : 
 theorem ax119_trace_exact (n : ℕ) (a v T : ℝ → ℝ) (t₀ C t : ℝ) (hn : (n:ℝ)-1≠0) :
     -wardDensity n a v T t₀ C t+((n:ℝ)-1)*wardPressure n a v T t₀ C t=T t := by
   unfold wardPressure
-  field_simp [hn] <;> ring
+  field_simp [hn]; ring
 
 theorem ax119_density_derivative (n : ℕ) (a v T : ℝ → ℝ) (t₀ C t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t) (h : Continuous (wardFlux n a v T)) :
@@ -43524,10 +43524,12 @@ theorem ax119_density_derivative (n : ℕ) (a v T : ℝ → ℝ) (t₀ C t : ℝ
   have H := (ax119_mass_derivative n a v T t₀ C t h).mul (au_general_fluid_conservation 1 a t (v t) n ha hA)
   have he : (fun s => wardMass n a v T t₀ C s*(1/(a s)^n))=wardDensity n a v T t₀ C := by
     funext s; unfold wardDensity; ring
+  change HasDerivAt (fun s => wardMass n a v T t₀ C s*(1/(a s)^n)) _ t at H
   rw [he] at H
   apply H.congr_deriv
   unfold wardDensity
-  ring
+  simp [Pi.mul_apply, Pi.div_apply]
+  all_goals ring
 
 theorem ax119_flux_division (n : ℕ) (a v T : ℝ → ℝ) (t : ℝ) (hn : 0<n) (ha : a t≠0) :
     wardFlux n a v T t/(a t)^n= -(v t/a t)*T t := by
@@ -43541,7 +43543,7 @@ theorem ax119_ward_conservation (n : ℕ) (a v T : ℝ → ℝ) (t₀ C t : ℝ)
     deriv (wardDensity n a v T t₀ C) t+((n:ℝ)-1)*(v t/a t)*(wardDensity n a v T t₀ C t+wardPressure n a v T t₀ C t)=0 := by
   rw [(ax119_density_derivative n a v T t₀ C t ha hA h).deriv,ax119_flux_division n a v T t hn ha]
   unfold wardPressure
-  field_simp [hne,ha] <;> ring
+  field_simp [hne,ha]; ring
 
 theorem ax119_weighted_derivative (n : ℕ) (a v r dr : ℝ → ℝ) (t : ℝ)
     (hA : HasDerivAt a (v t) t) (hr : HasDerivAt r (dr t) t) (ha : a t≠0) :
@@ -43549,7 +43551,10 @@ theorem ax119_weighted_derivative (n : ℕ) (a v r dr : ℝ → ℝ) (t : ℝ)
   apply ((hA.pow n).mul hr).congr_deriv
   cases n with
   | zero => simp
-  | succ m => simp only [Nat.cast_succ,Nat.succ_sub_one,pow_succ]; field_simp [ha] <;> ring
+  | succ m =>
+    simp [Pi.pow_apply, Nat.cast_succ, pow_succ]
+    field_simp [ha]
+    all_goals ring
 
 theorem ax119_ward_flux_from_physical (n : ℕ) (a v T r p dr : ℝ → ℝ) (t : ℝ)
     (hn : 0<n) (ha : a t≠0) (hA : HasDerivAt a (v t) t) (hr : HasDerivAt r (dr t) t)
@@ -43558,11 +43563,11 @@ theorem ax119_ward_flux_from_physical (n : ℕ) (a v T r p dr : ℝ → ℝ) (t 
     HasDerivAt (fun s => (a s)^n*r s) (wardFlux n a v T t) t := by
   apply (ax119_weighted_derivative n a v r dr t hA hr ha).congr_deriv
   have hh := ax119_flux_division n a v T t hn ha
-  have hh' := (eq_div_iff (pow_ne_zero n ha)).1 hh
+  have hh' := (div_eq_iff (pow_ne_zero n ha)).1 hh
   rw [hh']
   have he : dr t+(n:ℝ)*(v t/a t)*r t= -(v t/a t)*T t := by
     linear_combination hc - (v t/a t)*ht
-  rw [he] <;> ring
+  rw [he]; ring
 
 theorem ax119_ward_classification (n : ℕ) (a v T r p dr : ℝ → ℝ) (t₀ : ℝ)
     (hn : 0<n) (hne : (n:ℝ)-1≠0) (ha : ∀ t, a t≠0)
@@ -43573,7 +43578,11 @@ theorem ax119_ward_classification (n : ℕ) (a v T r p dr : ℝ → ℝ) (t₀ :
     ∃! C : ℝ, ∀ t, r t=wardDensity n a v T t₀ C t ∧ p t=wardPressure n a v T t₀ C t := by
   let C := (a t₀)^n*r t₀
   have H (t : ℝ) := (ax119_ward_flux_from_physical n a v T r p dr t hn (ha t) (hA t) (hr t) (ht t) (hc t)).sub (ax119_mass_derivative n a v T t₀ C t hF)
-  have hzero (t : ℝ) : HasDerivAt (fun s => (a s)^n*r s-wardMass n a v T t₀ C s) 0 t := by simpa only [sub_self] using H t
+  have hzero (t : ℝ) : HasDerivAt (fun s => (a s)^n*r s-wardMass n a v T t₀ C s) 0 t := by
+    have hh := H t
+    change HasDerivAt (fun s => (a s)^n*r s-wardMass n a v T t₀ C s) (wardFlux n a v T t-wardFlux n a v T t) t at hh
+    rw [sub_self] at hh
+    exact hh
   have he (t : ℝ) : (a t)^n*r t=wardMass n a v T t₀ C t := by
     have hh := is_const_of_deriv_eq_zero (fun t => (hzero t).differentiableAt) (fun t => (hzero t).deriv) t t₀
     change (a t)^n*r t-wardMass n a v T t₀ C t=(a t₀)^n*r t₀-wardMass n a v T t₀ C t₀ at hh
@@ -43669,7 +43678,7 @@ theorem ax119_weightedMean_left (w f g : ℝ → ℝ) (hw : ContDiff ℝ smOrder
     (hg : ∀ t, HasDerivAt f (g t) t) (x y : ℝ) :
     HasDerivAt (fun u => weightedMean w f u y) (weightedMean (fun t => w t*(1-t)) g x y) x := by
   unfold weightedMean
-  apply ax119_integral_direction
+  refine ax119_integral_direction (fun z : ℝ × ℝ => w z.2*f (z.1+(y-z.1)*z.2)) ?_ x (fun t => w t*(1-t)*g (x+(y-x)*t)) ?_
   · exact (hw.comp contDiff_snd).mul (hf.comp (show ContDiff ℝ smOrder (fun z : ℝ × ℝ => z.1+(y-z.1)*z.2) by fun_prop))
   · intro t
     have hline : HasDerivAt (fun u => u+(y-u)*t) (1-t) x := by
@@ -43682,7 +43691,7 @@ theorem ax119_weightedMean_right (w f g : ℝ → ℝ) (hw : ContDiff ℝ smOrde
     (hg : ∀ t, HasDerivAt f (g t) t) (x y : ℝ) :
     HasDerivAt (fun u => weightedMean w f x u) (weightedMean (fun t => w t*t) g x y) y := by
   unfold weightedMean
-  apply ax119_integral_direction
+  refine ax119_integral_direction (fun z : ℝ × ℝ => w z.2*f (x+(z.1-x)*z.2)) ?_ y (fun t => w t*t*g (x+(y-x)*t)) ?_
   · exact (hw.comp contDiff_snd).mul (hf.comp (show ContDiff ℝ smOrder (fun z : ℝ × ℝ => x+(z.1-x)*z.2) by fun_prop))
   · intro t
     have hline : HasDerivAt (fun u => x+(u-x)*t) t y := by
@@ -43698,8 +43707,10 @@ theorem ax119_weightedMean_diagonal (w f : ℝ → ℝ) (x : ℝ) : weightedMean
   ring
 
 theorem ax119_beta11 : unitIntegral (fun t : ℝ => t*(1-t))=1/6 := by
-  rw [ax105_integral_congr _ (fun t => t-t^2) (fun t => by ring),ax105_integral_sub _ _ continuous_id (continuous_id.pow 2),ax105_integral_identity,ax105_integral_square]
-  norm_num
+  calc
+    _ = unitIntegral (fun t : ℝ => t-t^2) := ax105_integral_congr _ _ (fun t => by ring)
+    _ = unitIntegral (fun t : ℝ => t)-unitIntegral (fun t : ℝ => t^2) := ax105_integral_sub (fun t => t) (fun t => t^2) continuous_id (continuous_id.pow 2)
+    _ = 1/6 := by rw [ax105_integral_identity,ax105_integral_square]; norm_num
 
 theorem ax119_unitMean_right (f g : ℝ → ℝ) (hf : ContDiff ℝ smOrder f) (hg : ∀ t, HasDerivAt f (g t) t) (x y : ℝ) :
     HasDerivAt (fun v => unitMean f x v) (weightedMean (fun t => t) g x y) y := by
@@ -43727,6 +43738,7 @@ theorem ax119_cone_mixed (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
     ring
   have H := (ax110_cone_left_derivative (chartPartial F ey) (ax110_partial_smooth F ey hF) x x).add
     (hq.mul (ax110_cone_left_derivative (chartPartial F es) (ax110_partial_smooth F es hF) x x))
+  change HasDerivAt (fun u => chartPartial F ey ((u,x),(x-u)^2)+2*(x-u)*chartPartial F es ((u,x),(x-u)^2)) _ x at H
   rw [H.deriv]
   simp [secondPartial]
 
@@ -43771,10 +43783,20 @@ set_option maxHeartbeats 20000000
 -- Product rule for the actual chart derivatives, used through order three.
 theorem ax119_partial_mul (F G : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (hG : ContDiff ℝ smOrder G)
     (v z : RadialChart) : chartPartial (fun q => F q*G q) v z=chartPartial F v z*G z+F z*chartPartial G v z := by
-  have h1 := (hF.differentiable (by simp [smOrder] : smOrder≠0) z).hasFDerivAt
-  have h2 := (hG.differentiable (by simp [smOrder] : smOrder≠0) z).hasFDerivAt
-  have H := congrArg (fun L : RadialChart →L[ℝ] ℝ => L v) (h1.mul h2).fderiv
-  simpa [chartPartial,smul_eq_mul,mul_comm,add_comm] using H
+  let q := fun t : ℝ => ((z.1.1+t*v.1.1,z.1.2+t*v.1.2),z.2+t*v.2)
+  have hlin (c d : ℝ) : HasDerivAt (fun t : ℝ => c+t*d) d 0 := by
+    simpa only [mul_one,one_mul,id_eq] using ((hasDerivAt_id (0:ℝ)).mul_const d).const_add c
+  have hq : HasDerivAt q v 0 := by
+    have h := ((hlin z.1.1 v.1.1).prodMk (hlin z.1.2 v.1.2)).prodMk (hlin z.2 v.2)
+    exact h.congr_deriv (by rcases v with ⟨⟨a,b⟩,c⟩; rfl)
+  have h1 := ax110_partial_chain F hF q 0 v hq
+  have h2 := ax110_partial_chain G hG q 0 v hq
+  have H := ax110_partial_chain (fun r => F r*G r) (hF.mul hG) q 0 v hq
+  have he : q 0=z := by rcases z with ⟨⟨a,b⟩,c⟩; simp [q]
+  calc
+    _ = chartPartial (fun r => F r*G r) v (q 0) := by rw [he]
+    _ = chartPartial F v (q 0)*G (q 0)+F (q 0)*chartPartial G v (q 0) := H.unique (h1.mul h2)
+    _ = _ := by rw [he]
 
 theorem ax119_partial_add (F G : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (hG : ContDiff ℝ smOrder G)
     (v z : RadialChart) : chartPartial (fun q => F q+G q) v z=chartPartial F v z+chartPartial G v z := by
@@ -43820,7 +43842,7 @@ theorem ax119_halfGap_partial (v z : RadialChart) : chartPartial halfGap v z=v.2
   rw [he] at H
   have hh := H.unique J
   simp [q] at hh
-  rw [hh] <;> ring
+  rw [hh]; ring
 
 theorem ax119_halfGap_second (v w z : RadialChart) : secondPartial halfGap v w z= -(v.1.2-v.1.1)*(w.1.2-w.1.1) := by
   let q := fun t : ℝ => ((z.1.1+t*v.1.1,z.1.2+t*v.1.2),z.2+t*v.2)
@@ -43837,7 +43859,7 @@ theorem ax119_halfGap_second (v w z : RadialChart) : secondPartial halfGap v w z
   have hh := H.unique J
   simp [q] at hh
   unfold secondPartial
-  rw [hh] <;> ring
+  rw [hh]; ring
 
 theorem ax119_world_partial (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (v z : RadialChart) :
     chartPartial (world F) v z=chartPartial halfGap v z*F z+halfGap z*chartPartial F v z := by
@@ -43855,7 +43877,7 @@ theorem ax119_halfGap_axis (x s : ℝ) : halfGap (axis x s)=s/2 := by simp [half
 theorem ax119_world_axis_ss (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x s : ℝ) :
     secondPartial (world F) es es (axis x s)=chartPartial F es (axis x s)+s/2*secondPartial F es es (axis x s) := by
   rw [ax119_world_second F hF,ax119_halfGap_second,ax119_halfGap_partial,ax119_halfGap_axis]
-  norm_num [es] <;> ring
+  norm_num [es]; ring
 
 theorem ax119_world_axis_xy (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x s : ℝ) :
     secondPartial (world F) ex ey (axis x s)=F (axis x s)+s/2*secondPartial F ex ey (axis x s) := by
@@ -43865,17 +43887,17 @@ theorem ax119_world_axis_xy (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder
 theorem ax119_world_axis_xs (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x s : ℝ) :
     secondPartial (world F) ex es (axis x s)=chartPartial F ex (axis x s)/2+s/2*secondPartial F ex es (axis x s) := by
   rw [ax119_world_second F hF,ax119_halfGap_second,ax119_halfGap_partial,ax119_halfGap_partial,ax119_halfGap_axis]
-  norm_num [ex,es,axis] <;> ring
+  norm_num [ex,es,axis]; ring
 
 theorem ax119_world_axis_sy (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x s : ℝ) :
     secondPartial (world F) es ey (axis x s)=chartPartial F ey (axis x s)/2+s/2*secondPartial F es ey (axis x s) := by
   rw [ax119_world_second F hF,ax119_halfGap_second,ax119_halfGap_partial,ax119_halfGap_partial,ax119_halfGap_axis]
-  norm_num [es,ey,axis] <;> ring
+  norm_num [es,ey,axis]; ring
 
 theorem ax119_world_axis_s (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x s : ℝ) :
     chartPartial (world F) es (axis x s)=F (axis x s)/2+s/2*chartPartial F es (axis x s) := by
   rw [ax119_world_partial F hF,ax119_halfGap_partial,ax119_halfGap_axis]
-  norm_num [es,axis] <;> ring
+  norm_num [es,axis]; ring
 
 theorem ax119_world_axis_s_deriv (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x : ℝ) :
     HasDerivAt (fun s => chartPartial (world F) es (axis x s)) (chartPartial F es (axis x 0)) 0 := by
@@ -43886,7 +43908,7 @@ theorem ax119_world_axis_s_deriv (F : RadialChart → ℝ) (hF : ContDiff ℝ sm
   change HasDerivAt (fun s => F (axis x s)/2+s/2*chartPartial F es (axis x s)) _ 0 at H
   rw [he] at H
   apply H.congr_deriv
-  simp [axis] <;> ring
+  simp [axis]; ring
 
 theorem ax119_world_axis_xy_deriv (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x : ℝ) :
     HasDerivAt (fun s => secondPartial (world F) ex ey (axis x s))
@@ -43898,7 +43920,7 @@ theorem ax119_world_axis_xy_deriv (F : RadialChart → ℝ) (hF : ContDiff ℝ s
   change HasDerivAt (fun s => F (axis x s)+s/2*secondPartial F ex ey (axis x s)) _ 0 at H
   rw [he] at H
   apply H.congr_deriv
-  simp [axis] <;> ring
+  simp [axis]; ring
 
 theorem ax119_axis_det_deriv (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x : ℝ) :
     HasDerivAt (fun s => signedDet (world F) (axis x s))
@@ -43921,9 +43943,9 @@ theorem ax119_axis_det_deriv (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrde
   have h2 := ax119_world_axis_ss F hF x 0
   have h3 := ax119_world_axis_xs F hF x 0
   have h4 := ax119_world_axis_sy F hF x 0
-  simp only [axis,zero_div,zero_mul,add_zero] at h0 h1 h2 h3 h4
-  simp only [id_eq,h0,h1,h2,h3,h4,zero_mul,mul_zero,add_zero,zero_add,sub_zero]
-  ring
+  simp [axis] at h0 h1 h2 h3 h4
+  simp [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.sub_apply, h0,h1,h2,h3,h4]
+  all_goals ring
 
 -- Coincidence of the actual smooth pole remainder. No independent assumed
 -- Taylor coefficient enters except the already proved transverse/mixed jets.
@@ -43936,7 +43958,7 @@ theorem ax119_delta_axis_derivative (a : ℝ → ℝ) (F : RadialChart → ℝ) 
   change HasDerivAt (fun s => geometricDelta a F (axis x s)) _ 0 at H
   apply H.congr_deriv
   rw [hf]
-  field_simp [ha] <;> ring
+  field_simp [ha]; ring
 
 theorem ax119_U_axis_derivative (a : ℝ → ℝ) (F : RadialChart → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t, 0<a t)
     (hF : ContDiff ℝ smOrder F) (x : ℝ) (hf : F (axis x 0)=(a x)^2) :
@@ -43979,7 +44001,9 @@ theorem ax119_remainder_axis_value (a : ℝ → ℝ) (F : RadialChart → ℝ) (
   rw [hQ,hder,ax111_sigmaFactor F hF]
   change _ / F (axis x 0)=_
   rw [hf]
-  field_simp [hx] <;> ring
+  simp [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.sub_apply, axis]
+  field_simp [hx]
+  all_goals ring
 
 theorem ax119_actual_wick_value (a v w : ℝ → ℝ) (F : RadialChart → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t, 0<a t)
     (hv : ContDiff ℝ smOrder v) (hF : ContDiff ℝ smOrder F) (hA : ∀ t, HasDerivAt a (v t) t)
@@ -43993,7 +44017,7 @@ theorem ax119_actual_wick_value (a v w : ℝ → ℝ) (F : RadialChart → ℝ) 
   change chartPartial F es ((x,x),0)=(v x)^2/12 at hs
   rw [hs,ax119_actual_mixed F hF a v w ha hv hA hV x hc hs,ax113_left_cone_diagonal F hF a v ha.continuous hA x hc,
     ax113_right_cone_diagonal F hF a v ha.continuous hA x hc]
-  field_simp [(hp x).ne'] <;> ring
+  field_simp [(hp x).ne']; ring
 
 -- The actual elliptic geometry, its smooth subtraction, and its scalar
 -- coincidence are now attached to the same witness G and path family.
@@ -44036,7 +44060,9 @@ theorem ax119_jet_H_1 (a v w : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((w t))/(a t)^2 + ((-2:ℝ)*(v t)^2)/(a t)^3) t := by
   have H := (hV.div (hA.pow 2) (pow_ne_zero 2 ha))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_H_2 (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44046,7 +44072,9 @@ theorem ax119_jet_H_2 (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((z t))/(a t)^2 + ((6:ℝ)*(v t)^3)/(a t)^4 + ((-6:ℝ)*(v t)*(w t))/(a t)^3) t := by
   have H := ((hW.div (hA.pow 2) (pow_ne_zero 2 ha)).add (((hasDerivAt_const t (-2:ℝ)).mul (hV.pow 2)).div (hA.pow 3) (pow_ne_zero 3 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_H_3 (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44057,7 +44085,9 @@ theorem ax119_jet_H_3 (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((q t))/(a t)^2 + ((-24:ℝ)*(v t)^4)/(a t)^5 + ((-6:ℝ)*(w t)^2)/(a t)^3 + ((-8:ℝ)*(v t)*(z t))/(a t)^3 + ((36:ℝ)*(v t)^2*(w t))/(a t)^4) t := by
   have H := (((hZ.div (hA.pow 2) (pow_ne_zero 2 ha)).add (((hasDerivAt_const t (6:ℝ)).mul (hV.pow 3)).div (hA.pow 4) (pow_ne_zero 4 ha))).add ((((hasDerivAt_const t (-6:ℝ)).mul hV).mul hW).div (hA.pow 3) (pow_ne_zero 3 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_H_4 (a v w z q e : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44069,7 +44099,9 @@ theorem ax119_jet_H_4 (a v w z q e : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((e t))/(a t)^2 + ((120:ℝ)*(v t)^5)/(a t)^6 + ((-240:ℝ)*(v t)^3*(w t))/(a t)^5 + ((-20:ℝ)*(w t)*(z t))/(a t)^3 + ((-10:ℝ)*(v t)*(q t))/(a t)^3 + ((60:ℝ)*(v t)^2*(z t))/(a t)^4 + ((90:ℝ)*(v t)*(w t)^2)/(a t)^4) t := by
   have H := (((((hQ.div (hA.pow 2) (pow_ne_zero 2 ha)).add (((hasDerivAt_const t (-24:ℝ)).mul (hV.pow 4)).div (hA.pow 5) (pow_ne_zero 5 ha))).add (((hasDerivAt_const t (-6:ℝ)).mul (hW.pow 2)).div (hA.pow 3) (pow_ne_zero 3 ha))).add ((((hasDerivAt_const t (-8:ℝ)).mul hV).mul hZ).div (hA.pow 3) (pow_ne_zero 3 ha))).add ((((hasDerivAt_const t (36:ℝ)).mul (hV.pow 2)).mul hW).div (hA.pow 4) (pow_ne_zero 4 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Y_1 (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44079,7 +44111,9 @@ theorem ax119_jet_Y_1 (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((z t))/(a t)^3 + ((4:ℝ)*(v t)^3)/(a t)^5 + ((-5:ℝ)*(v t)*(w t))/(a t)^4) t := by
   have H := ((hW.div (hA.pow 3) (pow_ne_zero 3 ha)).add (((hasDerivAt_const t (-1:ℝ)).mul (hV.pow 2)).div (hA.pow 4) (pow_ne_zero 4 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Y_2 (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44090,7 +44124,9 @@ theorem ax119_jet_Y_2 (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((q t))/(a t)^3 + ((-20:ℝ)*(v t)^4)/(a t)^6 + ((-5:ℝ)*(w t)^2)/(a t)^4 + ((-8:ℝ)*(v t)*(z t))/(a t)^4 + ((32:ℝ)*(v t)^2*(w t))/(a t)^5) t := by
   have H := (((hZ.div (hA.pow 3) (pow_ne_zero 3 ha)).add (((hasDerivAt_const t (4:ℝ)).mul (hV.pow 3)).div (hA.pow 5) (pow_ne_zero 5 ha))).add ((((hasDerivAt_const t (-5:ℝ)).mul hV).mul hW).div (hA.pow 4) (pow_ne_zero 4 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Y_3 (a v w z q e : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44102,7 +44138,9 @@ theorem ax119_jet_Y_3 (a v w z q e : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((e t))/(a t)^3 + ((120:ℝ)*(v t)^5)/(a t)^7 + ((-240:ℝ)*(v t)^3*(w t))/(a t)^6 + ((-18:ℝ)*(w t)*(z t))/(a t)^4 + ((-11:ℝ)*(v t)*(q t))/(a t)^4 + ((64:ℝ)*(v t)^2*(z t))/(a t)^5 + ((84:ℝ)*(v t)*(w t)^2)/(a t)^5) t := by
   have H := (((((hQ.div (hA.pow 3) (pow_ne_zero 3 ha)).add (((hasDerivAt_const t (-20:ℝ)).mul (hV.pow 4)).div (hA.pow 6) (pow_ne_zero 6 ha))).add (((hasDerivAt_const t (-5:ℝ)).mul (hW.pow 2)).div (hA.pow 4) (pow_ne_zero 4 ha))).add ((((hasDerivAt_const t (-8:ℝ)).mul hV).mul hZ).div (hA.pow 4) (pow_ne_zero 4 ha))).add ((((hasDerivAt_const t (32:ℝ)).mul (hV.pow 2)).mul hW).div (hA.pow 5) (pow_ne_zero 5 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_R_1 (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44111,7 +44149,9 @@ theorem ax119_jet_R_1 (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((6:ℝ)*(z t))/(a t)^3 + ((-18:ℝ)*(v t)*(w t))/(a t)^4) t := by
   have H := (((hasDerivAt_const t (6:ℝ)).mul hW).div (hA.pow 3) (pow_ne_zero 3 ha))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_R_2 (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44122,7 +44162,9 @@ theorem ax119_jet_R_2 (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((-18:ℝ)*(w t)^2)/(a t)^4 + ((6:ℝ)*(q t))/(a t)^3 + ((-36:ℝ)*(v t)*(z t))/(a t)^4 + ((72:ℝ)*(v t)^2*(w t))/(a t)^5) t := by
   have H := ((((hasDerivAt_const t (6:ℝ)).mul hZ).div (hA.pow 3) (pow_ne_zero 3 ha)).add ((((hasDerivAt_const t (-18:ℝ)).mul hV).mul hW).div (hA.pow 4) (pow_ne_zero 4 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_R_3 (a v w z q e : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44134,7 +44176,9 @@ theorem ax119_jet_R_3 (a v w z q e : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((6:ℝ)*(e t))/(a t)^3 + ((-360:ℝ)*(v t)^3*(w t))/(a t)^6 + ((-72:ℝ)*(w t)*(z t))/(a t)^4 + ((-54:ℝ)*(v t)*(q t))/(a t)^4 + ((216:ℝ)*(v t)*(w t)^2)/(a t)^5 + ((216:ℝ)*(v t)^2*(z t))/(a t)^5) t := by
   have H := ((((((hasDerivAt_const t (-18:ℝ)).mul (hW.pow 2)).div (hA.pow 4) (pow_ne_zero 4 ha)).add (((hasDerivAt_const t (6:ℝ)).mul hQ).div (hA.pow 3) (pow_ne_zero 3 ha))).add ((((hasDerivAt_const t (-36:ℝ)).mul hV).mul hZ).div (hA.pow 4) (pow_ne_zero 4 ha))).add ((((hasDerivAt_const t (72:ℝ)).mul (hV.pow 2)).mul hW).div (hA.pow 5) (pow_ne_zero 5 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_R_4 (a v w z q e f : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44147,7 +44191,9 @@ theorem ax119_jet_R_4 (a v w z q e f : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((-72:ℝ)*(z t)^2)/(a t)^4 + ((6:ℝ)*(f t))/(a t)^3 + ((216:ℝ)*(w t)^3)/(a t)^5 + ((-2160:ℝ)*(v t)^2*(w t)^2)/(a t)^6 + ((-1440:ℝ)*(v t)^3*(z t))/(a t)^6 + ((-126:ℝ)*(w t)*(q t))/(a t)^4 + ((-72:ℝ)*(v t)*(e t))/(a t)^4 + ((432:ℝ)*(v t)^2*(q t))/(a t)^5 + ((2160:ℝ)*(v t)^4*(w t))/(a t)^7 + ((1152:ℝ)*(v t)*(w t)*(z t))/(a t)^5) t := by
   have H := ((((((((hasDerivAt_const t (6:ℝ)).mul hE).div (hA.pow 3) (pow_ne_zero 3 ha)).add ((((hasDerivAt_const t (-360:ℝ)).mul (hV.pow 3)).mul hW).div (hA.pow 6) (pow_ne_zero 6 ha))).add ((((hasDerivAt_const t (-72:ℝ)).mul hW).mul hZ).div (hA.pow 4) (pow_ne_zero 4 ha))).add ((((hasDerivAt_const t (-54:ℝ)).mul hV).mul hQ).div (hA.pow 4) (pow_ne_zero 4 ha))).add ((((hasDerivAt_const t (216:ℝ)).mul hV).mul (hW.pow 2)).div (hA.pow 5) (pow_ne_zero 5 ha))).add ((((hasDerivAt_const t (216:ℝ)).mul (hV.pow 2)).mul hZ).div (hA.pow 5) (pow_ne_zero 5 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Rdot_1 (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44158,7 +44204,9 @@ theorem ax119_jet_Rdot_1 (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((-18:ℝ)*(w t)^2)/(a t)^5 + ((6:ℝ)*(q t))/(a t)^4 + ((-42:ℝ)*(v t)*(z t))/(a t)^5 + ((90:ℝ)*(v t)^2*(w t))/(a t)^6) t := by
   have H := ((((hasDerivAt_const t (6:ℝ)).mul hZ).div (hA.pow 4) (pow_ne_zero 4 ha)).add ((((hasDerivAt_const t (-18:ℝ)).mul hV).mul hW).div (hA.pow 5) (pow_ne_zero 5 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Rdot_2 (a v w z q e : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44170,7 +44218,9 @@ theorem ax119_jet_Rdot_2 (a v w z q e : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((6:ℝ)*(e t))/(a t)^4 + ((-540:ℝ)*(v t)^3*(w t))/(a t)^7 + ((-78:ℝ)*(w t)*(z t))/(a t)^5 + ((-66:ℝ)*(v t)*(q t))/(a t)^5 + ((270:ℝ)*(v t)*(w t)^2)/(a t)^6 + ((300:ℝ)*(v t)^2*(z t))/(a t)^6) t := by
   have H := ((((((hasDerivAt_const t (-18:ℝ)).mul (hW.pow 2)).div (hA.pow 5) (pow_ne_zero 5 ha)).add (((hasDerivAt_const t (6:ℝ)).mul hQ).div (hA.pow 4) (pow_ne_zero 4 ha))).add ((((hasDerivAt_const t (-42:ℝ)).mul hV).mul hZ).div (hA.pow 5) (pow_ne_zero 5 ha))).add ((((hasDerivAt_const t (90:ℝ)).mul (hV.pow 2)).mul hW).div (hA.pow 6) (pow_ne_zero 6 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Rddot_1 (a v w z q e : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44182,7 +44232,9 @@ theorem ax119_jet_Rddot_1 (a v w z q e : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((6:ℝ)*(e t))/(a t)^5 + ((-630:ℝ)*(v t)^3*(w t))/(a t)^8 + ((-78:ℝ)*(w t)*(z t))/(a t)^6 + ((-72:ℝ)*(v t)*(q t))/(a t)^6 + ((288:ℝ)*(v t)*(w t)^2)/(a t)^7 + ((342:ℝ)*(v t)^2*(z t))/(a t)^7) t := by
   have H := ((((((hasDerivAt_const t (-18:ℝ)).mul (hW.pow 2)).div (hA.pow 6) (pow_ne_zero 6 ha)).add (((hasDerivAt_const t (6:ℝ)).mul hQ).div (hA.pow 5) (pow_ne_zero 5 ha))).add ((((hasDerivAt_const t (-42:ℝ)).mul hV).mul hZ).div (hA.pow 6) (pow_ne_zero 6 ha))).add ((((hasDerivAt_const t (90:ℝ)).mul (hV.pow 2)).mul hW).div (hA.pow 7) (pow_ne_zero 7 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Rddot_2 (a v w z q e f : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44195,7 +44247,9 @@ theorem ax119_jet_Rddot_2 (a v w z q e f : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((-78:ℝ)*(z t)^2)/(a t)^6 + ((6:ℝ)*(f t))/(a t)^5 + ((288:ℝ)*(w t)^3)/(a t)^7 + ((-3906:ℝ)*(v t)^2*(w t)^2)/(a t)^8 + ((-3024:ℝ)*(v t)^3*(z t))/(a t)^8 + ((-150:ℝ)*(w t)*(q t))/(a t)^6 + ((-102:ℝ)*(v t)*(e t))/(a t)^6 + ((774:ℝ)*(v t)^2*(q t))/(a t)^7 + ((5040:ℝ)*(v t)^4*(w t))/(a t)^9 + ((1728:ℝ)*(v t)*(w t)*(z t))/(a t)^7) t := by
   have H := ((((((((hasDerivAt_const t (6:ℝ)).mul hE).div (hA.pow 5) (pow_ne_zero 5 ha)).add ((((hasDerivAt_const t (-630:ℝ)).mul (hV.pow 3)).mul hW).div (hA.pow 8) (pow_ne_zero 8 ha))).add ((((hasDerivAt_const t (-78:ℝ)).mul hW).mul hZ).div (hA.pow 6) (pow_ne_zero 6 ha))).add ((((hasDerivAt_const t (-72:ℝ)).mul hV).mul hQ).div (hA.pow 6) (pow_ne_zero 6 ha))).add ((((hasDerivAt_const t (288:ℝ)).mul hV).mul (hW.pow 2)).div (hA.pow 7) (pow_ne_zero 7 ha))).add ((((hasDerivAt_const t (342:ℝ)).mul (hV.pow 2)).mul hZ).div (hA.pow 7) (pow_ne_zero 7 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Euler_1 (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44205,7 +44259,9 @@ theorem ax119_jet_Euler_1 (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((192:ℝ)*(v t)^5)/(a t)^9 + ((-264:ℝ)*(v t)^3*(w t))/(a t)^8 + ((24:ℝ)*(v t)^2*(z t))/(a t)^7 + ((48:ℝ)*(v t)*(w t)^2)/(a t)^7) t := by
   have H := ((((hasDerivAt_const t (-24:ℝ)).mul (hV.pow 4)).div (hA.pow 8) (pow_ne_zero 8 ha)).add ((((hasDerivAt_const t (24:ℝ)).mul (hV.pow 2)).mul hW).div (hA.pow 7) (pow_ne_zero 7 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Euler_2 (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44216,7 +44272,9 @@ theorem ax119_jet_Euler_2 (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((-1728:ℝ)*(v t)^6)/(a t)^10 + ((48:ℝ)*(w t)^3)/(a t)^7 + ((-1128:ℝ)*(v t)^2*(w t)^2)/(a t)^8 + ((-432:ℝ)*(v t)^3*(z t))/(a t)^8 + ((24:ℝ)*(v t)^2*(q t))/(a t)^7 + ((3072:ℝ)*(v t)^4*(w t))/(a t)^9 + ((144:ℝ)*(v t)*(w t)*(z t))/(a t)^7) t := by
   have H := ((((((hasDerivAt_const t (192:ℝ)).mul (hV.pow 5)).div (hA.pow 9) (pow_ne_zero 9 ha)).add ((((hasDerivAt_const t (-264:ℝ)).mul (hV.pow 3)).mul hW).div (hA.pow 8) (pow_ne_zero 8 ha))).add ((((hasDerivAt_const t (24:ℝ)).mul (hV.pow 2)).mul hZ).div (hA.pow 7) (pow_ne_zero 7 ha))).add ((((hasDerivAt_const t (48:ℝ)).mul hV).mul (hW.pow 2)).div (hA.pow 7) (pow_ne_zero 7 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_RicciSq_1 (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44226,7 +44284,9 @@ theorem ax119_jet_RicciSq_1 (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((-96:ℝ)*(v t)^5)/(a t)^9 + ((-96:ℝ)*(v t)*(w t)^2)/(a t)^7 + ((-12:ℝ)*(v t)^2*(z t))/(a t)^7 + ((24:ℝ)*(w t)*(z t))/(a t)^6 + ((132:ℝ)*(v t)^3*(w t))/(a t)^8) t := by
   have H := (((((hasDerivAt_const t (12:ℝ)).mul (hV.pow 4)).div (hA.pow 8) (pow_ne_zero 8 ha)).add (((hasDerivAt_const t (12:ℝ)).mul (hW.pow 2)).div (hA.pow 6) (pow_ne_zero 6 ha))).add ((((hasDerivAt_const t (-12:ℝ)).mul (hV.pow 2)).mul hW).div (hA.pow 7) (pow_ne_zero 7 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_RicciSq_2 (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44237,7 +44297,9 @@ theorem ax119_jet_RicciSq_2 (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((-96:ℝ)*(w t)^3)/(a t)^7 + ((24:ℝ)*(z t)^2)/(a t)^6 + ((864:ℝ)*(v t)^6)/(a t)^10 + ((-1536:ℝ)*(v t)^4*(w t))/(a t)^9 + ((-12:ℝ)*(v t)^2*(q t))/(a t)^7 + ((24:ℝ)*(w t)*(q t))/(a t)^6 + ((216:ℝ)*(v t)^3*(z t))/(a t)^8 + ((1068:ℝ)*(v t)^2*(w t)^2)/(a t)^8 + ((-360:ℝ)*(v t)*(w t)*(z t))/(a t)^7) t := by
   have H := (((((((hasDerivAt_const t (-96:ℝ)).mul (hV.pow 5)).div (hA.pow 9) (pow_ne_zero 9 ha)).add ((((hasDerivAt_const t (-96:ℝ)).mul hV).mul (hW.pow 2)).div (hA.pow 7) (pow_ne_zero 7 ha))).add ((((hasDerivAt_const t (-12:ℝ)).mul (hV.pow 2)).mul hZ).div (hA.pow 7) (pow_ne_zero 7 ha))).add ((((hasDerivAt_const t (24:ℝ)).mul hW).mul hZ).div (hA.pow 6) (pow_ne_zero 6 ha))).add ((((hasDerivAt_const t (132:ℝ)).mul (hV.pow 3)).mul hW).div (hA.pow 8) (pow_ne_zero 8 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_RiemannSq_1 (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44247,7 +44309,9 @@ theorem ax119_jet_RiemannSq_1 (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((-192:ℝ)*(v t)^5)/(a t)^9 + ((-120:ℝ)*(v t)*(w t)^2)/(a t)^7 + ((-24:ℝ)*(v t)^2*(z t))/(a t)^7 + ((24:ℝ)*(w t)*(z t))/(a t)^6 + ((264:ℝ)*(v t)^3*(w t))/(a t)^8) t := by
   have H := (((((hasDerivAt_const t (12:ℝ)).mul (hW.pow 2)).div (hA.pow 6) (pow_ne_zero 6 ha)).add (((hasDerivAt_const t (24:ℝ)).mul (hV.pow 4)).div (hA.pow 8) (pow_ne_zero 8 ha))).add ((((hasDerivAt_const t (-24:ℝ)).mul (hV.pow 2)).mul hW).div (hA.pow 7) (pow_ne_zero 7 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_RiemannSq_2 (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44258,7 +44322,9 @@ theorem ax119_jet_RiemannSq_2 (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((-120:ℝ)*(w t)^3)/(a t)^7 + ((24:ℝ)*(z t)^2)/(a t)^6 + ((1728:ℝ)*(v t)^6)/(a t)^10 + ((-3072:ℝ)*(v t)^4*(w t))/(a t)^9 + ((-24:ℝ)*(v t)^2*(q t))/(a t)^7 + ((24:ℝ)*(w t)*(q t))/(a t)^6 + ((432:ℝ)*(v t)^3*(z t))/(a t)^8 + ((1632:ℝ)*(v t)^2*(w t)^2)/(a t)^8 + ((-432:ℝ)*(v t)*(w t)*(z t))/(a t)^7) t := by
   have H := (((((((hasDerivAt_const t (-192:ℝ)).mul (hV.pow 5)).div (hA.pow 9) (pow_ne_zero 9 ha)).add ((((hasDerivAt_const t (-120:ℝ)).mul hV).mul (hW.pow 2)).div (hA.pow 7) (pow_ne_zero 7 ha))).add ((((hasDerivAt_const t (-24:ℝ)).mul (hV.pow 2)).mul hZ).div (hA.pow 7) (pow_ne_zero 7 ha))).add ((((hasDerivAt_const t (24:ℝ)).mul hW).mul hZ).div (hA.pow 6) (pow_ne_zero 6 ha))).add ((((hasDerivAt_const t (264:ℝ)).mul (hV.pow 3)).mul hW).div (hA.pow 8) (pow_ne_zero 8 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_BoxR_1 (a v w z q e : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44270,7 +44336,9 @@ theorem ax119_jet_BoxR_1 (a v w z q e : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((-6:ℝ)*(e t))/(a t)^5 + ((-180:ℝ)*(v t)*(w t)^2)/(a t)^7 + ((-180:ℝ)*(v t)^2*(z t))/(a t)^7 + ((54:ℝ)*(v t)*(q t))/(a t)^6 + ((60:ℝ)*(w t)*(z t))/(a t)^6 + ((252:ℝ)*(v t)^3*(w t))/(a t)^8) t := by
   have H := ((((((hasDerivAt_const t (-6:ℝ)).mul hQ).div (hA.pow 5) (pow_ne_zero 5 ha)).add (((hasDerivAt_const t (18:ℝ)).mul (hW.pow 2)).div (hA.pow 6) (pow_ne_zero 6 ha))).add ((((hasDerivAt_const t (-36:ℝ)).mul (hV.pow 2)).mul hW).div (hA.pow 7) (pow_ne_zero 7 ha))).add ((((hasDerivAt_const t (24:ℝ)).mul hV).mul hZ).div (hA.pow 6) (pow_ne_zero 6 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_BoxR_2 (a v w z q e f : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44283,7 +44351,9 @@ theorem ax119_jet_BoxR_2 (a v w z q e f : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((-180:ℝ)*(w t)^3)/(a t)^7 + ((-6:ℝ)*(f t))/(a t)^5 + ((60:ℝ)*(z t)^2)/(a t)^6 + ((-2016:ℝ)*(v t)^4*(w t))/(a t)^9 + ((-504:ℝ)*(v t)^2*(q t))/(a t)^7 + ((84:ℝ)*(v t)*(e t))/(a t)^6 + ((114:ℝ)*(w t)*(q t))/(a t)^6 + ((1512:ℝ)*(v t)^3*(z t))/(a t)^8 + ((2016:ℝ)*(v t)^2*(w t)^2)/(a t)^8 + ((-1080:ℝ)*(v t)*(w t)*(z t))/(a t)^7) t := by
   have H := ((((((((hasDerivAt_const t (-6:ℝ)).mul hE).div (hA.pow 5) (pow_ne_zero 5 ha)).add ((((hasDerivAt_const t (-180:ℝ)).mul hV).mul (hW.pow 2)).div (hA.pow 7) (pow_ne_zero 7 ha))).add ((((hasDerivAt_const t (-180:ℝ)).mul (hV.pow 2)).mul hZ).div (hA.pow 7) (pow_ne_zero 7 ha))).add ((((hasDerivAt_const t (54:ℝ)).mul hV).mul hQ).div (hA.pow 6) (pow_ne_zero 6 ha))).add ((((hasDerivAt_const t (60:ℝ)).mul hW).mul hZ).div (hA.pow 6) (pow_ne_zero 6 ha))).add ((((hasDerivAt_const t (252:ℝ)).mul (hV.pow 3)).mul hW).div (hA.pow 8) (pow_ne_zero 8 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Wick_1 (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44292,7 +44362,9 @@ theorem ax119_jet_Wick_1 (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       ((((-1:ℝ)/12)*(z t))/(a t)^3 + (((1:ℝ)/4)*(v t)*(w t))/(a t)^4) t := by
   have H := (((hasDerivAt_const t ((-1:ℝ)/12)).mul hW).div (hA.pow 3) (pow_ne_zero 3 ha))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Wick_2 (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44303,7 +44375,9 @@ theorem ax119_jet_Wick_2 (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       ((((-1:ℝ)/12)*(q t))/(a t)^3 + (((1:ℝ)/4)*(w t)^2)/(a t)^4 + (((1:ℝ)/2)*(v t)*(z t))/(a t)^4 + ((-1:ℝ)*(v t)^2*(w t))/(a t)^5) t := by
   have H := ((((hasDerivAt_const t ((-1:ℝ)/12)).mul hZ).div (hA.pow 3) (pow_ne_zero 3 ha)).add ((((hasDerivAt_const t ((1:ℝ)/4)).mul hV).mul hW).div (hA.pow 4) (pow_ne_zero 4 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Wick_3 (a v w z q e : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44315,7 +44389,9 @@ theorem ax119_jet_Wick_3 (a v w z q e : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       ((((-1:ℝ)/12)*(e t))/(a t)^3 + ((w t)*(z t))/(a t)^4 + ((-3:ℝ)*(v t)*(w t)^2)/(a t)^5 + ((-3:ℝ)*(v t)^2*(z t))/(a t)^5 + ((5:ℝ)*(v t)^3*(w t))/(a t)^6 + (((3:ℝ)/4)*(v t)*(q t))/(a t)^4) t := by
   have H := ((((((hasDerivAt_const t ((-1:ℝ)/12)).mul hQ).div (hA.pow 3) (pow_ne_zero 3 ha)).add (((hasDerivAt_const t ((1:ℝ)/4)).mul (hW.pow 2)).div (hA.pow 4) (pow_ne_zero 4 ha))).add ((((hasDerivAt_const t ((1:ℝ)/2)).mul hV).mul hZ).div (hA.pow 4) (pow_ne_zero 4 ha))).add ((((hasDerivAt_const t (-1:ℝ)).mul (hV.pow 2)).mul hW).div (hA.pow 5) (pow_ne_zero 5 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Wick_4 (a v w z q e f : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44328,7 +44404,9 @@ theorem ax119_jet_Wick_4 (a v w z q e f : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((z t)^2)/(a t)^4 + ((-3:ℝ)*(w t)^3)/(a t)^5 + (((-1:ℝ)/12)*(f t))/(a t)^3 + ((v t)*(e t))/(a t)^4 + ((-30:ℝ)*(v t)^4*(w t))/(a t)^7 + ((-6:ℝ)*(v t)^2*(q t))/(a t)^5 + ((20:ℝ)*(v t)^3*(z t))/(a t)^6 + ((30:ℝ)*(v t)^2*(w t)^2)/(a t)^6 + (((7:ℝ)/4)*(w t)*(q t))/(a t)^4 + ((-16:ℝ)*(v t)*(w t)*(z t))/(a t)^5) t := by
   have H := ((((((((hasDerivAt_const t ((-1:ℝ)/12)).mul hE).div (hA.pow 3) (pow_ne_zero 3 ha)).add ((hW.mul hZ).div (hA.pow 4) (pow_ne_zero 4 ha))).add ((((hasDerivAt_const t (-3:ℝ)).mul hV).mul (hW.pow 2)).div (hA.pow 5) (pow_ne_zero 5 ha))).add ((((hasDerivAt_const t (-3:ℝ)).mul (hV.pow 2)).mul hZ).div (hA.pow 5) (pow_ne_zero 5 ha))).add ((((hasDerivAt_const t (5:ℝ)).mul (hV.pow 3)).mul hW).div (hA.pow 6) (pow_ne_zero 6 ha))).add ((((hasDerivAt_const t ((3:ℝ)/4)).mul hV).mul hQ).div (hA.pow 4) (pow_ne_zero 4 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_R2Density_1 (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44339,7 +44417,9 @@ theorem ax119_jet_R2Density_1 (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
       (((-48:ℝ)*(v t)^2*(z t))/(a t)^7 + ((-6:ℝ)*(v t)*(w t)^2)/(a t)^7 + ((6:ℝ)*(v t)*(q t))/(a t)^6 + ((84:ℝ)*(v t)^3*(w t))/(a t)^8) t := by
   have H := (((((hasDerivAt_const t (-3:ℝ)).mul (hW.pow 2)).div (hA.pow 6) (pow_ne_zero 6 ha)).add ((((hasDerivAt_const t (-12:ℝ)).mul (hV.pow 2)).mul hW).div (hA.pow 7) (pow_ne_zero 7 ha))).add ((((hasDerivAt_const t (6:ℝ)).mul hV).mul hZ).div (hA.pow 6) (pow_ne_zero 6 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_R2Density_2 (a v w z q e : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44351,7 +44431,9 @@ theorem ax119_jet_R2Density_2 (a v w z q e : ℝ → ℝ) (t : ℝ) (ha : a t≠
       (((-6:ℝ)*(w t)^3)/(a t)^7 + ((-672:ℝ)*(v t)^4*(w t))/(a t)^9 + ((-84:ℝ)*(v t)^2*(q t))/(a t)^7 + ((6:ℝ)*(v t)*(e t))/(a t)^6 + ((6:ℝ)*(w t)*(q t))/(a t)^6 + ((294:ℝ)*(v t)^2*(w t)^2)/(a t)^8 + ((420:ℝ)*(v t)^3*(z t))/(a t)^8 + ((-108:ℝ)*(v t)*(w t)*(z t))/(a t)^7) t := by
   have H := (((((((hasDerivAt_const t (-48:ℝ)).mul (hV.pow 2)).mul hZ).div (hA.pow 7) (pow_ne_zero 7 ha)).add ((((hasDerivAt_const t (-6:ℝ)).mul hV).mul (hW.pow 2)).div (hA.pow 7) (pow_ne_zero 7 ha))).add ((((hasDerivAt_const t (6:ℝ)).mul hV).mul hQ).div (hA.pow 6) (pow_ne_zero 6 ha))).add ((((hasDerivAt_const t (84:ℝ)).mul (hV.pow 3)).mul hW).div (hA.pow 8) (pow_ne_zero 8 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Radiation_1 (C : ℝ) (a v : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t) :
@@ -44359,7 +44441,9 @@ theorem ax119_jet_Radiation_1 (C : ℝ) (a v : ℝ → ℝ) (t : ℝ) (ha : a t�
       (((-4:ℝ)*C*(v t))/(a t)^5) t := by
   have H := ((hasDerivAt_const t C).div (hA.pow 4) (pow_ne_zero 4 ha))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Radiation_2 (C : ℝ) (a v w : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44368,7 +44452,9 @@ theorem ax119_jet_Radiation_2 (C : ℝ) (a v w : ℝ → ℝ) (t : ℝ) (ha : a 
       (((-4:ℝ)*C*(w t))/(a t)^5 + ((20:ℝ)*C*(v t)^2)/(a t)^6) t := by
   have H := ((((hasDerivAt_const t (-4:ℝ)).mul (hasDerivAt_const t C)).mul hV).div (hA.pow 5) (pow_ne_zero 5 ha))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Radiation_3 (C : ℝ) (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44378,7 +44464,9 @@ theorem ax119_jet_Radiation_3 (C : ℝ) (a v w z : ℝ → ℝ) (t : ℝ) (ha : 
       (((-120:ℝ)*C*(v t)^3)/(a t)^7 + ((-4:ℝ)*C*(z t))/(a t)^5 + ((60:ℝ)*C*(v t)*(w t))/(a t)^6) t := by
   have H := (((((hasDerivAt_const t (-4:ℝ)).mul (hasDerivAt_const t C)).mul hW).div (hA.pow 5) (pow_ne_zero 5 ha)).add ((((hasDerivAt_const t (20:ℝ)).mul (hasDerivAt_const t C)).mul (hV.pow 2)).div (hA.pow 6) (pow_ne_zero 6 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Density_1 (B b C : ℝ) (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44389,7 +44477,9 @@ theorem ax119_jet_Density_1 (B b C : ℝ) (a v w z q : ℝ → ℝ) (t : ℝ) (h
       (((-4:ℝ)*C*(v t))/(a t)^5 + ((-2:ℝ)*B*(v t)^5)/(a t)^9 + (B*(v t)^3*(w t))/(a t)^8 + ((-48:ℝ)*b*(v t)^2*(z t))/(a t)^7 + ((-6:ℝ)*b*(v t)*(w t)^2)/(a t)^7 + ((6:ℝ)*b*(v t)*(q t))/(a t)^6 + ((84:ℝ)*b*(v t)^3*(w t))/(a t)^8) t := by
   have H := ((((((hasDerivAt_const t C).div (hA.pow 4) (pow_ne_zero 4 ha)).add ((((hasDerivAt_const t (-3:ℝ)).mul (hasDerivAt_const t b)).mul (hW.pow 2)).div (hA.pow 6) (pow_ne_zero 6 ha))).add ((((hasDerivAt_const t ((1:ℝ)/4)).mul (hasDerivAt_const t B)).mul (hV.pow 4)).div (hA.pow 8) (pow_ne_zero 8 ha))).add (((((hasDerivAt_const t (-12:ℝ)).mul (hasDerivAt_const t b)).mul (hV.pow 2)).mul hW).div (hA.pow 7) (pow_ne_zero 7 ha))).add (((((hasDerivAt_const t (6:ℝ)).mul (hasDerivAt_const t b)).mul hV).mul hZ).div (hA.pow 6) (pow_ne_zero 6 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Density_2 (B b C : ℝ) (a v w z q e : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44401,7 +44491,9 @@ theorem ax119_jet_Density_2 (B b C : ℝ) (a v w z q e : ℝ → ℝ) (t : ℝ) 
       (((-6:ℝ)*b*(w t)^3)/(a t)^7 + ((-4:ℝ)*C*(w t))/(a t)^5 + ((18:ℝ)*B*(v t)^6)/(a t)^10 + ((20:ℝ)*C*(v t)^2)/(a t)^6 + (B*(v t)^3*(z t))/(a t)^8 + ((-672:ℝ)*b*(v t)^4*(w t))/(a t)^9 + ((-84:ℝ)*b*(v t)^2*(q t))/(a t)^7 + ((-18:ℝ)*B*(v t)^4*(w t))/(a t)^9 + ((3:ℝ)*B*(v t)^2*(w t)^2)/(a t)^8 + ((6:ℝ)*b*(v t)*(e t))/(a t)^6 + ((6:ℝ)*b*(w t)*(q t))/(a t)^6 + ((294:ℝ)*b*(v t)^2*(w t)^2)/(a t)^8 + ((420:ℝ)*b*(v t)^3*(z t))/(a t)^8 + ((-108:ℝ)*b*(v t)*(w t)*(z t))/(a t)^7) t := by
   have H := ((((((((((hasDerivAt_const t (-4:ℝ)).mul (hasDerivAt_const t C)).mul hV).div (hA.pow 5) (pow_ne_zero 5 ha)).add ((((hasDerivAt_const t (-2:ℝ)).mul (hasDerivAt_const t B)).mul (hV.pow 5)).div (hA.pow 9) (pow_ne_zero 9 ha))).add ((((hasDerivAt_const t B).mul (hV.pow 3)).mul hW).div (hA.pow 8) (pow_ne_zero 8 ha))).add (((((hasDerivAt_const t (-48:ℝ)).mul (hasDerivAt_const t b)).mul (hV.pow 2)).mul hZ).div (hA.pow 7) (pow_ne_zero 7 ha))).add (((((hasDerivAt_const t (-6:ℝ)).mul (hasDerivAt_const t b)).mul hV).mul (hW.pow 2)).div (hA.pow 7) (pow_ne_zero 7 ha))).add (((((hasDerivAt_const t (6:ℝ)).mul (hasDerivAt_const t b)).mul hV).mul hQ).div (hA.pow 6) (pow_ne_zero 6 ha))).add (((((hasDerivAt_const t (84:ℝ)).mul (hasDerivAt_const t b)).mul (hV.pow 3)).mul hW).div (hA.pow 8) (pow_ne_zero 8 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Trace_1 (B b : ℝ) (a v w z q e : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44413,7 +44505,9 @@ theorem ax119_jet_Trace_1 (B b : ℝ) (a v w z q e : ℝ → ℝ) (t : ℝ) (ha 
       (((-8:ℝ)*B*(v t)^5)/(a t)^9 + ((-6:ℝ)*b*(e t))/(a t)^5 + ((-1:ℝ)*B*(v t)^2*(z t))/(a t)^7 + ((-180:ℝ)*b*(v t)*(w t)^2)/(a t)^7 + ((-180:ℝ)*b*(v t)^2*(z t))/(a t)^7 + ((-2:ℝ)*B*(v t)*(w t)^2)/(a t)^7 + ((11:ℝ)*B*(v t)^3*(w t))/(a t)^8 + ((54:ℝ)*b*(v t)*(q t))/(a t)^6 + ((60:ℝ)*b*(w t)*(z t))/(a t)^6 + ((252:ℝ)*b*(v t)^3*(w t))/(a t)^8) t := by
   have H := ((((((((hasDerivAt_const t B).mul (hV.pow 4)).div (hA.pow 8) (pow_ne_zero 8 ha)).add ((((hasDerivAt_const t (-6:ℝ)).mul (hasDerivAt_const t b)).mul hQ).div (hA.pow 5) (pow_ne_zero 5 ha))).add ((((hasDerivAt_const t (18:ℝ)).mul (hasDerivAt_const t b)).mul (hW.pow 2)).div (hA.pow 6) (pow_ne_zero 6 ha))).add (((((hasDerivAt_const t (-1:ℝ)).mul (hasDerivAt_const t B)).mul (hV.pow 2)).mul hW).div (hA.pow 7) (pow_ne_zero 7 ha))).add (((((hasDerivAt_const t (-36:ℝ)).mul (hasDerivAt_const t b)).mul (hV.pow 2)).mul hW).div (hA.pow 7) (pow_ne_zero 7 ha))).add (((((hasDerivAt_const t (24:ℝ)).mul (hasDerivAt_const t b)).mul hV).mul hZ).div (hA.pow 6) (pow_ne_zero 6 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Trace_2 (B b : ℝ) (a v w z q e f : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44426,7 +44520,9 @@ theorem ax119_jet_Trace_2 (B b : ℝ) (a v w z q e f : ℝ → ℝ) (t : ℝ) (h
       (((-180:ℝ)*b*(w t)^3)/(a t)^7 + ((-6:ℝ)*b*(f t))/(a t)^5 + ((-2:ℝ)*B*(w t)^3)/(a t)^7 + ((60:ℝ)*b*(z t)^2)/(a t)^6 + ((72:ℝ)*B*(v t)^6)/(a t)^10 + ((-1:ℝ)*B*(v t)^2*(q t))/(a t)^7 + ((-2016:ℝ)*b*(v t)^4*(w t))/(a t)^9 + ((-504:ℝ)*b*(v t)^2*(q t))/(a t)^7 + ((-128:ℝ)*B*(v t)^4*(w t))/(a t)^9 + ((18:ℝ)*B*(v t)^3*(z t))/(a t)^8 + ((47:ℝ)*B*(v t)^2*(w t)^2)/(a t)^8 + ((84:ℝ)*b*(v t)*(e t))/(a t)^6 + ((114:ℝ)*b*(w t)*(q t))/(a t)^6 + ((1512:ℝ)*b*(v t)^3*(z t))/(a t)^8 + ((2016:ℝ)*b*(v t)^2*(w t)^2)/(a t)^8 + ((-1080:ℝ)*b*(v t)*(w t)*(z t))/(a t)^7 + ((-6:ℝ)*B*(v t)*(w t)*(z t))/(a t)^7) t := by
   have H := (((((((((((((hasDerivAt_const t (-8:ℝ)).mul (hasDerivAt_const t B)).mul (hV.pow 5)).div (hA.pow 9) (pow_ne_zero 9 ha)).add ((((hasDerivAt_const t (-6:ℝ)).mul (hasDerivAt_const t b)).mul hE).div (hA.pow 5) (pow_ne_zero 5 ha))).add (((((hasDerivAt_const t (-1:ℝ)).mul (hasDerivAt_const t B)).mul (hV.pow 2)).mul hZ).div (hA.pow 7) (pow_ne_zero 7 ha))).add (((((hasDerivAt_const t (-180:ℝ)).mul (hasDerivAt_const t b)).mul hV).mul (hW.pow 2)).div (hA.pow 7) (pow_ne_zero 7 ha))).add (((((hasDerivAt_const t (-180:ℝ)).mul (hasDerivAt_const t b)).mul (hV.pow 2)).mul hZ).div (hA.pow 7) (pow_ne_zero 7 ha))).add (((((hasDerivAt_const t (-2:ℝ)).mul (hasDerivAt_const t B)).mul hV).mul (hW.pow 2)).div (hA.pow 7) (pow_ne_zero 7 ha))).add (((((hasDerivAt_const t (11:ℝ)).mul (hasDerivAt_const t B)).mul (hV.pow 3)).mul hW).div (hA.pow 8) (pow_ne_zero 8 ha))).add (((((hasDerivAt_const t (54:ℝ)).mul (hasDerivAt_const t b)).mul hV).mul hQ).div (hA.pow 6) (pow_ne_zero 6 ha))).add (((((hasDerivAt_const t (60:ℝ)).mul (hasDerivAt_const t b)).mul hW).mul hZ).div (hA.pow 6) (pow_ne_zero 6 ha))).add (((((hasDerivAt_const t (252:ℝ)).mul (hasDerivAt_const t b)).mul (hV.pow 3)).mul hW).div (hA.pow 8) (pow_ne_zero 8 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Pressure_1 (B b C : ℝ) (a v w z q e : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44438,7 +44534,9 @@ theorem ax119_jet_Pressure_1 (B b C : ℝ) (a v w z q e : ℝ → ℝ) (t : ℝ)
       (((-2:ℝ)*b*(e t))/(a t)^5 + (((-10:ℝ)/3)*B*(v t)^5)/(a t)^9 + (((-4:ℝ)/3)*C*(v t))/(a t)^5 + ((-76:ℝ)*b*(v t)^2*(z t))/(a t)^7 + ((-62:ℝ)*b*(v t)*(w t)^2)/(a t)^7 + ((4:ℝ)*B*(v t)^3*(w t))/(a t)^8 + ((20:ℝ)*b*(v t)*(q t))/(a t)^6 + ((20:ℝ)*b*(w t)*(z t))/(a t)^6 + ((112:ℝ)*b*(v t)^3*(w t))/(a t)^8 + (((-2:ℝ)/3)*B*(v t)*(w t)^2)/(a t)^7 + (((-1:ℝ)/3)*B*(v t)^2*(z t))/(a t)^7) t := by
   have H := (((((((((hasDerivAt_const t ((1:ℝ)/3)).mul (hasDerivAt_const t C)).div (hA.pow 4) (pow_ne_zero 4 ha)).add ((((hasDerivAt_const t (-2:ℝ)).mul (hasDerivAt_const t b)).mul hQ).div (hA.pow 5) (pow_ne_zero 5 ha))).add ((((hasDerivAt_const t (5:ℝ)).mul (hasDerivAt_const t b)).mul (hW.pow 2)).div (hA.pow 6) (pow_ne_zero 6 ha))).add ((((hasDerivAt_const t ((5:ℝ)/12)).mul (hasDerivAt_const t B)).mul (hV.pow 4)).div (hA.pow 8) (pow_ne_zero 8 ha))).add (((((hasDerivAt_const t (-16:ℝ)).mul (hasDerivAt_const t b)).mul (hV.pow 2)).mul hW).div (hA.pow 7) (pow_ne_zero 7 ha))).add (((((hasDerivAt_const t (10:ℝ)).mul (hasDerivAt_const t b)).mul hV).mul hZ).div (hA.pow 6) (pow_ne_zero 6 ha))).add (((((hasDerivAt_const t ((-1:ℝ)/3)).mul (hasDerivAt_const t B)).mul (hV.pow 2)).mul hW).div (hA.pow 7) (pow_ne_zero 7 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 theorem ax119_jet_Pressure_2 (B b C : ℝ) (a v w z q e f : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t)
@@ -44451,7 +44549,9 @@ theorem ax119_jet_Pressure_2 (B b C : ℝ) (a v w z q e f : ℝ → ℝ) (t : �
       (((-62:ℝ)*b*(w t)^3)/(a t)^7 + ((-2:ℝ)*b*(f t))/(a t)^5 + ((20:ℝ)*b*(z t)^2)/(a t)^6 + ((30:ℝ)*B*(v t)^6)/(a t)^10 + (((-4:ℝ)/3)*C*(w t))/(a t)^5 + (((-2:ℝ)/3)*B*(w t)^3)/(a t)^7 + (((20:ℝ)/3)*C*(v t)^2)/(a t)^6 + ((-896:ℝ)*b*(v t)^4*(w t))/(a t)^9 + ((-196:ℝ)*b*(v t)^2*(q t))/(a t)^7 + ((30:ℝ)*b*(v t)*(e t))/(a t)^6 + ((40:ℝ)*b*(w t)*(q t))/(a t)^6 + ((644:ℝ)*b*(v t)^3*(z t))/(a t)^8 + ((770:ℝ)*b*(v t)^2*(w t)^2)/(a t)^8 + (((-146:ℝ)/3)*B*(v t)^4*(w t))/(a t)^9 + (((-1:ℝ)/3)*B*(v t)^2*(q t))/(a t)^7 + (((19:ℝ)/3)*B*(v t)^3*(z t))/(a t)^8 + (((50:ℝ)/3)*B*(v t)^2*(w t)^2)/(a t)^8 + ((-396:ℝ)*b*(v t)*(w t)*(z t))/(a t)^7 + ((-2:ℝ)*B*(v t)*(w t)*(z t))/(a t)^7) t := by
   have H := ((((((((((((((hasDerivAt_const t (-2:ℝ)).mul (hasDerivAt_const t b)).mul hE).div (hA.pow 5) (pow_ne_zero 5 ha)).add ((((hasDerivAt_const t ((-10:ℝ)/3)).mul (hasDerivAt_const t B)).mul (hV.pow 5)).div (hA.pow 9) (pow_ne_zero 9 ha))).add ((((hasDerivAt_const t ((-4:ℝ)/3)).mul (hasDerivAt_const t C)).mul hV).div (hA.pow 5) (pow_ne_zero 5 ha))).add (((((hasDerivAt_const t (-76:ℝ)).mul (hasDerivAt_const t b)).mul (hV.pow 2)).mul hZ).div (hA.pow 7) (pow_ne_zero 7 ha))).add (((((hasDerivAt_const t (-62:ℝ)).mul (hasDerivAt_const t b)).mul hV).mul (hW.pow 2)).div (hA.pow 7) (pow_ne_zero 7 ha))).add (((((hasDerivAt_const t (4:ℝ)).mul (hasDerivAt_const t B)).mul (hV.pow 3)).mul hW).div (hA.pow 8) (pow_ne_zero 8 ha))).add (((((hasDerivAt_const t (20:ℝ)).mul (hasDerivAt_const t b)).mul hV).mul hQ).div (hA.pow 6) (pow_ne_zero 6 ha))).add (((((hasDerivAt_const t (20:ℝ)).mul (hasDerivAt_const t b)).mul hW).mul hZ).div (hA.pow 6) (pow_ne_zero 6 ha))).add (((((hasDerivAt_const t (112:ℝ)).mul (hasDerivAt_const t b)).mul (hV.pow 3)).mul hW).div (hA.pow 8) (pow_ne_zero 8 ha))).add (((((hasDerivAt_const t ((-2:ℝ)/3)).mul (hasDerivAt_const t B)).mul hV).mul (hW.pow 2)).div (hA.pow 7) (pow_ne_zero 7 ha))).add (((((hasDerivAt_const t ((-1:ℝ)/3)).mul (hasDerivAt_const t B)).mul (hV.pow 2)).mul hZ).div (hA.pow 7) (pow_ne_zero 7 ha)))
   apply H.congr_deriv
-  field_simp [ha] <;> ring
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.div_apply]
+  all_goals field_simp [ha]
+  all_goals ring
 
 end
 end EBP.AX119
@@ -44481,11 +44581,11 @@ theorem ax119_cH_derivative (a v w : ℝ → ℝ) (t : ℝ) (ha : a t≠0) (hA :
   change HasDerivAt (fun s => cH (a s) (v s)) _ t at H
   apply H.congr_deriv
   unfold cH cY
-  field_simp [ha] <;> ring
+  field_simp [ha]; ring
 
 theorem ax119_cR_geometry (A V W : ℝ) (h : A≠0) : cR A W=6*((cH A V)^2+cY A V W) := by
   unfold cR cH cY
-  field_simp [h] <;> ring
+  field_simp [h]; ring
 
 theorem ax119_cR_derivative (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0) (hA : HasDerivAt a (v t) t) (hW : HasDerivAt w (z t) t) :
     HasDerivAt (fun s => cR (a s) (w s)) (a t*cDR (a t) (v t) (w t) (z t)) t := by
@@ -44493,7 +44593,7 @@ theorem ax119_cR_derivative (a v w z : ℝ → ℝ) (t : ℝ) (ha : a t≠0) (hA
   change HasDerivAt (fun s => cR (a s) (w s)) _ t at H
   apply H.congr_deriv
   unfold cDR
-  field_simp [ha] <;> ring
+  field_simp [ha]; ring
 
 theorem ax119_cDR_derivative (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t) (hV : HasDerivAt v (w t) t) (hW : HasDerivAt w (z t) t) (hZ : HasDerivAt z (q t) t) :
@@ -44504,17 +44604,17 @@ theorem ax119_cDR_derivative (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
   rw [he] at H
   apply H.congr_deriv
   unfold cDDR
-  field_simp [ha] <;> ring
+  field_simp [ha]; ring
 
 theorem ax119_cDensity_geometry (b C A V W Z : ℝ) (ha : A≠0) :
     cDensity asB b C A V W Z=curvatureDensity b (cH A V) (cY A V W) (cR A W) (cDR A V W Z)+C/A^4 := by
-  unfold cDensity curvatureDensity cH cY cR cDR avVacDensity oR2Energy
-  field_simp [ha] <;> ring
+  unfold cDensity curvatureDensity cH cR cDR avVacDensity oR2Energy
+  field_simp [ha]; ring
 
 theorem ax119_cTrace_geometry (b A V W Z Q : ℝ) (ha : A≠0) :
     cTrace asB b A V W Z Q=curvatureTrace b (cH A V) (cY A V W) (cDR A V W Z) (cDDR A V W Z Q) := by
   unfold cTrace curvatureTrace cH cY cDR cDDR
-  field_simp [ha] <;> ring
+  field_simp [ha]; ring
 
 theorem ax119_cPressure_geometry (b C A V W Z Q : ℝ) (ha : A≠0) :
     cPressure asB b C A V W Z Q=curvaturePressure b (cH A V) (cY A V W) (cR A W) (cDR A V W Z) (cDDR A V W Z Q)+C/(3*A^4) := by
@@ -44537,7 +44637,7 @@ theorem ax119_cWard_density_derivative (B b C : ℝ) (a v w z q : ℝ → ℝ) (
   rw [he] at H
   apply H.congr_deriv
   unfold cPressure cDensity cTrace
-  field_simp [ha] <;> ring
+  field_simp [ha]; ring
 
 theorem ax119_cWard_conservation (B b C : ℝ) (a v w z q : ℝ → ℝ) (t : ℝ) (ha : a t≠0)
     (hA : HasDerivAt a (v t) t) (hV : HasDerivAt v (w t) t) (hW : HasDerivAt w (z t) t) (hZ : HasDerivAt z (q t) t) :
@@ -44576,7 +44676,7 @@ theorem ax119_cStress_classification (B b : ℝ) (a v w z q r p : ℝ → ℝ) (
     have he := ax119_cDensity_state B b C 0 (a t₀) (v t₀) (w t₀) (z t₀)
     have hC : (C-0)/(a t₀)^4=r t₀-cDensity B b 0 (a t₀) (v t₀) (w t₀) (z t₀) := by
       dsimp [C]
-      field_simp [ha t₀] <;> ring
+      field_simp [ha t₀]; ring
     rw [hC] at he
     change r t₀=cDensity B b C (a t₀) (v t₀) (w t₀) (z t₀)
     linarith only [he]
@@ -44585,7 +44685,7 @@ theorem ax119_cStress_classification (B b : ℝ) (a v w z q r p : ℝ → ℝ) (
       ((hr t).hasDerivAt.sub (show DifferentiableAt ℝ R t from (hR t).differentiableAt).hasDerivAt) (ha t)).congr_deriv
     have he : deriv r t-deriv R t+4*(v t/a t)*(r t-R t)=0 := by
       linear_combination hcons t-hconsR t-(v t/a t)*htr t
-    norm_num
+    change (a t)^4*(deriv r t-deriv R t+(4:ℝ)*(v t/a t)*(r t-R t))=0
     rw [he,mul_zero]
   have he (t : ℝ) : r t=R t ∧ p t=P t := by
     have hh := is_const_of_deriv_eq_zero (fun t => (hD t).differentiableAt) (fun t => (hD t).deriv) t t₀
@@ -44615,35 +44715,35 @@ theorem ax119_flat_elliptic_Y (A V E l : ℝ) (ha : A≠0) (h : V^2=E-l*A^4) : c
 
 theorem ax119_flat_elliptic_R (A l : ℝ) (ha : A≠0) : cR A (-2*l*A^3)= -12*l := by
   unfold cR
-  field_simp [ha] <;> ring
+  field_simp [ha]; ring
 
 theorem ax119_flat_elliptic_DR (A V l : ℝ) (ha : A≠0) : cDR A V (-2*l*A^3) (-6*l*A^2*V)=0 := by
   unfold cDR
-  field_simp [ha] <;> ring
+  field_simp [ha]; ring
 
 theorem ax119_flat_elliptic_DDR (A V l : ℝ) (ha : A≠0) : cDDR A V (-2*l*A^3) (-6*l*A^2*V) (-12*l*A*V^2+12*l^2*A^5)=0 := by
   unfold cDDR
-  field_simp [ha] <;> ring
+  field_simp [ha]; ring
 
 theorem ax119_flat_elliptic_trace (B b A V E l : ℝ) (ha : A≠0) (h : V^2=E-l*A^4) :
     cTrace B b A V (-2*l*A^3) (-6*l*A^2*V) (-12*l*A*V^2+12*l^2*A^5)=anomaly B E l A := by
   have he : cTrace B b A V (-2*l*A^3) (-6*l*A^2*V) (-12*l*A*V^2+12*l^2*A^5)=
       -B*(cH A V)^2*cY A V (-2*l*A^3)+b*(-cDDR A V (-2*l*A^3) (-6*l*A^2*V) (-12*l*A*V^2+12*l^2*A^5)-3*cH A V*cDR A V (-2*l*A^3) (-6*l*A^2*V)) := by
     unfold cTrace cH cY cDR cDDR
-    field_simp [ha] <;> ring
+    field_simp [ha]; ring
   rw [he,ax119_flat_elliptic_H A V E l ha h,ax119_flat_elliptic_Y A V E l ha h,ax119_flat_elliptic_DR A V l ha,ax119_flat_elliptic_DDR A V l ha]
   unfold anomaly
-  field_simp [ha] <;> ring
+  field_simp [ha]; ring
 
 theorem ax119_flat_elliptic_density (B b D A V E l : ℝ) (ha : A≠0) (h : V^2=E-l*A^4) :
     cDensity B b D A V (-2*l*A^3) (-6*l*A^2*V)=rho B E l (D-B*E*l/2-12*b*l*E) A := by
   have he : cDensity B b D A V (-2*l*A^3) (-6*l*A^2*V)=
       B*((cH A V)^2)^2/4+b/6*oR2Energy (cH A V) ((cH A V)^2) (cR A (-2*l*A^3)) (cDR A V (-2*l*A^3) (-6*l*A^2*V))+D/A^4 := by
     unfold cDensity cH cR cDR oR2Energy
-    field_simp [ha] <;> ring
+    field_simp [ha]; ring
   rw [he,ax119_flat_elliptic_H A V E l ha h,ax119_flat_elliptic_R A l ha,ax119_flat_elliptic_DR A V l ha]
   unfold oR2Energy rho
-  field_simp [ha] <;> ring
+  field_simp [ha]; ring
 
 theorem ax119_flat_elliptic_pressure (B b D A V E l : ℝ) (ha : A≠0) (h : V^2=E-l*A^4) :
     cPressure B b D A V (-2*l*A^3) (-6*l*A^2*V) (-12*l*A*V^2+12*l^2*A^5)=pressure B E l (D-B*E*l/2-12*b*l*E) A := by
@@ -44661,7 +44761,12 @@ theorem ax119_flat_elliptic_third (l : ℝ) (a v : ℝ → ℝ) (t : ℝ) (hA : 
 theorem ax119_flat_elliptic_fourth (l : ℝ) (a v : ℝ → ℝ) (t : ℝ) (hA : HasDerivAt a (v t) t)
     (hV : HasDerivAt v (-2*l*(a t)^3) t) :
     HasDerivAt (fun s => -6*l*(a s)^2*v s) (-12*l*a t*(v t)^2+12*l^2*(a t)^5) t := by
-  apply (((hA.pow 2).mul hV).const_mul (-6*l)).congr_deriv
+  have H := (((hA.pow 2).mul hV).const_mul (-6*l))
+  have he : (fun s => (-6*l)*((a s)^2*v s))=(fun s => -6*l*(a s)^2*v s) := by funext s; ring
+  change HasDerivAt (fun s => (-6*l)*((a s)^2*v s)) _ t at H
+  rw [he] at H
+  apply H.congr_deriv
+  simp [Pi.pow_apply]
   ring
 
 theorem ax119_flat_elliptic_scheme_obstruction (g B b E l L : ℝ) (a v : ℝ → ℝ)
@@ -44697,7 +44802,9 @@ theorem ax119_pair_wick_value (a v w : ℝ → ℝ) (F : RadialChart → ℝ) (h
     pairChartRemainder a (world F) (extendedU a F) (ax46Diagonal x)=
       ((-w (timeProjection x)/(12*(a (timeProjection x))^3):ℝ):ℂ)/(4*(Real.pi:ℂ)^2) := by
   unfold pairChartRemainder
-  rw [ax106_pair_chart_diagonal,ax119_actual_wick_value a v w F ha hp hv hF hA hV (timeProjection x) hf hc hs]
+  rw [ax106_pair_chart_diagonal]
+  change ((chartRemainder a (world F) (extendedU a F) (axis (timeProjection x) 0):ℝ):ℂ)/_=_
+  rw [ax119_actual_wick_value a v w F ha hp hv hF hA hV (timeProjection x) hf hc hs]
 
 -- Local log-free Hadamard representative and the actual scalar Wick value
 -- with all finite point-split limits. A canonical logarithmic transport
