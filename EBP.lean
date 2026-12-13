@@ -41391,7 +41391,10 @@ theorem ax113_path_scale_variation (A B : ℝ) (U : ℝ → PathPair)
   have he : (fun k : ℝ => (U k).1) =ᶠ[𝓝 0]
       (fun k => constPath A+pathIntegralCLM ((U k).2*(k • pathIntegralCLM ((U k).1*(U k).2)))) := hEq
   apply (HC.congr_of_eventuallyEq he).congr_deriv
-  simp only [Function.comp_apply, Pi.mul_apply, Pi.smul_apply, id_eq, zero_smul, one_smul, mul_zero, zero_add, add_zero, h0]
+  have hz : (id • (⇑pathIntegralCLM ∘ ((fun k : ℝ => (U k).1) * fun k => (U k).2))) 0 = (0:ScalarPath) := by
+    change (0:ℝ) • pathIntegralCLM ((U 0).1*(U 0).2) = 0
+    exact zero_smul ℝ _
+  simp only [Function.comp_apply, Pi.mul_apply, id_eq, zero_smul, one_smul, zero_add, h0, hz, mul_zero]
   change pathIntegralCLM (constPath B*pathIntegralCLM (constPath A*constPath B))=_
   rw [ax113_const_product,ax113_integral_const_path,ax113_const_monomial,ax113_integral_monomial_path]
   congr 1
@@ -41411,7 +41414,9 @@ theorem ax113_length_variation (A B : ℝ) (U : ℝ → PathPair)
   change endEval (pathIntegralCLM (2*constPath A*monomialPath (A*B^2/2) 2))=_
   have htwo : (2:ScalarPath)=constPath 2 := by
     ext t
-    simp [ax108_constPath_apply]
+    change ((2:ScalarPath) t) = constPath 2 t
+    rw [ax108_constPath_apply]
+    norm_num
   rw [htwo,ax113_const_product,ax113_const_monomial,ax113_integral_monomial_path,ax113_eval_monomial]
   norm_num <;> ring
 
