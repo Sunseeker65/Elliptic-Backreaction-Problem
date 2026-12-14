@@ -49402,14 +49402,14 @@ theorem D_liftLeft (f df : ℝ → ℝ) (h : ∀ t, HasDerivAt f (df t) t) (d : 
   funext p
   have H := (h (leftCoord p)).hasFDerivAt.comp p leftCoord.hasFDerivAt
   change fderiv ℝ (f ∘ leftCoord) p d = df p.1.1*d.1.1
-  rw [H.fderiv] <;> first | rfl | (change d.1.1 * df p.1.1 = df p.1.1 * d.1.1; ring) | (simp [leftCoord, smul_eq_mul, mul_comm])
+  rw [H.fderiv] <;> first | rfl | (change d.1.1 * df p.1.1 = df p.1.1 * d.1.1; ring)
 
 theorem D_liftRight (f df : ℝ → ℝ) (h : ∀ t, HasDerivAt f (df t) t) (d : RadialChart) :
     D (liftRight f) d = fun p => df p.1.2*d.1.2 := by
   funext p
   have H := (h (rightCoord p)).hasFDerivAt.comp p rightCoord.hasFDerivAt
   change fderiv ℝ (f ∘ rightCoord) p d = df p.1.2*d.1.2
-  rw [H.fderiv] <;> first | rfl | (change d.1.2 * df p.1.2 = df p.1.2 * d.1.2; ring) | (simp [rightCoord, smul_eq_mul, mul_comm])
+  rw [H.fderiv] <;> first | rfl | (change d.1.2 * df p.1.2 = df p.1.2 * d.1.2; ring)
 
 theorem D_radius (d : RadialChart) : D radius d = fun _ => d.2 := by
   funext p
@@ -49619,16 +49619,17 @@ theorem base_world_x (G : Field) (hG : ContDiff ℝ smOrder G) (x : ℝ) :
 
 theorem base_world_s (a : ℝ → ℝ) (G : Field) (hG : ContDiff ℝ smOrder G) (x : ℝ)
     (hf : G (coincidence x)=(a x)^2) : jet (world G) 0 0 1 (coincidence x)=(a x)^2/2 := by
-  change chartPartial (world G) es (coincidence x)=_
-  rw [ax119_world_partial G hG,ax119_halfGap_partial,hf]
-  norm_num [halfGap,chartGap,coneGraph,coincidence,es]
+  change chartPartial (world G) es (axis x 0)=_
+  rw [ax119_world_axis_s G hG x 0]
+  change G (coincidence x)/2+(0:ℝ)/2*chartPartial G es (coincidence x)=_
+  rw [hf]
+  ring
 
 theorem base_world_xx (a : ℝ → ℝ) (G : Field) (hG : ContDiff ℝ smOrder G) (x : ℝ)
     (hf : G (coincidence x)=(a x)^2) : jet (world G) 2 0 0 (coincidence x)= -(a x)^2 := by
   change secondPartial (world G) ex ex (coincidence x)=_
   rw [ax119_world_second G hG,ax119_halfGap_second,ax119_halfGap_partial,hf]
   norm_num [halfGap,chartGap,coneGraph,coincidence,ex]
-  all_goals ring
 
 theorem base_amp (a : ℝ → ℝ) (G : Field) (x : ℝ) (ha : a x≠0)
     (hf : G (coincidence x)=(a x)^2) : jet (extendedU a G) 0 0 0 (coincidence x)=1 := by
@@ -49640,7 +49641,7 @@ theorem base_amp (a : ℝ → ℝ) (G : Field) (x : ℝ) (ha : a x≠0)
   rw [H']
   rw [hf]
   unfold chartWeight coincidence
-  field_simp [ha] <;> ring
+  field_simp [ha]
 
 theorem radius_jet_001 : jet radius 0 0 1=fun _ => 1 := by
   simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
@@ -49956,8 +49957,50 @@ theorem world_jet_30_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.x,Direction.x] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_1_0 : jet (liftLeft a) 1 0 0 (coincidence x) = v x := by
+    calc
+      jet (liftLeft a) 1 0 0 (coincidence x) = jet (liftLeft v) 0 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 0) (coincidence x)
+      _ = v x := rfl
+  have j2_2_0 : jet (liftLeft a) 2 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft a) 2 0 0 (coincidence x) = jet (liftLeft v) 1 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 1) (coincidence x)
+      _ = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j2_3_0 : jet (liftLeft a) 3 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft a) 3 0 0 (coincidence x) = jet (liftLeft v) 2 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 2) (coincidence x)
+      _ = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_1_0 : jet (liftLeft v) 1 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft v) 1 0 0 (coincidence x) = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j3_2_0 : jet (liftLeft v) 2 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft v) 2 0 0 (coincidence x) = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j3_3_0 : jet (liftLeft v) 3 0 0 (coincidence x) = q x := by
+    calc
+      jet (liftLeft v) 3 0 0 (coincidence x) = jet (liftLeft w) 2 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 2) (coincidence x)
+      _ = jet (liftLeft z) 1 0 0 (coincidence x) := congrFun (jet_left_step w z hW 1) (coincidence x)
+      _ = jet (liftLeft q) 0 0 0 (coincidence x) := congrFun (jet_left_step z q hZ 0) (coincidence x)
+      _ = q x := rfl
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_1_0 : jet radius 1 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_2_0 : jet radius 2 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_3_0 : jet radius 3 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_1_0, j2_2_0, j2_3_0, j3_0_0, j3_1_0, j3_2_0, j3_3_0, j4_0_0, j4_1_0, j4_2_0, j4_3_0,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem world_jet_30 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -49980,8 +50023,32 @@ theorem world_jet_11_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_0_1 : jet (liftLeft a) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 0 0 0) (coincidence x)
+  have j2_1_0 : jet (liftLeft a) 1 0 0 (coincidence x) = v x := by
+    calc
+      jet (liftLeft a) 1 0 0 (coincidence x) = jet (liftLeft v) 0 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 0) (coincidence x)
+      _ = v x := rfl
+  have j2_1_1 : jet (liftLeft a) 1 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 1 0 0) (coincidence x)
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_0_1 : jet (liftLeft v) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 0 0 0) (coincidence x)
+  have j3_1_0 : jet (liftLeft v) 1 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft v) 1 0 0 (coincidence x) = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j3_1_1 : jet (liftLeft v) 1 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 1 0 0) (coincidence x)
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_0_1 : jet radius 0 0 1 (coincidence x) = 1 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_1_0 : jet radius 1 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_1_1 : jet radius 1 0 1 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_0_1, j2_1_0, j2_1_1, j3_0_0, j3_0_1, j3_1_0, j3_1_1, j4_0_0, j4_0_1, j4_1_0, j4_1_1,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem world_jet_11 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50004,8 +50071,59 @@ theorem world_jet_40_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.x,Direction.x,Direction.x] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_1_0 : jet (liftLeft a) 1 0 0 (coincidence x) = v x := by
+    calc
+      jet (liftLeft a) 1 0 0 (coincidence x) = jet (liftLeft v) 0 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 0) (coincidence x)
+      _ = v x := rfl
+  have j2_2_0 : jet (liftLeft a) 2 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft a) 2 0 0 (coincidence x) = jet (liftLeft v) 1 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 1) (coincidence x)
+      _ = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j2_3_0 : jet (liftLeft a) 3 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft a) 3 0 0 (coincidence x) = jet (liftLeft v) 2 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 2) (coincidence x)
+      _ = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j2_4_0 : jet (liftLeft a) 4 0 0 (coincidence x) = q x := by
+    calc
+      jet (liftLeft a) 4 0 0 (coincidence x) = jet (liftLeft v) 3 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 3) (coincidence x)
+      _ = jet (liftLeft w) 2 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 2) (coincidence x)
+      _ = jet (liftLeft z) 1 0 0 (coincidence x) := congrFun (jet_left_step w z hW 1) (coincidence x)
+      _ = jet (liftLeft q) 0 0 0 (coincidence x) := congrFun (jet_left_step z q hZ 0) (coincidence x)
+      _ = q x := rfl
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_1_0 : jet (liftLeft v) 1 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft v) 1 0 0 (coincidence x) = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j3_2_0 : jet (liftLeft v) 2 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft v) 2 0 0 (coincidence x) = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j3_3_0 : jet (liftLeft v) 3 0 0 (coincidence x) = q x := by
+    calc
+      jet (liftLeft v) 3 0 0 (coincidence x) = jet (liftLeft w) 2 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 2) (coincidence x)
+      _ = jet (liftLeft z) 1 0 0 (coincidence x) := congrFun (jet_left_step w z hW 1) (coincidence x)
+      _ = jet (liftLeft q) 0 0 0 (coincidence x) := congrFun (jet_left_step z q hZ 0) (coincidence x)
+      _ = q x := rfl
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_1_0 : jet radius 1 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_2_0 : jet radius 2 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_3_0 : jet radius 3 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_4_0 : jet radius 4 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_1_0, j2_2_0, j2_3_0, j2_4_0, j3_0_0, j3_1_0, j3_2_0, j3_3_0, j4_0_0, j4_1_0, j4_2_0, j4_3_0, j4_4_0,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem world_jet_40 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50029,8 +50147,48 @@ theorem world_jet_21_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.x,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_0_1 : jet (liftLeft a) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 0 0 0) (coincidence x)
+  have j2_1_0 : jet (liftLeft a) 1 0 0 (coincidence x) = v x := by
+    calc
+      jet (liftLeft a) 1 0 0 (coincidence x) = jet (liftLeft v) 0 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 0) (coincidence x)
+      _ = v x := rfl
+  have j2_1_1 : jet (liftLeft a) 1 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 1 0 0) (coincidence x)
+  have j2_2_0 : jet (liftLeft a) 2 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft a) 2 0 0 (coincidence x) = jet (liftLeft v) 1 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 1) (coincidence x)
+      _ = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j2_2_1 : jet (liftLeft a) 2 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 2 0 0) (coincidence x)
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_0_1 : jet (liftLeft v) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 0 0 0) (coincidence x)
+  have j3_1_0 : jet (liftLeft v) 1 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft v) 1 0 0 (coincidence x) = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j3_1_1 : jet (liftLeft v) 1 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 1 0 0) (coincidence x)
+  have j3_2_0 : jet (liftLeft v) 2 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft v) 2 0 0 (coincidence x) = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j3_2_1 : jet (liftLeft v) 2 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 2 0 0) (coincidence x)
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_0_1 : jet radius 0 0 1 (coincidence x) = 1 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_1_0 : jet radius 1 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_1_1 : jet radius 1 0 1 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_2_0 : jet radius 2 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_2_1 : jet radius 2 0 1 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_0_1, j2_1_0, j2_1_1, j2_2_0, j2_2_1, j3_0_0, j3_0_1, j3_1_0, j3_1_1, j3_2_0, j3_2_1, j4_0_0, j4_0_1, j4_1_0, j4_1_1, j4_2_0, j4_2_1,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem world_jet_21 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50054,8 +50212,22 @@ theorem world_jet_02_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.s,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_0_1 : jet (liftLeft a) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 0 0 0) (coincidence x)
+  have j2_0_2 : jet (liftLeft a) 0 0 2 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 0 0 1) (coincidence x)
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_0_1 : jet (liftLeft v) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 0 0 0) (coincidence x)
+  have j3_0_2 : jet (liftLeft v) 0 0 2 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 0 0 1) (coincidence x)
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_0_1 : jet radius 0 0 1 (coincidence x) = 1 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_0_2 : jet radius 0 0 2 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_0_1, j2_0_2, j3_0_0, j3_0_1, j3_0_2, j4_0_0, j4_0_1, j4_0_2,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem world_jet_02 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50079,8 +50251,61 @@ theorem world_jet_50_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.x,Direction.x,Direction.x,Direction.x] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_1_0 : jet (liftLeft a) 1 0 0 (coincidence x) = v x := by
+    calc
+      jet (liftLeft a) 1 0 0 (coincidence x) = jet (liftLeft v) 0 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 0) (coincidence x)
+      _ = v x := rfl
+  have j2_2_0 : jet (liftLeft a) 2 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft a) 2 0 0 (coincidence x) = jet (liftLeft v) 1 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 1) (coincidence x)
+      _ = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j2_3_0 : jet (liftLeft a) 3 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft a) 3 0 0 (coincidence x) = jet (liftLeft v) 2 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 2) (coincidence x)
+      _ = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j2_4_0 : jet (liftLeft a) 4 0 0 (coincidence x) = q x := by
+    calc
+      jet (liftLeft a) 4 0 0 (coincidence x) = jet (liftLeft v) 3 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 3) (coincidence x)
+      _ = jet (liftLeft w) 2 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 2) (coincidence x)
+      _ = jet (liftLeft z) 1 0 0 (coincidence x) := congrFun (jet_left_step w z hW 1) (coincidence x)
+      _ = jet (liftLeft q) 0 0 0 (coincidence x) := congrFun (jet_left_step z q hZ 0) (coincidence x)
+      _ = q x := rfl
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_1_0 : jet (liftLeft v) 1 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft v) 1 0 0 (coincidence x) = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j3_2_0 : jet (liftLeft v) 2 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft v) 2 0 0 (coincidence x) = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j3_3_0 : jet (liftLeft v) 3 0 0 (coincidence x) = q x := by
+    calc
+      jet (liftLeft v) 3 0 0 (coincidence x) = jet (liftLeft w) 2 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 2) (coincidence x)
+      _ = jet (liftLeft z) 1 0 0 (coincidence x) := congrFun (jet_left_step w z hW 1) (coincidence x)
+      _ = jet (liftLeft q) 0 0 0 (coincidence x) := congrFun (jet_left_step z q hZ 0) (coincidence x)
+      _ = q x := rfl
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_1_0 : jet radius 1 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_2_0 : jet radius 2 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_3_0 : jet radius 3 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_4_0 : jet radius 4 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_5_0 : jet radius 5 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_1_0, j2_2_0, j2_3_0, j2_4_0, j3_0_0, j3_1_0, j3_2_0, j3_3_0, j4_0_0, j4_1_0, j4_2_0, j4_3_0, j4_4_0, j4_5_0,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem world_jet_50 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50104,8 +50329,66 @@ theorem world_jet_31_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.x,Direction.x,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_0_1 : jet (liftLeft a) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 0 0 0) (coincidence x)
+  have j2_1_0 : jet (liftLeft a) 1 0 0 (coincidence x) = v x := by
+    calc
+      jet (liftLeft a) 1 0 0 (coincidence x) = jet (liftLeft v) 0 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 0) (coincidence x)
+      _ = v x := rfl
+  have j2_1_1 : jet (liftLeft a) 1 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 1 0 0) (coincidence x)
+  have j2_2_0 : jet (liftLeft a) 2 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft a) 2 0 0 (coincidence x) = jet (liftLeft v) 1 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 1) (coincidence x)
+      _ = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j2_2_1 : jet (liftLeft a) 2 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 2 0 0) (coincidence x)
+  have j2_3_0 : jet (liftLeft a) 3 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft a) 3 0 0 (coincidence x) = jet (liftLeft v) 2 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 2) (coincidence x)
+      _ = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j2_3_1 : jet (liftLeft a) 3 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 3 0 0) (coincidence x)
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_0_1 : jet (liftLeft v) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 0 0 0) (coincidence x)
+  have j3_1_0 : jet (liftLeft v) 1 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft v) 1 0 0 (coincidence x) = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j3_1_1 : jet (liftLeft v) 1 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 1 0 0) (coincidence x)
+  have j3_2_0 : jet (liftLeft v) 2 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft v) 2 0 0 (coincidence x) = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j3_2_1 : jet (liftLeft v) 2 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 2 0 0) (coincidence x)
+  have j3_3_0 : jet (liftLeft v) 3 0 0 (coincidence x) = q x := by
+    calc
+      jet (liftLeft v) 3 0 0 (coincidence x) = jet (liftLeft w) 2 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 2) (coincidence x)
+      _ = jet (liftLeft z) 1 0 0 (coincidence x) := congrFun (jet_left_step w z hW 1) (coincidence x)
+      _ = jet (liftLeft q) 0 0 0 (coincidence x) := congrFun (jet_left_step z q hZ 0) (coincidence x)
+      _ = q x := rfl
+  have j3_3_1 : jet (liftLeft v) 3 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 3 0 0) (coincidence x)
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_0_1 : jet radius 0 0 1 (coincidence x) = 1 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_1_0 : jet radius 1 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_1_1 : jet radius 1 0 1 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_2_0 : jet radius 2 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_2_1 : jet radius 2 0 1 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_3_0 : jet radius 3 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_3_1 : jet radius 3 0 1 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_0_1, j2_1_0, j2_1_1, j2_2_0, j2_2_1, j2_3_0, j2_3_1, j3_0_0, j3_0_1, j3_1_0, j3_1_1, j3_2_0, j3_2_1, j3_3_0, j3_3_1, j4_0_0, j4_0_1, j4_1_0, j4_1_1, j4_2_0, j4_2_1, j4_3_0, j4_3_1,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem world_jet_31 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50129,8 +50412,40 @@ theorem world_jet_12_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.s,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_0_1 : jet (liftLeft a) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 0 0 0) (coincidence x)
+  have j2_0_2 : jet (liftLeft a) 0 0 2 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 0 0 1) (coincidence x)
+  have j2_1_0 : jet (liftLeft a) 1 0 0 (coincidence x) = v x := by
+    calc
+      jet (liftLeft a) 1 0 0 (coincidence x) = jet (liftLeft v) 0 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 0) (coincidence x)
+      _ = v x := rfl
+  have j2_1_1 : jet (liftLeft a) 1 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 1 0 0) (coincidence x)
+  have j2_1_2 : jet (liftLeft a) 1 0 2 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 1 0 1) (coincidence x)
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_0_1 : jet (liftLeft v) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 0 0 0) (coincidence x)
+  have j3_0_2 : jet (liftLeft v) 0 0 2 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 0 0 1) (coincidence x)
+  have j3_1_0 : jet (liftLeft v) 1 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft v) 1 0 0 (coincidence x) = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j3_1_1 : jet (liftLeft v) 1 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 1 0 0) (coincidence x)
+  have j3_1_2 : jet (liftLeft v) 1 0 2 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 1 0 1) (coincidence x)
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_0_1 : jet radius 0 0 1 (coincidence x) = 1 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_0_2 : jet radius 0 0 2 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_1_0 : jet radius 1 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_1_1 : jet radius 1 0 1 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_1_2 : jet radius 1 0 2 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_0_1, j2_0_2, j2_1_0, j2_1_1, j2_1_2, j3_0_0, j3_0_1, j3_0_2, j3_1_0, j3_1_1, j3_1_2, j4_0_0, j4_0_1, j4_0_2, j4_1_0, j4_1_1, j4_1_2,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem world_jet_12 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50154,8 +50469,63 @@ theorem world_jet_60_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.x,Direction.x,Direction.x,Direction.x,Direction.x] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_1_0 : jet (liftLeft a) 1 0 0 (coincidence x) = v x := by
+    calc
+      jet (liftLeft a) 1 0 0 (coincidence x) = jet (liftLeft v) 0 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 0) (coincidence x)
+      _ = v x := rfl
+  have j2_2_0 : jet (liftLeft a) 2 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft a) 2 0 0 (coincidence x) = jet (liftLeft v) 1 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 1) (coincidence x)
+      _ = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j2_3_0 : jet (liftLeft a) 3 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft a) 3 0 0 (coincidence x) = jet (liftLeft v) 2 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 2) (coincidence x)
+      _ = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j2_4_0 : jet (liftLeft a) 4 0 0 (coincidence x) = q x := by
+    calc
+      jet (liftLeft a) 4 0 0 (coincidence x) = jet (liftLeft v) 3 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 3) (coincidence x)
+      _ = jet (liftLeft w) 2 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 2) (coincidence x)
+      _ = jet (liftLeft z) 1 0 0 (coincidence x) := congrFun (jet_left_step w z hW 1) (coincidence x)
+      _ = jet (liftLeft q) 0 0 0 (coincidence x) := congrFun (jet_left_step z q hZ 0) (coincidence x)
+      _ = q x := rfl
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_1_0 : jet (liftLeft v) 1 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft v) 1 0 0 (coincidence x) = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j3_2_0 : jet (liftLeft v) 2 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft v) 2 0 0 (coincidence x) = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j3_3_0 : jet (liftLeft v) 3 0 0 (coincidence x) = q x := by
+    calc
+      jet (liftLeft v) 3 0 0 (coincidence x) = jet (liftLeft w) 2 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 2) (coincidence x)
+      _ = jet (liftLeft z) 1 0 0 (coincidence x) := congrFun (jet_left_step w z hW 1) (coincidence x)
+      _ = jet (liftLeft q) 0 0 0 (coincidence x) := congrFun (jet_left_step z q hZ 0) (coincidence x)
+      _ = q x := rfl
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_1_0 : jet radius 1 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_2_0 : jet radius 2 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_3_0 : jet radius 3 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_4_0 : jet radius 4 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_5_0 : jet radius 5 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_6_0 : jet radius 6 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_1_0, j2_2_0, j2_3_0, j2_4_0, j3_0_0, j3_1_0, j3_2_0, j3_3_0, j4_0_0, j4_1_0, j4_2_0, j4_3_0, j4_4_0, j4_5_0, j4_6_0,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem world_jet_60 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50179,8 +50549,79 @@ theorem world_jet_41_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.x,Direction.x,Direction.x,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_0_1 : jet (liftLeft a) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 0 0 0) (coincidence x)
+  have j2_1_0 : jet (liftLeft a) 1 0 0 (coincidence x) = v x := by
+    calc
+      jet (liftLeft a) 1 0 0 (coincidence x) = jet (liftLeft v) 0 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 0) (coincidence x)
+      _ = v x := rfl
+  have j2_1_1 : jet (liftLeft a) 1 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 1 0 0) (coincidence x)
+  have j2_2_0 : jet (liftLeft a) 2 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft a) 2 0 0 (coincidence x) = jet (liftLeft v) 1 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 1) (coincidence x)
+      _ = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j2_2_1 : jet (liftLeft a) 2 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 2 0 0) (coincidence x)
+  have j2_3_0 : jet (liftLeft a) 3 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft a) 3 0 0 (coincidence x) = jet (liftLeft v) 2 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 2) (coincidence x)
+      _ = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j2_3_1 : jet (liftLeft a) 3 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 3 0 0) (coincidence x)
+  have j2_4_0 : jet (liftLeft a) 4 0 0 (coincidence x) = q x := by
+    calc
+      jet (liftLeft a) 4 0 0 (coincidence x) = jet (liftLeft v) 3 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 3) (coincidence x)
+      _ = jet (liftLeft w) 2 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 2) (coincidence x)
+      _ = jet (liftLeft z) 1 0 0 (coincidence x) := congrFun (jet_left_step w z hW 1) (coincidence x)
+      _ = jet (liftLeft q) 0 0 0 (coincidence x) := congrFun (jet_left_step z q hZ 0) (coincidence x)
+      _ = q x := rfl
+  have j2_4_1 : jet (liftLeft a) 4 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 4 0 0) (coincidence x)
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_0_1 : jet (liftLeft v) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 0 0 0) (coincidence x)
+  have j3_1_0 : jet (liftLeft v) 1 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft v) 1 0 0 (coincidence x) = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j3_1_1 : jet (liftLeft v) 1 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 1 0 0) (coincidence x)
+  have j3_2_0 : jet (liftLeft v) 2 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft v) 2 0 0 (coincidence x) = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j3_2_1 : jet (liftLeft v) 2 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 2 0 0) (coincidence x)
+  have j3_3_0 : jet (liftLeft v) 3 0 0 (coincidence x) = q x := by
+    calc
+      jet (liftLeft v) 3 0 0 (coincidence x) = jet (liftLeft w) 2 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 2) (coincidence x)
+      _ = jet (liftLeft z) 1 0 0 (coincidence x) := congrFun (jet_left_step w z hW 1) (coincidence x)
+      _ = jet (liftLeft q) 0 0 0 (coincidence x) := congrFun (jet_left_step z q hZ 0) (coincidence x)
+      _ = q x := rfl
+  have j3_3_1 : jet (liftLeft v) 3 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 3 0 0) (coincidence x)
+  have j3_4_1 : jet (liftLeft v) 4 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 4 0 0) (coincidence x)
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_0_1 : jet radius 0 0 1 (coincidence x) = 1 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_1_0 : jet radius 1 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_1_1 : jet radius 1 0 1 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_2_0 : jet radius 2 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_2_1 : jet radius 2 0 1 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_3_0 : jet radius 3 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_3_1 : jet radius 3 0 1 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_4_0 : jet radius 4 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_4_1 : jet radius 4 0 1 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_0_1, j2_1_0, j2_1_1, j2_2_0, j2_2_1, j2_3_0, j2_3_1, j2_4_0, j2_4_1, j3_0_0, j3_0_1, j3_1_0, j3_1_1, j3_2_0, j3_2_1, j3_3_0, j3_3_1, j3_4_1, j4_0_0, j4_0_1, j4_1_0, j4_1_1, j4_2_0, j4_2_1, j4_3_0, j4_3_1, j4_4_0, j4_4_1,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem world_jet_41 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50204,8 +50645,60 @@ theorem world_jet_22_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.x,Direction.s,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_0_1 : jet (liftLeft a) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 0 0 0) (coincidence x)
+  have j2_0_2 : jet (liftLeft a) 0 0 2 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 0 0 1) (coincidence x)
+  have j2_1_0 : jet (liftLeft a) 1 0 0 (coincidence x) = v x := by
+    calc
+      jet (liftLeft a) 1 0 0 (coincidence x) = jet (liftLeft v) 0 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 0) (coincidence x)
+      _ = v x := rfl
+  have j2_1_1 : jet (liftLeft a) 1 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 1 0 0) (coincidence x)
+  have j2_1_2 : jet (liftLeft a) 1 0 2 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 1 0 1) (coincidence x)
+  have j2_2_0 : jet (liftLeft a) 2 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft a) 2 0 0 (coincidence x) = jet (liftLeft v) 1 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 1) (coincidence x)
+      _ = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j2_2_1 : jet (liftLeft a) 2 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 2 0 0) (coincidence x)
+  have j2_2_2 : jet (liftLeft a) 2 0 2 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 2 0 1) (coincidence x)
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_0_1 : jet (liftLeft v) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 0 0 0) (coincidence x)
+  have j3_0_2 : jet (liftLeft v) 0 0 2 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 0 0 1) (coincidence x)
+  have j3_1_0 : jet (liftLeft v) 1 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft v) 1 0 0 (coincidence x) = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j3_1_1 : jet (liftLeft v) 1 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 1 0 0) (coincidence x)
+  have j3_1_2 : jet (liftLeft v) 1 0 2 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 1 0 1) (coincidence x)
+  have j3_2_0 : jet (liftLeft v) 2 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft v) 2 0 0 (coincidence x) = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j3_2_1 : jet (liftLeft v) 2 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 2 0 0) (coincidence x)
+  have j3_2_2 : jet (liftLeft v) 2 0 2 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 2 0 1) (coincidence x)
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_0_1 : jet radius 0 0 1 (coincidence x) = 1 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_0_2 : jet radius 0 0 2 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_1_0 : jet radius 1 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_1_1 : jet radius 1 0 1 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_1_2 : jet radius 1 0 2 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_2_0 : jet radius 2 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_2_1 : jet radius 2 0 1 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_2_2 : jet radius 2 0 2 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_0_1, j2_0_2, j2_1_0, j2_1_1, j2_1_2, j2_2_0, j2_2_1, j2_2_2, j3_0_0, j3_0_1, j3_0_2, j3_1_0, j3_1_1, j3_1_2, j3_2_0, j3_2_1, j3_2_2, j4_0_0, j4_0_1, j4_0_2, j4_1_0, j4_1_1, j4_1_2, j4_2_0, j4_2_1, j4_2_2,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem world_jet_22 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50229,8 +50722,26 @@ theorem world_jet_03_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.s,Direction.s,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_0_1 : jet (liftLeft a) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 0 0 0) (coincidence x)
+  have j2_0_2 : jet (liftLeft a) 0 0 2 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 0 0 1) (coincidence x)
+  have j2_0_3 : jet (liftLeft a) 0 0 3 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 0 0 2) (coincidence x)
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_0_1 : jet (liftLeft v) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 0 0 0) (coincidence x)
+  have j3_0_2 : jet (liftLeft v) 0 0 2 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 0 0 1) (coincidence x)
+  have j3_0_3 : jet (liftLeft v) 0 0 3 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 0 0 2) (coincidence x)
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_0_1 : jet radius 0 0 1 (coincidence x) = 1 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_0_2 : jet radius 0 0 2 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_0_3 : jet radius 0 0 3 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_0_1, j2_0_2, j2_0_3, j3_0_0, j3_0_1, j3_0_2, j3_0_3, j4_0_0, j4_0_1, j4_0_2, j4_0_3,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem world_jet_03 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50254,8 +50765,24 @@ theorem amp_jet_10_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := transport_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.ht
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs transportExpr [Direction.x] (coincidence x) hg).eq_of_nhds
   simp only [transportExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_1_0 : jet (liftLeft a) 1 0 0 (coincidence x) = v x := by
+    calc
+      jet (liftLeft a) 1 0 0 (coincidence x) = jet (liftLeft v) 0 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 0) (coincidence x)
+      _ = v x := rfl
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_1_0 : jet (liftLeft v) 1 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft v) 1 0 0 (coincidence x) = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_1_0 : jet radius 1 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_1_0, j3_0_0, j3_1_0, j4_0_0, j4_1_0,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem amp_jet_10 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50279,8 +50806,36 @@ theorem amp_jet_20_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := transport_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.ht
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs transportExpr [Direction.x,Direction.x] (coincidence x) hg).eq_of_nhds
   simp only [transportExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_1_0 : jet (liftLeft a) 1 0 0 (coincidence x) = v x := by
+    calc
+      jet (liftLeft a) 1 0 0 (coincidence x) = jet (liftLeft v) 0 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 0) (coincidence x)
+      _ = v x := rfl
+  have j2_2_0 : jet (liftLeft a) 2 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft a) 2 0 0 (coincidence x) = jet (liftLeft v) 1 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 1) (coincidence x)
+      _ = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_1_0 : jet (liftLeft v) 1 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft v) 1 0 0 (coincidence x) = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j3_2_0 : jet (liftLeft v) 2 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft v) 2 0 0 (coincidence x) = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_1_0 : jet radius 1 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_2_0 : jet radius 2 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_1_0, j2_2_0, j3_0_0, j3_1_0, j3_2_0, j4_0_0, j4_1_0, j4_2_0,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem amp_jet_20 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50304,8 +50859,18 @@ theorem amp_jet_01_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := transport_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.ht
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs transportExpr [Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [transportExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_0_1 : jet (liftLeft a) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 0 0 0) (coincidence x)
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_0_1 : jet (liftLeft v) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 0 0 0) (coincidence x)
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_0_1 : jet radius 0 0 1 (coincidence x) = 1 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_0_1, j3_0_0, j3_0_1, j4_0_0, j4_0_1,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem amp_jet_01 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50329,8 +50894,50 @@ theorem amp_jet_30_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := transport_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.ht
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs transportExpr [Direction.x,Direction.x,Direction.x] (coincidence x) hg).eq_of_nhds
   simp only [transportExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_1_0 : jet (liftLeft a) 1 0 0 (coincidence x) = v x := by
+    calc
+      jet (liftLeft a) 1 0 0 (coincidence x) = jet (liftLeft v) 0 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 0) (coincidence x)
+      _ = v x := rfl
+  have j2_2_0 : jet (liftLeft a) 2 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft a) 2 0 0 (coincidence x) = jet (liftLeft v) 1 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 1) (coincidence x)
+      _ = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j2_3_0 : jet (liftLeft a) 3 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft a) 3 0 0 (coincidence x) = jet (liftLeft v) 2 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 2) (coincidence x)
+      _ = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_1_0 : jet (liftLeft v) 1 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft v) 1 0 0 (coincidence x) = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j3_2_0 : jet (liftLeft v) 2 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft v) 2 0 0 (coincidence x) = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j3_3_0 : jet (liftLeft v) 3 0 0 (coincidence x) = q x := by
+    calc
+      jet (liftLeft v) 3 0 0 (coincidence x) = jet (liftLeft w) 2 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 2) (coincidence x)
+      _ = jet (liftLeft z) 1 0 0 (coincidence x) := congrFun (jet_left_step w z hW 1) (coincidence x)
+      _ = jet (liftLeft q) 0 0 0 (coincidence x) := congrFun (jet_left_step z q hZ 0) (coincidence x)
+      _ = q x := rfl
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_1_0 : jet radius 1 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_2_0 : jet radius 2 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_3_0 : jet radius 3 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_1_0, j2_2_0, j2_3_0, j3_0_0, j3_1_0, j3_2_0, j3_3_0, j4_0_0, j4_1_0, j4_2_0, j4_3_0,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem amp_jet_30 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50354,8 +50961,32 @@ theorem amp_jet_11_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := transport_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.ht
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs transportExpr [Direction.x,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [transportExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_0_1 : jet (liftLeft a) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 0 0 0) (coincidence x)
+  have j2_1_0 : jet (liftLeft a) 1 0 0 (coincidence x) = v x := by
+    calc
+      jet (liftLeft a) 1 0 0 (coincidence x) = jet (liftLeft v) 0 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 0) (coincidence x)
+      _ = v x := rfl
+  have j2_1_1 : jet (liftLeft a) 1 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 1 0 0) (coincidence x)
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_0_1 : jet (liftLeft v) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 0 0 0) (coincidence x)
+  have j3_1_0 : jet (liftLeft v) 1 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft v) 1 0 0 (coincidence x) = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j3_1_1 : jet (liftLeft v) 1 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 1 0 0) (coincidence x)
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_0_1 : jet radius 0 0 1 (coincidence x) = 1 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_1_0 : jet radius 1 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_1_1 : jet radius 1 0 1 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_0_1, j2_1_0, j2_1_1, j3_0_0, j3_0_1, j3_1_0, j3_1_1, j4_0_0, j4_0_1, j4_1_0, j4_1_1,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem amp_jet_11 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50379,8 +51010,59 @@ theorem amp_jet_40_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := transport_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.ht
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs transportExpr [Direction.x,Direction.x,Direction.x,Direction.x] (coincidence x) hg).eq_of_nhds
   simp only [transportExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_1_0 : jet (liftLeft a) 1 0 0 (coincidence x) = v x := by
+    calc
+      jet (liftLeft a) 1 0 0 (coincidence x) = jet (liftLeft v) 0 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 0) (coincidence x)
+      _ = v x := rfl
+  have j2_2_0 : jet (liftLeft a) 2 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft a) 2 0 0 (coincidence x) = jet (liftLeft v) 1 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 1) (coincidence x)
+      _ = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j2_3_0 : jet (liftLeft a) 3 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft a) 3 0 0 (coincidence x) = jet (liftLeft v) 2 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 2) (coincidence x)
+      _ = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j2_4_0 : jet (liftLeft a) 4 0 0 (coincidence x) = q x := by
+    calc
+      jet (liftLeft a) 4 0 0 (coincidence x) = jet (liftLeft v) 3 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 3) (coincidence x)
+      _ = jet (liftLeft w) 2 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 2) (coincidence x)
+      _ = jet (liftLeft z) 1 0 0 (coincidence x) := congrFun (jet_left_step w z hW 1) (coincidence x)
+      _ = jet (liftLeft q) 0 0 0 (coincidence x) := congrFun (jet_left_step z q hZ 0) (coincidence x)
+      _ = q x := rfl
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_1_0 : jet (liftLeft v) 1 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft v) 1 0 0 (coincidence x) = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j3_2_0 : jet (liftLeft v) 2 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft v) 2 0 0 (coincidence x) = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j3_3_0 : jet (liftLeft v) 3 0 0 (coincidence x) = q x := by
+    calc
+      jet (liftLeft v) 3 0 0 (coincidence x) = jet (liftLeft w) 2 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 2) (coincidence x)
+      _ = jet (liftLeft z) 1 0 0 (coincidence x) := congrFun (jet_left_step w z hW 1) (coincidence x)
+      _ = jet (liftLeft q) 0 0 0 (coincidence x) := congrFun (jet_left_step z q hZ 0) (coincidence x)
+      _ = q x := rfl
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_1_0 : jet radius 1 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_2_0 : jet radius 2 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_3_0 : jet radius 3 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_4_0 : jet radius 4 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_1_0, j2_2_0, j2_3_0, j2_4_0, j3_0_0, j3_1_0, j3_2_0, j3_3_0, j4_0_0, j4_1_0, j4_2_0, j4_3_0, j4_4_0,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem amp_jet_40 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50404,8 +51086,48 @@ theorem amp_jet_21_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := transport_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.ht
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs transportExpr [Direction.x,Direction.x,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [transportExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_0_1 : jet (liftLeft a) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 0 0 0) (coincidence x)
+  have j2_1_0 : jet (liftLeft a) 1 0 0 (coincidence x) = v x := by
+    calc
+      jet (liftLeft a) 1 0 0 (coincidence x) = jet (liftLeft v) 0 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 0) (coincidence x)
+      _ = v x := rfl
+  have j2_1_1 : jet (liftLeft a) 1 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 1 0 0) (coincidence x)
+  have j2_2_0 : jet (liftLeft a) 2 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft a) 2 0 0 (coincidence x) = jet (liftLeft v) 1 0 0 (coincidence x) := congrFun (jet_left_step a v h.hA 1) (coincidence x)
+      _ = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j2_2_1 : jet (liftLeft a) 2 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 2 0 0) (coincidence x)
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_0_1 : jet (liftLeft v) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 0 0 0) (coincidence x)
+  have j3_1_0 : jet (liftLeft v) 1 0 0 (coincidence x) = w x := by
+    calc
+      jet (liftLeft v) 1 0 0 (coincidence x) = jet (liftLeft w) 0 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 0) (coincidence x)
+      _ = w x := rfl
+  have j3_1_1 : jet (liftLeft v) 1 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 1 0 0) (coincidence x)
+  have j3_2_0 : jet (liftLeft v) 2 0 0 (coincidence x) = z x := by
+    calc
+      jet (liftLeft v) 2 0 0 (coincidence x) = jet (liftLeft w) 1 0 0 (coincidence x) := congrFun (jet_left_step v w h.hV 1) (coincidence x)
+      _ = jet (liftLeft z) 0 0 0 (coincidence x) := congrFun (jet_left_step w z hW 0) (coincidence x)
+      _ = z x := rfl
+  have j3_2_1 : jet (liftLeft v) 2 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 2 0 0) (coincidence x)
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_0_1 : jet radius 0 0 1 (coincidence x) = 1 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_1_0 : jet radius 1 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_1_1 : jet radius 1 0 1 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_2_0 : jet radius 2 0 0 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_2_1 : jet radius 2 0 1 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_0_1, j2_1_0, j2_1_1, j2_2_0, j2_2_1, j3_0_0, j3_0_1, j3_1_0, j3_1_1, j3_2_0, j3_2_1, j4_0_0, j4_0_1, j4_1_0, j4_1_1, j4_2_0, j4_2_1,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem amp_jet_21 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50429,8 +51151,22 @@ theorem amp_jet_02_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := transport_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.ht
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs transportExpr [Direction.s,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [transportExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  have j2_0_0 : jet (liftLeft a) 0 0 0 (coincidence x) = a x := rfl
+  have j2_0_1 : jet (liftLeft a) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 0 0 0) (coincidence x)
+  have j2_0_2 : jet (liftLeft a) 0 0 2 (coincidence x) = 0 := congrFun (jet_left_succ_s a v h.hA 0 0 1) (coincidence x)
+  have j3_0_0 : jet (liftLeft v) 0 0 0 (coincidence x) = v x := rfl
+  have j3_0_1 : jet (liftLeft v) 0 0 1 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 0 0 0) (coincidence x)
+  have j3_0_2 : jet (liftLeft v) 0 0 2 (coincidence x) = 0 := congrFun (jet_left_succ_s v w h.hV 0 0 1) (coincidence x)
+  have j4_0_0 : jet radius 0 0 0 (coincidence x) = 0 := rfl
+  have j4_0_1 : jet radius 0 0 1 (coincidence x) = 1 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  have j4_0_2 : jet radius 0 0 2 (coincidence x) = 0 := by
+    simp [jet,powerD,D_radius_x,D_radius_y,D_radius_s,D_const]
+  simp only [j2_0_0, j2_0_1, j2_0_2, j3_0_0, j3_0_1, j3_0_2, j4_0_0, j4_0_1, j4_0_2,
+    base_world_zero G x, base_world_x G h.hG x, base_world_s a G h.hG x h.hf,
+    base_world_xx a G h.hG x h.hf, base_amp a G x (h.hp x).ne' h.hf,
+    zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  simp only [jet_zero,liftLeft,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at H ⊢
   linear_combination H
 
 theorem amp_jet_02 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50497,7 +51233,10 @@ theorem factor_radial_second (G : Field) (hG : ContDiff ℝ smOrder G) (x : ℝ)
   have H3' : HasDerivAt
       (fun s => chartPartial G es (ray x s)+s/2*secondPartial G es es (ray x s))
       ((3:ℝ)/2*secondPartial G es es (coincidence x)) 0 := by
-    convert H3 using 1 <;> norm_num [ray,coincidence,secondPartial] <;> ring
+    change HasDerivAt
+      (fun s => chartPartial G es (ray x s)+s/2*secondPartial G es es (ray x s)) _ 0 at H3
+    apply H3.congr_deriv
+    simp [ray,coincidence,secondPartial] <;> ring
   have hh : jet (world G) 0 0 3 (coincidence x)=
       (3:ℝ)/2*secondPartial G es es (coincidence x) := H.unique H3'
   linear_combination -((2:ℝ)/3)*hh
