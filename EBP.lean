@@ -54699,8 +54699,8 @@ theorem canonical_next_coincidence (h : NormalData a v w G x C J B U) (n : ℕ) 
   change (-curvedField a v w (canonicalCoeff a v w G C J B U n) (coincidence x)/((n:ℝ)+1)) /
     (2*((↑(n+1):ℝ)+1)) = _
   have hn : (↑(n+1):ℝ)+1=(n:ℝ)+2 := by push_cast <;> ring
-  rw [hn]
-  field_simp [show (n:ℝ)+1≠0 by positivity,show (n:ℝ)+2≠0 by positivity] <;> ring
+  rw [div_div,hn]
+  rw [show ((n:ℝ)+1)*(2*((n:ℝ)+2))=2*((n:ℝ)+1)*((n:ℝ)+2) by ring]
 
 theorem canonical_conformal_first_zero (h : NormalData a v w G x C J B U) :
     canonicalCoeff a v w G C J B U 0 (coincidence x)=0 := by
