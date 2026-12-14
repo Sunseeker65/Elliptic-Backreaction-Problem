@@ -54696,11 +54696,14 @@ theorem canonical_next_coincidence (h : NormalData a v w G x C J B U) (n : ℕ) 
   rw [full_aux_coincidence (n+1) B (terminalScale a C) U _ x (normal_b_nonzero h _) (normal_clock_origin h).symm (normal_u_nonzero h _)]
   unfold chartSource
   rw [Function.comp_apply,h.c0]
-  change (-curvedField a v w (canonicalCoeff a v w G C J B U n) (coincidence x)/((n:ℝ)+1)) /
-    (2*((↑(n+1):ℝ)+1)) = _
-  have hn : (↑(n+1):ℝ)+1=(n:ℝ)+2 := by push_cast <;> ring
-  rw [div_div,hn]
-  rw [show ((n:ℝ)+1)*(2*((n:ℝ)+2))=2*((n:ℝ)+1)*((n:ℝ)+2) by ring]
+  let q : ℝ := curvedField a v w (canonicalCoeff a v w G C J B U n) (coincidence x)
+  change (-q/((n:ℝ)+1))/(2*(((n+1:ℕ):ℝ)+1)) = -q/(2*((n:ℝ)+1)*((n:ℝ)+2))
+  have hd : ((n:ℝ)+1)*(2*(((n+1:ℕ):ℝ)+1)) = 2*((n:ℝ)+1)*((n:ℝ)+2) := by
+    push_cast <;> ring
+  calc
+    (-q/((n:ℝ)+1))/(2*(((n+1:ℕ):ℝ)+1)) =
+        -q/(((n:ℝ)+1)*(2*(((n+1:ℕ):ℝ)+1))) := by rw [div_div]
+    _ = -q/(2*((n:ℝ)+1)*((n:ℝ)+2)) := congrArg (fun d : ℝ => -q/d) hd
 
 theorem canonical_conformal_first_zero (h : NormalData a v w G x C J B U) :
     canonicalCoeff a v w G C J B U 0 (coincidence x)=0 := by
