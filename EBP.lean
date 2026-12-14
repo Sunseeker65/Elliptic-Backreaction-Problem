@@ -55301,3 +55301,1050 @@ set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX127.actual_hadamard_canonical
 set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX127.local_canonical_obstruction
+
+/-! AX128: local constant-curvature rigidity, finite-dimensional compatibility,
+and explicit separated Abel response extensions. The trace anomaly identity and
+identification with a full curved-spacetime metric variation remain physical
+interfaces, not consequences of the existence of a tempered extension. -/
+namespace EBP.AX128
+open EBP EBP.AX97 EBP.AX99 EBP.AX118 EBP.AX123 EBP.AX127
+open EBP.AX93C EBP.AX106 EBP.AX114 EBP.AX79 EBP.AX85C EBP.AX87
+open EBP.AX81 EBP.AX84 EBP.AX85B EBP.AX87B EBP.AX98 EBP.AX117
+open Filter Set MeasureTheory
+open scoped Topology SchwartzMap BigOperators
+noncomputable section
+set_option maxHeartbeats 30000000
+set_option linter.unusedSimpArgs false
+set_option linter.unnecessarySeqFocus false
+
+section LocalCurvature
+
+def energy (K l : ℝ) (a v : ℝ → ℝ) (t : ℝ) : ℝ := (v t)^2+K*(a t)^2+l*(a t)^4
+
+theorem ricci_direct (K a v w : ℝ) (ha : a≠0) :
+    ricci (X K a v) (Y a v w)=6*(K*a+w)/a^3 := by
+  unfold ricci X Y
+  field_simp [ha]
+  ring
+
+theorem acceleration_from_ricci (K l a v w : ℝ) (ha : a≠0)
+    (h : ricci (X K a v) (Y a v w)= -12*l) : w= -K*a-2*l*a^3 := by
+  rw [ricci_direct K a v w ha] at h
+  have H := (div_eq_iff (pow_ne_zero 3 ha)).mp h
+  linarith only [H]
+
+theorem ricci_from_acceleration (K l a v : ℝ) (ha : a≠0) :
+    ricci (X K a v) (Y a v (-K*a-2*l*a^3))= -12*l := by
+  rw [ricci_direct K a v _ ha]
+  field_simp [ha]
+  ring
+
+theorem energy_derivative (K l : ℝ) (a v : ℝ → ℝ) (t : ℝ)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (-K*a t-2*l*(a t)^3) t) :
+    HasDerivAt (energy K l a v) 0 t := by
+  unfold energy
+  have H := ((hv.pow 2).add ((ha.pow 2).const_mul K)).add ((ha.pow 4).const_mul l)
+  apply H.congr_deriv
+  ring
+
+theorem energy_from_curvature (K l : ℝ) (a v w : ℝ → ℝ) (t : ℝ)
+    (hn : a t≠0) (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (w t) t)
+    (hR : ricci (X K (a t) (v t)) (Y (a t) (v t) (w t))= -12*l) :
+    HasDerivAt (energy K l a v) 0 t := by
+  rw [acceleration_from_ricci K l _ _ _ hn hR] at hv
+  exact energy_derivative K l a v t ha hv
+
+theorem energy_constant_open (K l : ℝ) (a v w : ℝ → ℝ) (O : Set ℝ)
+    (hO : IsOpen O) (hc : IsPreconnected O) (hp : ∀ t∈O,a t≠0)
+    (ha : ∀ t∈O,HasDerivAt a (v t) t) (hv : ∀ t∈O,HasDerivAt v (w t) t)
+    (hR : ∀ t∈O,ricci (X K (a t) (v t)) (Y (a t) (v t) (w t))= -12*l)
+    (x t : ℝ) (hx : x∈O) (ht : t∈O) : energy K l a v t=energy K l a v x := by
+  have hd (u : ℝ) (hu : u∈O) := energy_from_curvature K l a v w u (hp u hu) (ha u hu) (hv u hu) (hR u hu)
+  exact hO.is_const_of_deriv_eq_zero hc
+    (fun u hu => (hd u hu).differentiableAt.differentiableWithinAt)
+    (fun u hu => (hd u hu).deriv) ht hx
+
+theorem energy_to_first_integral (K l E : ℝ) (a v : ℝ → ℝ) (t : ℝ)
+    (h : energy K l a v t=E) : (v t)^2=E-K*(a t)^2-l*(a t)^4 := by
+  unfold energy at h
+  linarith only [h]
+
+theorem curvature_from_energy (K l E : ℝ) (a v w : ℝ → ℝ) (t : ℝ)
+    (hn : a t≠0) (h : energy K l a v t=E)
+    (hR : ricci (X K (a t) (v t)) (Y (a t) (v t) (w t))= -12*l) :
+    X K (a t) (v t)=E/(a t)^4-l ∧ Y (a t) (v t) (w t)= -E/(a t)^4-l := by
+  have hf := energy_to_first_integral K l E a v t h
+  exact ⟨background_X E K l _ _ hn hf,
+    background_Y E K l _ _ _ hn hf (acceleration_from_ricci K l _ _ _ hn hR)⟩
+
+theorem euler_from_energy (K l E : ℝ) (a v w : ℝ → ℝ) (t : ℝ)
+    (hn : a t≠0) (h : energy K l a v t=E)
+    (hR : ricci (X K (a t) (v t)) (Y (a t) (v t) (w t))= -12*l) :
+    euler (X K (a t) (v t)) (Y (a t) (v t) (w t))=24*(l^2-(E/(a t)^4)^2) := by
+  obtain ⟨hX,hY⟩ := curvature_from_energy K l E a v w t hn h hR
+  rw [hX,hY,background_euler]
+
+theorem euler_trace_from_energy (K l E B : ℝ) (a v w : ℝ → ℝ) (t : ℝ)
+    (hn : a t≠0) (h : energy K l a v t=E)
+    (hR : ricci (X K (a t) (v t)) (Y (a t) (v t) (w t))= -12*l) :
+    -(B/24)*euler (X K (a t) (v t)) (Y (a t) (v t) (w t))=anomaly B E l (a t) := by
+  obtain ⟨hX,hY⟩ := curvature_from_energy K l E a v w t hn h hR
+  rw [hX,hY]
+  exact anomaly_from_euler B E l _ hn
+
+-- Constant scalar curvature and nonzero Euler anomaly, not an assumed
+-- elliptic motion equation. K is unrestricted. Trace input is explicit.
+theorem constant_scalar_curvature_obstruction (K l κ B Λ : ℝ) (a v w : ℝ → ℝ) (O : Set ℝ)
+    (hO : IsOpen O) (hc : IsPreconnected O) (hp : ∀ t∈O,0<a t)
+    (ha : ∀ t∈O,HasDerivAt a (v t) t) (hv : ∀ t∈O,HasDerivAt v (w t) t)
+    (hR : ∀ t∈O,ricci (X K (a t) (v t)) (Y (a t) (v t) (w t))= -12*l)
+    (x : ℝ) (hx : x∈O) (hE : energy K l a v x≠0)
+    (hk : κ≠0) (hB : B≠0) (hm : ∃ t∈O,∃ u∈O,a t≠a u) :
+    ¬ ∀ t∈O,12*l+4*Λ-κ*(-(B/24)*euler (X K (a t) (v t)) (Y (a t) (v t) (w t)))=0 := by
+  intro H
+  apply elliptic_backreaction_obstruction κ B (energy K l a v x) l Λ a O hk hB hE hp hm
+  intro t ht
+  have he := energy_constant_open K l a v w O hO hc (fun u hu => (hp u hu).ne') ha hv hR x t hx ht
+  have hT := euler_trace_from_energy K l (energy K l a v x) B a v w t (hp t ht).ne' he (hR t ht)
+  unfold traceResidual
+  rw [← hT]
+  exact H t ht
+
+-- Exact escape locus when the scale moves and the reduced trace is balanced.
+theorem constant_scalar_curvature_escape (K l κ B Λ : ℝ) (a v w : ℝ → ℝ) (O : Set ℝ)
+    (hO : IsOpen O) (hc : IsPreconnected O) (hp : ∀ t∈O,0<a t)
+    (ha : ∀ t∈O,HasDerivAt a (v t) t) (hv : ∀ t∈O,HasDerivAt v (w t) t)
+    (hR : ∀ t∈O,ricci (X K (a t) (v t)) (Y (a t) (v t) (w t))= -12*l)
+    (hk : κ≠0) (hB : B≠0) (hm : ∃ t∈O,∃ u∈O,a t≠a u)
+    (H : ∀ t∈O,12*l+4*Λ-κ*(-(B/24)*euler (X K (a t) (v t)) (Y (a t) (v t) (w t)))=0) :
+    ∀ t∈O, X K (a t) (v t)= -l ∧ Y (a t) (v t) (w t)= -l := by
+  intro t ht
+  have he : energy K l a v t=0 := by
+    by_contra hn
+    exact constant_scalar_curvature_obstruction K l κ B Λ a v w O hO hc hp ha hv hR t ht hn hk hB hm H
+  simpa using curvature_from_energy K l 0 a v w t (hp t ht).ne' he (hR t ht)
+
+theorem escape_cosmological_balance (l κ B Λ : ℝ)
+    (h : 12*l+4*Λ-κ*(-(B/24)*euler (-l) (-l))=0) : 12*l+4*Λ+κ*B*l^2=0 := by
+  unfold euler at h
+  linear_combination h
+
+theorem zero_energy_trace_balance_iff (K l κ B Λ : ℝ) (a v w : ℝ → ℝ) (t : ℝ)
+    (hn : a t≠0) (he : energy K l a v t=0)
+    (hR : ricci (X K (a t) (v t)) (Y (a t) (v t) (w t))= -12*l) :
+    (12*l+4*Λ-κ*(-(B/24)*euler (X K (a t) (v t)) (Y (a t) (v t) (w t)))=0) ↔
+      12*l+4*Λ+κ*B*l^2=0 := by
+  rw [euler_trace_from_energy K l 0 B a v w t hn he hR]
+  unfold anomaly
+  simp only [zero_pow (by decide : (2:ℕ)≠0),zero_div,zero_sub]
+  constructor <;> intro h <;> linear_combination h
+
+-- Required matter trace to escape the anomaly obstruction. A trace which
+-- is merely constant cannot do so; a varying trace may compensate it.
+def totalResidual (κ Λ B b : ℝ) (R E D M : ℝ) : ℝ := -R+4*Λ-κ*(-(B/24)*E+b*D+M)
+
+theorem trace_compensation (κ Λ B b R E D M : ℝ) (hk : κ≠0)
+    (h : totalResidual κ Λ B b R E D M=0) : M=(-R+4*Λ)/κ+(B/24)*E-b*D := by
+  unfold totalResidual at h
+  -- use the balance directly, without choosing a renormalization coefficient
+  have H : (M-(B/24)*E+b*D)*κ= -R+4*Λ := by linear_combination -h
+  have J := (eq_div_iff hk).2 H
+  linarith only [J]
+
+theorem trace_compensation_iff (κ Λ B b R E D M : ℝ) (hk : κ≠0) :
+    totalResidual κ Λ B b R E D M=0 ↔ M=(-R+4*Λ)/κ+(B/24)*E-b*D := by
+  constructor
+  · exact trace_compensation κ Λ B b R E D M hk
+  · intro H
+    unfold totalResidual
+    rw [H]
+    field_simp [hk] <;> ring
+
+theorem trace_difference (κ Λ B b R E D M R' E' D' M' : ℝ) :
+    totalResidual κ Λ B b R E D M-totalResidual κ Λ B b R' E' D' M'=
+      -(R-R')+κ*(B/24)*(E-E')-κ*b*(D-D')-κ*(M-M') := by
+  unfold totalResidual
+  ring
+
+theorem trace_constant_scheme_cancel (κ Λ B b R E E' M : ℝ) :
+    totalResidual κ Λ B b R E 0 M-totalResidual κ Λ B b R E' 0 M=κ*(B/24)*(E-E') := by
+  unfold totalResidual
+  ring
+
+theorem trace_two_point_rigidity (κ Λ B b R E E' M : ℝ) (hk : κ≠0) (hB : B≠0)
+    (h : totalResidual κ Λ B b R E 0 M=0) (h' : totalResidual κ Λ B b R E' 0 M=0) : E=E' := by
+  have H := trace_constant_scheme_cancel κ Λ B b R E E' M
+  rw [h,h',sub_self] at H
+  exact sub_eq_zero.mp ((mul_eq_zero.mp H.symm).resolve_left (mul_ne_zero hk (div_ne_zero hB (by norm_num))))
+
+theorem varying_matter_required (κ Λ B b R E E' M M' : ℝ) (hk : κ≠0)
+    (h : totalResidual κ Λ B b R E 0 M=0) (h' : totalResidual κ Λ B b R E' 0 M'=0) :
+    M-M'=(B/24)*(E-E') := by
+  rw [trace_compensation κ Λ B b R E 0 M hk h,trace_compensation κ Λ B b R E' 0 M' hk h']
+  ring
+
+theorem no_constant_matter_escape (κ Λ B b R E E' M M' : ℝ) (hk : κ≠0) (hB : B≠0) (he : E≠E')
+    (h : totalResidual κ Λ B b R E 0 M=0) (h' : totalResidual κ Λ B b R E' 0 M'=0) : M≠M' := by
+  intro H
+  apply he
+  rw [H] at h
+  exact trace_two_point_rigidity κ Λ B b R E E' M' hk hB h h'
+
+end LocalCurvature
+
+section Compatibility
+
+-- A finite certificate of failure of a local ansatz. No assumption on
+-- the origin of the profiles: applies to tangent families of integrable
+-- potentials once those tangent directions are actually established.
+def twoDet (a b c d : ℝ) : ℝ := a*d-b*c
+
+theorem twoDet_swap (a b c d : ℝ) : twoDet b a d c= -twoDet a b c d := by unfold twoDet; ring
+
+theorem twoDet_column_add (a b c d e f : ℝ) : twoDet a (b+e) c (d+f)=twoDet a b c d+twoDet a e c f := by unfold twoDet; ring
+
+theorem twoDet_column_scale (a b c d q : ℝ) : twoDet a (q*b) c (q*d)=q*twoDet a b c d := by unfold twoDet; ring
+
+theorem one_parameter_obstruction (a b r s : ℝ) (h : twoDet a r b s≠0) :
+    ¬ ∃ q : ℝ,r=q*a ∧ s=q*b := by
+  rintro ⟨q,rfl,rfl⟩
+  apply h
+  unfold twoDet
+  ring
+
+def threeDet (a b c d e f g h i : ℝ) : ℝ := a*(e*i-f*h)-b*(d*i-f*g)+c*(d*h-e*g)
+
+theorem threeDet_last_add (a b c d e f g h i j k m : ℝ) :
+    threeDet a b (c+j) d e (f+k) g h (i+m)=threeDet a b c d e f g h i+threeDet a b j d e k g h m := by unfold threeDet; ring
+
+theorem threeDet_last_scale (a b c d e f g h i q : ℝ) :
+    threeDet a b (q*c) d e (q*f) g h (q*i)=q*threeDet a b c d e f g h i := by unfold threeDet; ring
+
+theorem threeDet_span (a b d e g h p q : ℝ) :
+    threeDet a b (p*a+q*b) d e (p*d+q*e) g h (p*g+q*h)=0 := by unfold threeDet; ring
+
+theorem two_parameter_obstruction (a b c d e f g h i : ℝ) (hn : threeDet a b c d e f g h i≠0) :
+    ¬ ∃ p q : ℝ,c=p*a+q*b ∧ f=p*d+q*e ∧ i=p*g+q*h := by
+  rintro ⟨p,q,rfl,rfl,rfl⟩
+  exact hn (threeDet_span a b d e g h p q)
+
+theorem two_profile_obstruction {ι : Type*} (A B R : ι → ℝ) (x y z : ι)
+    (h : threeDet (A x) (B x) (R x) (A y) (B y) (R y) (A z) (B z) (R z)≠0) :
+    ¬ ∃ p q : ℝ,∀ t,R t=p*A t+q*B t := by
+  rintro ⟨p,q,H⟩
+  exact two_parameter_obstruction _ _ _ _ _ _ _ _ _ h ⟨p,q,H x,H y,H z⟩
+
+theorem affine_profile_obstruction {ι : Type*} (A R : ι → ℝ) (x y z : ι)
+    (h : (A y-A x)*(R z-R x)-(A z-A x)*(R y-R x)≠0) :
+    ¬ ∃ p q : ℝ,∀ t,R t=p+q*A t := by
+  rintro ⟨p,q,H⟩
+  apply h
+  rw [H x,H y,H z]
+  ring
+
+-- Generalized trace equation with adjustable constant and Box-R coefficient.
+-- No value of either can fit a profile with a nonzero three-point minor.
+theorem renormalization_profile_obstruction {ι : Type*} (R E D M : ι → ℝ) (κ B : ℝ) (x y z : ι)
+    (h : threeDet 1 (D x) (R x-κ*(B/24)*E x+κ*M x)
+                  1 (D y) (R y-κ*(B/24)*E y+κ*M y)
+                  1 (D z) (R z-κ*(B/24)*E z+κ*M z)≠0) :
+    ¬ ∃ Λ b : ℝ,∀ t,totalResidual κ Λ B b (R t) (E t) (D t) (M t)=0 := by
+  rintro ⟨Λ,b,H⟩
+  apply two_profile_obstruction (fun _ : ι => (1:ℝ)) D (fun t => R t-κ*(B/24)*E t+κ*M t) x y z h
+  refine ⟨4*Λ,-κ*b,?_⟩
+  intro t
+  have J := H t
+  unfold totalResidual at J
+  linear_combination -J
+
+end Compatibility
+
+section ExplicitResponse
+
+-- An actual tempered extension of the regulated separated Wick spectrum.
+-- It is not defined using an existential physical identification premise.
+def response (g : ℝ → ℂ) (k : ℝ) (C : TemperedDistribution ℝ ℂ) : TemperedDistribution ℝ ℂ :=
+  TemperedDistribution.smulLeftCLM ℂ g (awRetardedTensor k)+C
+
+theorem response_abel (g : ℝ → ℂ) (k T : ℝ) (C : TemperedDistribution ℝ ℂ)
+    (hg : Function.HasTemperateGrowth g) (hC : germLocal C) : AbelPhysical (response g k C) g k T := by
+  intro u v hu huv _ f hf
+  exact ax118_weighted_weak_retarded u v k hu huv g hg C hC f hf
+
+theorem response_causal (g : ℝ → ℂ) (k : ℝ) (C : TemperedDistribution ℝ ℂ)
+    (hg : Function.HasTemperateGrowth g) (hC : awCausal C) : awCausal (response g k C) :=
+  ax97_weighted_response_causal k g hg C hC
+
+theorem response_separated (g : ℝ → ℂ) (k u v : ℝ) (C : TemperedDistribution ℝ ℂ)
+    (hg : Function.HasTemperateGrowth g) (hC : germLocal C) (hu : 0<u) (huv : u<v) :
+    awRepresentsOn (response g k C) (fun r => g r*(xTensorTail k r:ℂ)) u v :=
+  ax99_weighted_tail k u v hu huv g hg C hC
+
+theorem response_contact_difference (g : ℝ → ℂ) (k : ℝ) (C D : TemperedDistribution ℝ ℂ) :
+    response g k C-response g k D=C-D := by unfold response; abel
+
+theorem response_scheme_equivalence (g : ℝ → ℂ) (k : ℝ) (C D : TemperedDistribution ℝ ℂ)
+    (hC : germLocal C) (hD : germLocal D) : germLocal (response g k C-response g k D) := by
+  rw [response_contact_difference]
+  exact ax99_germ_sub C D hC hD
+
+theorem response_scheme_separated (g : ℝ → ℂ) (k u v : ℝ) (C D : TemperedDistribution ℝ ℂ)
+    (hC : germLocal C) (hD : germLocal D) (hu : 0<u) (f : SchwartzMap ℝ ℂ)
+    (hf : tsupport (f : ℝ → ℂ) ⊆ Ioo u v) : response g k C f=response g k D f := by
+  have H := ax99_germ_separated _ (response_scheme_equivalence g k C D hC hD) u v hu f hf
+  change response g k C f-response g k D f=0 at H
+  exact sub_eq_zero.mp H
+
+theorem response_short_witness (g gi : ℝ → ℂ) (k T : ℝ) (C : TemperedDistribution ℝ ℂ)
+    (hT : 0<T) (hg : Function.HasTemperateGrowth g) (hgi : Function.HasTemperateGrowth gi)
+    (hi : ∀ r,g r*gi r=1) (hC : germLocal C) :
+    ∃ (u v : ℝ) (f : SchwartzMap ℝ ℂ),0<u ∧ u<v ∧ v<T ∧
+      tsupport (f : ℝ → ℂ) ⊆ Ioo u v ∧ (f : ℝ → ℂ)=ᶠ[𝓝 (0:ℝ)] (fun _ => 0) ∧
+      (response g k C f).re<0 :=
+  ax97_weighted_response_short k T hT g gi hg hgi hi C hC
+
+theorem response_not_local (g gi : ℝ → ℂ) (k : ℝ) (C : TemperedDistribution ℝ ℂ)
+    (hg : Function.HasTemperateGrowth g) (hgi : Function.HasTemperateGrowth gi)
+    (hi : ∀ r,g r*gi r=1) (hC : germLocal C) : ¬germLocal (response g k C) :=
+  ax97_weighted_response_nonlocal k g gi hg hgi hi C hC
+
+theorem response_all_schemes (g gi : ℝ → ℂ) (k : ℝ) (C : TemperedDistribution ℝ ℂ)
+    (hg : Function.HasTemperateGrowth g) (hgi : Function.HasTemperateGrowth gi)
+    (hi : ∀ r,g r*gi r=1) (hC : germLocal C) (hc : awCausal C) :
+    awCausal (response g k C) ∧ (∀ T,AbelPhysical (response g k C) g k T) ∧ ¬germLocal (response g k C) :=
+  ⟨response_causal g k C hg hc,fun T => response_abel g k T C hg hC,response_not_local g gi k C hg hgi hi hC⟩
+
+theorem any_abel_extension_agrees (R : TemperedDistribution ℝ ℂ) (g : ℝ → ℂ) (k T u v : ℝ)
+    (hg : Function.HasTemperateGrowth g) (hR : AbelPhysical R g k T)
+    (C : TemperedDistribution ℝ ℂ) (hC : germLocal C) (hu : 0<u) (huv : u<v) (hv : v<T)
+    (f : SchwartzMap ℝ ℂ) (hf : tsupport (f : ℝ → ℂ) ⊆ Ioo u v) : R f=response g k C f :=
+  tendsto_nhds_unique (hR u v hu huv hv f hf) (response_abel g k T C hg hC u v hu huv hv f hf)
+
+-- A fixed observed endpoint, arbitrary positive scale at that endpoint.
+-- No periodicity and no elliptic ODE are needed for this TT response extension.
+def metricResponse (a : ℝ → ℝ) (t c k : ℝ) (C : TemperedDistribution ℝ ℂ) : TemperedDistribution ℝ ℂ :=
+  response (fun _ => metricResponseCoefficient a t c) k C
+
+theorem metric_response_realized (a : ℝ → ℝ) (t c k : ℝ) (ha : a t≠0) (hc : c≠0)
+    (C : TemperedDistribution ℝ ℂ) (hC : germLocal C) (hcausal : awCausal C) :
+    awCausal (metricResponse a t c k C) ∧
+      (∀ T,AbelPhysical (metricResponse a t c k C) (fun _ => metricResponseCoefficient a t c) k T) ∧
+      ¬germLocal (metricResponse a t c k C) := by
+  let d := metricResponseCoefficient a t c
+  exact response_all_schemes (fun _ => d) (fun _ => d⁻¹) k C
+    (Function.HasTemperateGrowth.const d) (Function.HasTemperateGrowth.const d⁻¹)
+    (fun _ => mul_inv_cancel₀ (ax118_metric_coefficient_ne a t c ha hc)) hC hcausal
+
+theorem metric_response_no_contact (a : ℝ → ℝ) (t c k : ℝ) (ha : a t≠0) (hc : c≠0) :
+    awCausal (metricResponse a t c k 0) ∧
+      (∀ T,AbelPhysical (metricResponse a t c k 0) (fun _ => metricResponseCoefficient a t c) k T) ∧
+      ¬germLocal (metricResponse a t c k 0) :=
+  metric_response_realized a t c k ha hc 0 ax99_germ_zero (by intro f _; simp)
+
+theorem metric_response_locality_in_scale (a b : ℝ → ℝ) (t c k : ℝ) (C : TemperedDistribution ℝ ℂ)
+    (h : a t=b t) : metricResponse a t c k C=metricResponse b t c k C := by
+  unfold metricResponse metricResponseCoefficient
+  rw [h]
+
+theorem metric_response_no_local_gravity (a : ℝ → ℝ) (t c k : ℝ) (ha : a t≠0) (hc : c≠0)
+    (κ : ℂ) (hk : κ≠0) (L C : TemperedDistribution ℝ ℂ) (hL : germLocal L) (hC : germLocal C) :
+    L≠κ • metricResponse a t c k C := by
+  intro H
+  have hnon := response_not_local (fun _ => metricResponseCoefficient a t c)
+    (fun _ => (metricResponseCoefficient a t c)⁻¹) k C
+    (Function.HasTemperateGrowth.const _) (Function.HasTemperateGrowth.const _)
+    (fun _ => mul_inv_cancel₀ (ax118_metric_coefficient_ne a t c ha hc)) hC
+  apply hnon
+  apply (ax99_germ_scalar_iff _ κ hk).mp
+  change germLocal (κ • metricResponse a t c k C)
+  rw [← H]
+  exact hL
+
+-- A response to a fixed background perturbation cannot be represented by
+-- an arbitrary germ-local linear functional on all perturbation histories.
+theorem metric_response_history_obstruction (a : ℝ → ℝ) (t c k T : ℝ) (ha : a t≠0) (hc : c≠0)
+    (hT : 0<T) (κ : ℂ) (hk : κ≠0) (L C : TemperedDistribution ℝ ℂ) (hL : germLocal L) (hC : germLocal C) :
+    ∃ (u v : ℝ) (f : SchwartzMap ℝ ℂ),0<u ∧ u<v ∧ v<T ∧
+      tsupport (f : ℝ → ℂ) ⊆ Ioo u v ∧ (f : ℝ → ℂ)=ᶠ[𝓝 (0:ℝ)] (fun _ => 0) ∧
+      L f≠κ*metricResponse a t c k C f := by
+  obtain ⟨u,v,f,hu,huv,hv,hs,hf,hn⟩ := response_short_witness (fun _ => metricResponseCoefficient a t c)
+    (fun _ => (metricResponseCoefficient a t c)⁻¹) k T C hT
+    (Function.HasTemperateGrowth.const _) (Function.HasTemperateGrowth.const _)
+    (fun _ => mul_inv_cancel₀ (ax118_metric_coefficient_ne a t c ha hc)) hC
+  refine ⟨u,v,f,hu,huv,hv,hs,hf,?_⟩
+  rw [hL f hf]
+  apply Ne.symm
+  apply mul_ne_zero hk
+  intro H
+  change (metricResponse a t c k C f).re<0 at hn
+  rw [H,Complex.zero_re] at hn
+  exact (lt_irrefl _ hn)
+
+-- The remaining QFT identification is explicit. Any independently obtained
+-- stress variation satisfying the separated Wick limit inherits the obstruction.
+theorem physical_interface_history (R : TemperedDistribution ℝ ℂ) (a : ℝ → ℝ) (t c k T : ℝ)
+    (ha : a t≠0) (hc : c≠0) (hT : 0<T)
+    (hR : AbelPhysical R (fun _ => metricResponseCoefficient a t c) k T)
+    (κ : ℂ) (hk : κ≠0) (L : TemperedDistribution ℝ ℂ) (hL : germLocal L) :
+    ∃ (u v : ℝ) (f : SchwartzMap ℝ ℂ),0<u ∧ u<v ∧ v<T ∧
+      tsupport (f : ℝ → ℂ) ⊆ Ioo u v ∧ L f≠κ*R f := by
+  obtain ⟨u,v,f,hu,huv,hv,hs,_,hn⟩ := metric_response_history_obstruction a t c k T ha hc hT κ hk L 0 hL ax99_germ_zero
+  have H := any_abel_extension_agrees R (fun _ => metricResponseCoefficient a t c) k T u v
+    (Function.HasTemperateGrowth.const _) hR 0 ax99_germ_zero hu huv hv f hs
+  refine ⟨u,v,f,hu,huv,hv,hs,?_⟩
+  rw [H]
+  exact hn
+
+end ExplicitResponse
+
+section NonperiodicReference
+
+-- Positive temperate extensions of arbitrary locally smooth positive
+-- factors. Unlike a periodic continuation, these are constant outside a
+-- compact interval; their inverses are also temperate.
+theorem positive_temperate_extension (a : ℝ → ℝ) (O : Set ℝ) (x : ℝ)
+    (hO : IsOpen O) (hx : x∈O) (ha : ∀ t∈O,ContDiffAt ℝ smOrder a t)
+    (hp : ∀ t∈O,0<a t) :
+    ∃ A : ℝ → ℝ, ContDiff ℝ smOrder A ∧ (∀ t,0<A t) ∧
+      Function.HasTemperateGrowth A ∧ Function.HasTemperateGrowth (fun t => (A t)⁻¹) ∧ A=ᶠ[𝓝 x] a := by
+  obtain ⟨R,hR,hRO⟩ := Metric.isOpen_iff.mp hO x hx
+  let b : ContDiffBump x := ⟨R/4,R/2,by positivity,by linarith⟩
+  let c := a x
+  let J := fun t : ℝ => b t*(a t-c)
+  let A := fun t : ℝ => c+J t
+  have hc : 0<c := hp x hx
+  have hs : Function.support (b : ℝ → ℝ)⊆Metric.closedBall x (R/2) := by
+    rw [b.support_eq]
+    exact Metric.ball_subset_closedBall
+  have ht : tsupport (b : ℝ → ℝ)⊆Metric.closedBall x (R/2) := closure_minimal hs Metric.isClosed_closedBall
+  have hcb : HasCompactSupport (b : ℝ → ℝ) := HasCompactSupport.of_support_subset_isCompact (isCompact_closedBall _ _) hs
+  have hJ : ContDiff ℝ smOrder J := by
+    rw [contDiff_iff_contDiffAt]
+    intro t
+    by_cases h : t∈tsupport (b : ℝ → ℝ)
+    · have hb := ht h
+      have hmem : t∈Metric.ball x R := by
+        rw [Metric.mem_closedBall] at hb
+        rw [Metric.mem_ball]
+        linarith
+      exact b.contDiff.contDiffAt.mul ((ha t (hRO hmem)).sub contDiff_const.contDiffAt)
+    · apply (contDiff_const (c := (0:ℝ))).contDiffAt.congr_of_eventuallyEq
+      filter_upwards [isClosed_closure.isOpen_compl.mem_nhds h] with u hu
+      have hz : b u=0 := image_eq_zero_of_notMem_tsupport hu
+      simp [J,hz]
+  have hA : ContDiff ℝ smOrder A := contDiff_const.add hJ
+  have hApos (t : ℝ) : 0<A t := by
+    by_cases h : t∈Function.support (b : ℝ → ℝ)
+    · have hh := hs h
+      have hmem : t∈Metric.ball x R := by
+        rw [Metric.mem_closedBall] at hh
+        rw [Metric.mem_ball]
+        linarith
+      have hpos := hp t (hRO hmem)
+      have hb : 0≤b t := b.nonneg
+      have hb1 : b t≤1 := b.le_one
+      by_cases hzero : b t=1
+      · change 0<c+b t*(a t-c)
+        rw [hzero,one_mul]
+        linarith
+      · have hlt : 0<1-b t := sub_pos.mpr (lt_of_le_of_ne hb1 hzero)
+        change 0<c+b t*(a t-c)
+        nlinarith only [mul_pos hc hlt,mul_nonneg hb hpos.le]
+    · have hz : b t=0 := by simpa [Function.support] using h
+      simpa [A,J,hz] using hc
+  have hJgrowth : Function.HasTemperateGrowth J := (hcb.mul_right : HasCompactSupport J).hasTemperateGrowth hJ
+  have hAgrowth : Function.HasTemperateGrowth A := (Function.HasTemperateGrowth.const c).fun_add hJgrowth
+  let I := fun t : ℝ => (A t)⁻¹-c⁻¹
+  have hIs : ContDiff ℝ smOrder I := (hA.inv (fun t => (hApos t).ne')).sub contDiff_const
+  have hIc : HasCompactSupport I := by
+    apply HasCompactSupport.of_support_subset_isCompact (K := Metric.closedBall x (R/2)) (isCompact_closedBall _ _)
+    intro t h
+    by_contra hn
+    have hz : b t=0 := by
+      by_contra hh
+      exact hn (hs hh)
+    apply h
+    simp [I,A,J,hz]
+  have hIgrowth : Function.HasTemperateGrowth I := hIc.hasTemperateGrowth hIs
+  have hi : (fun t : ℝ => (A t)⁻¹)=(fun t => c⁻¹+I t) := by
+    funext t
+    dsimp [I]
+    ring
+  have hInv : Function.HasTemperateGrowth (fun t => (A t)⁻¹) := by
+    rw [hi]
+    exact (Function.HasTemperateGrowth.const c⁻¹).fun_add hIgrowth
+  refine ⟨A,hA,hApos,hAgrowth,hInv,?_⟩
+  filter_upwards [Metric.ball_mem_nhds x (show 0<R/4 by positivity)] with t ht'
+  change c+b t*(a t-c)=a t
+  rw [b.one_of_mem_closedBall (Metric.ball_subset_closedBall ht'),one_mul]
+  ring
+
+theorem scale_weight_temperate (A : ℝ → ℝ) (h : Function.HasTemperateGrowth (fun t => (A t)⁻¹)) :
+    Function.HasTemperateGrowth (ax114ScaleWeight A) :=
+  Function.Complex.hasTemperateGrowth_ofReal.comp (h.comp timeProjection.hasTemperateGrowth)
+
+theorem scale_inverse_temperate (A : ℝ → ℝ) (h : Function.HasTemperateGrowth A) :
+    Function.HasTemperateGrowth (ax114ScaleInverse A) :=
+  Function.Complex.hasTemperateGrowth_ofReal.comp (h.comp timeProjection.hasTemperateGrowth)
+
+theorem nonperiodic_hadamard_reference (a : ℝ → ℝ) (O : Set ℝ) (x : ℝ)
+    (hO : IsOpen O) (hx : x∈O) (ha : ∀ t∈O,ContDiffAt ℝ smOrder a t) (hp : ∀ t∈O,0<a t) :
+    ∃ A : ℝ → ℝ, (∀ t,0<A t) ∧ A=ᶠ[𝓝 x] a ∧
+      ax47Wavefront (avPairConformal (ax114ScaleWeight A) (avPairVacuum 0))=HadamardRelation := by
+  obtain ⟨A,_,hP,hG,hI,hE⟩ := positive_temperate_extension a O x hO hx ha hp
+  exact ⟨A,hP,hE,ax93c_conformal_hadamard _ _ (scale_weight_temperate A hI)
+    (scale_inverse_temperate A hG) (ax114_scale_weight_inverse A hP)⟩
+
+theorem nonperiodic_reference_and_response (a : ℝ → ℝ) (O : Set ℝ) (x c k : ℝ)
+    (hO : IsOpen O) (hx : x∈O) (ha : ∀ t∈O,ContDiffAt ℝ smOrder a t) (hp : ∀ t∈O,0<a t) (hc : c≠0) :
+    ∃ (A : ℝ → ℝ) (R : TemperedDistribution ℝ ℂ), A=ᶠ[𝓝 x] a ∧
+      ax47Wavefront (avPairConformal (ax114ScaleWeight A) (avPairVacuum 0))=HadamardRelation ∧
+      awCausal R ∧ (∀ T,AbelPhysical R (fun _ => metricResponseCoefficient a x c) k T) ∧ ¬germLocal R := by
+  obtain ⟨A,_,hE,hH⟩ := nonperiodic_hadamard_reference a O x hO hx ha hp
+  obtain ⟨hC,hAb,hN⟩ := metric_response_no_contact a x c k (hp x hx).ne' hc
+  exact ⟨A,metricResponse a x c k 0,hE,hH,hC,hAb,hN⟩
+
+end NonperiodicReference
+
+section MassiveThreshold
+
+-- Kinematic threshold for a pair of massive on-shell momenta in a
+-- longitudinal/transverse decomposition. No massive QFT density is assumed.
+theorem mass_pair_cross_bound (m p q u E F : ℝ) (hu : 0≤u) (hE : 0≤E) (hF : 0≤F)
+    (he : E^2=p^2+u+m^2) (hf : F^2=q^2+u+m^2) : p*q+u+m^2≤E*F := by
+  have hs : (E*F)^2-(p*q+u+m^2)^2=(u+m^2)*(p-q)^2 := by
+    calc
+      _=E^2*F^2-(p*q+u+m^2)^2 := by ring
+      _=_ := by rw [he,hf]; ring
+  have hn : 0≤(u+m^2)*(p-q)^2 := mul_nonneg (add_nonneg hu (sq_nonneg m)) (sq_nonneg _)
+  by_contra! H
+  have hprod := mul_nonneg hE hF
+  have hh : (E*F)^2<(p*q+u+m^2)^2 := by nlinarith [mul_pos (sub_pos.mpr H) (show 0<p*q+u+m^2+E*F by linarith)]
+  linarith only [hs,hn,hh]
+
+theorem massive_pair_threshold (m p q u E F : ℝ) (hu : 0≤u) (hE : 0≤E) (hF : 0≤F)
+    (he : E^2=p^2+u+m^2) (hf : F^2=q^2+u+m^2) :
+    (p+q)^2+4*m^2+4*u≤(E+F)^2 := by
+  have H := mass_pair_cross_bound m p q u E F hu hE hF he hf
+  nlinarith only [he,hf,H]
+
+theorem massive_threshold_exclusion (m p q u E F k w : ℝ) (hu : 0≤u) (hE : 0≤E) (hF : 0≤F)
+    (he : E^2=p^2+u+m^2) (hf : F^2=q^2+u+m^2) (hk : p+q=k) (hw : E+F=w)
+    (h : w^2<k^2+4*m^2) : False := by
+  have H := massive_pair_threshold m p q u E F hu hE hF he hf
+  rw [hk,hw] at H
+  linarith
+
+theorem massive_threshold_attained (m k : ℝ) :
+    ∃ E F : ℝ,0≤E ∧ 0≤F ∧ E^2=(k/2)^2+m^2 ∧ F^2=(k/2)^2+m^2 ∧
+      (E+F)^2=k^2+4*m^2 := by
+  let E := Real.sqrt ((k/2)^2+m^2)
+  have hE : E^2=(k/2)^2+m^2 := Real.sq_sqrt (add_nonneg (sq_nonneg _) (sq_nonneg _))
+  refine ⟨E,E,Real.sqrt_nonneg _,Real.sqrt_nonneg _,hE,hE,?_⟩
+  nlinarith only [hE]
+
+theorem massive_transverse_strict_threshold (m p q u E F : ℝ) (hu : 0<u) (hE : 0≤E) (hF : 0≤F)
+    (he : E^2=p^2+u+m^2) (hf : F^2=q^2+u+m^2) :
+    (p+q)^2+4*m^2<(E+F)^2 := by
+  have H := massive_pair_threshold m p q u E F hu.le hE hF he hf
+  linarith
+
+end MassiveThreshold
+
+section PolarizedWickLimit
+
+-- This fixes the relative normalization to the already integrated flat
+-- Wick spectral density. The overall convention for the physical metric
+-- variation is kept separate from this spectral calculation.
+def wickNorm (p q P Q : ℝ) : ℝ := (p*P+q*Q)*(2*ySpin2Coefficient)
+
+theorem wick_norm_symmetric (p q P Q : ℝ) : wickNorm p q P Q=wickNorm P Q p q := by
+  unfold wickNorm
+  ring
+
+theorem wick_norm_positive (p q : ℝ) (h : p≠0 ∨ q≠0) : 0<wickNorm p q p q := by
+  unfold wickNorm
+  apply mul_pos _ (mul_pos (by norm_num) y_spin2_positive)
+  rcases h with h|h
+  · nlinarith [sq_pos_of_ne_zero h,sq_nonneg q]
+  · nlinarith [sq_pos_of_ne_zero h,sq_nonneg p]
+
+theorem wick_norm_orthogonal (p q P Q : ℝ) (h : p*P+q*Q=0) : wickNorm p q P Q=0 := by
+  simp [wickNorm,h]
+
+theorem wick_density_normalization (p q P Q k w : ℝ) :
+    polarizedDensity p q P Q k w=wickNorm p q P Q*(w^2-k^2)^2 := by
+  rw [ax118_polarized_density_exact]
+  unfold wickNorm
+  ring
+
+def wickCutoff (p q P Q e r k R : ℝ) : ℝ :=
+  2*(∫ w in |k|..R, (polarizedDensity p q P Q k w:ℂ)*Complex.exp (-spectralZ e r*(w:ℂ))).im
+
+theorem wick_cutoff_factor (p q P Q e r k R : ℝ) :
+    wickCutoff p q P Q e r k R=wickNorm p q P Q*
+      (2*(∫ w in |k|..R, ((w:ℂ)^2-((|k| : ℝ):ℂ)^2)^2*Complex.exp (-spectralZ e r*(w:ℂ))).im) := by
+  unfold wickCutoff
+  have H : (∫ w in |k|..R, (polarizedDensity p q P Q k w:ℂ)*Complex.exp (-spectralZ e r*(w:ℂ)))=
+      (wickNorm p q P Q:ℂ)*(∫ w in |k|..R, ((w:ℂ)^2-((|k| : ℝ):ℂ)^2)^2*Complex.exp (-spectralZ e r*(w:ℂ))) := by
+    rw [← intervalIntegral.integral_const_mul]
+    apply intervalIntegral.integral_congr
+    intro w _
+    simp only [wick_density_normalization,Complex.ofReal_mul,Complex.ofReal_pow,Complex.ofReal_sub]
+    have hk : ((|k| : ℝ):ℂ)^2=(k:ℂ)^2 := by exact_mod_cast (sq_abs k)
+    rw [hk]
+    ring
+  rw [H,Complex.mul_im,Complex.ofReal_re,Complex.ofReal_im]
+  ring
+
+theorem wick_cutoff_limit (p q P Q e r k : ℝ) (he : 0<e) :
+    Tendsto (wickCutoff p q P Q e r k) atTop (𝓝 (wickNorm p q P Q*regulatedTail e r |k|)) := by
+  have H := (ax118_regulated_spectral_im_cutoff e r |k| he).const_mul (wickNorm p q P Q)
+  apply H.congr'
+  exact Eventually.of_forall (fun R => (wick_cutoff_factor p q P Q e r k R).symm)
+
+theorem wick_regulator_limit (p q P Q r k : ℝ) (hr : r≠0) :
+    Tendsto (fun e => wickNorm p q P Q*regulatedTail e r |k|) (𝓝 0)
+      (𝓝 (wickNorm p q P Q*xTensorTail k r)) := by
+  exact (ax118_physical_threshold_limit r k hr).const_mul _
+
+-- Actual signed spectral cutoff and its separated time limit, in the
+-- chosen polarization and fixed-endpoint metric normalization.
+def wickMetricResponse (a : ℝ → ℝ) (t p q P Q k : ℝ) (C : TemperedDistribution ℝ ℂ) : TemperedDistribution ℝ ℂ :=
+  metricResponse a t (wickNorm p q P Q) |k| C
+
+theorem wick_metric_abel (a : ℝ → ℝ) (t p q P Q k T : ℝ) (C : TemperedDistribution ℝ ℂ) (hC : germLocal C) :
+    AbelPhysical (wickMetricResponse a t p q P Q k C) (fun _ => metricResponseCoefficient a t (wickNorm p q P Q)) |k| T :=
+  response_abel _ _ _ _ (Function.HasTemperateGrowth.const _) hC
+
+theorem wick_metric_causal (a : ℝ → ℝ) (t p q P Q k : ℝ) (C : TemperedDistribution ℝ ℂ) (hC : awCausal C) :
+    awCausal (wickMetricResponse a t p q P Q k C) :=
+  response_causal _ _ _ (Function.HasTemperateGrowth.const _) hC
+
+theorem wick_metric_diagonal_nonlocal (a : ℝ → ℝ) (t p q k : ℝ) (C : TemperedDistribution ℝ ℂ)
+    (ha : a t≠0) (hp : p≠0 ∨ q≠0) (hC : germLocal C) : ¬germLocal (wickMetricResponse a t p q p q k C) := by
+  let d := metricResponseCoefficient a t (wickNorm p q p q)
+  exact response_not_local (fun _ => d) (fun _ => d⁻¹) |k| C
+    (Function.HasTemperateGrowth.const d) (Function.HasTemperateGrowth.const d⁻¹)
+    (fun _ => mul_inv_cancel₀ (ax118_metric_coefficient_ne a t _ ha (wick_norm_positive p q hp).ne')) hC
+
+theorem wick_metric_orthogonal_contact (a : ℝ → ℝ) (t p q P Q k : ℝ) (C : TemperedDistribution ℝ ℂ)
+    (h : p*P+q*Q=0) : wickMetricResponse a t p q P Q k C=C := by
+  unfold wickMetricResponse metricResponse response
+  rw [wick_norm_orthogonal p q P Q h]
+  have hzero : (fun _ : ℝ => metricResponseCoefficient a t 0)=(fun _ : ℝ => (0:ℂ)) := by
+    funext r
+    simp [metricResponseCoefficient]
+  rw [hzero]
+  have H : TemperedDistribution.smulLeftCLM ℂ (fun _ : ℝ => (0:ℂ)) (awRetardedTensor |k|)=0 := by
+    apply ContinuousLinearMap.ext
+    intro f
+    rw [TemperedDistribution.smulLeftCLM_apply_apply]
+    have hf : SchwartzMap.smulLeftCLM ℂ (fun _ : ℝ => (0:ℂ)) f=0 := by
+      ext r
+      rw [SchwartzMap.smulLeftCLM_apply_apply (Function.HasTemperateGrowth.const (0:ℂ))]
+      simp
+    change awRetardedTensor |k| (SchwartzMap.smulLeftCLM ℂ (fun _ : ℝ => (0:ℂ)) f)=0
+    rw [hf,map_zero]
+  rw [H,zero_add]
+
+theorem wick_metric_history_obstruction (a : ℝ → ℝ) (t p q k T : ℝ) (ha : a t≠0)
+    (hp : p≠0 ∨ q≠0) (hT : 0<T) (κ : ℂ) (hk : κ≠0)
+    (L C : TemperedDistribution ℝ ℂ) (hL : germLocal L) (hC : germLocal C) :
+    ∃ (u v : ℝ) (f : SchwartzMap ℝ ℂ),0<u ∧ u<v ∧ v<T ∧
+      tsupport (f : ℝ → ℂ) ⊆ Ioo u v ∧ (f : ℝ → ℂ)=ᶠ[𝓝 (0:ℝ)] (fun _ => 0) ∧
+      L f≠κ*wickMetricResponse a t p q p q k C f :=
+  metric_response_history_obstruction a t (wickNorm p q p q) |k| T ha (wick_norm_positive p q hp).ne' hT κ hk L C hL hC
+
+end PolarizedWickLimit
+
+section ExactTraceClassification
+
+-- Exact solvability of the trace balance over an arbitrary profile space.
+-- This tests a whole family rather than fitting a single time slice.
+def targetProfile {ι : Type*} (κ B : ℝ) (R E M : ι → ℝ) (t : ι) : ℝ := R t-κ*(B/24)*E t+κ*M t
+
+theorem trace_affine_iff {ι : Type*} (κ Λ B b : ℝ) (R E D M : ι → ℝ) (t : ι) :
+    totalResidual κ Λ B b (R t) (E t) (D t) (M t)=0 ↔
+      targetProfile κ B R E M t=4*Λ-κ*b*D t := by
+  unfold totalResidual targetProfile
+  constructor <;> intro H <;> linear_combination -H
+
+theorem affine_slope_unique (A₀ A₁ R₀ R₁ p q : ℝ) (hn : A₁≠A₀)
+    (h₀ : R₀=p+q*A₀) (h₁ : R₁=p+q*A₁) : q=(R₁-R₀)/(A₁-A₀) := by
+  apply (eq_div_iff (sub_ne_zero.mpr hn)).2
+  linear_combination h₀-h₁
+
+theorem affine_intercept_unique (A₀ A₁ R₀ R₁ p q : ℝ) (hn : A₁≠A₀)
+    (h₀ : R₀=p+q*A₀) (h₁ : R₁=p+q*A₁) : p=R₀-((R₁-R₀)/(A₁-A₀))*A₀ := by
+  rw [← affine_slope_unique A₀ A₁ R₀ R₁ p q hn h₀ h₁]
+  linarith only [h₀]
+
+theorem affine_anchor_sufficient {ι : Type*} (A R : ι → ℝ) (x y : ι) (hn : A y≠A x)
+    (H : ∀ t,(A y-A x)*(R t-R x)=(A t-A x)*(R y-R x)) :
+    ∃ p q : ℝ,∀ t,R t=p+q*A t := by
+  refine ⟨R x-((R y-R x)/(A y-A x))*A x,(R y-R x)/(A y-A x),?_⟩
+  intro t
+  have hden := sub_ne_zero.mpr hn
+  have J := H t
+  field_simp [hden]
+  linear_combination J
+
+theorem affine_anchor_necessary {ι : Type*} (A R : ι → ℝ) (x y : ι)
+    (H : ∃ p q : ℝ,∀ t,R t=p+q*A t) : ∀ t,(A y-A x)*(R t-R x)=(A t-A x)*(R y-R x) := by
+  obtain ⟨p,q,H⟩ := H
+  intro t
+  rw [H x,H y,H t]
+  ring
+
+theorem affine_anchor_iff {ι : Type*} (A R : ι → ℝ) (x y : ι) (hn : A y≠A x) :
+    (∃ p q : ℝ,∀ t,R t=p+q*A t) ↔ ∀ t,(A y-A x)*(R t-R x)=(A t-A x)*(R y-R x) :=
+  ⟨affine_anchor_necessary A R x y,affine_anchor_sufficient A R x y hn⟩
+
+theorem trace_parameters_from_affine {ι : Type*} (κ B : ℝ) (R E D M : ι → ℝ) (hk : κ≠0)
+    (H : ∃ p q : ℝ,∀ t,targetProfile κ B R E M t=p+q*D t) :
+    ∃ Λ b : ℝ,∀ t,totalResidual κ Λ B b (R t) (E t) (D t) (M t)=0 := by
+  obtain ⟨p,q,H⟩ := H
+  refine ⟨p/4,-q/κ,?_⟩
+  intro t
+  apply (trace_affine_iff κ _ B _ R E D M t).2
+  rw [H t]
+  field_simp [hk] <;> ring
+
+theorem trace_affine_from_parameters {ι : Type*} (κ B : ℝ) (R E D M : ι → ℝ)
+    (H : ∃ Λ b : ℝ,∀ t,totalResidual κ Λ B b (R t) (E t) (D t) (M t)=0) :
+    ∃ p q : ℝ,∀ t,targetProfile κ B R E M t=p+q*D t := by
+  obtain ⟨Λ,b,H⟩ := H
+  refine ⟨4*Λ,-κ*b,?_⟩
+  intro t
+  have J := (trace_affine_iff κ Λ B b R E D M t).1 (H t)
+  rw [J]
+  ring
+
+theorem trace_profile_exact_criterion {ι : Type*} (κ B : ℝ) (R E D M : ι → ℝ) (hk : κ≠0)
+    (x y : ι) (hn : D y≠D x) :
+    (∃ Λ b : ℝ,∀ t,totalResidual κ Λ B b (R t) (E t) (D t) (M t)=0) ↔
+      ∀ t,(D y-D x)*(targetProfile κ B R E M t-targetProfile κ B R E M x)=
+        (D t-D x)*(targetProfile κ B R E M y-targetProfile κ B R E M x) := by
+  constructor
+  · intro H
+    exact affine_anchor_necessary _ _ x y (trace_affine_from_parameters κ B R E D M H)
+  · intro H
+    exact trace_parameters_from_affine κ B R E D M hk (affine_anchor_sufficient _ _ x y hn H)
+
+theorem trace_constant_D_criterion {ι : Type*} (κ B d : ℝ) (R E D M : ι → ℝ) (hd : ∀ t,D t=d) (x : ι) :
+    (∃ Λ b : ℝ,∀ t,totalResidual κ Λ B b (R t) (E t) (D t) (M t)=0) ↔
+      ∀ t,targetProfile κ B R E M t=targetProfile κ B R E M x := by
+  constructor
+  · intro H
+    obtain ⟨p,q,H⟩ := trace_affine_from_parameters κ B R E D M H
+    intro t
+    rw [H t,H x,hd t,hd x]
+  · intro H
+    refine ⟨targetProfile κ B R E M x/4,0,?_⟩
+    intro t
+    apply (trace_affine_iff κ _ B _ R E D M t).2
+    rw [H t]
+    ring
+
+theorem trace_scheme_unique {ι : Type*} (κ B Λ b Λ' b' : ℝ) (R E D M : ι → ℝ) (hk : κ≠0)
+    (x y : ι) (hn : D y≠D x)
+    (H : ∀ t,totalResidual κ Λ B b (R t) (E t) (D t) (M t)=0)
+    (H' : ∀ t,totalResidual κ Λ' B b' (R t) (E t) (D t) (M t)=0) : Λ=Λ' ∧ b=b' := by
+  let F := targetProfile κ B R E M
+  have h₀ : F x=4*Λ+(-κ*b)*D x := by
+    have J := (trace_affine_iff κ Λ B b R E D M x).1 (H x)
+    change targetProfile κ B R E M x=_
+    rw [J]
+    ring
+  have h₁ : F y=4*Λ+(-κ*b)*D y := by
+    have J := (trace_affine_iff κ Λ B b R E D M y).1 (H y)
+    change targetProfile κ B R E M y=_
+    rw [J]
+    ring
+  have h₀' : F x=4*Λ'+(-κ*b')*D x := by
+    have J := (trace_affine_iff κ Λ' B b' R E D M x).1 (H' x)
+    change targetProfile κ B R E M x=_
+    rw [J]
+    ring
+  have h₁' : F y=4*Λ'+(-κ*b')*D y := by
+    have J := (trace_affine_iff κ Λ' B b' R E D M y).1 (H' y)
+    change targetProfile κ B R E M y=_
+    rw [J]
+    ring
+  have hq := (affine_slope_unique _ _ _ _ _ _ hn h₀ h₁).trans (affine_slope_unique _ _ _ _ _ _ hn h₀' h₁').symm
+  have hp := (affine_intercept_unique _ _ _ _ _ _ hn h₀ h₁).trans (affine_intercept_unique _ _ _ _ _ _ hn h₀' h₁').symm
+  refine ⟨by linarith only [hp],?_⟩
+  have hz : κ*(b-b')=0 := by linear_combination -hq
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left hk)
+
+end ExactTraceClassification
+
+section FiniteRankCertificate
+
+-- A single separating functional annihilating all admissible tangent
+-- directions certifies an obstruction of any finite dimension. The
+-- application to an integrable family needs an independent tangent theorem.
+variable {ι α : Type*} [Fintype ι] [Fintype α]
+
+def observation (w r : ι → ℝ) : ℝ := ∑ i, w i*r i
+
+def tangentProfile (F : α → ι → ℝ) (c : α → ℝ) (i : ι) : ℝ := ∑ j, c j*F j i
+
+theorem observation_add (w r s : ι → ℝ) : observation w (fun i => r i+s i)=observation w r+observation w s := by
+  unfold observation
+  simp only [mul_add,Finset.sum_add_distrib]
+
+theorem observation_sub (w r s : ι → ℝ) : observation w (fun i => r i-s i)=observation w r-observation w s := by
+  unfold observation
+  simp only [mul_sub,Finset.sum_sub_distrib]
+
+theorem observation_scale (w r : ι → ℝ) (c : ℝ) : observation w (fun i => c*r i)=c*observation w r := by
+  unfold observation
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro i _
+  ring
+
+theorem observation_tangent (w : ι → ℝ) (F : α → ι → ℝ) (c : α → ℝ) :
+    observation w (tangentProfile F c)=∑ j,c j*observation w (F j) := by
+  unfold observation tangentProfile
+  simp only [Finset.mul_sum]
+  rw [Finset.sum_comm]
+  apply Finset.sum_congr rfl
+  intro j _
+  apply Finset.sum_congr rfl
+  intro i _
+  ring
+
+theorem tangent_annihilator (w : ι → ℝ) (F : α → ι → ℝ) (c : α → ℝ)
+    (H : ∀ j,observation w (F j)=0) : observation w (tangentProfile F c)=0 := by
+  rw [observation_tangent]
+  simp [H]
+
+theorem finite_rank_obstruction (w r : ι → ℝ) (F : α → ι → ℝ)
+    (H : ∀ j,observation w (F j)=0) (hn : observation w r≠0) :
+    ¬ ∃ c : α → ℝ,∀ i,r i=tangentProfile F c i := by
+  rintro ⟨c,hc⟩
+  apply hn
+  rw [funext hc]
+  exact tangent_annihilator w F c H
+
+theorem finite_rank_residual_invariant (w r : ι → ℝ) (F : α → ι → ℝ) (c : α → ℝ)
+    (H : ∀ j,observation w (F j)=0) :
+    observation w (fun i => r i-tangentProfile F c i)=observation w r := by
+  rw [observation_sub,tangent_annihilator w F c H,sub_zero]
+
+theorem observation_absolute_bound (w r : ι → ℝ) : |observation w r|≤∑ i, |w i|*|r i| := by
+  unfold observation
+  calc
+    |∑ i,w i*r i|≤∑ i,|w i*r i| := by
+      apply abs_le.mpr
+      constructor
+      · rw [← Finset.sum_neg_distrib]
+        exact Finset.sum_le_sum (fun i _ => neg_abs_le (w i*r i))
+      · exact Finset.sum_le_sum (fun i _ => le_abs_self (w i*r i))
+    _=∑ i,|w i|*|r i| := by simp only [abs_mul]
+
+theorem observation_uniform_bound (w r : ι → ℝ) (ε : ℝ) (H : ∀ i,|r i|≤ε) :
+    |observation w r|≤ε*∑ i,|w i| := by
+  apply le_trans (observation_absolute_bound w r)
+  rw [Finset.mul_sum]
+  apply Finset.sum_le_sum
+  intro i _
+  simpa only [mul_comm ε] using mul_le_mul_of_nonneg_left (H i) (abs_nonneg (w i))
+
+theorem finite_rank_robust_obstruction (w r : ι → ℝ) (F : α → ι → ℝ) (ε : ℝ)
+    (H : ∀ j,observation w (F j)=0) (hn : ε*(∑ i,|w i|)<|observation w r|) :
+    ¬ ∃ c : α → ℝ,∀ i,|r i-tangentProfile F c i|≤ε := by
+  rintro ⟨c,hc⟩
+  have hb := observation_uniform_bound w (fun i => r i-tangentProfile F c i) ε hc
+  rw [finite_rank_residual_invariant w r F c H] at hb
+  exact (not_lt_of_ge hb) hn
+
+end FiniteRankCertificate
+end
+end EBP.AX128
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.ricci_direct
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.acceleration_from_ricci
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.ricci_from_acceleration
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.energy_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.energy_from_curvature
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.energy_constant_open
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.energy_to_first_integral
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.curvature_from_energy
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.euler_from_energy
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.euler_trace_from_energy
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.constant_scalar_curvature_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.constant_scalar_curvature_escape
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.escape_cosmological_balance
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.zero_energy_trace_balance_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.trace_compensation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.trace_compensation_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.trace_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.trace_constant_scheme_cancel
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.trace_two_point_rigidity
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.varying_matter_required
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.no_constant_matter_escape
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.twoDet_swap
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.twoDet_column_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.twoDet_column_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.one_parameter_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.threeDet_last_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.threeDet_last_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.threeDet_span
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.two_parameter_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.two_profile_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.affine_profile_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.renormalization_profile_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.response_abel
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.response_causal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.response_separated
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.response_contact_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.response_scheme_equivalence
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.response_scheme_separated
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.response_short_witness
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.response_not_local
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.response_all_schemes
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.any_abel_extension_agrees
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.metric_response_realized
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.metric_response_no_contact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.metric_response_locality_in_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.metric_response_no_local_gravity
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.metric_response_history_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.physical_interface_history
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.positive_temperate_extension
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.scale_weight_temperate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.scale_inverse_temperate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.nonperiodic_hadamard_reference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.nonperiodic_reference_and_response
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.mass_pair_cross_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.massive_pair_threshold
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.massive_threshold_exclusion
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.massive_threshold_attained
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.massive_transverse_strict_threshold
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.wick_norm_symmetric
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.wick_norm_positive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.wick_norm_orthogonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.wick_density_normalization
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.wick_cutoff_factor
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.wick_cutoff_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.wick_regulator_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.wick_metric_abel
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.wick_metric_causal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.wick_metric_diagonal_nonlocal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.wick_metric_orthogonal_contact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.wick_metric_history_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.trace_affine_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.affine_slope_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.affine_intercept_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.affine_anchor_sufficient
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.affine_anchor_necessary
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.affine_anchor_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.trace_parameters_from_affine
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.trace_affine_from_parameters
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.trace_profile_exact_criterion
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.trace_constant_D_criterion
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.trace_scheme_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.observation_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.observation_sub
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.observation_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.observation_tangent
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.tangent_annihilator
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.finite_rank_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.finite_rank_residual_invariant
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.observation_absolute_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.observation_uniform_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX128.finite_rank_robust_obstruction
