@@ -48109,3 +48109,903 @@ set_option maxHeartbeats 20000000 in
 #print axioms EBP.AX122.ax122_elliptic_joint_reference
 set_option maxHeartbeats 20000000 in
 #print axioms EBP.AX122.ax122_elliptic_anomaly_from_defect
+
+/-! AX123. Normal derivative of the actual pole source.
+Only the finite eikonal and leading amplitude equations enter the
+coefficient calculation. No log, stress, or anomaly coefficients are
+inputs. Realisation of the finite equations by geometric germs remains
+an explicit hypothesis. -/
+namespace EBP.AX123
+open EBP EBP.AX80 EBP.AX94 EBP.AX105 EBP.AX106 EBP.AX110 EBP.AX111 EBP.AX112 EBP.AX119 EBP.AX121 EBP.AX122
+open Filter Topology
+noncomputable section
+set_option maxHeartbeats 20000000
+
+structure PoleSystem (A B C D : ℝ) (J : TransportJet) : Prop where
+  e_z0 : -A + J.z0 = 0
+  e_z1 : A*J.z0 - 2*B + J.z1 = 0
+  e_z2 : A*J.z1 + B*J.z0 - 3*C + J.z2 = 0
+  e_s30 : 2*A + 4*J.s30 = 0
+  e_s11 : -2*A + 4*J.s11 = 0
+  e_s40 : (A)^2 - 4*A*J.s30 + 2*B - 9*(J.s30)^2 + 6*J.s40 = 0
+  e_s21 : -(A)^2 - 4*A*J.s11 - 2*B + 4*(J.s11)^2 - 6*J.s11*J.s30 + 6*J.s21 = 0
+  e_s02 : 6*J.s02 - (J.s11)^2 = 0
+  e_s50 : -2*(A)^2*J.s30 + 2*A*B - 4*A*J.s40 - 4*B*J.s30 + 2*C - 24*J.s30*J.s40 + 8*J.s50 = 0
+  e_s31 : -2*(A)^2*J.s11 - 2*A*B - 4*A*J.s21 - 4*B*J.s11 - 2*C + 8*J.s11*J.s21 - 8*J.s11*J.s40 - 12*J.s21*J.s30 + 8*J.s31 = 0
+  e_s12 : -4*A*J.s02 + 16*J.s02*J.s11 - 4*J.s11*J.s21 + 8*J.s12 = 0
+  e_s41 : -2*(A)^2*J.s21 - 4*A*B*J.s11 - 2*A*C - 4*A*J.s31 - (B)^2 - 4*B*J.s21 - 4*C*J.s11 - 2*D + 8*J.s11*J.s31 - 10*J.s11*J.s50 + 4*(J.s21)^2 - 16*J.s21*J.s40 - 18*J.s30*J.s31 + 10*J.s41 = 0
+  e_s22 : -2*(A)^2*J.s02 - 4*A*J.s12 - 4*B*J.s02 + 16*J.s02*J.s21 + 16*J.s11*J.s12 - 6*J.s11*J.s31 - 6*J.s12*J.s30 - 4*(J.s21)^2 + 10*J.s22 = 0
+  e_s03 : 16*(J.s02)^2 + 10*J.s03 - 2*J.s11*J.s12 = 0
+  e_u10 : -8*A + 6*J.s11 - 6*J.s30 + 2*J.u10 + 2*J.z0 = 0
+  e_u20 : -4*(A)^2 - 8*A*J.u10 - 8*B + 6*J.s11*J.u10 + 6*J.s21 - 12*J.s30*J.u10 - 6*J.s30*J.z0 - 12*J.s40 + 2*J.u10*J.z0 + 4*J.u20 + 2*J.z1 = 0
+  e_u01 : 20*J.s02 - 2*J.s11*J.u10 - 2*J.s11*J.z0 - 2*J.s21 + 4*J.u01 = 0
+  e_u30 : -4*(A)^2*J.u10 - 8*A*B - 8*A*J.u20 - 8*B*J.u10 - 8*C + 6*J.s11*J.u20 + 6*J.s21*J.u10 - 6*J.s30*J.u10*J.z0 - 18*J.s30*J.u20 - 6*J.s30*J.z1 + 6*J.s31 - 20*J.s40*J.u10 - 8*J.s40*J.z0 - 20*J.s50 + 2*J.u10*J.z1 + 2*J.u20*J.z0 + 6*J.u30 + 2*J.z2 = 0
+  e_u11 : -8*A*J.u01 + 20*J.s02*J.u10 + 14*J.s11*J.u01 - 2*J.s11*J.u10*J.z0 - 4*J.s11*J.u20 - 2*J.s11*J.z1 + 20*J.s12 - 6*J.s21*J.u10 - 4*J.s21*J.z0 - 6*J.s30*J.u01 - 6*J.s31 + 2*J.u01*J.z0 + 6*J.u11 = 0
+  e_u21 : -4*(A)^2*J.u01 - 8*A*J.u11 - 8*B*J.u01 + 20*J.s02*J.u20 - 2*J.s11*J.u10*J.z1 + 14*J.s11*J.u11 - 2*J.s11*J.u20*J.z0 - 6*J.s11*J.u30 - 2*J.s11*J.z2 + 20*J.s12*J.u10 + 14*J.s21*J.u01 - 4*J.s21*J.u10*J.z0 - 10*J.s21*J.u20 - 4*J.s21*J.z1 + 20*J.s22 - 6*J.s30*J.u01*J.z0 - 12*J.s30*J.u11 - 12*J.s31*J.u10 - 6*J.s31*J.z0 - 12*J.s40*J.u01 - 12*J.s41 + 2*J.u01*J.z1 + 2*J.u11*J.z0 + 8*J.u21 = 0
+  e_u02 : 36*J.s02*J.u01 + 42*J.s03 - 2*J.s11*J.u01*J.z0 - 2*J.s11*J.u11 - 2*J.s12*J.u10 - 2*J.s12*J.z0 - 2*J.s21*J.u01 - 2*J.s22 + 8*J.u02 = 0
+
+theorem ax123_exists (A B C D : ℝ) : PoleSystem A B C D (canonicalJet A B C D) := by
+  have h := ax80_transport_exists A B C D
+  exact ⟨h.e_z0, h.e_z1, h.e_z2, h.e_s30, h.e_s11, h.e_s40, h.e_s21, h.e_s02, h.e_s50, h.e_s31, h.e_s12, h.e_s41, h.e_s22, h.e_s03, h.e_u10, h.e_u20, h.e_u01, h.e_u30, h.e_u11, h.e_u21, h.e_u02⟩
+
+theorem ax123_unique_z0 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.z0 = A := by
+  have he := h.e_z0
+  linear_combination (1) * he
+theorem ax123_unique_z1 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.z1 = -(A)^2 + 2*B := by
+  have he := h.e_z1
+  rw [ax123_unique_z0 A B C D J h] at he
+  linear_combination (1) * he
+theorem ax123_unique_z2 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.z2 = (A)^3 - 3*A*B + 3*C := by
+  have he := h.e_z2
+  rw [ax123_unique_z0 A B C D J h] at he
+  rw [ax123_unique_z1 A B C D J h] at he
+  linear_combination (1) * he
+theorem ax123_unique_s30 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.s30 = -A/2 := by
+  have he := h.e_s30
+  linear_combination ((1/4)) * he
+theorem ax123_unique_s11 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.s11 = A/2 := by
+  have he := h.e_s11
+  linear_combination ((1/4)) * he
+theorem ax123_unique_s40 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.s40 = -(A)^2/8 - B/3 := by
+  have he := h.e_s40
+  rw [ax123_unique_s30 A B C D J h] at he
+  linear_combination ((1/6)) * he
+theorem ax123_unique_s21 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.s21 = (A)^2/12 + B/3 := by
+  have he := h.e_s21
+  rw [ax123_unique_s30 A B C D J h] at he
+  rw [ax123_unique_s11 A B C D J h] at he
+  linear_combination ((1/6)) * he
+theorem ax123_unique_s02 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.s02 = (A)^2/24 := by
+  have he := h.e_s02
+  rw [ax123_unique_s11 A B C D J h] at he
+  linear_combination ((1/6)) * he
+theorem ax123_unique_s50 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.s50 = -A*B/6 - C/4 := by
+  have he := h.e_s50
+  rw [ax123_unique_s30 A B C D J h] at he
+  rw [ax123_unique_s40 A B C D J h] at he
+  linear_combination ((1/8)) * he
+theorem ax123_unique_s31 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.s31 = A*B/12 + C/4 := by
+  have he := h.e_s31
+  rw [ax123_unique_s30 A B C D J h] at he
+  rw [ax123_unique_s11 A B C D J h] at he
+  rw [ax123_unique_s40 A B C D J h] at he
+  rw [ax123_unique_s21 A B C D J h] at he
+  linear_combination ((1/8)) * he
+theorem ax123_unique_s12 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.s12 = A*B/12 := by
+  have he := h.e_s12
+  rw [ax123_unique_s11 A B C D J h] at he
+  rw [ax123_unique_s21 A B C D J h] at he
+  rw [ax123_unique_s02 A B C D J h] at he
+  linear_combination ((1/8)) * he
+theorem ax123_unique_s41 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.s41 = -(A)^4/360 + (A)^2*B/120 + A*C/20 + (B)^2/90 + D/5 := by
+  have he := h.e_s41
+  rw [ax123_unique_s30 A B C D J h] at he
+  rw [ax123_unique_s11 A B C D J h] at he
+  rw [ax123_unique_s40 A B C D J h] at he
+  rw [ax123_unique_s21 A B C D J h] at he
+  rw [ax123_unique_s50 A B C D J h] at he
+  rw [ax123_unique_s31 A B C D J h] at he
+  linear_combination ((1/10)) * he
+theorem ax123_unique_s22 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.s22 = (A)^4/180 - (A)^2*B/60 + 3*A*C/40 + 2*(B)^2/45 := by
+  have he := h.e_s22
+  rw [ax123_unique_s30 A B C D J h] at he
+  rw [ax123_unique_s11 A B C D J h] at he
+  rw [ax123_unique_s21 A B C D J h] at he
+  rw [ax123_unique_s02 A B C D J h] at he
+  rw [ax123_unique_s31 A B C D J h] at he
+  rw [ax123_unique_s12 A B C D J h] at he
+  linear_combination ((1/10)) * he
+theorem ax123_unique_s03 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.s03 = -(A)^4/360 + (A)^2*B/120 := by
+  have he := h.e_s03
+  rw [ax123_unique_s11 A B C D J h] at he
+  rw [ax123_unique_s02 A B C D J h] at he
+  rw [ax123_unique_s12 A B C D J h] at he
+  linear_combination ((1/10)) * he
+theorem ax123_unique_u10 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.u10 = 0 := by
+  have he := h.e_u10
+  rw [ax123_unique_z0 A B C D J h] at he
+  rw [ax123_unique_s30 A B C D J h] at he
+  rw [ax123_unique_s11 A B C D J h] at he
+  linear_combination ((1/2)) * he
+theorem ax123_unique_u20 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.u20 = (A)^2/4 - B/2 := by
+  have he := h.e_u20
+  rw [ax123_unique_z0 A B C D J h] at he
+  rw [ax123_unique_z1 A B C D J h] at he
+  rw [ax123_unique_s30 A B C D J h] at he
+  rw [ax123_unique_s11 A B C D J h] at he
+  rw [ax123_unique_s40 A B C D J h] at he
+  rw [ax123_unique_s21 A B C D J h] at he
+  rw [ax123_unique_u10 A B C D J h] at he
+  linear_combination ((1/4)) * he
+theorem ax123_unique_u01 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.u01 = (A)^2/12 + B/6 := by
+  have he := h.e_u01
+  rw [ax123_unique_z0 A B C D J h] at he
+  rw [ax123_unique_s11 A B C D J h] at he
+  rw [ax123_unique_s21 A B C D J h] at he
+  rw [ax123_unique_s02 A B C D J h] at he
+  rw [ax123_unique_u10 A B C D J h] at he
+  linear_combination ((1/4)) * he
+theorem ax123_unique_u30 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.u30 = -(A)^3/4 + 3*A*B/4 - 3*C/4 := by
+  have he := h.e_u30
+  rw [ax123_unique_z0 A B C D J h] at he
+  rw [ax123_unique_z1 A B C D J h] at he
+  rw [ax123_unique_z2 A B C D J h] at he
+  rw [ax123_unique_s30 A B C D J h] at he
+  rw [ax123_unique_s11 A B C D J h] at he
+  rw [ax123_unique_s40 A B C D J h] at he
+  rw [ax123_unique_s21 A B C D J h] at he
+  rw [ax123_unique_s50 A B C D J h] at he
+  rw [ax123_unique_s31 A B C D J h] at he
+  rw [ax123_unique_u10 A B C D J h] at he
+  rw [ax123_unique_u20 A B C D J h] at he
+  linear_combination ((1/6)) * he
+theorem ax123_unique_u11 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.u11 = -(A)^3/12 + A*B/12 + C/4 := by
+  have he := h.e_u11
+  rw [ax123_unique_z0 A B C D J h] at he
+  rw [ax123_unique_z1 A B C D J h] at he
+  rw [ax123_unique_s30 A B C D J h] at he
+  rw [ax123_unique_s11 A B C D J h] at he
+  rw [ax123_unique_s21 A B C D J h] at he
+  rw [ax123_unique_s02 A B C D J h] at he
+  rw [ax123_unique_s31 A B C D J h] at he
+  rw [ax123_unique_s12 A B C D J h] at he
+  rw [ax123_unique_u10 A B C D J h] at he
+  rw [ax123_unique_u20 A B C D J h] at he
+  rw [ax123_unique_u01 A B C D J h] at he
+  linear_combination ((1/6)) * he
+theorem ax123_unique_u21 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.u21 = 19*(A)^4/240 - 2*(A)^2*B/15 - A*C/20 - (B)^2/15 + 3*D/10 := by
+  have he := h.e_u21
+  rw [ax123_unique_z0 A B C D J h] at he
+  rw [ax123_unique_z1 A B C D J h] at he
+  rw [ax123_unique_z2 A B C D J h] at he
+  rw [ax123_unique_s30 A B C D J h] at he
+  rw [ax123_unique_s11 A B C D J h] at he
+  rw [ax123_unique_s40 A B C D J h] at he
+  rw [ax123_unique_s21 A B C D J h] at he
+  rw [ax123_unique_s02 A B C D J h] at he
+  rw [ax123_unique_s31 A B C D J h] at he
+  rw [ax123_unique_s12 A B C D J h] at he
+  rw [ax123_unique_s41 A B C D J h] at he
+  rw [ax123_unique_s22 A B C D J h] at he
+  rw [ax123_unique_u10 A B C D J h] at he
+  rw [ax123_unique_u20 A B C D J h] at he
+  rw [ax123_unique_u01 A B C D J h] at he
+  rw [ax123_unique_u30 A B C D J h] at he
+  rw [ax123_unique_u11 A B C D J h] at he
+  linear_combination ((1/8)) * he
+theorem ax123_unique_u02 (A B C D : ℝ) (J : TransportJet)
+    (h : PoleSystem A B C D J) : J.u02 = (A)^4/480 - (A)^2*B/60 + A*C/20 + (B)^2/40 := by
+  have he := h.e_u02
+  rw [ax123_unique_z0 A B C D J h] at he
+  rw [ax123_unique_s11 A B C D J h] at he
+  rw [ax123_unique_s21 A B C D J h] at he
+  rw [ax123_unique_s02 A B C D J h] at he
+  rw [ax123_unique_s12 A B C D J h] at he
+  rw [ax123_unique_s22 A B C D J h] at he
+  rw [ax123_unique_s03 A B C D J h] at he
+  rw [ax123_unique_u10 A B C D J h] at he
+  rw [ax123_unique_u01 A B C D J h] at he
+  rw [ax123_unique_u11 A B C D J h] at he
+  linear_combination ((1/8)) * he
+
+
+def ray (x s : ℝ) : RadialChart := ((x,x),s)
+
+theorem ax123_ray_deriv (x : ℝ) : HasDerivAt (ray x) es 0 :=
+  (hasDerivAt_const (0:ℝ) (x,x)).prodMk (hasDerivAt_id (0:ℝ))
+
+theorem ax123_normal (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x : ℝ) :
+    HasDerivAt (fun s => F (ray x s)) (chartPartial F es (coincidence x)) 0 :=
+  ax110_partial_chain F hF _ _ _ (ax123_ray_deriv x)
+
+def slope (a v w : ℝ → ℝ) (U : RadialChart → ℝ) (x : ℝ) :=
+  let p := coincidence x
+  (-chartPartial (secondPartial U ex ex) es p + 10*secondPartial U es es p -
+    2*(v x/a x)*secondPartial U es ex p - (w x/a x)*chartPartial U es p)/(a x)^2
+
+theorem ax123_operator_slope (a v w : ℝ → ℝ) (U : RadialChart → ℝ)
+    (hU : ContDiff ℝ smOrder U) (x : ℝ) :
+    HasDerivAt (fun s => curvedField a v w U (ray x s)) (slope a v w U x) 0 := by
+  have hxx := ax123_normal _ (ax111_second_smooth U hU ex ex) x
+  have hss := ax123_normal _ (ax111_second_smooth U hU es es) x
+  have hs := ax123_normal _ (ax110_partial_smooth U es hU) x
+  have hx := ax123_normal _ (ax110_partial_smooth U ex hU) x
+  have h := (((((hxx.neg.add (hs.const_mul 6)).add
+    (((hasDerivAt_id (0:ℝ)).const_mul 4).mul hss)).sub
+    (hx.const_mul (2*(v x/a x)))).sub ((ax123_normal U hU x).const_mul (w x/a x))).div_const ((a x)^2))
+  apply h.congr_deriv
+  simp only [id_eq,ray,slope,coincidence,secondPartial]
+  ring
+
+theorem ax123_source_slope (a v w : ℝ → ℝ) (G R : RadialChart → ℝ) (x : ℝ)
+    (hG : ContDiff ℝ smOrder G) (hD : ContDiff ℝ smOrder (curvedField a v w R)) :
+    HasDerivAt (fun s => -2*world G (ray x s)*curvedField a v w R (ray x s))
+      (-G (coincidence x)*defect a v w R x) 0 := by
+  have h0 := (((hasDerivAt_id (0:ℝ)).mul (ax123_normal G hG x)).div_const 2).const_mul (-2)
+  have h := h0.mul (ax123_normal _ hD x)
+  have he : (fun s => -2*world G (ray x s)*curvedField a v w R (ray x s)) =
+      (fun s : ℝ => -2*(id s*G (ray x s)/2)*curvedField a v w R (ray x s)) := by
+    funext s
+    simp [world,chartGap,coneGraph,ray]
+  rw [he]
+  apply h.congr_deriv
+  simp only [id_eq,ray,coincidence,defect]
+  ring
+
+theorem ax123_normal_extraction (a v w : ℝ → ℝ) (G U R : RadialChart → ℝ) (x : ℝ)
+    (hG : ContDiff ℝ smOrder G) (hU : ContDiff ℝ smOrder U)
+    (hD : ContDiff ℝ smOrder (curvedField a v w R))
+    (h : curvedField a v w U =ᶠ[𝓝 (coincidence x)]
+      (fun q => -2*world G q*curvedField a v w R q)) :
+    slope a v w U x= -G (coincidence x)*defect a v w R x := by
+  have ht : Tendsto (ray x) (𝓝 0) (𝓝 (coincidence x)) := (ax123_ray_deriv x).continuousAt
+  have he : (fun s => curvedField a v w U (ray x s)) =ᶠ[𝓝 0]
+      (fun s => -2*world G (ray x s)*curvedField a v w R (ray x s)) := by
+    filter_upwards [ht.eventually h] with s hs
+    exact hs
+  exact ((ax123_operator_slope a v w U hU x).congr_of_eventuallyEq he.symm).unique
+    (ax123_source_slope a v w G R x hG hD)
+
+-- Coefficients of U in physical normalised coordinates. The time
+-- derivatives are taken in the first argument, with second argument fixed.
+structure AmplitudeData (m : ℝ) (U : RadialChart → ℝ) (x : ℝ) (J : TransportJet) : Prop where
+  us : chartPartial U es (coincidence x)=m^2*J.u01
+  uxs : secondPartial U es ex (coincidence x)=m^3*J.u11
+  uxxs : chartPartial (secondPartial U ex ex) es (coincidence x)=2*m^4*J.u21
+  uss : secondPartial U es es (coincidence x)=2*m^4*J.u02
+
+theorem ax123_contraction (A B C D : ℝ) (J : TransportJet) (h : PoleSystem A B C D J) :
+    -2*J.u21+20*J.u02-2*A*J.u11-2*B*J.u01=3*vOne A B C D 0 0 := by
+  rw [ax123_unique_u21 A B C D J h,ax123_unique_u02 A B C D J h,
+      ax123_unique_u11 A B C D J h,ax123_unique_u01 A B C D J h]
+  unfold vOne
+  ring
+
+theorem ax123_slope_geometry (a v w : ℝ → ℝ) (U : RadialChart → ℝ) (x C D : ℝ)
+    (J : TransportJet) (hn : a x≠0)
+    (h : PoleSystem (nA (a x) (v x)) (nB (a x) (w x)) C D J)
+    (hu : AmplitudeData (a x) U x J) :
+    slope a v w U x=(a x)^2*(3*vOne (nA (a x) (v x)) (nB (a x) (w x)) C D 0 0) := by
+  dsimp only [slope]
+  rw [hu.us,hu.uxs,hu.uxxs,hu.uss,← ax123_contraction _ _ _ _ J h]
+  unfold nA nB
+  field_simp [hn]
+  ring
+
+
+def refKernel (a : ℝ → ℝ) (G : RadialChart → ℝ) (x : ℝ) := regularReference a G (coincidence x)
+
+structure Geometry (a v w : ℝ → ℝ) (G : RadialChart → ℝ) (x : ℝ) : Prop where
+  ha : ContDiff ℝ smOrder a
+  hv : ContDiff ℝ smOrder v
+  hw : ContDiff ℝ smOrder w
+  hp : ∀ t,0<a t
+  hG : ContDiff ℝ smOrder G
+  hA : ∀ t,HasDerivAt a (v t) t
+  hV : ∀ t,HasDerivAt v (w t) t
+  hf : G ((x,x),0)=(a x)^2
+  hc : ∀ᶠ p : ℝ×ℝ in 𝓝 (x,x), G (coneEmbed p)=unitMean (fun t => (a t)^2) p.1 p.2
+  he : ∀ᶠ q in 𝓝 (coincidence x), gradProduct a (world G) (world G) q=2*world G q
+  ht : ∀ᶠ q in 𝓝 (coincidence x), 2*gradProduct a (extendedU a G) (world G) q+
+      (boxField a v (world G) q-4)*extendedU a G q=0
+
+variable {a v w z q : ℝ → ℝ} {G : RadialChart → ℝ} {x : ℝ} {J : TransportJet}
+
+theorem ax123_nonzero (g : Geometry a v w G x) : G (coincidence x)≠0 := by
+  change G ((x,x),0)≠0
+  rw [g.hf]
+  exact pow_ne_zero _ (g.hp x).ne'
+
+theorem ax123_smooth (g : Geometry a v w G x) : ContDiff ℝ smOrder (refKernel a G x) :=
+  ax122_regularReference_smooth a G g.ha g.hp g.hG _ (ax123_nonzero g)
+
+theorem ax123_source (g : Geometry a v w G x) :
+    curvedField a v w (extendedU a G) =ᶠ[𝓝 (coincidence x)]
+      (fun p => -2*world G p*curvedField a v w (refKernel a G x) p) :=
+  ax122_transport_source_divisible a v w G x g.ha g.hv g.hw g.hp g.hG g.hA g.hV g.hf g.hc g.he g.ht
+
+theorem ax123_cone_zero (g : Geometry a v w G x) :
+    ∀ᶠ p in 𝓝 (coincidence x), chartGap p=0 → curvedField a v w (extendedU a G) p=0 := by
+  filter_upwards [ax123_source g] with p h
+  intro hz
+  rw [h]
+  simp [world,hz]
+
+def geomV (a v w z q : ℝ → ℝ) (x : ℝ) :=
+  vOne (nA (a x) (v x)) (nB (a x) (w x)) (nC (a x) (z x)) (nD (a x) (q x)) 0 0
+
+abbrev LocalPole (a v w z q : ℝ → ℝ) (x : ℝ) (J : TransportJet) :=
+  PoleSystem (nA (a x) (v x)) (nB (a x) (w x)) (nC (a x) (z x)) (nD (a x) (q x)) J
+
+theorem ax123_geometric_defect (g : Geometry a v w G x) (h : LocalPole a v w z q x J)
+    (hu : AmplitudeData (a x) (extendedU a G) x J) :
+    defect a v w (refKernel a G x) x= -3*geomV a v w z q x := by
+  have H := ax123_normal_extraction a v w G (extendedU a G) (refKernel a G x) x g.hG
+    (ax111_extendedU_smooth a G g.ha g.hp g.hG)
+    (ax122_curvedField_smooth a v w _ g.ha g.hv g.hw g.hp (ax123_smooth g)) (ax123_source g)
+  have hf : G (coincidence x)=(a x)^2 := g.hf
+  rw [ax123_slope_geometry a v w _ x _ _ J (g.hp x).ne' h hu,hf] at H
+  apply mul_left_cancel₀ (pow_ne_zero 2 (g.hp x).ne')
+  unfold geomV
+  linear_combination H
+
+theorem ax123_absolute_anomaly (g : Geometry a v w G x) (h : LocalPole a v w z q x J)
+    (hu : AmplitudeData (a x) (extendedU a G) x J) :
+    -defectDensity a v w (refKernel a G x) x+3*defectPressure a v w (refKernel a G x) x=
+      cTrace asB standardB (a x) (v x) (w x) (z x) (q x) :=
+  ax122_anomaly_from_defect a v w z q _ x (g.hp x).ne' (ax123_geometric_defect g h hu)
+
+-- The value and radial derivative follow from G and U alone.
+structure SpatialData (m : ℝ) (G : RadialChart → ℝ) (x : ℝ) (J : TransportJet) : Prop where
+  gs : chartPartial G es (coincidence x)=2*m^4*J.s02
+  gss : secondPartial G es es (coincidence x)=4*m^6*J.s03
+
+theorem ax123_wick (g : Geometry a v w G x) (h : LocalPole a v w z q x J)
+    (hs : SpatialData (a x) G x J) :
+    refKernel a G x (coincidence x)= -w x/(12*(a x)^3) := by
+  apply ax122_reference_wick a v w G x g.ha g.hp g.hv g.hG g.hA g.hV g.hf g.hc
+  rw [hs.gs,ax123_unique_s02 _ _ _ _ J h]
+  unfold nA
+  field_simp [(g.hp x).ne']
+  all_goals ring
+
+theorem ax123_numerator_ss (g : Geometry a v w G x) :
+    secondPartial (normalNumerator a G) es es (coincidence x)=
+      secondPartial G es es (coincidence x)/(a x)^2-secondPartial (extendedU a G) es es (coincidence x) := by
+  have hw := ax106_chartWeight_smooth a g.ha g.hp
+  have he : chartPartial (chartWeight a) es (coincidence x)=0 := ax121_weight_spatial a g.ha g.hp x x 0
+  unfold normalNumerator
+  rw [ax122_second_sub _ _ (hw.mul g.hG) (ax111_extendedU_smooth a G g.ha g.hp g.hG),
+    ax119_partial_second_product _ _ hw g.hG,ax122_weight_ss a g.ha g.hp,he]
+  simp only [chartWeight,coincidence]
+  field_simp [(g.hp x).ne']
+  all_goals ring
+
+theorem ax123_spatial (g : Geometry a v w G x) (h : LocalPole a v w z q x J)
+    (hu : AmplitudeData (a x) (extendedU a G) x J) (hs : SpatialData (a x) G x J) :
+    chartPartial (refKernel a G x) es (coincidence x)=(a x)^2*
+      regularR (nA (a x) (v x)) (nB (a x) (w x)) (nC (a x) (z x)) (nD (a x) (q x)) 0 0 := by
+  have H := ax122_reference_diag_s a G g.ha g.hp g.hG x (ax123_nonzero g)
+  dsimp only at H
+  have hf : G (coincidence x)=(a x)^2 := g.hf
+  have hw := ax123_wick g h hs
+  unfold refKernel at hw ⊢
+  rw [H,ax123_numerator_ss g,hs.gss,hu.uss,hs.gs,hw,hf,
+    ax123_unique_s03 _ _ _ _ J h,ax123_unique_u02 _ _ _ _ J h,ax123_unique_s02 _ _ _ _ J h]
+  unfold regularR nA nB nC
+  field_simp [(g.hp x).ne']
+  all_goals ring
+
+def wickVal (a w : ℝ → ℝ) (t : ℝ) := -w t/(12*(a t)^3)
+def halfSlope (a v w z : ℝ → ℝ) (t : ℝ) := w t*v t/(8*(a t)^4)-z t/(24*(a t)^3)
+
+theorem ax123_diag_deriv (R : RadialChart → ℝ) (hR : ContDiff ℝ smOrder R) (t : ℝ) :
+    HasDerivAt (fun u => R (coincidence u))
+      (chartPartial R ex (coincidence t)+chartPartial R ey (coincidence t)) t := by
+  have hd : HasDerivAt coincidence ((1,1),0) t :=
+    ((hasDerivAt_id t).prodMk (hasDerivAt_id t)).prodMk (hasDerivAt_const t (0:ℝ))
+  apply (ax110_partial_chain R hR _ _ _ hd).congr_deriv
+  rw [ax110_partial_basis]
+  ring
+
+theorem ax123_wick_deriv (t : ℝ) (hn : a t≠0)
+    (ha : HasDerivAt a (v t) t) (hw : HasDerivAt w (z t) t) :
+    HasDerivAt (wickVal a w) (2*halfSlope a v w z t) t := by
+  apply (hw.neg.div ((ha.pow 3).const_mul 12) (by change 12*(a t)^3≠0; exact mul_ne_zero (by norm_num) (pow_ne_zero _ hn))).congr_deriv
+  unfold halfSlope
+  field_simp [hn]
+  all_goals ring
+
+theorem ax123_half_deriv (t : ℝ) (hn : a t≠0)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (w t) t)
+    (hw : HasDerivAt w (z t) t) (hz : HasDerivAt z (q t) t) :
+    HasDerivAt (halfSlope a v w z)
+      ((a t)^2*(2*regularTT (nA (a t) (v t)) (nB (a t) (w t)) (nC (a t) (z t)) (nD (a t) (q t)) 0 0+
+        mixedTime (nA (a t) (v t)) (nB (a t) (w t)) (nC (a t) (z t)) (nD (a t) (q t)))) t := by
+  have h1 := (hw.mul hv).div ((ha.pow 4).const_mul 8) (by change 8*(a t)^4≠0; exact mul_ne_zero (by norm_num) (pow_ne_zero _ hn))
+  have h2 := hz.div ((ha.pow 3).const_mul 24) (by change 24*(a t)^3≠0; exact mul_ne_zero (by norm_num) (pow_ne_zero _ hn))
+  apply (h1.sub h2).congr_deriv
+  rw [ax94_mixedtime_formula]
+  unfold regularTT nA nB nC nD
+  field_simp [hn]
+  all_goals ring
+
+structure Diagonal (a w z q : ℝ → ℝ) (R : RadialChart → ℝ) (x : ℝ) : Prop where
+  pure : secondPartial R ey ey (coincidence x)=secondPartial R ex ex (coincidence x)
+  wick : (fun t => R (coincidence t)) =ᶠ[𝓝 x] wickVal a w
+  symm : ∀ᶠ t in 𝓝 x, chartPartial R ex (coincidence t)=chartPartial R ey (coincidence t)
+  hw : ∀ᶠ t in 𝓝 x, HasDerivAt w (z t) t
+  hz : HasDerivAt z (q x) x
+
+theorem ax123_first_germ (g : Geometry a v w G x) (d : Diagonal a w z q (refKernel a G x) x) :
+    (fun t => chartPartial (refKernel a G x) ey (coincidence t)) =ᶠ[𝓝 x] halfSlope a v w z := by
+  obtain ⟨O,hsub,hO,hx⟩ := mem_nhds_iff.mp d.wick
+  filter_upwards [hO.mem_nhds hx,d.symm,d.hw] with t ht hsym hw
+  have he : (fun u => refKernel a G x (coincidence u)) =ᶠ[𝓝 t] wickVal a w :=
+    Filter.Eventually.mono (hO.mem_nhds ht) hsub
+  have H := ((ax123_diag_deriv _ (ax123_smooth g) t).congr_of_eventuallyEq he.symm).unique
+    (ax123_wick_deriv t (g.hp t).ne' (g.hA t) hw)
+  rw [hsym] at H
+  change chartPartial (refKernel a G x) ey (coincidence t)=halfSlope a v w z t
+  linarith only [H]
+
+theorem ax123_first (g : Geometry a v w G x) (d : Diagonal a w z q (refKernel a G x) x) :
+    chartPartial (refKernel a G x) ex (coincidence x)=a x*
+      regularT (nA (a x) (v x)) (nB (a x) (w x)) (nC (a x) (z x)) (nD (a x) (q x)) 0 0 := by
+  have H : chartPartial (refKernel a G x) ey (coincidence x)=halfSlope a v w z x :=
+    (ax123_first_germ g d).eq_of_nhds
+  rw [d.symm.self_of_nhds,H]
+  unfold halfSlope regularT nA nB nC
+  field_simp [(g.hp x).ne']
+  all_goals ring
+
+
+theorem ax123_pure (g : Geometry a v w G x) (h : LocalPole a v w z q x J)
+    (hu : AmplitudeData (a x) (extendedU a G) x J) (hs : SpatialData (a x) G x J)
+    (d : Diagonal a w z q (refKernel a G x) x) :
+    secondPartial (refKernel a G x) ex ex (coincidence x)=2*(a x)^2*regularTT (nA (a x) (v x)) (nB (a x) (w x)) (nC (a x) (z x)) (nD (a x) (q x)) 0 0 := by
+  have H := ax123_geometric_defect g h hu
+  rw [ax122_defect_diagonal_formula,ax123_first g d,ax123_spatial g h hu hs,ax123_wick g h hs] at H
+  have he : (-2*(a x)^2*regularTT (nA (a x) (v x)) (nB (a x) (w x)) (nC (a x) (z x)) (nD (a x) (q x)) 0 0-
+      2*(v x/a x)*(a x*regularT (nA (a x) (v x)) (nB (a x) (w x)) (nC (a x) (z x)) (nD (a x) (q x)) 0 0)+6*((a x)^2*regularR (nA (a x) (v x)) (nB (a x) (w x)) (nC (a x) (z x)) (nD (a x) (q x)) 0 0)-
+      (w x/a x)*(-w x/(12*(a x)^3)))/(a x)^2= -3*geomV a v w z q x := by
+    unfold geomV regularTT regularT regularR vOne nA nB nC nD
+    field_simp [(g.hp x).ne']
+    all_goals ring
+  have hn := pow_ne_zero 2 (g.hp x).ne'
+  have h1 := (div_eq_iff hn).mp H
+  have h2 := (div_eq_iff hn).mp he
+  linarith only [h1,h2]
+
+theorem ax123_mixed (g : Geometry a v w G x) (h : LocalPole a v w z q x J)
+    (hu : AmplitudeData (a x) (extendedU a G) x J) (hs : SpatialData (a x) G x J)
+    (d : Diagonal a w z q (refKernel a G x) x) :
+    secondPartial (refKernel a G x) ex ey (coincidence x)=(a x)^2*mixedTime (nA (a x) (v x)) (nB (a x) (w x)) (nC (a x) (z x)) (nD (a x) (q x)) := by
+  have H := ((ax123_diag_deriv _ (ax110_partial_smooth _ ey (ax123_smooth g)) x).congr_of_eventuallyEq
+    (ax123_first_germ g d).symm).unique
+    (ax123_half_deriv x (g.hp x).ne' (g.hA x) (g.hV x) d.hw.self_of_nhds d.hz)
+  change secondPartial (refKernel a G x) ex ey (coincidence x)+secondPartial (refKernel a G x) ey ey (coincidence x)=_ at H
+  rw [d.pure,ax123_pure g h hu hs d] at H
+  linarith only [H]
+
+theorem ax123_absolute_stress (g : Geometry a v w G x) (h : LocalPole a v w z q x J)
+    (hu : AmplitudeData (a x) (extendedU a G) x J) (hs : SpatialData (a x) G x J)
+    (d : Diagonal a w z q (refKernel a G x) x) :
+    defectDensity a v w (refKernel a G x) x=cDensity asB standardB 0 (a x) (v x) (w x) (z x) ∧
+    defectPressure a v w (refKernel a G x) x=cPressure asB standardB 0 (a x) (v x) (w x) (z x) (q x) :=
+  ax122_absolute_stress_from_actual_jets a v w z q _ x (g.hp x).ne' (ax123_wick g h hs)
+    (ax123_first g d) (ax123_pure g h hu hs d) (ax123_mixed g h hu hs d) (ax123_spatial g h hu hs)
+
+theorem ax123_total_stress (g : Geometry a v w G x) (h : LocalPole a v w z q x J)
+    (hu : AmplitudeData (a x) (extendedU a G) x J) (hs : SpatialData (a x) G x J)
+    (d : Diagonal a w z q (refKernel a G x) x)
+    (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F)
+    (hSym : chartPartial F ex (coincidence x)=chartPartial F ey (coincidence x))
+    (hFlat : flatField F (coincidence x)=0) :
+    let M := secondPartial F ex ey (coincidence x)/2-3*chartPartial F es (coincidence x)
+    defectDensity a v w (fun u => refKernel a G x u+physicalChart a F u) x=
+      cDensity asB standardB 0 (a x) (v x) (w x) (z x)+M/((a x)^4*(4*Real.pi^2)) ∧
+    defectPressure a v w (fun u => refKernel a G x u+physicalChart a F u) x=
+      cPressure asB standardB 0 (a x) (v x) (w x) (z x) (q x)+M/(3*(a x)^4*(4*Real.pi^2)) := by
+  have H := ax122_total_actual_stress a v w _ F x g.ha g.hp (ax123_smooth g) hF g.hA g.hV hSym hFlat
+  obtain ⟨hr,ht⟩ := ax123_absolute_stress g h hu hs d
+  rw [hr,ht] at H
+  exact H
+
+-- Only one finite correction direction is varied, with all other
+-- counterterms fixed. A nonconstant defect is essential for uniqueness.
+def trialDensity (r f : ℝ → ℝ) (k t : ℝ) := (r t+k*f t)/(4*Real.pi^2)
+def trialPressure (p f : ℝ → ℝ) (k t : ℝ) := (p t-k*f t)/(4*Real.pi^2)
+def Conserves (r p : ℝ → ℝ) (H t : ℝ) :=
+  HasDerivAt r (-3*H*(r t+p t)) t
+
+theorem ax123_trial_sum (r p f : ℝ → ℝ) (k j t : ℝ) :
+    trialDensity r f k t+trialPressure p f k t=trialDensity r f j t+trialPressure p f j t := by
+  unfold trialDensity trialPressure
+  ring
+
+theorem ax123_trial_difference (r f : ℝ → ℝ) (k j : ℝ) :
+    (fun t => trialDensity r f k t-trialDensity r f j t)=
+      (fun t => ((k-j)/(4*Real.pi^2))*f t) := by
+  funext t
+  unfold trialDensity
+  ring
+
+theorem ax123_ward_rigidity (r p f : ℝ → ℝ) (H t k j b : ℝ)
+    (hf : HasDerivAt f b t) (hb : b≠0)
+    (hk : Conserves (trialDensity r f k) (trialPressure p f k) H t)
+    (hj : Conserves (trialDensity r f j) (trialPressure p f j) H t) : k=j := by
+  unfold Conserves at hk hj
+  have hd := hk.sub hj
+  rw [ax123_trial_sum r p f k j t,sub_self,ax123_trial_difference] at hd
+  have hz := (hf.const_mul ((k-j)/(4*Real.pi^2))).unique hd
+  have hzero := (mul_eq_zero.mp hz).resolve_right hb
+  exact sub_eq_zero.mp ((div_eq_zero_iff.mp hzero).resolve_right
+    (mul_ne_zero (by norm_num) (pow_ne_zero _ Real.pi_ne_zero)))
+
+def rawR (a v : ℝ → ℝ) (G : RadialChart → ℝ) (t : ℝ) :=
+  radialDensity a v (refKernel a G t) t
+def rawP (a v w : ℝ → ℝ) (G : RadialChart → ℝ) (t : ℝ) :=
+  radialPressure a v w (refKernel a G t) t
+def rawD (a v w : ℝ → ℝ) (G : RadialChart → ℝ) (t : ℝ) :=
+  defect a v w (refKernel a G t) t
+
+def Realised (a v w z q : ℝ → ℝ) (G : RadialChart → ℝ) (t : ℝ) : Prop :=
+  Geometry a v w G t ∧ Diagonal a w z q (refKernel a G t) t ∧
+    ∃ J : TransportJet, LocalPole a v w z q t J ∧
+      AmplitudeData (a t) (extendedU a G) t J ∧ SpatialData (a t) G t J
+
+theorem ax123_trial_value (e : Realised a v w z q G x) :
+    trialDensity (rawR a v G) (rawD a v w G) (1/3) x=
+      cDensity asB standardB 0 (a x) (v x) (w x) (z x) ∧
+    trialPressure (rawP a v w G) (rawD a v w G) (1/3) x=
+      cPressure asB standardB 0 (a x) (v x) (w x) (z x) (q x) := by
+  obtain ⟨g,d,J,h,hu,hs⟩ := e
+  obtain ⟨hr,hp⟩ := ax123_absolute_stress g h hu hs d
+  rw [← hr,← hp]
+  unfold trialDensity trialPressure rawR rawP rawD defectDensity defectPressure
+  constructor <;> ring
+
+theorem ax123_ward_exists (e : ∀ᶠ t in 𝓝 x, Realised a v w z q G t) :
+    Conserves (trialDensity (rawR a v G) (rawD a v w G) (1/3))
+      (trialPressure (rawP a v w G) (rawD a v w G) (1/3)) (v x/a x) x := by
+  have g := e.self_of_nhds.1
+  have d := e.self_of_nhds.2.1
+  have he : trialDensity (rawR a v G) (rawD a v w G) (1/3) =ᶠ[𝓝 x]
+      (fun t => cDensity asB standardB 0 (a t) (v t) (w t) (z t)) :=
+    e.mono (fun _ h => (ax123_trial_value h).1)
+  obtain ⟨hr,hp⟩ := ax123_trial_value e.self_of_nhds
+  unfold Conserves
+  rw [hr,hp]
+  exact (ax119_cWard_density_derivative asB standardB 0 a v w z q x (g.hp x).ne'
+    (g.hA x) (g.hV x) d.hw.self_of_nhds d.hz).congr_of_eventuallyEq he
+
+theorem ax123_unique_finite_correction (e : ∀ᶠ t in 𝓝 x, Realised a v w z q G t)
+    (b : ℝ) (hf : HasDerivAt (rawD a v w G) b x) (hb : b≠0) (k : ℝ) :
+    Conserves (trialDensity (rawR a v G) (rawD a v w G) k)
+      (trialPressure (rawP a v w G) (rawD a v w G) k) (v x/a x) x ↔ k=1/3 := by
+  constructor
+  · intro hk
+    exact ax123_ward_rigidity _ _ _ _ _ _ _ _ hf hb hk (ax123_ward_exists e)
+  · rintro rfl
+    exact ax123_ward_exists e
+
+-- Direct use in the obstruction theorem; no assumptions on the stress
+-- or logarithmic coefficients, and no spatial jet of G beyond its value.
+def TraceGeometry (a v w z q : ℝ → ℝ) (G : RadialChart → ℝ) (t : ℝ) : Prop :=
+  Geometry a v w G t ∧ ∃ J : TransportJet, LocalPole a v w z q t J ∧
+    AmplitudeData (a t) (extendedU a G) t J
+
+def splitTrace (a v w : ℝ → ℝ) (G : RadialChart → ℝ) (t : ℝ) :=
+  -defectDensity a v w (refKernel a G t) t+3*defectPressure a v w (refKernel a G t) t
+
+theorem ax123_elliptic_trace (e : TraceGeometry a v w z q G x) (E l : ℝ)
+    (hE : (v x)^2=E-l*(a x)^4) (hw : w x= -2*l*(a x)^3)
+    (hz : z x= -6*l*(a x)^2*v x) (hq : q x= -12*l*a x*(v x)^2+12*l^2*(a x)^5) :
+    splitTrace a v w G x=anomaly asB E l (a x) := by
+  obtain ⟨g,J,h,hu⟩ := e
+  unfold splitTrace
+  rw [ax123_absolute_anomaly g h hu,hw,hz,hq]
+  exact ax119_flat_elliptic_trace asB standardB _ _ _ _ (g.hp x).ne' hE
+
+theorem ax123_point_split_obstruction (Gx : ℝ → RadialChart → ℝ) (I : Set ℝ)
+    (κ E l L : ℝ) (hk : κ≠0) (hb : asB≠0) (hC : E≠0)
+    (e : ∀ t ∈ I, TraceGeometry a v w z q (Gx t) t)
+    (he : ∀ t ∈ I, (v t)^2=E-l*(a t)^4)
+    (hw : ∀ t ∈ I, w t= -2*l*(a t)^3)
+    (hz : ∀ t ∈ I, z t= -6*l*(a t)^2*v t)
+    (hq : ∀ t ∈ I, q t= -12*l*a t*(v t)^2+12*l^2*(a t)^5)
+    (hv : ∃ t ∈ I, ∃ u ∈ I, a t≠a u) :
+    ¬ ∀ t ∈ I, 12*l+4*L-κ*splitTrace a v w (Gx t) t=0 := by
+  intro h
+  apply elliptic_backreaction_obstruction κ asB E l L a I hk hb hC (fun t ht => (e t ht).1.hp t) hv
+  intro t ht
+  unfold traceResidual
+  rw [← ax123_elliptic_trace (e t ht) E l (he t ht) (hw t ht) (hz t ht) (hq t ht)]
+  exact h t ht
+
+theorem ax123_asB_ne : asB≠0 := by
+  unfold asB yEulerCoefficient
+  exact mul_ne_zero (by norm_num) (div_ne_zero (by norm_num) (by positivity))
+
+structure Branch (a v w z q : ℝ → ℝ) (E l t : ℝ) : Prop where
+  energy : (v t)^2=E-l*(a t)^4
+  acc : w t= -2*l*(a t)^3
+  third : z t= -6*l*(a t)^2*v t
+  fourth : q t= -12*l*a t*(v t)^2+12*l^2*(a t)^5
+
+variable {E l : ℝ}
+
+theorem ax123_branch_of_motion (g : Geometry a v w G x)
+    (hE : (v x)^2=E-l*(a x)^4)
+    (hw : ∀ᶠ t in 𝓝 x, w t= -2*l*(a t)^3)
+    (hz : ∀ᶠ t in 𝓝 x, HasDerivAt w (z t) t) (hq : HasDerivAt z (q x) x) :
+    Branch a v w z q E l x := by
+  have he : w =ᶠ[𝓝 x] (fun t => -2*l*(a t)^3) := hw
+  obtain ⟨O,hsub,hO,hx⟩ := mem_nhds_iff.mp he
+  have h3 : z =ᶠ[𝓝 x] (fun t => -6*l*(a t)^2*v t) := by
+    filter_upwards [hO.mem_nhds hx,hz] with t ht hd
+    have ht' : w =ᶠ[𝓝 t] (fun u => -2*l*(a u)^3) := Filter.Eventually.mono (hO.mem_nhds ht) hsub
+    exact (hd.congr_of_eventuallyEq ht'.symm).unique (ax119_flat_elliptic_third l a v t (g.hA t))
+  have hv := g.hV x
+  rw [hw.self_of_nhds] at hv
+  exact ⟨hE,hw.self_of_nhds,h3.eq_of_nhds,(hq.congr_of_eventuallyEq h3.symm).unique
+    (ax119_flat_elliptic_fourth l a v x (g.hA x) hv)⟩
+
+theorem ax123_rawD_branch (e : Realised a v w z q G x) (b : Branch a v w z q E l x) :
+    rawD a v w G x= -(12*Real.pi^2)*anomaly asB E l (a x) := by
+  obtain ⟨g,_,J,h,hu,_⟩ := e
+  have t : TraceGeometry a v w z q G x := ⟨g,J,h,hu⟩
+  have H := ax123_elliptic_trace t E l b.energy b.acc b.third b.fourth
+  unfold splitTrace at H
+  rw [ax122_defect_trace_corrected] at H
+  have he := (div_eq_iff (by positivity : (12:ℝ)*Real.pi^2≠0)).mp H
+  unfold rawD
+  linear_combination -he
+
+theorem ax123_branch_variation (e : ∀ᶠ t in 𝓝 x, Realised a v w z q G t)
+    (b : ∀ᶠ t in 𝓝 x, Branch a v w z q E l t) (hE : E≠0) (hv : v x≠0) :
+    ∃ c : ℝ, HasDerivAt (rawD a v w G) c x ∧ c≠0 := by
+  have g := e.self_of_nhds.1
+  have hn := (g.hp x).ne'
+  have he : rawD a v w G =ᶠ[𝓝 x] (fun t => -(12*Real.pi^2)*anomaly asB E l (a t)) := by
+    filter_upwards [e,b] with t ht hb
+    exact ax123_rawD_branch ht hb
+  have hd := (((((hasDerivAt_const x (E^2)).div ((g.hA x).pow 8)
+    (pow_ne_zero 8 hn)).sub_const (l^2)).const_mul asB).const_mul (-(12*Real.pi^2)))
+  have H : HasDerivAt (fun t => -(12*Real.pi^2)*anomaly asB E l (a t))
+      (96*Real.pi^2*asB*E^2*v x/(a x)^9) x := by
+    apply hd.congr_deriv
+    field_simp [hn]
+    all_goals ring
+  refine ⟨_,H.congr_of_eventuallyEq he,?_⟩
+  exact div_ne_zero (mul_ne_zero (mul_ne_zero (mul_ne_zero (by positivity) ax123_asB_ne)
+    (pow_ne_zero 2 hE)) hv) (pow_ne_zero 9 hn)
+
+theorem ax123_elliptic_ward_iff (e : ∀ᶠ t in 𝓝 x, Realised a v w z q G t)
+    (b : ∀ᶠ t in 𝓝 x, Branch a v w z q E l t) (hE : E≠0) (hv : v x≠0) (k : ℝ) :
+    Conserves (trialDensity (rawR a v G) (rawD a v w G) k)
+      (trialPressure (rawP a v w G) (rawD a v w G) k) (v x/a x) x ↔ k=1/3 := by
+  obtain ⟨c,hc,hn⟩ := ax123_branch_variation e b hE hv
+  exact ax123_unique_finite_correction e c hc hn k
+
+theorem ax123_obstruction_from_motion (Gx : ℝ → RadialChart → ℝ) (I : Set ℝ)
+    (κ E l L : ℝ) (hk : κ≠0) (hC : E≠0)
+    (e : ∀ t ∈ I, TraceGeometry a v w z q (Gx t) t)
+    (he : ∀ t ∈ I, (v t)^2=E-l*(a t)^4)
+    (hw : ∀ t ∈ I, ∀ᶠ u in 𝓝 t, w u= -2*l*(a u)^3)
+    (hz : ∀ t ∈ I, ∀ᶠ u in 𝓝 t, HasDerivAt w (z u) u)
+    (hq : ∀ t ∈ I, HasDerivAt z (q t) t)
+    (hv : ∃ t ∈ I, ∃ u ∈ I, a t≠a u) :
+    ¬ ∀ t ∈ I, 12*l+4*L-κ*splitTrace a v w (Gx t) t=0 := by
+  have B (t : ℝ) (ht : t ∈ I) := ax123_branch_of_motion (e t ht).1 (he t ht) (hw t ht) (hz t ht) (hq t ht)
+  exact ax123_point_split_obstruction Gx I κ E l L hk ax123_asB_ne hC e he
+    (fun t ht => (B t ht).acc) (fun t ht => (B t ht).third) (fun t ht => (B t ht).fourth) hv
+
+-- Comparison with the independently solved finite logarithmic recursion.
+theorem ax123_pole_extension (A B C D : ℝ) (J : TransportJet) (h : PoleSystem A B C D J) :
+    ∃ K : TransportJet, TransportEquations A B C D K ∧
+      K.u01=J.u01 ∧ K.u11=J.u11 ∧ K.u21=J.u21 ∧ K.u02=J.u02 ∧ K.s02=J.s02 ∧ K.s03=J.s03 := by
+  have k := ax80_transport_exists A B C D
+  refine ⟨canonicalJet A B C D,k,?_,?_,?_,?_,?_,?_⟩
+  · exact (ax80_unique_u01 A B C D _ k).trans (ax123_unique_u01 A B C D J h).symm
+  · exact (ax80_unique_u11 A B C D _ k).trans (ax123_unique_u11 A B C D J h).symm
+  · exact (ax80_unique_u21 A B C D _ k).trans (ax123_unique_u21 A B C D J h).symm
+  · exact (ax80_unique_u02 A B C D _ k).trans (ax123_unique_u02 A B C D J h).symm
+  · exact (ax80_unique_s02 A B C D _ k).trans (ax123_unique_s02 A B C D J h).symm
+  · exact (ax80_unique_s03 A B C D _ k).trans (ax123_unique_s03 A B C D J h).symm
+
+theorem ax123_total_log_two (A B C D : ℝ) (K : TransportJet)
+    (k : TransportEquations A B C D K) (t s : ℝ) :
+    K.v00+K.v10*t+K.v20*t^2+K.v01*s+K.v1*(s-t^2)/2=0 := by
+  rw [ax80_unique_v00 A B C D K k,ax80_unique_v10 A B C D K k,
+    ax80_unique_v20 A B C D K k,ax80_unique_v01 A B C D K k,ax80_unique_v1 A B C D K k]
+  ring
+
+theorem ax123_log_comparison (g : Geometry a v w G x) (h : LocalPole a v w z q x J)
+    (hu : AmplitudeData (a x) (extendedU a G) x J) :
+    ∃ K : TransportJet, TransportEquations (nA (a x) (v x)) (nB (a x) (w x))
+      (nC (a x) (z x)) (nD (a x) (q x)) K ∧
+      AmplitudeData (a x) (extendedU a G) x K ∧
+      defect a v w (refKernel a G x) x= -3*K.v1 ∧
+      ∀ t s : ℝ, K.v00+K.v10*t+K.v20*t^2+K.v01*s+K.v1*(s-t^2)/2=0 := by
+  obtain ⟨K,k,h1,h2,h3,h4,_,_⟩ := ax123_pole_extension _ _ _ _ J h
+  refine ⟨K,k,?_,?_,ax123_total_log_two _ _ _ _ K k⟩
+  · constructor
+    · rw [h1,hu.us]
+    · rw [h2,hu.uxs]
+    · rw [h3,hu.uxxs]
+    · rw [h4,hu.uss]
+  · rw [ax123_geometric_defect g h hu,ax80_unique_v1 _ _ _ _ K k]
+    unfold geomV vOne
+    ring
+
+-- A single local G suffices to move the cutoff base point.
+theorem ax123_wick_near
+    (e : ∀ᶠ t in 𝓝 x, Geometry a v w G t ∧
+      ∃ K : TransportJet, LocalPole a v w z q t K ∧ SpatialData (a t) G t K) :
+    (fun t => refKernel a G x (coincidence t)) =ᶠ[𝓝 x] wickVal a w := by
+  have g := e.self_of_nhds.1
+  have hc : Tendsto coincidence (𝓝 x) (𝓝 (coincidence x)) := by
+    have hd : HasDerivAt coincidence ((1,1),0) x :=
+      ((hasDerivAt_id x).prodMk (hasDerivAt_id x)).prodMk (hasDerivAt_const x (0:ℝ))
+    exact hd.continuousAt
+  have H := ax122_regularReference_germ a G g.hG _ (ax123_nonzero g)
+  filter_upwards [e,hc.eventually H] with t ht hval
+  obtain ⟨gt,K,hk,hs⟩ := ht
+  have Ht := (ax122_regularReference_germ a G gt.hG _ (ax123_nonzero gt)).eq_of_nhds
+  exact hval.trans (Ht.symm.trans (ax123_wick gt hk hs))
+
+end
+end EBP.AX123
+
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_exists
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_z0
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_z1
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_z2
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_s30
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_s11
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_s40
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_s21
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_s02
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_s50
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_s31
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_s12
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_s41
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_s22
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_s03
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_u10
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_u20
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_u01
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_u30
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_u11
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_u21
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_u02
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_ray_deriv
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_normal
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_operator_slope
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_source_slope
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_normal_extraction
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_contraction
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_slope_geometry
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_nonzero
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_smooth
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_source
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_cone_zero
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_geometric_defect
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_absolute_anomaly
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_wick
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_numerator_ss
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_spatial
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_diag_deriv
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_wick_deriv
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_half_deriv
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_first_germ
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_first
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_pure
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_mixed
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_absolute_stress
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_total_stress
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_trial_sum
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_trial_difference
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_ward_rigidity
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_trial_value
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_ward_exists
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_unique_finite_correction
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_elliptic_trace
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_point_split_obstruction
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_asB_ne
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_branch_of_motion
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_rawD_branch
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_branch_variation
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_elliptic_ward_iff
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_obstruction_from_motion
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_pole_extension
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_total_log_two
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_log_comparison
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX123.ax123_wick_near
