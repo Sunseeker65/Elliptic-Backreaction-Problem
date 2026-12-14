@@ -51722,7 +51722,7 @@ coordinate, or squared geodesic interval is used. -/
 namespace EBP.AX126
 open EBP EBP.AX80 EBP.AX94 EBP.AX97 EBP.AX105 EBP.AX106 EBP.AX108 EBP.AX109 EBP.AX110 EBP.AX111 EBP.AX112 EBP.AX113 EBP.AX114 EBP.AX115 EBP.AX119 EBP.AX121 EBP.AX122 EBP.AX123 EBP.AX124 EBP.AX125
 open Filter Set MeasureTheory
-open scoped Topology BigOperators
+open scoped Topology BigOperators NNReal
 noncomputable section
 set_option maxHeartbeats 30000000
 set_option synthInstance.maxHeartbeats 4000000
@@ -51744,7 +51744,7 @@ theorem ext_smul (c : ℝ) (f : ScalarPath) (t : ℝ) : extendPath (c • f) t=c
 theorem ext_const (c t : ℝ) : extendPath (constPath c) t=c := ax108_constPath_apply c _
 
 theorem path_area_integral (f : ScalarPath) : pathArea f=∫ t in (0:ℝ)..1, extendPath f t := by
-  change primitive (extendPath f) 0 (pathClamp 1 : ℝ)=_
+  change (∫ t in (0:ℝ)..(pathClamp 1 : ℝ), extendPath f t)=_
   rw [ax108_clamp_exact 1 (by norm_num : (1:ℝ)∈Icc (-1:ℝ) 2)]
 
 theorem path_area_const (c : ℝ) : pathArea (constPath c)=c := ax108_const_integral_end c
@@ -51813,19 +51813,23 @@ theorem invariant_variation (A V : ℝ → ScalarPath) (k s : ℝ → ℝ) (r t 
     apply H.congr_deriv
     simp only [Nat.cast_ofNat,Nat.reduceSub,pow_one,Pi.pow_apply]
     ring
-  exact (H'.congr_of_eventuallyEq he.symm).unique hs
+  have he' : s =ᶠ[𝓝 r] (fun u => (extendPath (V u) t)^2-k u*(extendPath (A u) t)^2) :=
+    he.mono (fun _ hu => hu.symm)
+  exact (H'.congr_of_eventuallyEq he').unique hs
 
 theorem endpoint_variation (T : ℝ → ScalarPath) (f : ℝ → ℝ) (r t df : ℝ) (dT : ScalarPath)
     (hT : HasDerivAt T dT r) (hf : HasDerivAt f df r)
-    (he : ∀ᶠ u in 𝓝 r, extendPath (T u) t=f u) : extendPath dT t=df :=
-  ((path_eval_derivative T dT r t hT).congr_of_eventuallyEq he.symm).unique hf
+    (he : ∀ᶠ u in 𝓝 r, extendPath (T u) t=f u) : extendPath dT t=df := by
+  have he' : f =ᶠ[𝓝 r] (fun u => extendPath (T u) t) := he.mono (fun _ hu => hu.symm)
+  exact ((path_eval_derivative T dT r t hT).congr_of_eventuallyEq he').unique hf
 
 theorem action_derivative (k L : ℝ → ℝ) (r dk dL : ℝ)
     (hk : HasDerivAt k dk r) (hL : HasDerivAt L dL r) :
     HasDerivAt (fun u => -k u*(L u)^2/2) (-dk*(L r)^2/2-k r*L r*dL) r := by
-  apply ((hk.neg.mul (hL.pow 2)).div_const 2).congr_deriv
-  simp only [Nat.cast_ofNat,Nat.reduceSub,pow_one,Pi.pow_apply]
-  ring
+  have H := (hk.neg.mul (hL.pow 2)).div_const 2
+  apply H.congr_deriv
+  norm_num [Pi.neg_apply, Pi.pow_apply]
+  all_goals ring
 
 theorem first_variation_algebra (L k dk dL dx dy ds v0 v1 : ℝ)
     (h : v1*dy-v0*dx=ds/2+dk*L/2+k*dL) :
@@ -51901,7 +51905,10 @@ def chartLine (p d : ShotChart) (r : ℝ) : ShotChart := p+r • d
 theorem chart_line_zero (p d : ShotChart) : chartLine p d 0=p := by simp [chartLine]
 
 theorem chart_line_derivative (p d : ShotChart) (r : ℝ) : HasDerivAt (chartLine p d) d r := by
-  simpa only [chartLine,one_smul,id_eq] using ((hasDerivAt_id r).smul_const d).const_add p
+  have H : HasDerivAt (fun t : ℝ => t • d) ((1:ℝ) • d) r := (hasDerivAt_id r).smul_const d
+  have H' : HasDerivAt (fun t : ℝ => p+t • d) ((0:ShotChart)+(1:ℝ) • d) r :=
+    (hasDerivAt_const r p).add H
+  simpa only [chartLine,one_smul,zero_add] using H'
 
 theorem chart_line_tendsto (p d : ShotChart) : Tendsto (chartLine p d) (𝓝 0) (𝓝 p) := by
   have H : Tendsto (chartLine p d) (𝓝 0) (𝓝 (chartLine p d 0)) := (chart_line_derivative p d 0).continuousAt
@@ -52018,10 +52025,17 @@ theorem shot_eikonal (a ap : ℝ → ℝ) (p : ShotChart) (T V A : ShotChart →
 theorem shot_near (a ap : ℝ → ℝ) (p : ShotChart) (T V A : ShotChart → ScalarPath) (k : ShotChart → ℝ)
     (h : Shot a ap p T V A k) : ∀ᶠ q in 𝓝 p, Shot a ap q T V A k := by
   obtain ⟨O,hsub,hO,hp⟩ := mem_nhds_iff.mp h.path
-  filter_upwards [h.smoothT.analyticAt.eventually_analyticAt,h.smoothV.analyticAt.eventually_analyticAt,
-    h.smoothA.analyticAt.eventually_analyticAt,h.smoothK.analyticAt.eventually_analyticAt,hO.mem_nhds hp]
-    with q ht hv ha hk hq
-  exact ⟨ht.contDiffAt,hv.contDiffAt,ha.contDiffAt,hk.contDiffAt,(hO.mem_nhds hq).mono hsub⟩
+  have hT : AnalyticAt ℝ T p := h.smoothT.analyticAt
+  have hV : AnalyticAt ℝ V p := h.smoothV.analyticAt
+  have hA : AnalyticAt ℝ A p := h.smoothA.analyticAt
+  have hK : AnalyticAt ℝ k p := h.smoothK.analyticAt
+  have hTe : ∀ᶠ q in 𝓝 p, AnalyticAt ℝ T q := hT.eventually_analyticAt
+  have hVe : ∀ᶠ q in 𝓝 p, AnalyticAt ℝ V q := hV.eventually_analyticAt
+  have hAe : ∀ᶠ q in 𝓝 p, AnalyticAt ℝ A q := hA.eventually_analyticAt
+  have hKe : ∀ᶠ q in 𝓝 p, AnalyticAt ℝ k q := hK.eventually_analyticAt
+  filter_upwards [hTe,hVe,hAe,hKe,hO.mem_nhds hp] with q ht hv ha hk hq
+  have hOq : ∀ᶠ u in 𝓝 q, u∈O := hO.mem_nhds hq
+  exact ⟨ht.contDiffAt,hv.contDiffAt,ha.contDiffAt,hk.contDiffAt,hOq.mono (fun _ hu => hsub hu)⟩
 
 theorem shot_eikonal_germ (a ap : ℝ → ℝ) (p : ShotChart) (T V A : ShotChart → ScalarPath) (k : ShotChart → ℝ)
     (h : Shot a ap p T V A k) (ha : ∀ t,HasDerivAt a (ap t) t) (hp : ∀ t,a t≠0) :
@@ -52112,7 +52126,8 @@ theorem shot_k_smooth (I : AuxState → AuxState) (x : ℝ)
 
 theorem shot_length_normal (U : AuxState → PathPair) (I : AuxState → AuxState) (p : ShotChart) :
     shotLen (shotA U I) p=normalLength U (initialShot I p) := by
-  unfold shotLen shotA shotPair pathArea normalLength
+  change endEval (pathIntegralCLM ((U (initialShot I p)).1*(U (initialShot I p)).1)) =
+    endEval (pathIntegralCLM ((U (initialShot I p)).1^2))
   rw [pow_two]
 
 theorem shot_factor_action (a : ℝ → ℝ) (U : AuxState → PathPair) (I : AuxState → AuxState) (p : ShotChart)
@@ -52128,8 +52143,10 @@ theorem shot_factor_action (a : ℝ → ℝ) (U : AuxState → PathPair) (I : Au
   linarith only [H]
 
 theorem normal_left (a : ℝ → ℝ) (T : AuxState → ℝ) (I : AuxState → AuxState) (p : ShotChart)
-    (h : endpointMap a T (initialShot I p)=toNormal p) : (initialShot I p).1.1=p.1.1 :=
-  congrArg (fun z : AuxState => z.1.1) h
+    (h : endpointMap a T (initialShot I p)=toNormal p) : (initialShot I p).1.1=p.1.1 := by
+  have H := congrArg (fun z : AuxState => z.1.1) h
+  change (initialShot I p).1.1=p.1.1 at H
+  exact H
 
 theorem normal_time_difference (a : ℝ → ℝ) (T : AuxState → ℝ) (I : AuxState → AuxState) (p : ShotChart)
     (h : endpointMap a T (initialShot I p)=toNormal p) :
@@ -52339,11 +52356,11 @@ theorem auxiliary_unique (f df θ v ψ w : ℝ → ℝ) (k : ℝ)
   let D : ℝ → ℝ×ℝ := fun t => (θ t-ψ t,v t-w t)
   have hd : Continuous d := continuous_const.mul ((ax105_unitMean_joint df hdf).comp (hψ.prodMk hθ))
   obtain ⟨M,hM⟩ := (isCompact_Icc : IsCompact (Icc (-1:ℝ) 2)).exists_bound_of_continuousOn (f:=d) hd.continuousOn
-  let N : ℝ≥0 := ⟨max 1 M,le_trans zero_le_one (le_max_left _ _)⟩
+  let N : ℝ≥0 := ⟨max (1:ℝ) M,le_trans (by norm_num : (0:ℝ)≤1) (le_max_left _ _)⟩
   have hLip (t : ℝ) (ht : t∈Ioo (-1:ℝ) 2) : LipschitzOnWith N (scaleDifferenceField c d t) Set.univ := by
     apply LipschitzWith.lipschitzOnWith
     apply ax108_scale_difference_lip c d N t
-    · change ‖(1:ℝ)‖≤max 1 M
+    · change ‖(1:ℝ)‖≤max (1:ℝ) M
       rw [norm_one]
       exact le_max_left _ _
     · exact (hM t ⟨ht.1.le,ht.2.le⟩).trans (le_max_right _ _)
@@ -52378,7 +52395,7 @@ theorem reverse_unit_interval (t : ℝ) (ht : t∈Icc (0:ℝ) 1) : 1-t∈Icc (0:
   exact ⟨by linarith [ht.2],by linarith [ht.1]⟩
 
 theorem reverse_parameter_derivative (t : ℝ) : HasDerivAt (fun u : ℝ => 1-u) (-1) t := by
-  simpa only [zero_sub] using (hasDerivAt_const t (1:ℝ)).sub (hasDerivAt_id t)
+  simpa only [zero_sub,id_eq] using (hasDerivAt_const t (1:ℝ)).sub (hasDerivAt_id t)
 
 theorem reversed_time_derivative (θ v : ℝ → ℝ) (t : ℝ)
     (h : HasDerivAt θ (v (1-t)) (1-t)) : HasDerivAt (fun u => θ (1-u)) (-v (1-t)) t := by
@@ -52519,7 +52536,7 @@ theorem reverse_endpoint_map (a ap : ℝ → ℝ) (U : AuxState → PathPair) (I
     rw [neg_sq]
     exact hrad
   change ((r.1.1,r.1.2+r.2*(endpointCorrection ∘ U) r),r.1.2^2-r.2*(a r.1.1)^2)=((p.1.2,p.1.1-p.1.2),p.2)
-  rw [htime,hrad']
+  exact Prod.ext (Prod.ext (show r.1.1=p.1.2 from rfl) htime) hrad'
 
 theorem reverse_length_match (a ap : ℝ → ℝ) (U : AuxState → PathPair) (I : AuxState → AuxState) (p : ShotChart)
     (hca : Continuous a) (df : ℝ → ℝ) (hdf : Continuous df) (hf : ∀ t,HasDerivAt (fun u => a u*ap u) (df t) t)
@@ -52538,6 +52555,7 @@ theorem reverse_length_match (a ap : ℝ → ℝ) (U : AuxState → PathPair) (I
     rw [uIcc_of_le (by norm_num : (0:ℝ)≤1)] at ht
     have ht' : t∈Ioo (-1:ℝ) 2 := ⟨by linarith [ht.1],by linarith [ht.2]⟩
     have he : ψ t=θ (1-t) := (reverse_path_match a ap U I p df hdf hf hE hG hR t ht').1
+    change (a (ψ t))^2=(a (θ (1-t)))^2
     rw [he]
   exact H.trans (reverse_integral (fun t => (a (θ t))^2) ((hca.comp (ax108_extend_continuous _)).pow 2))
 
@@ -52556,8 +52574,9 @@ theorem reverse_action_point (a ap : ℝ → ℝ) (U : AuxState → PathPair) (I
   unfold shotAction
   rw [shot_length_normal U I (turn p),hi,hl]
   have hk : shotK I (turn p)=shotK I p := by
-    unfold shotK
-    rw [hi]
+    change (initialShot I (turn p)).2=(initialShot I p).2
+    have H := congrArg (fun z : AuxState => z.2) hi
+    exact H
   rw [hk]
 
 theorem actual_action_reciprocity (a ap : ℝ → ℝ) (U : AuxState → PathPair) (I : AuxState → AuxState) (x : ℝ)
@@ -52671,7 +52690,7 @@ theorem actual_elliptic_obstruction (l E κ Λ : ℝ) (a v : ℝ → ℝ) (S : S
     ax123_elliptic_trace (hg t).2.2 E l (he t htS) rfl rfl rfl
   refine ⟨Gx,fun t => ⟨(hg t).1,(hg t).2.1⟩,ht,?_⟩
   intro hzero
-  apply elliptic_backreaction_obstruction κ asB E l Λ a S hk ax123_asB_ne hE hp hm
+  apply elliptic_backreaction_obstruction κ asB E l Λ a S hk ax123_asB_ne hE (fun t _ => hp t) hm
   intro t htS
   unfold traceResidual
   rw [← ht t htS]
@@ -52691,7 +52710,11 @@ theorem regular_solve_derivative (n : ℕ) (F dF : ℝ → ℝ) (hF : ContDiff �
     (hd : ∀ r,HasDerivAt F (dF r) r) (r : ℝ) :
     HasDerivAt (regularSolve n F) (regularSolve (n+1) dF r) r := by
   have H := ax119_weightedMean_right (fun t : ℝ => t^n) F dF (contDiff_id.pow n) hF hd 0 r
-  simpa only [regularSolve,pow_succ] using H
+  have he : (fun t : ℝ => t^n*t) = (fun t : ℝ => t^(n+1)) := by
+    funext t
+    exact (pow_succ t n).symm
+  rw [he] at H
+  exact H
 
 theorem regular_solve_integral (n : ℕ) (F : ℝ → ℝ) (r : ℝ) :
     r^(n+1)*regularSolve n F r=primitive (fun u => u^n*F u) 0 r := by
@@ -52709,7 +52732,7 @@ theorem regular_solve_at_zero (n : ℕ) (F : ℝ → ℝ) : regularSolve n F 0=F
   rw [ax119_weightedMean_diagonal]
   unfold unitIntegral
   rw [integral_pow]
-  simp only [Nat.cast_add,Nat.cast_one,one_pow,zero_pow (Nat.succ_ne_zero n),sub_zero]
+  simp only [one_pow,zero_pow (Nat.succ_ne_zero n),sub_zero]
   ring
 
 theorem regular_solve_equation (n : ℕ) (F : ℝ → ℝ) (hF : ContDiff ℝ smOrder F) (r : ℝ) :
@@ -52719,7 +52742,7 @@ theorem regular_solve_equation (n : ℕ) (F : ℝ → ℝ) (hF : ContDiff ℝ sm
     rw [regular_solve_at_zero,zero_mul,zero_add]
     field_simp [show (n:ℝ)+1≠0 by positivity]
   · have hd := vector_integrating_factor (E:=ℝ) n (regularSolve n F) r
-      ((regular_solve_smooth n F hF).differentiableAt (by simp [smOrder]))
+      ((regular_solve_smooth n F hF).differentiable (by simp [smOrder]) r)
     have he : (fun s => s^(n+1) • regularSolve n F s) = primitive (fun u => u^n*F u) 0 := by
       funext s
       rw [smul_eq_mul]
@@ -52751,9 +52774,11 @@ theorem regular_solve_add (n : ℕ) (F G : ℝ → ℝ) (hF : ContDiff ℝ smOrd
   intro r
   have h1 := regular_solve_equation n F hF r
   have h2 := regular_solve_equation n G hG r
-  have hF' : HasDerivAt (regularSolve n F) (deriv (regularSolve n F) r) r := ((regular_solve_smooth n F hF).differentiableAt (by simp [smOrder])).hasDerivAt
-  have hG' : HasDerivAt (regularSolve n G) (deriv (regularSolve n G) r) r := ((regular_solve_smooth n G hG).differentiableAt (by simp [smOrder])).hasDerivAt
-  rw [(hF'.add hG').deriv]
+  have hF' : HasDerivAt (regularSolve n F) (deriv (regularSolve n F) r) r := ((regular_solve_smooth n F hF).differentiable (by simp [smOrder]) r).hasDerivAt
+  have hG' : HasDerivAt (regularSolve n G) (deriv (regularSolve n G) r) r := ((regular_solve_smooth n G hG).differentiable (by simp [smOrder]) r).hasDerivAt
+  have hD : HasDerivAt (fun t => regularSolve n F t+regularSolve n G t)
+      (deriv (regularSolve n F) r+deriv (regularSolve n G) r) r := hF'.add hG'
+  rw [hD.deriv]
   linear_combination h1+h2
 
 def radialTransport (n : ℕ) (b V : ℝ → ℝ) (r : ℝ) : ℝ := 2*r*deriv V r+(b r-4+2*((n:ℝ)+1))*V r
@@ -52777,9 +52802,9 @@ theorem radial_solve_equation (n : ℕ) (U b P : ℝ → ℝ)
   let H := regularSolve n F
   have hF : ContDiff ℝ smOrder F := hP.div (contDiff_const.mul hU) (fun r => mul_ne_zero (by norm_num) (hn r))
   have hH := regular_solve_smooth n F hF
-  have hU' : HasDerivAt U (deriv U r) r := (hU.differentiableAt (by simp [smOrder])).hasDerivAt
-  have hH' : HasDerivAt H (deriv H r) r := (hH.differentiableAt (by simp [smOrder])).hasDerivAt
-  have hD := hU'.mul hH'
+  have hU' : HasDerivAt U (deriv U r) r := (hU.differentiable (by simp [smOrder]) r).hasDerivAt
+  have hH' : HasDerivAt H (deriv H r) r := (hH.differentiable (by simp [smOrder]) r).hasDerivAt
+  have hD : HasDerivAt (fun t => U t*H t) (deriv U r*H r+U r*deriv H r) r := hU'.mul hH'
   have hE := regular_solve_equation n F hF r
   have hP' : 2*U r*(r*deriv H r+((n:ℝ)+1)*H r)=P r := by
     change r*deriv H r+((n:ℝ)+1)*H r=F r at hE
@@ -52796,7 +52821,6 @@ theorem radial_solve_coincidence (n : ℕ) (U P : ℝ → ℝ) (hn : U 0≠0) :
   unfold radialSolve
   rw [regular_solve_at_zero]
   field_simp [hn,show (n:ℝ)+1≠0 by positivity]
-  <;> ring
 
 theorem radial_solve_zero (n : ℕ) (U : ℝ → ℝ) : radialSolve n U 0=0 := by
   have h : (fun t => (0 : ℝ → ℝ) t/(2*U t))=(0 : ℝ → ℝ) := by funext t; simp
