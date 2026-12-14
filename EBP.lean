@@ -49073,7 +49073,12 @@ theorem commute_second (hf : ContDiff ℝ smOrder F) (u b p : RadialChart) :
     secondPartial F u b p=secondPartial F b u p := by
   rw [eval_second hf,eval_second hf]
   have hc : ContDiffAt ℝ smOrder F p := hf.contDiffAt
-  have hs := hc.isSymmSndFDerivAt (by simp [smOrder])
+  have htwo : (2 : WithTop ENat) ≤ smOrder := by
+    change ((2 : ENat) : WithTop ENat) ≤ ((⊤ : ENat) : WithTop ENat)
+    exact WithTop.coe_le_coe.mpr le_top
+  have hs := hc.isSymmSndFDerivAt (by
+    rw [minSmoothness_of_isRCLikeNormedField]
+    exact htwo)
   exact hs u b
 
 theorem turn_det (hf : ContDiff ℝ smOrder F) (p : RadialChart) :
