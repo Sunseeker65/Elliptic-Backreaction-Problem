@@ -48361,16 +48361,16 @@ theorem ax123_source_slope (a v w : ℝ → ℝ) (G R : RadialChart → ℝ) (x 
     (hG : ContDiff ℝ smOrder G) (hD : ContDiff ℝ smOrder (curvedField a v w R)) :
     HasDerivAt (fun s => -2*world G (ray x s)*curvedField a v w R (ray x s))
       (-G (coincidence x)*defect a v w R x) 0 := by
-  have h0 := (((hasDerivAt_id (0:ℝ)).mul (ax123_normal G hG x)).div_const 2).const_mul (-2)
-  have h := h0.mul (ax123_normal _ hD x)
+  let F : ℝ → ℝ := fun s => -G (ray x s)*curvedField a v w R (ray x s)
+  have hF : HasDerivAt F _ 0 := (ax123_normal G hG x).neg.mul (ax123_normal _ hD x)
   have he : (fun s => -2*world G (ray x s)*curvedField a v w R (ray x s)) =
-      (fun s : ℝ => -2*(id s*G (ray x s)/2)*curvedField a v w R (ray x s)) := by
+      (fun s : ℝ => s*F s) := by
     funext s
-    simp [world,chartGap,coneGraph,ray]
+    simp only [world,chartGap,coneGraph,ray,F,sub_self]
+    ring
   rw [he]
-  apply h.congr_deriv
-  simp only [id_eq,ray,coincidence,defect]
-  ring
+  apply ((hasDerivAt_id (0:ℝ)).mul hF).congr_deriv
+  simp [F,ray,coincidence,defect]
 
 theorem ax123_normal_extraction (a v w : ℝ → ℝ) (G U R : RadialChart → ℝ) (x : ℝ)
     (hG : ContDiff ℝ smOrder G) (hU : ContDiff ℝ smOrder U)
@@ -48533,7 +48533,8 @@ theorem ax123_wick_deriv (t : ℝ) (hn : a t≠0)
     HasDerivAt (wickVal a w) (2*halfSlope a v w z t) t := by
   apply (hw.neg.div ((ha.pow 3).const_mul 12) (by change 12*(a t)^3≠0; exact mul_ne_zero (by norm_num) (pow_ne_zero _ hn))).congr_deriv
   unfold halfSlope
-  field_simp [hn]
+  norm_num [Pi.neg_apply, Pi.pow_apply, Pi.mul_apply]
+  all_goals field_simp [hn]
   all_goals ring
 
 theorem ax123_half_deriv (t : ℝ) (hn : a t≠0)
@@ -48547,7 +48548,8 @@ theorem ax123_half_deriv (t : ℝ) (hn : a t≠0)
   apply (h1.sub h2).congr_deriv
   rw [ax94_mixedtime_formula]
   unfold regularTT nA nB nC nD
-  field_simp [hn]
+  norm_num [Pi.pow_apply, Pi.mul_apply, Pi.div_apply, Pi.sub_apply]
+  all_goals field_simp [hn]
   all_goals ring
 
 structure Diagonal (a w z q : ℝ → ℝ) (R : RadialChart → ℝ) (x : ℝ) : Prop where
@@ -48656,8 +48658,10 @@ theorem ax123_ward_rigidity (r p f : ℝ → ℝ) (H t k j b : ℝ)
     (hk : Conserves (trialDensity r f k) (trialPressure p f k) H t)
     (hj : Conserves (trialDensity r f j) (trialPressure p f j) H t) : k=j := by
   unfold Conserves at hk hj
-  have hd := hk.sub hj
-  rw [ax123_trial_sum r p f k j t,sub_self,ax123_trial_difference] at hd
+  rw [ax123_trial_sum r p f k j t] at hk
+  have hd : HasDerivAt (fun u => trialDensity r f k u-trialDensity r f j u) 0 t :=
+    (hk.sub hj).congr_deriv (sub_self _)
+  rw [ax123_trial_difference r f k j] at hd
   have hz := (hf.const_mul ((k-j)/(4*Real.pi^2))).unique hd
   have hzero := (mul_eq_zero.mp hz).resolve_right hb
   exact sub_eq_zero.mp ((div_eq_zero_iff.mp hzero).resolve_right
@@ -48796,7 +48800,8 @@ theorem ax123_branch_variation (e : ∀ᶠ t in 𝓝 x, Realised a v w z q G t)
   have H : HasDerivAt (fun t => -(12*Real.pi^2)*anomaly asB E l (a t))
       (96*Real.pi^2*asB*E^2*v x/(a x)^9) x := by
     apply hd.congr_deriv
-    field_simp [hn]
+    norm_num [Pi.pow_apply, Pi.mul_apply, Pi.div_apply, Pi.sub_apply]
+    all_goals field_simp [hn]
     all_goals ring
   refine ⟨_,H.congr_of_eventuallyEq he,?_⟩
   exact div_ne_zero (mul_ne_zero (mul_ne_zero (mul_ne_zero (by positivity) ax123_asB_ne)
@@ -49009,3 +49014,280 @@ set_option maxHeartbeats 20000000 in
 #print axioms EBP.AX123.ax123_log_comparison
 set_option maxHeartbeats 20000000 in
 #print axioms EBP.AX123.ax123_wick_near
+
+/-! AX124. Scalar radial adaptation of the diagonal/split calculus of
+FHT N21D. No Dirac or Floquet hypothesis is imported. Reciprocity of the
+world function is an explicit local hypothesis, not asserted for arbitrary G. -/
+namespace EBP.AX124
+open EBP EBP.AX80 EBP.AX105 EBP.AX106 EBP.AX110 EBP.AX111 EBP.AX119 EBP.AX121 EBP.AX122 EBP.AX123
+open Filter Topology
+noncomputable section
+set_option maxHeartbeats 20000000
+
+def turn : RadialChart →L[ℝ] RadialChart :=
+  let p := ContinuousLinearMap.fst ℝ (ℝ × ℝ) ℝ
+  let u := (ContinuousLinearMap.fst ℝ ℝ ℝ).comp p
+  let v := (ContinuousLinearMap.snd ℝ ℝ ℝ).comp p
+  (v.prod u).prod (ContinuousLinearMap.snd ℝ (ℝ × ℝ) ℝ)
+
+theorem turn_eval (p : RadialChart) : turn p=((p.1.2,p.1.1),p.2) := rfl
+theorem turn_diag (t : ℝ) : turn (coincidence t)=coincidence t := rfl
+theorem turn_x : turn ex=ey := rfl
+theorem turn_y : turn ey=ex := rfl
+theorem turn_s : turn es=es := rfl
+theorem turn_gap (p : RadialChart) : chartGap (turn p)=chartGap p := by
+  rw [turn_eval]
+  unfold chartGap coneGraph
+  dsimp only
+  ring
+
+def EvenNear (F : RadialChart → ℝ) (x : ℝ) := (F ∘ turn) =ᶠ[𝓝 (coincidence x)] F
+
+variable {F G : RadialChart → ℝ} {x : ℝ} {a v w z q : ℝ → ℝ}
+
+theorem turn_tendsto (x : ℝ) : Tendsto turn (𝓝 (coincidence x)) (𝓝 (coincidence x)) :=
+  turn.continuous.continuousAt
+
+theorem turn_first (hf : ContDiff ℝ smOrder F) (u p : RadialChart) :
+    chartPartial (F ∘ turn) u p=chartPartial F (turn u) (turn p) := by
+  have hd := (hf.differentiable (by simp [smOrder] : smOrder≠0) (turn p)).hasFDerivAt
+  unfold chartPartial
+  exact congrArg (fun M : RadialChart →L[ℝ] ℝ => M u) (hd.comp p turn.hasFDerivAt).fderiv
+
+theorem turn_second (hf : ContDiff ℝ smOrder F) (u b p : RadialChart) :
+    secondPartial (F ∘ turn) u b p=secondPartial F (turn u) (turn b) (turn p) := by
+  unfold secondPartial
+  rw [show chartPartial (F ∘ turn) b=chartPartial F (turn b) ∘ turn from
+    funext (fun y => turn_first hf b y)]
+  exact turn_first (ax110_partial_smooth F _ hf) u p
+
+theorem eval_second (hf : ContDiff ℝ smOrder F) (u b p : RadialChart) :
+    secondPartial F u b p=fderiv ℝ (fderiv ℝ F) p u b := by
+  have hs : ContDiff ℝ smOrder (fderiv ℝ F) := hf.fderiv_right (by simp [smOrder])
+  have hd := (hs.differentiable (by simp [smOrder] : smOrder≠0) p).hasFDerivAt
+  let L : (RadialChart →L[ℝ] ℝ) →L[ℝ] ℝ := ContinuousLinearMap.apply ℝ ℝ b
+  change fderiv ℝ (L ∘ (fderiv ℝ F)) p u=_
+  exact congrArg (fun M : RadialChart →L[ℝ] ℝ => M u) (L.hasFDerivAt.comp p hd).fderiv
+
+theorem commute_second (hf : ContDiff ℝ smOrder F) (u b p : RadialChart) :
+    secondPartial F u b p=secondPartial F b u p := by
+  rw [eval_second hf,eval_second hf]
+  have hc : ContDiffAt ℝ smOrder F p := hf.contDiffAt
+  have hs := hc.isSymmSndFDerivAt (by simp [smOrder])
+  exact hs u b
+
+theorem turn_det (hf : ContDiff ℝ smOrder F) (p : RadialChart) :
+    signedDet (F ∘ turn) p=signedDet F (turn p) := by
+  unfold signedDet
+  simp only [turn_second hf,turn_first hf,turn_x,turn_y,turn_s]
+  rw [commute_second hf ey ex,commute_second hf ey es,commute_second hf es ex]
+  simp only [turn_eval]
+  ring
+
+
+theorem det_local (hf : ContDiff ℝ smOrder F) (h : EvenNear F x) : EvenNear (signedDet F) x := by
+  change (F ∘ turn) =ᶠ[𝓝 (coincidence x)] F at h
+  unfold EvenNear
+  filter_upwards [ax122_partial_germ _ _ _ es h,ax122_second_germ _ _ _ ex ey h,
+    ax122_second_germ _ _ _ es es h,ax122_second_germ _ _ _ ex es h,
+    ax122_second_germ _ _ _ es ey h] with p hs hxy hss hxs hsy
+  change signedDet F (turn p)=signedDet F p
+  rw [← turn_det hf p]
+  unfold signedDet
+  rw [hs,hxy,hss,hxs,hsy]
+
+theorem delta_local (a : ℝ → ℝ) (hg : ContDiff ℝ smOrder G) (h : EvenNear (world G) x) :
+    EvenNear (geometricDelta a G) x := by
+  unfold EvenNear
+  filter_upwards [det_local (ax111_world_smooth G hg) h] with p hp
+  change signedDet (world G) (turn p)=signedDet (world G) p at hp
+  change geometricDelta a G (turn p)=geometricDelta a G p
+  unfold geometricDelta
+  rw [hp,turn_eval]
+  dsimp only
+  rw [mul_comm ((a p.1.2)^4) ((a p.1.1)^4)]
+
+theorem pole_local (a : ℝ → ℝ) (hg : ContDiff ℝ smOrder G) (h : EvenNear (world G) x) :
+    EvenNear (geometricPole a G) x := by
+  unfold EvenNear
+  filter_upwards [delta_local a hg h,h] with p hd hw
+  change geometricDelta a G (turn p)=geometricDelta a G p at hd
+  change world G (turn p)=world G p at hw
+  change geometricPole a G (turn p)=geometricPole a G p
+  unfold geometricPole
+  rw [hd,hw]
+
+theorem flat_pole_turn (a : ℝ → ℝ) (p : RadialChart) :
+    conformalPole a (turn p)=conformalPole a p := by
+  unfold conformalPole chartWeight
+  rw [turn_gap,turn_eval]
+  dsimp only
+  rw [mul_comm (a p.1.2) (a p.1.1)]
+
+theorem reference_local (g : Geometry a v w G x) (h : EvenNear (world G) x) :
+    EvenNear (refKernel a G x) x := by
+  have H := ax122_log_free_representation a G x g.ha g.hp g.hG g.hf g.hc
+  have hr := (ax123_smooth g).continuous
+  unfold EvenNear
+  refine ax122_regularReference_unique a G _ _ (coincidence x) (hr.comp turn.continuous) hr ?_ H
+  filter_upwards [(turn_tendsto x).eventually H,pole_local a g.hG h] with p hp he
+  intro hn
+  have hh := hp (by rw [turn_gap]; exact hn)
+  change geometricPole a G (turn p)=geometricPole a G p at he
+  rw [flat_pole_turn,he] at hh
+  exact hh
+
+theorem diag_first (hf : ContDiff ℝ smOrder F) (h : EvenNear F x) :
+    ∀ᶠ t in 𝓝 x, chartPartial F ex (coincidence t)=chartPartial F ey (coincidence t) := by
+  have hd : HasDerivAt coincidence ((1,1),0) x :=
+    ((hasDerivAt_id x).prodMk (hasDerivAt_id x)).prodMk (hasDerivAt_const x (0:ℝ))
+  have he := ax122_partial_germ (F ∘ turn) F (coincidence x) ey h
+  filter_upwards [hd.continuousAt.eventually he] with t ht
+  rw [turn_first hf,turn_y,turn_diag] at ht
+  exact ht
+
+theorem diag_pure (hf : ContDiff ℝ smOrder F) (h : EvenNear F x) :
+    secondPartial F ey ey (coincidence x)=secondPartial F ex ex (coincidence x) := by
+  have H := ax122_second_germ_value (F ∘ turn) F (coincidence x) ex ex h
+  rw [turn_second hf,turn_x,turn_diag] at H
+  exact H
+
+theorem odd_split_zero (hf : ContDiff ℝ smOrder F) (h : EvenNear F x) :
+    chartPartial F ((1,-1),0) (coincidence x)=0 := by
+  rw [ax110_partial_basis,(diag_first hf h).self_of_nhds]
+  ring
+
+theorem half_total (hf : ContDiff ℝ smOrder F) (h : EvenNear F x) :
+    HasDerivAt (fun t => F (coincidence t)) (2*chartPartial F ex (coincidence x)) x := by
+  apply (ax123_diag_deriv F hf x).congr_deriv
+  rw [(diag_first hf h).self_of_nhds]
+  ring
+
+def LocalData (a v w z q : ℝ → ℝ) (G : RadialChart → ℝ) (t : ℝ) : Prop :=
+  Geometry a v w G t ∧ ∃ J : TransportJet, LocalPole a v w z q t J ∧
+    AmplitudeData (a t) (extendedU a G) t J ∧ SpatialData (a t) G t J
+
+theorem build_diagonal (e : ∀ᶠ t in 𝓝 x, LocalData a v w z q G t)
+    (h : EvenNear (world G) x) (hw : ∀ᶠ t in 𝓝 x, HasDerivAt w (z t) t)
+    (hz : HasDerivAt z (q x) x) : Diagonal a w z q (refKernel a G x) x := by
+  have g := e.self_of_nhds.1
+  have hr := reference_local g h
+  refine ⟨diag_pure (ax123_smooth g) hr,?_,diag_first (ax123_smooth g) hr,hw,hz⟩
+  apply ax123_wick_near (v := v) (z := z) (q := q)
+  filter_upwards [e] with t ht
+  obtain ⟨gt,J,k,_,s⟩ := ht
+  exact ⟨gt,J,k,s⟩
+
+theorem lift_near (e : ∀ᶠ t in 𝓝 x, LocalData a v w z q G t)
+    (h : EvenNear (world G) x) (hw : ∀ᶠ t in 𝓝 x, HasDerivAt w (z t) t)
+    (hz : ∀ᶠ t in 𝓝 x, HasDerivAt z (q t) t) :
+    ∀ᶠ t in 𝓝 x, Realised a v w z q G t := by
+  obtain ⟨O,hsub,hO,hx⟩ := mem_nhds_iff.mp (e.and hw)
+  change (world G ∘ turn) =ᶠ[𝓝 (coincidence x)] world G at h
+  obtain ⟨U,hu,hU,hxu⟩ := mem_nhds_iff.mp h
+  have hd : HasDerivAt coincidence ((1,1),0) x :=
+    ((hasDerivAt_id x).prodMk (hasDerivAt_id x)).prodMk (hasDerivAt_const x (0:ℝ))
+  have hnear : ∀ᶠ t in 𝓝 x, coincidence t ∈ U := (show Tendsto coincidence (𝓝 x) (𝓝 (coincidence x)) from hd.continuousAt) (hU.mem_nhds hxu)
+  filter_upwards [hO.mem_nhds hx,hnear,hz] with t ht hu' hz'
+  have near : ∀ᶠ y in 𝓝 t, LocalData a v w z q G y ∧ HasDerivAt w (z y) y :=
+    Filter.Eventually.mono (hO.mem_nhds ht) hsub
+  have ht' : EvenNear (world G) t := Filter.Eventually.mono (hU.mem_nhds hu') hu
+  have data := near.self_of_nhds.1
+  exact ⟨data.1,build_diagonal (near.mono (fun _ d => d.1)) ht' (near.mono (fun _ d => d.2)) hz',data.2⟩
+
+theorem stress_of_reciprocity (e : ∀ᶠ t in 𝓝 x, LocalData a v w z q G t)
+    (h : EvenNear (world G) x) (hw : ∀ᶠ t in 𝓝 x, HasDerivAt w (z t) t)
+    (hz : HasDerivAt z (q x) x) :
+    defectDensity a v w (refKernel a G x) x=cDensity asB standardB 0 (a x) (v x) (w x) (z x) ∧
+    defectPressure a v w (refKernel a G x) x=cPressure asB standardB 0 (a x) (v x) (w x) (z x) (q x) := by
+  obtain ⟨g,J,k,u,s⟩ := e.self_of_nhds
+  exact ax123_absolute_stress g k u s (build_diagonal e h hw hz)
+
+theorem ward_of_reciprocity (e : ∀ᶠ t in 𝓝 x, LocalData a v w z q G t)
+    (h : EvenNear (world G) x) (hw : ∀ᶠ t in 𝓝 x, HasDerivAt w (z t) t)
+    (hz : ∀ᶠ t in 𝓝 x, HasDerivAt z (q t) t)
+    {E l : ℝ} (b : ∀ᶠ t in 𝓝 x, Branch a v w z q E l t) (hE : E≠0) (hv : v x≠0) (k : ℝ) :
+    Conserves (trialDensity (rawR a v G) (rawD a v w G) k)
+      (trialPressure (rawP a v w G) (rawD a v w G) k) (v x/a x) x ↔ k=1/3 :=
+  ax123_elliptic_ward_iff (lift_near e h hw hz) b hE hv k
+
+-- Wordwise pullback for an arbitrary finite number of radial derivatives.
+theorem turn_word (hf : ContDiff ℝ smOrder F) (vs : List RadialChart) :
+    chartJet vs (F ∘ turn) = chartJet (vs.map (fun u => turn u)) F ∘ turn := by
+  induction vs with
+  | nil => rfl
+  | cons u vs ih =>
+    funext p
+    simp only [chartJet,List.map_cons,ih,Function.comp_apply]
+    exact turn_first (ax122_jet_smooth _ F hf) u p
+
+theorem diagonal_word (hf : ContDiff ℝ smOrder F) (h : EvenNear F x) (vs : List RadialChart) :
+    chartJet (vs.map (fun u => turn u)) F (coincidence x)=chartJet vs F (coincidence x) := by
+  have H := (ax122_jet_germ vs (F ∘ turn) F (coincidence x) h).eq_of_nhds
+  rw [turn_word hf vs,Function.comp_apply,turn_diag] at H
+  exact H
+
+theorem reference_word (g : Geometry a v w G x) (h : EvenNear (world G) x) (vs : List RadialChart) :
+    chartJet (vs.map (fun u => turn u)) (refKernel a G x) (coincidence x)=
+      chartJet vs (refKernel a G x) (coincidence x) :=
+  diagonal_word (ax123_smooth g) (reference_local g h) vs
+
+end
+end EBP.AX124
+
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.turn_eval
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.turn_diag
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.turn_x
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.turn_y
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.turn_s
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.turn_gap
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.turn_tendsto
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.turn_first
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.turn_second
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.eval_second
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.commute_second
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.turn_det
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.det_local
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.delta_local
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.pole_local
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.flat_pole_turn
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.reference_local
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.diag_first
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.diag_pure
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.odd_split_zero
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.half_total
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.build_diagonal
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.lift_near
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.stress_of_reciprocity
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.ward_of_reciprocity
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.turn_word
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.diagonal_word
+set_option maxHeartbeats 20000000 in
+#print axioms EBP.AX124.reference_word
