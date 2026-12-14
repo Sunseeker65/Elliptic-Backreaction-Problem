@@ -49306,6 +49306,8 @@ set_option maxHeartbeats 20000000
 set_option synthInstance.maxHeartbeats 4000000
 set_option maxRecDepth 12000
 set_option linter.unusedVariables false
+set_option linter.unusedSimpArgs false
+set_option linter.unnecessarySeqFocus false
 
 /-! AX125: differential realization on the signed squared-radius chart.
 The local Hamilton-Jacobi equation of the constructed action is still an
@@ -49398,18 +49400,16 @@ theorem liftRight_smooth (f : ℝ → ℝ) (h : ContDiff ℝ smOrder f) : ContDi
 theorem D_liftLeft (f df : ℝ → ℝ) (h : ∀ t, HasDerivAt f (df t) t) (d : RadialChart) :
     D (liftLeft f) d = fun p => df p.1.1*d.1.1 := by
   funext p
-  have H := (h p.1.1).hasFDerivAt.comp p leftCoord.hasFDerivAt
-  unfold D chartPartial liftLeft
-  have hh := congrArg (fun M : RadialChart →L[ℝ] ℝ => M d) H.fderiv
-  first | exact hh | simpa [leftCoord, mul_comm, smul_eq_mul] using hh
+  have H := (h (leftCoord p)).hasFDerivAt.comp p leftCoord.hasFDerivAt
+  change fderiv ℝ (f ∘ leftCoord) p d = df p.1.1*d.1.1
+  rw [H.fderiv] <;> first | rfl | (change d.1.1 * df p.1.1 = df p.1.1 * d.1.1; ring) | (simp [leftCoord, smul_eq_mul, mul_comm])
 
 theorem D_liftRight (f df : ℝ → ℝ) (h : ∀ t, HasDerivAt f (df t) t) (d : RadialChart) :
     D (liftRight f) d = fun p => df p.1.2*d.1.2 := by
   funext p
-  have H := (h p.1.2).hasFDerivAt.comp p rightCoord.hasFDerivAt
-  unfold D chartPartial liftRight
-  have hh := congrArg (fun M : RadialChart →L[ℝ] ℝ => M d) H.fderiv
-  first | exact hh | simpa [rightCoord, mul_comm, smul_eq_mul] using hh
+  have H := (h (rightCoord p)).hasFDerivAt.comp p rightCoord.hasFDerivAt
+  change fderiv ℝ (f ∘ rightCoord) p d = df p.1.2*d.1.2
+  rw [H.fderiv] <;> first | rfl | (change d.1.2 * df p.1.2 = df p.1.2 * d.1.2; ring) | (simp [rightCoord, smul_eq_mul, mul_comm])
 
 theorem D_radius (d : RadialChart) : D radius d = fun _ => d.2 := by
   funext p
@@ -49469,24 +49469,24 @@ def Direction.vec : Direction → RadialChart
 
 inductive Expr
   | c (r : ℝ)
-  | j (n i j k : ℕ)
+  | atom (n i j k : ℕ)
   | add (u v : Expr)
   | sub (u v : Expr)
   | mul (u v : Expr)
 
 def Expr.eval (F : ℕ → Field) : Expr → Field
   | .c r => fun _ => r
-  | .j n i j k => jet (F n) i j k
+  | .atom n i j k => jet (F n) i j k
   | .add u v => fun p => u.eval F p+v.eval F p
   | .sub u v => fun p => u.eval F p-v.eval F p
   | .mul u v => fun p => u.eval F p*v.eval F p
 
 def Expr.diff (d : Direction) : Expr → Expr
   | .c _ => .c 0
-  | .j n i j k => match d with
-    | .x => .j n (i+1) j k
-    | .y => .j n i (j+1) k
-    | .s => .j n i j (k+1)
+  | .atom n i j k => match d with
+    | .x => .atom n (i+1) j k
+    | .y => .atom n i (j+1) k
+    | .s => .atom n i j (k+1)
   | .add u v => .add (u.diff d) (v.diff d)
   | .sub u v => .sub (u.diff d) (v.diff d)
   | .mul u v => .add (.mul (u.diff d) v) (.mul u (v.diff d))
@@ -49494,8 +49494,8 @@ def Expr.diff (d : Direction) : Expr → Expr
 theorem Expr.eval_smooth (F : ℕ → Field) (hF : ∀ n, ContDiff ℝ smOrder (F n)) (e : Expr) :
     ContDiff ℝ smOrder (e.eval F) := by
   induction e with
-  | c r => exact contDiff_const
-  | j n i j k => exact jet_smooth _ (hF n) i j k
+  | c r => exact (contDiff_const : ContDiff ℝ smOrder (fun _ : RadialChart => r))
+  | atom n i j k => exact jet_smooth _ (hF n) i j k
   | add u v hu hv => exact hu.add hv
   | sub u v hu hv => exact hu.sub hv
   | mul u v hu hv => exact hu.mul hv
@@ -49504,7 +49504,7 @@ theorem Expr.diff_sound (F : ℕ → Field) (hF : ∀ n, ContDiff ℝ smOrder (F
     D (e.eval F) d.vec = (e.diff d).eval F := by
   induction e with
   | c r => exact D_const r d.vec
-  | j n i j k =>
+  | atom n i j k =>
     cases d
     · exact D_jet_x (F n) i j k
     · exact D_jet_y (F n) (hF n) i j k
@@ -49567,11 +49567,11 @@ theorem family_smooth (S U : Field) (a v : ℝ → ℝ)
   · exact contDiff_snd
   · exact liftRight_smooth a ha
 
-def eikonalExpr : Expr := (Expr.add (Expr.add (Expr.mul (Expr.c (-1)) (Expr.mul (Expr.j 0 1 0 0) (Expr.j 0 1 0 0))) (Expr.mul (Expr.mul (Expr.c (-2)) (Expr.j 0 0 0 0)) (Expr.mul (Expr.j 2 0 0 0) (Expr.j 2 0 0 0)))) (Expr.mul (Expr.mul (Expr.c (4)) (Expr.j 4 0 0 0)) (Expr.mul (Expr.j 0 0 0 1) (Expr.j 0 0 0 1))))
+def eikonalExpr : Expr := (Expr.add (Expr.add (Expr.mul (Expr.c (-1)) (Expr.mul (Expr.atom 0 1 0 0) (Expr.atom 0 1 0 0))) (Expr.mul (Expr.mul (Expr.c (-2)) (Expr.atom 0 0 0 0)) (Expr.mul (Expr.atom 2 0 0 0) (Expr.atom 2 0 0 0)))) (Expr.mul (Expr.mul (Expr.c (4)) (Expr.atom 4 0 0 0)) (Expr.mul (Expr.atom 0 0 0 1) (Expr.atom 0 0 0 1))))
 
-def transportExpr : Expr := (Expr.add (Expr.add (Expr.mul (Expr.j 1 0 0 0) (Expr.add (Expr.add (Expr.add (Expr.add (Expr.mul (Expr.c (-4)) (Expr.mul (Expr.mul (Expr.j 2 0 0 0) (Expr.j 2 0 0 0)) (Expr.j 2 0 0 0))) (Expr.mul (Expr.mul (Expr.c (-1)) (Expr.j 0 2 0 0)) (Expr.j 2 0 0 0))) (Expr.mul (Expr.mul (Expr.c (-2)) (Expr.j 0 1 0 0)) (Expr.j 3 0 0 0))) (Expr.mul (Expr.mul (Expr.c (6)) (Expr.j 0 0 0 1)) (Expr.j 2 0 0 0))) (Expr.mul (Expr.mul (Expr.mul (Expr.c (4)) (Expr.j 0 0 0 2)) (Expr.j 2 0 0 0)) (Expr.j 4 0 0 0)))) (Expr.mul (Expr.mul (Expr.mul (Expr.c (-2)) (Expr.j 0 1 0 0)) (Expr.j 1 1 0 0)) (Expr.j 2 0 0 0))) (Expr.mul (Expr.mul (Expr.mul (Expr.mul (Expr.c (8)) (Expr.j 0 0 0 1)) (Expr.j 1 0 0 1)) (Expr.j 2 0 0 0)) (Expr.j 4 0 0 0)))
+def transportExpr : Expr := (Expr.add (Expr.add (Expr.mul (Expr.atom 1 0 0 0) (Expr.add (Expr.add (Expr.add (Expr.add (Expr.mul (Expr.c (-4)) (Expr.mul (Expr.mul (Expr.atom 2 0 0 0) (Expr.atom 2 0 0 0)) (Expr.atom 2 0 0 0))) (Expr.mul (Expr.mul (Expr.c (-1)) (Expr.atom 0 2 0 0)) (Expr.atom 2 0 0 0))) (Expr.mul (Expr.mul (Expr.c (-2)) (Expr.atom 0 1 0 0)) (Expr.atom 3 0 0 0))) (Expr.mul (Expr.mul (Expr.c (6)) (Expr.atom 0 0 0 1)) (Expr.atom 2 0 0 0))) (Expr.mul (Expr.mul (Expr.mul (Expr.c (4)) (Expr.atom 0 0 0 2)) (Expr.atom 2 0 0 0)) (Expr.atom 4 0 0 0)))) (Expr.mul (Expr.mul (Expr.mul (Expr.c (-2)) (Expr.atom 0 1 0 0)) (Expr.atom 1 1 0 0)) (Expr.atom 2 0 0 0))) (Expr.mul (Expr.mul (Expr.mul (Expr.mul (Expr.c (8)) (Expr.atom 0 0 0 1)) (Expr.atom 1 0 0 1)) (Expr.atom 2 0 0 0)) (Expr.atom 4 0 0 0)))
 
-def detExpr : Expr := (Expr.add (Expr.mul (Expr.mul (Expr.c (-8)) (Expr.mul (Expr.j 0 0 0 1) (Expr.j 0 0 0 1))) (Expr.add (Expr.mul (Expr.j 0 1 1 0) (Expr.add (Expr.j 0 0 0 1) (Expr.mul (Expr.mul (Expr.c (2)) (Expr.j 0 0 0 2)) (Expr.j 4 0 0 0)))) (Expr.mul (Expr.mul (Expr.mul (Expr.c (-2)) (Expr.j 0 0 1 1)) (Expr.j 0 1 0 1)) (Expr.j 4 0 0 0)))) (Expr.mul (Expr.mul (Expr.mul (Expr.j 1 0 0 0) (Expr.j 1 0 0 0)) (Expr.mul (Expr.mul (Expr.mul (Expr.j 2 0 0 0) (Expr.j 2 0 0 0)) (Expr.j 2 0 0 0)) (Expr.j 2 0 0 0))) (Expr.mul (Expr.mul (Expr.mul (Expr.j 5 0 0 0) (Expr.j 5 0 0 0)) (Expr.j 5 0 0 0)) (Expr.j 5 0 0 0))))
+def detExpr : Expr := (Expr.add (Expr.mul (Expr.mul (Expr.c (-8)) (Expr.mul (Expr.atom 0 0 0 1) (Expr.atom 0 0 0 1))) (Expr.add (Expr.mul (Expr.atom 0 1 1 0) (Expr.add (Expr.atom 0 0 0 1) (Expr.mul (Expr.mul (Expr.c (2)) (Expr.atom 0 0 0 2)) (Expr.atom 4 0 0 0)))) (Expr.mul (Expr.mul (Expr.mul (Expr.c (-2)) (Expr.atom 0 0 1 1)) (Expr.atom 0 1 0 1)) (Expr.atom 4 0 0 0)))) (Expr.mul (Expr.mul (Expr.mul (Expr.atom 1 0 0 0) (Expr.atom 1 0 0 0)) (Expr.mul (Expr.mul (Expr.mul (Expr.atom 2 0 0 0) (Expr.atom 2 0 0 0)) (Expr.atom 2 0 0 0)) (Expr.atom 2 0 0 0))) (Expr.mul (Expr.mul (Expr.mul (Expr.atom 5 0 0 0) (Expr.atom 5 0 0 0)) (Expr.atom 5 0 0 0)) (Expr.atom 5 0 0 0))))
 
 theorem jet_zero (F : Field) : jet F 0 0 0=F := rfl
 
@@ -49622,7 +49622,6 @@ theorem base_world_s (a : ℝ → ℝ) (G : Field) (hG : ContDiff ℝ smOrder G)
   change chartPartial (world G) es (coincidence x)=_
   rw [ax119_world_partial G hG,ax119_halfGap_partial,hf]
   norm_num [halfGap,chartGap,coneGraph,coincidence,es]
-  all_goals ring
 
 theorem base_world_xx (a : ℝ → ℝ) (G : Field) (hG : ContDiff ℝ smOrder G) (x : ℝ)
     (hf : G (coincidence x)=(a x)^2) : jet (world G) 2 0 0 (coincidence x)= -(a x)^2 := by
@@ -49635,10 +49634,10 @@ theorem base_amp (a : ℝ → ℝ) (G : Field) (x : ℝ) (ha : a x≠0)
     (hf : G (coincidence x)=(a x)^2) : jet (extendedU a G) 0 0 0 (coincidence x)=1 := by
   have H := ax111_extendedU_cone a G (x,x)
   have hz : coneGraph (x,x)=0 := by simp [coneGraph]
-  rw [hz] at H
+  have H' : extendedU a G (coincidence x)=chartWeight a (coincidence x)*G (coincidence x) := by
+    simpa only [hz,coincidence] using H
   change extendedU a G (coincidence x)=1
-  rw [H]
-  change chartWeight a (coincidence x)*G (coincidence x)=1
+  rw [H']
   rw [hf]
   unfold chartWeight coincidence
   field_simp [ha] <;> ring
@@ -49720,7 +49719,8 @@ theorem eikonal_numerator (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
   unfold gradProduct at h
   have H := (div_eq_iff (pow_ne_zero 2 hn)).mp h
   change (-chartPartial S ex p*chartPartial S ex p+4*p.2*chartPartial S es p*chartPartial S es p)=2*S p*(a p.1.1)^2 at H
-  simp only [eikonalExpr,Expr.eval,family,jet,powerD,D,liftLeft,radius]
+  simp only [eikonalExpr,Expr.eval,family,jet,powerD,D,liftLeft,radius,chartPartial]
+  unfold chartPartial at H
   linear_combination H
 
 theorem eikonal_germ (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
@@ -49735,9 +49735,8 @@ theorem transport_numerator (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
       2*gradProduct a U S p+(boxField a v S p-4)*U p=0 := by
   have H : transportExpr.eval (family S U a v) p=
       (a p.1.1)^3*(2*gradProduct a U S p+(boxField a v S p-4)*U p) := by
-    simp only [transportExpr,Expr.eval,family,jet,powerD,D,liftLeft,radius,gradProduct,boxField,flatField,secondPartial]
-    field_simp [hn]
-    all_goals ring
+    simp only [transportExpr,Expr.eval,family,jet,powerD,D,liftLeft,radius,gradProduct,boxField,flatField,secondPartial,chartPartial]
+    field_simp [hn] <;> ring
   rw [H,mul_eq_zero]
   exact or_iff_right (pow_ne_zero 3 hn)
 
@@ -49765,9 +49764,9 @@ theorem determinant_germ (a v : ℝ → ℝ) (G : Field) (x : ℝ)
   have H := (eq_div_iff (mul_ne_zero (pow_ne_zero 4 (hp p.1.1).ne') (pow_ne_zero 4 (hp p.1.2).ne'))).mp hsq
   unfold signedDet at H
   have hys := commute_second (ax111_world_smooth G hG) es ey p
-  simp only [detExpr,Expr.eval,family,jet,powerD,D,liftLeft,liftRight,radius]
-  unfold secondPartial at H hys
   rw [hys] at H
+  simp only [detExpr,Expr.eval,family,jet,powerD,D,liftLeft,liftRight,radius,chartPartial]
+  simp only [secondPartial,chartPartial] at H
   linear_combination H
 
 theorem eik_y (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
@@ -49778,8 +49777,8 @@ theorem eik_y (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
   have H := Expr.word_zero (family S U a v) hs eikonalExpr [Direction.y] p h
   filter_upwards [H] with r hr
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at hr
-  simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
-  simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
+  try simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
+  try simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
   linear_combination hr
 
 theorem eik_s (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
@@ -49790,8 +49789,8 @@ theorem eik_s (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
   have H := Expr.word_zero (family S U a v) hs eikonalExpr [Direction.s] p h
   filter_upwards [H] with r hr
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at hr
-  simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
-  simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
+  try simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
+  try simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
   linear_combination hr
 
 theorem eik_xy (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
@@ -49802,8 +49801,8 @@ theorem eik_xy (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
   have H := Expr.word_zero (family S U a v) hs eikonalExpr [Direction.x,Direction.y] p h
   filter_upwards [H] with r hr
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at hr
-  simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
-  simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
+  try simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
+  try simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
   linear_combination hr
 
 theorem eik_sy (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
@@ -49814,8 +49813,8 @@ theorem eik_sy (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
   have H := Expr.word_zero (family S U a v) hs eikonalExpr [Direction.s,Direction.y] p h
   filter_upwards [H] with r hr
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at hr
-  simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
-  simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
+  try simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
+  try simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
   linear_combination hr
 
 theorem eik_xs (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
@@ -49826,8 +49825,8 @@ theorem eik_xs (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
   have H := Expr.word_zero (family S U a v) hs eikonalExpr [Direction.x,Direction.s] p h
   filter_upwards [H] with r hr
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at hr
-  simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
-  simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
+  try simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
+  try simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
   linear_combination hr
 
 theorem eik_ss (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
@@ -49838,8 +49837,8 @@ theorem eik_ss (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
   have H := Expr.word_zero (family S U a v) hs eikonalExpr [Direction.s,Direction.s] p h
   filter_upwards [H] with r hr
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at hr
-  simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
-  simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
+  try simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
+  try simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
   linear_combination hr
 
 theorem det_x (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
@@ -49850,8 +49849,8 @@ theorem det_x (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
   have H := Expr.word_zero (family S U a v) hs detExpr [Direction.x] p h
   filter_upwards [H] with r hr
   simp only [detExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at hr
-  simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
-  simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
+  try simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
+  try simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
   linear_combination hr
 
 theorem det_s (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
@@ -49862,8 +49861,8 @@ theorem det_s (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
   have H := Expr.word_zero (family S U a v) hs detExpr [Direction.s] p h
   filter_upwards [H] with r hr
   simp only [detExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at hr
-  simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
-  simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
+  try simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
+  try simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
   linear_combination hr
 
 theorem determinant_flow_algebra (a v : ℝ → ℝ) (S : Field) (r : RadialChart)
@@ -49957,8 +49956,8 @@ theorem world_jet_30_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.x,Direction.x] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem world_jet_30 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -49981,8 +49980,8 @@ theorem world_jet_11_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem world_jet_11 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50005,8 +50004,8 @@ theorem world_jet_40_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.x,Direction.x,Direction.x] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem world_jet_40 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50030,8 +50029,8 @@ theorem world_jet_21_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.x,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem world_jet_21 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50055,8 +50054,8 @@ theorem world_jet_02_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.s,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem world_jet_02 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50080,8 +50079,8 @@ theorem world_jet_50_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.x,Direction.x,Direction.x,Direction.x] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem world_jet_50 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50105,8 +50104,8 @@ theorem world_jet_31_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.x,Direction.x,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem world_jet_31 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50130,8 +50129,8 @@ theorem world_jet_12_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.s,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem world_jet_12 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50155,8 +50154,8 @@ theorem world_jet_60_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.x,Direction.x,Direction.x,Direction.x,Direction.x] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem world_jet_60 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50180,8 +50179,8 @@ theorem world_jet_41_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.x,Direction.x,Direction.x,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem world_jet_41 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50205,8 +50204,8 @@ theorem world_jet_22_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.x,Direction.x,Direction.s,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem world_jet_22 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50230,8 +50229,8 @@ theorem world_jet_03_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := eikonal_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.he
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs eikonalExpr [Direction.s,Direction.s,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem world_jet_03 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50255,8 +50254,8 @@ theorem amp_jet_10_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := transport_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.ht
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs transportExpr [Direction.x] (coincidence x) hg).eq_of_nhds
   simp only [transportExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem amp_jet_10 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50280,8 +50279,8 @@ theorem amp_jet_20_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := transport_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.ht
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs transportExpr [Direction.x,Direction.x] (coincidence x) hg).eq_of_nhds
   simp only [transportExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem amp_jet_20 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50305,8 +50304,8 @@ theorem amp_jet_01_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := transport_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.ht
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs transportExpr [Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [transportExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem amp_jet_01 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50330,8 +50329,8 @@ theorem amp_jet_30_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := transport_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.ht
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs transportExpr [Direction.x,Direction.x,Direction.x] (coincidence x) hg).eq_of_nhds
   simp only [transportExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem amp_jet_30 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50355,8 +50354,8 @@ theorem amp_jet_11_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := transport_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.ht
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs transportExpr [Direction.x,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [transportExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem amp_jet_11 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50380,8 +50379,8 @@ theorem amp_jet_40_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := transport_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.ht
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs transportExpr [Direction.x,Direction.x,Direction.x,Direction.x] (coincidence x) hg).eq_of_nhds
   simp only [transportExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem amp_jet_40 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50405,8 +50404,8 @@ theorem amp_jet_21_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := transport_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.ht
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs transportExpr [Direction.x,Direction.x,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [transportExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem amp_jet_21 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50430,8 +50429,8 @@ theorem amp_jet_02_equation (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
   have hg := transport_germ a v (world G) (extendedU a G) (coincidence x) h.hp h.ht
   have H := (Expr.word_zero (family (world G) (extendedU a G) a v) hs transportExpr [Direction.s,Direction.s] (coincidence x) hg).eq_of_nhds
   simp only [transportExpr,Expr.word,Expr.diff,Expr.eval,family,Nat.reduceAdd] at H
-  simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
-  simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_left_succ_s a v h.hA,jet_left_succ_s v w h.hV,jet_left_step a v h.hA,jet_left_step v w h.hV,jet_left_step w z hW,jet_left_step z q hZ,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600,base_world_zero G x,base_world_x G h.hG x,base_world_s a G h.hG x h.hf,base_world_xx a G h.hG x h.hf,base_amp a G x (h.hp x).ne' h.hf,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
+  try simp only [jet_zero,liftLeft,liftRight,radius,coincidence,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one,sub_zero] at H
   linear_combination H
 
 theorem amp_jet_02 (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
@@ -50495,9 +50494,12 @@ theorem factor_radial_second (G : Field) (hG : ContDiff ℝ smOrder G) (x : ℝ)
     funext s
     exact ax119_world_axis_ss G hG x s
   rw [he] at H
-  have hh := H.unique H3
-  change jet (world G) 0 0 3 (coincidence x)=_ at hh
-  norm_num [ray,coincidence,secondPartial] at hh
+  have H3' : HasDerivAt
+      (fun s => chartPartial G es (ray x s)+s/2*secondPartial G es es (ray x s))
+      ((3:ℝ)/2*secondPartial G es es (coincidence x)) 0 := by
+    convert H3 using 1 <;> norm_num [ray,coincidence,secondPartial] <;> ring
+  have hh : jet (world G) 0 0 3 (coincidence x)=
+      (3:ℝ)/2*secondPartial G es es (coincidence x) := H.unique H3'
   linear_combination -((2:ℝ)/3)*hh
 
 theorem spatial_data_of_geometry (a v w z q : ℝ → ℝ) (G : Field) (x : ℝ)
