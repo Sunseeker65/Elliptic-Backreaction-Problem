@@ -51908,7 +51908,8 @@ theorem chart_line_derivative (p d : ShotChart) (r : ℝ) : HasDerivAt (chartLin
   have H : HasDerivAt (fun t : ℝ => t • d) ((1:ℝ) • d) r := (hasDerivAt_id r).smul_const d
   have H' : HasDerivAt (fun t : ℝ => p+t • d) ((0:ShotChart)+(1:ℝ) • d) r :=
     (hasDerivAt_const r p).add H
-  simpa only [chartLine,one_smul,zero_add] using H'
+  unfold chartLine
+  exact H'.congr_deriv (by simp)
 
 theorem chart_line_tendsto (p d : ShotChart) : Tendsto (chartLine p d) (𝓝 0) (𝓝 p) := by
   have H : Tendsto (chartLine p d) (𝓝 0) (𝓝 (chartLine p d 0)) := (chart_line_derivative p d 0).continuousAt
@@ -52360,7 +52361,7 @@ theorem auxiliary_unique (f df θ v ψ w : ℝ → ℝ) (k : ℝ)
   have hLip (t : ℝ) (ht : t∈Ioo (-1:ℝ) 2) : LipschitzOnWith N (scaleDifferenceField c d t) Set.univ := by
     apply LipschitzWith.lipschitzOnWith
     apply ax108_scale_difference_lip c d N t
-    · change ‖(1:ℝ)‖≤max (1:ℝ) M
+    · change ‖(1 : ℝ)‖ ≤ max (1 : ℝ) M
       rw [norm_one]
       exact le_max_left _ _
     · exact (hM t ⟨ht.1.le,ht.2.le⟩).trans (le_max_right _ _)
@@ -52395,7 +52396,7 @@ theorem reverse_unit_interval (t : ℝ) (ht : t∈Icc (0:ℝ) 1) : 1-t∈Icc (0:
   exact ⟨by linarith [ht.2],by linarith [ht.1]⟩
 
 theorem reverse_parameter_derivative (t : ℝ) : HasDerivAt (fun u : ℝ => 1-u) (-1) t := by
-  simpa only [zero_sub,id_eq] using (hasDerivAt_const t (1:ℝ)).sub (hasDerivAt_id t)
+  exact ((hasDerivAt_const t (1 : ℝ)).sub (hasDerivAt_id t)).congr_deriv (by ring)
 
 theorem reversed_time_derivative (θ v : ℝ → ℝ) (t : ℝ)
     (h : HasDerivAt θ (v (1-t)) (1-t)) : HasDerivAt (fun u => θ (1-u)) (-v (1-t)) t := by
