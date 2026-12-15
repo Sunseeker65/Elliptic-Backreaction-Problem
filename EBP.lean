@@ -58223,7 +58223,7 @@ theorem determinant_path_differentiable (A : ℝ → Matrix ι ι ℂ)
   simp only [Matrix.det_apply']
   apply DifferentiableAt.fun_sum
   intro σ _
-  apply differentiableAt_const.mul
+  apply DifferentiableAt.mul (differentiableAt_const _)
   apply DifferentiableAt.fun_finsetProd
   intro i _
   exact h (σ i) i
@@ -58238,6 +58238,7 @@ theorem determinant_path_regular (A : ℝ → Matrix ι ι ℂ)
     ∀ᶠ e in 𝓝 (0:ℝ), (A e).det ≠ 0 :=
   (determinant_path_continuous A h).eventually_ne h0
 
+omit [Fintype ι] in
 theorem updated_column_differentiable (A : ℝ → Matrix ι ι ℂ) (b : ℝ → ι → ℂ) (j : ι)
     (hA : ∀ i j, DifferentiableAt ℝ (fun e => A e i j) 0)
     (hb : ∀ i, DifferentiableAt ℝ (fun e => b e i) 0) :
@@ -58325,7 +58326,7 @@ theorem sampled_branch_germ_unique (A : ℝ → Matrix ι ι ℂ) (b c d : ℝ �
 theorem sampled_branch_value_at_zero (A : ℝ → Matrix ι ι ℂ) (b c : ℝ → ι → ℂ)
     (h0 : (A 0).det ≠ 0) (hs : ∀ᶠ e in 𝓝 (0:ℝ), (A e).mulVec (c e)=b e) (j : ι) :
     c 0 j=recoveredCoefficient (A 0) (b 0) j :=
-  (recovered_coefficient_eq _ _ _ (mem_of_mem_nhds hs) h0 j).symm
+  (recovered_coefficient_eq _ _ _ hs.self_of_nhds h0 j).symm
 
 theorem sampled_tangent_equation (A : ℝ → Matrix ι ι ℂ) (b c : ℝ → ι → ℂ)
     (D : Matrix ι ι ℂ) (d v : ι → ℂ)
@@ -58341,9 +58342,13 @@ theorem sampled_tangent_equation (A : ℝ → Matrix ι ι ℂ) (b c : ℝ → �
     exact (hA i j).mul (hc j)
   have he : (fun e => ∑ j, A e i j*c e j)=ᶠ[𝓝 (0:ℝ)] (fun e => b e i) := by
     filter_upwards [hs] with e he
-    simpa only [Matrix.mulVec_apply,dotProduct] using congrFun he i
+    change (∑ j, A e i j*c e j)=b e i
+    exact congrFun he i
   have J := h.unique ((hb i).congr_of_eventuallyEq he)
-  simpa only [Matrix.mulVec_apply,dotProduct,Finset.sum_add_distrib,add_comm] using J
+  change (∑ j, A 0 i j*d j)+(∑ j, D i j*c 0 j)=v i
+  rw [Finset.sum_add_distrib] at J
+  rw [add_comm]
+  exact J
 
 theorem sampled_tangent_unique (A D : Matrix ι ι ℂ) (c v d e : ι → ℂ)
     (hdet : A.det ≠ 0) (hd : ∀ i, A.mulVec d i+D.mulVec c i=v i)
@@ -58403,7 +58408,11 @@ theorem stationary_coefficients_recovered (V : ℝ → ℂ) (n : ℕ) (T : Fin (
     (j : ℕ) (hj : j ∈ Finset.range (n-1)) : sampledStationaryCoefficients V n T (j+1)=c (j+1) := by
   have hj' := Finset.mem_range.mp hj
   have h : j+1-1 < n-1 ∧ 0 < j+1 := by omega
-  simp only [sampledStationaryCoefficients,dif_pos h,Nat.add_sub_cancel]
+  unfold sampledStationaryCoefficients
+  rw [dif_pos h]
+  have hjval : j+1-1=j := by omega
+  have hidx : (⟨j+1-1,h.1⟩ : Fin (n-1))=⟨j,hj'⟩ := Fin.ext hjval
+  rw [hidx]
   exact recovered_coefficient_eq _ _ _ (stationary_sample_system V n T c hs) hdet ⟨j,hj'⟩
 
 theorem stationary_recovered_equation (V : ℝ → ℂ) (n : ℕ) (T : Fin (n-1) → ℝ)
@@ -58654,7 +58663,7 @@ theorem history_matrix_diagonal (k d : ℝ) (hd : 0 < d) (N : ℕ) (b : Fin N �
 
 theorem history_matrix_triangular (k d : ℝ) (hd : 0 < d) (N : ℕ) (b : Fin N → ℂ)
     (C : Fin N → TemperedDistribution ℝ ℂ) (hC : ∀ i,germLocal (C i)) :
-    (historyMatrix k d hd N b C).IsLowerTriangular := by
+    Matrix.BlockTriangular (historyMatrix k d hd N b C) (OrderDual.toDual : Fin N → (Fin N)ᵒᵈ) := by
   intro i j hij
   exact history_matrix_future_zero k d hd N b C hC i j hij
 
@@ -58662,8 +58671,9 @@ theorem history_matrix_det_ne_zero (k d ε : ℝ) (hd : 0 < d) (he : 3*d/2 < ε)
     (hs : ∀ r∈Ioo (0:ℝ) ε, xTensorTail k r < 0) (b : Fin N → ℂ) (hb : ∀ i,b i ≠ 0)
     (C : Fin N → TemperedDistribution ℝ ℂ) (hC : ∀ i,germLocal (C i)) :
     (historyMatrix k d hd N b C).det ≠ 0 := by
-  apply (history_matrix_triangular k d hd N b C hC).det_ne_zero_iff.mpr
-  intro i
+  rw [Matrix.det_of_lowerTriangular _ (history_matrix_triangular k d hd N b C hC)]
+  apply Finset.prod_ne_zero_iff.mpr
+  intro i _
   change historyMatrix k d hd N b C i i ≠ 0
   rw [history_matrix_diagonal k d hd N b C hC]
   exact mul_ne_zero (hb i) (retarded_bump_diagonal_nonzero k d ε hd he hs i.val)
@@ -58672,7 +58682,7 @@ theorem history_matrix_full_rank (k d ε : ℝ) (hd : 0 < d) (he : 3*d/2 < ε) (
     (hs : ∀ r∈Ioo (0:ℝ) ε, xTensorTail k r < 0) (b : Fin N → ℂ) (hb : ∀ i,b i ≠ 0)
     (C : Fin N → TemperedDistribution ℝ ℂ) (hC : ∀ i,germLocal (C i)) :
     (historyMatrix k d hd N b C).rank=N := by
-  simpa using Matrix.rank_of_det_ne_zero (history_matrix_det_ne_zero k d ε hd he N hs b hb C hC)
+  simpa using Matrix.rank_of_isUnit _ ((Matrix.isUnit_iff_isUnit_det _).mpr (isUnit_iff_ne_zero.mpr (history_matrix_det_ne_zero k d ε hd he N hs b hb C hC)))
 
 theorem rank_factorization_bound {m n p : ℕ} (A : Matrix (Fin m) (Fin p) ℂ) (B : Matrix (Fin p) (Fin n) ℂ) :
     (A*B).rank ≤ p := by
@@ -58728,7 +58738,8 @@ def coefficientFromFin (n : ℕ) (u : Fin (n-1) → ℂ) (j : ℕ) : ℂ :=
 theorem coefficient_from_fin_succ (n : ℕ) (u : Fin (n-1) → ℂ) (j : Fin (n-1)) :
     coefficientFromFin n u (j.val+1)=u j := by
   have h : j.val+1-1 < n-1 ∧ 0 < j.val+1 := by omega
-  simp only [coefficientFromFin,dif_pos h,Nat.add_sub_cancel]
+  unfold coefficientFromFin
+  rw [dif_pos h] <;> exact congrArg u (Fin.ext (by omega))
 
 theorem lower_flow_sample (V : ℝ → ℂ) (n : ℕ) (T : Fin (n-1) → ℝ) (d : ℕ → ℂ) (i : Fin (n-1)) :
     lowerFlowCorrection V n d (T i)=(flowSample V n T).mulVec (fun j => d (j.val+1)) i := by
@@ -58767,7 +58778,6 @@ theorem tangent_correction_unique (V H : ℝ → ℂ) (n : ℕ) (c d : ℕ → �
   have hs : (flowSample V n T).mulVec (fun i => d (i.val+1))=(fun i => -stationarySlope V H n c (T i)) := by
     funext i
     rw [← lower_flow_sample]
-    change lowerFlowCorrection V n d (T i)= -stationarySlope V H n c (T i)
     linear_combination h (T i)
   have he := recovered_coefficient_eq _ _ _ hs hdet j
   rw [tangentCorrection,coefficient_from_fin_succ]
@@ -58797,7 +58807,7 @@ theorem tangent_residual_obstruction (V H : ℝ → ℂ) (n : ℕ) (c : ℕ → 
     (hdet : (flowSample V n T).det ≠ 0) (t : ℝ) (h : tangentResidual V H n c T t ≠ 0) :
     ¬ ∃ d : ℕ → ℂ,∀ r,stationarySlope V H n c r+lowerFlowCorrection V n d r=0 := by
   intro H
-  exact h ((tangent_residual_iff V H n c T hdet).mp H t)
+  exact h (((tangent_residual_iff V H n c T hdet).mp H) t)
 
 theorem finite_gap_residual_obstruction (W : ℝ → ℝ → ℂ) (V H : ℝ → ℂ) (n : ℕ)
     (T : Fin (n-1) → ℝ) (hV : atSmooth V) (hH : atSmooth H)
@@ -58926,11 +58936,13 @@ theorem inverse_path_actual_derivative (P G : ℝ → A) (B : A)
     (hP : HasDerivAt P B 0) (hG : ContinuousAt G 0)
     (hi : ∀ᶠ e in 𝓝 (0:ℝ),inversePair (P e) (G e)) :
     HasDerivAt G (-G 0*B*G 0) 0 := by
-  have h0 : inversePair (P 0) (G 0) := mem_of_mem_nhds hi
+  have h0 : inversePair (P 0) (G 0) := hi.self_of_nhds
   apply hasDerivAt_iff_tendsto_slope.mpr
-  have h1 := (hG.tendsto.mono_left nhdsWithin_le_nhds).neg
+  have h1 : Tendsto (fun e : ℝ => -G e) (𝓝[≠] (0:ℝ)) (𝓝 (-G 0)) :=
+    (hG.tendsto.mono_left nhdsWithin_le_nhds).neg
   have h2 := hasDerivAt_iff_tendsto_slope.mp hP
-  have J := (h1.mul h2).mul (tendsto_const_nhds (x := G 0))
+  have h3 : Tendsto (fun _ : ℝ => G 0) (𝓝[≠] (0:ℝ)) (𝓝 (G 0)) := tendsto_const_nhds
+  have J := (h1.mul h2).mul h3
   apply J.congr'
   filter_upwards [hi.filter_mono nhdsWithin_le_nhds] with e he
   simp only [slope_def_module]
@@ -58958,7 +58970,7 @@ theorem inverse_path_linearized_equation (P G : ℝ → A) (B : A)
     (hP : HasDerivAt P B 0) (hG : ContinuousAt G 0)
     (hi : ∀ᶠ e in 𝓝 (0:ℝ),inversePair (P e) (G e)) :
     P 0*deriv G 0+B*G 0=0 := by
-  have h0 : inversePair (P 0) (G 0) := mem_of_mem_nhds hi
+  have h0 : inversePair (P 0) (G 0) := hi.self_of_nhds
   rw [inverse_path_deriv_value P G B hP hG hi]
   calc
     P 0*(-G 0*B*G 0)+B*G 0= -(P 0*G 0)*B*G 0+B*G 0 := by noncomm_ring
@@ -58968,12 +58980,13 @@ theorem inverse_path_right_linearized_equation (P G : ℝ → A) (B : A)
     (hP : HasDerivAt P B 0) (hG : ContinuousAt G 0)
     (hi : ∀ᶠ e in 𝓝 (0:ℝ),inversePair (P e) (G e)) :
     deriv G 0*P 0+G 0*B=0 := by
-  have h0 : inversePair (P 0) (G 0) := mem_of_mem_nhds hi
+  have h0 : inversePair (P 0) (G 0) := hi.self_of_nhds
   rw [inverse_path_deriv_value P G B hP hG hi]
   calc
     (-G 0*B*G 0)*P 0+G 0*B= -(G 0*B)*(G 0*P 0)+G 0*B := by noncomm_ring
     _=0 := by rw [h0.2]; simp
 
+omit [NormedAlgebra ℝ A] in
 theorem inverse_path_tangent_unique (P G B X : A) (h : inversePair P G) (hx : P*X+B*G=0) :
     X= -G*B*G := by
   have J : P*X= -(B*G) := eq_neg_of_add_eq_zero_left hx
@@ -58982,6 +58995,7 @@ theorem inverse_path_tangent_unique (P G B X : A) (h : inversePair P G) (hx : P*
     _=G*(P*X) := by rw [mul_assoc]
     _= _ := by rw [J]; noncomm_ring
 
+omit [NormedAlgebra ℝ A] in
 theorem born_norm_bound (P Q G H : A) (hG : inversePair P G) (hH : inversePair Q H) :
     ‖H-G+G*(Q-P)*G‖ ≤ ‖H‖*‖Q-P‖*‖G‖*‖Q-P‖*‖G‖ := by
   rw [born_second_left P Q G H hG hH]
@@ -58997,6 +59011,7 @@ section QuadraticResponse
 variable {A : Type*} [Ring A] [Algebra ℂ A]
 
 -- Exact quadratic CCR commutator, without a Wick factorization hypothesis.
+omit [Algebra ℂ A] in
 theorem quadratic_commutator (a b c d : A) :
     AX129.comm (a*b) (c*d)=a*AX129.comm b c*d+a*c*AX129.comm b d+
       AX129.comm a c*d*b+c*AX129.comm a d*b := by
@@ -59045,7 +59060,7 @@ theorem quadratic_identity_subtractions (a b c d : A) (u v : ℂ) :
     AX129.comm (a*b-u • (1:A)) (c*d-v • (1:A))=AX129.comm (a*b) (c*d) := by
   unfold AX129.comm
   simp only [mul_sub,sub_mul,Algebra.mul_smul_comm,Algebra.smul_mul_assoc,mul_one,one_mul]
-  simp only [smul_smul,mul_comm u v]
+  try simp only [smul_smul,mul_comm u v]
   abel
 
 theorem quadratic_connected_expectation (ω : A →ₗ[ℂ] ℂ) (hω : ω 1=1) (a b c d : A) (ac ad bc bd u v : ℂ)
@@ -59062,6 +59077,7 @@ theorem comm_smul_left (a b : A) (z : ℂ) : AX129.comm (z • a) b=z • AX129.
 theorem comm_smul_right (a b : A) (z : ℂ) : AX129.comm a (z • b)=z • AX129.comm a b := by
   simp [AX129.comm,smul_sub,Algebra.smul_mul_assoc,Algebra.mul_smul_comm]
 
+omit [Algebra ℂ A] in
 theorem comm_sum_left {ι : Type*} (s : Finset ι) (a : ι → A) (b : A) :
     AX129.comm (∑ i∈s,a i) b=∑ i∈s,AX129.comm (a i) b := by
   classical
@@ -59069,6 +59085,7 @@ theorem comm_sum_left {ι : Type*} (s : Finset ι) (a : ι → A) (b : A) :
   | empty => simp [AX129.comm]
   | @insert i s hi ih => simp only [Finset.sum_insert hi,AX129.comm_add_left,ih]
 
+omit [Algebra ℂ A] in
 theorem comm_sum_right {ι : Type*} (s : Finset ι) (a : A) (b : ι → A) :
     AX129.comm a (∑ i∈s,b i)=∑ i∈s,AX129.comm a (b i) := by
   classical
@@ -59174,7 +59191,9 @@ theorem two_regulator_physical_interface (a : ℝ → ℝ) (t p q P Q k T : ℝ)
   have he' : 0 < e := he
   apply intervalIntegral.integral_congr
   intro r _
-  rw [regulated_expectation_cutoff_value (F e r) p q P Q e r k he' (fun L => hF e r L he') (J e r) (hJ e r he')]
+  have H := regulated_expectation_cutoff_value (F e r) p q P Q e r k he' (fun L => hF e r L he') (J e r) (hJ e r he')
+  change ((J e r:ℝ):ℂ)*((1/(a t)^4:ℝ):ℂ)*f r = (regulatedTail e r |k|:ℂ)*(metricResponseCoefficient a t (wickNorm p q P Q)*f r)
+  rw [H]
   unfold firstCutoffLimit metricResponseCoefficient
   push_cast
   ring
@@ -59201,7 +59220,7 @@ theorem physical_history_upper_zero (d : ℝ) (hd : 0 < d) (N : ℕ)
 
 theorem physical_history_lower_triangular (d : ℝ) (hd : 0 < d) (N : ℕ)
     (R : Fin N → TemperedDistribution ℝ ℂ) (hR : ∀ i,awCausal (R i)) :
-    (physicalHistoryMatrix d hd N R).IsLowerTriangular :=
+    Matrix.BlockTriangular (physicalHistoryMatrix d hd N R) (OrderDual.toDual : Fin N → (Fin N)ᵒᵈ) :=
   fun i j hij => physical_history_upper_zero d hd N R hR i j hij
 
 theorem constant_multiplier_distribution (b : ℂ) (R : TemperedDistribution ℝ ℂ) :
@@ -59215,7 +59234,7 @@ theorem constant_multiplier_distribution (b : ℂ) (R : TemperedDistribution ℝ
   calc
     _=R (SchwartzMap.smulLeftCLM ℂ (fun _ : ℝ => b) f) := TemperedDistribution.smulLeftCLM_apply_apply _ _ _
     _=R (b • f) := by rw [hf]
-    _=(b • R) f := by simp only [map_smul,ContinuousLinearMap.smul_apply]
+    _=(b • R) f := by simp only [map_smul,_root_.smul_apply]
 
 theorem constant_response_value (b : ℂ) (k : ℝ) (C : TemperedDistribution ℝ ℂ) (f : SchwartzMap ℝ ℂ) :
     response (fun _ => b) k C f=b*awRetardedTensor k f+C f := by
@@ -59239,8 +59258,9 @@ theorem physical_history_det_ne_zero (k d ε T : ℝ) (hd : 0 < d) (he : 3*d/2 <
     (R : Fin N → TemperedDistribution ℝ ℂ) (hc : ∀ i,awCausal (R i))
     (hR : ∀ i,physicalAbelRight (R i) (fun _ => b i) k T) :
     (physicalHistoryMatrix d hd N R).det ≠ 0 := by
-  apply (physical_history_lower_triangular d hd N R hc).det_ne_zero_iff.mpr
-  intro i
+  rw [Matrix.det_of_lowerTriangular _ (physical_history_lower_triangular d hd N R hc)]
+  apply Finset.prod_ne_zero_iff.mpr
+  intro i _
   rw [physical_history_diagonal k d T hd hT N b R hR i]
   exact mul_ne_zero (hb i) (retarded_bump_diagonal_nonzero k d ε hd he hs i.val)
 
@@ -59249,7 +59269,7 @@ theorem physical_history_full_rank (k d ε T : ℝ) (hd : 0 < d) (he : 3*d/2 < �
     (R : Fin N → TemperedDistribution ℝ ℂ) (hc : ∀ i,awCausal (R i))
     (hR : ∀ i,physicalAbelRight (R i) (fun _ => b i) k T) :
     (physicalHistoryMatrix d hd N R).rank=N := by
-  simpa using Matrix.rank_of_det_ne_zero (physical_history_det_ne_zero k d ε T hd he hT N hs b hb R hc hR)
+  simpa using Matrix.rank_of_isUnit _ ((Matrix.isUnit_iff_isUnit_det _).mpr (isUnit_iff_ne_zero.mpr (physical_history_det_ne_zero k d ε T hd he hT N hs b hb R hc hR)))
 
 -- The actual model Wick extension has an arbitrary number of independent
 -- history profiles on every separated local time chart.
@@ -59263,7 +59283,8 @@ theorem wick_history_full_rank (a : ℝ → ℝ) (x d ε k p q : ℝ) (hd : 0 < 
   have h : physicalHistoryMatrix d hd N (fun i => wickMetricResponse a (observationTime x d i.val) p q p q k (C i))=
       historyMatrix |k| d hd N b C := by
     ext i j
-    unfold physicalHistoryMatrix historyMatrix wickMetricResponse metricResponse response
+    change (response (fun _ => b i) |k| (C i)) (historyPulse d hd i.val j.val) = (b i • awRetardedTensor |k| + C i) (historyPulse d hd i.val j.val)
+    unfold response
     rw [constant_multiplier_distribution]
   rw [h]
   exact history_matrix_full_rank |k| d ε hd he N hs b hb C hC
@@ -59283,7 +59304,9 @@ theorem full_rank_transverse_column {N p : ℕ} (M : Matrix (Fin N) (Fin N) ℂ)
   have hB : M=F*B := by
     ext i j
     have H := congrFun (hc j) i
-    simpa only [Matrix.mul_apply,Matrix.mulVec_apply,dotProduct,B] using H.symm
+    change M i j = ∑ k, F i k*c j k
+    change (∑ k, F i k*c j k)=M i j at H
+    exact H.symm
   exact full_rank_no_smaller_factor M hM hp ⟨F,B,hB⟩
 
 theorem physical_history_transverse_column (k d ε T : ℝ) (hd : 0 < d) (he : 3*d/2 < ε) (hT : 3*d/2 < T) (p : ℕ)
@@ -59304,7 +59327,7 @@ theorem invertible_observation_transfer {N : ℕ} (A B : Matrix (Fin N) (Fin N) 
 
 theorem transferred_observation_rank {N : ℕ} (A B : Matrix (Fin N) (Fin N) ℂ)
     (ha : A.det ≠ 0) (hb : B.det ≠ 0) : (A*B).rank=N := by
-  simpa using Matrix.rank_of_det_ne_zero (invertible_observation_transfer A B ha hb)
+  simpa using Matrix.rank_of_isUnit _ ((Matrix.isUnit_iff_isUnit_det _).mpr (isUnit_iff_ne_zero.mpr (invertible_observation_transfer A B ha hb)))
 
 theorem transferred_observation_transverse {N p : ℕ} (A B : Matrix (Fin N) (Fin N) ℂ)
     (ha : A.det ≠ 0) (hb : B.det ≠ 0) (hp : p < N) (F : Matrix (Fin N) (Fin p) ℂ) :
@@ -59367,10 +59390,17 @@ theorem minimal_lower_flow_independent (V : ℝ → ℂ) (n : ℕ) (hn : 0 < n) 
   have hb : ∀ t,∑ j∈Finset.range (n-1),b (j+1)*aoF V 1 (j+1) t=0 := by
     intro t
     rw [← Fin.sum_univ_eq_sum_range (fun j => b (j+1)*aoF V 1 (j+1) t)]
-    simpa only [b,coefficient_from_fin_succ] using h t
+    calc
+      (∑ j : Fin (n-1), b (j.val+1)*aoF V 1 (j.val+1) t) = ∑ j : Fin (n-1), a j*aoF V 1 (j.val+1) t := by
+        apply Finset.sum_congr rfl
+        intro j _
+        rw [show b (j.val+1)=a j from coefficient_from_fin_succ n a j]
+      _ = 0 := h t
   funext j
   have H := minimal_lower_flow_coefficients_zero V n hmin (n-1) (by omega) b hb (j.val+1) (by omega) (by omega)
-  simpa only [b,coefficient_from_fin_succ] using H
+  change a j=0
+  rw [show b (j.val+1)=a j from coefficient_from_fin_succ n a j] at H
+  exact H
 
 -- The row-span argument uses ordinary finite-dimensional duality. It
 -- finds observation points, rather than requiring their determinant as
@@ -59396,7 +59426,9 @@ theorem evaluation_rows_span {m : ℕ} (F : ℝ → Fin m → ℂ)
     rw [← repr]
     exact hker (Submodule.subset_span ⟨t,rfl⟩))
   apply hL
-  ext x
+  apply LinearMap.ext
+  intro x
+  change L x=0
   rw [repr,ha]
   simp
 
@@ -59410,9 +59442,8 @@ theorem evaluation_rows_sample {m : ℕ} (F : ℝ → Fin m → ℂ)
   let b := B.reindex e.symm
   have hb : ∀ i : Fin m,b i∈Set.range F := by
     intro i
-    apply Module.Basis.ofSpan_subset hs
-    refine ⟨e i,?_⟩
-    simp [b]
+    have hi : B (e i) ∈ Set.range F := Module.Basis.ofSpan_subset hs ⟨e i,rfl⟩
+    simpa only [b,Module.Basis.reindex_apply,Equiv.symm_symm] using hi
   choose T hT using hb
   let A : Matrix (Fin m) (Fin m) ℂ := Matrix.of (fun i j => F (T i) j)
   let D : Matrix (Fin m) (Fin m) ℂ := Matrix.of (fun i j => b.repr ((Pi.basisFun ℂ (Fin m)) i) j)
@@ -59420,7 +59451,11 @@ theorem evaluation_rows_sample {m : ℕ} (F : ℝ → Fin m → ℂ)
     ext i j
     have J := congrFun (b.sum_repr ((Pi.basisFun ℂ (Fin m)) i)) j
     have he : ∀ k : Fin m,F (T k) j=b k j := fun k => congrFun (hT k) j
-    simpa [D,A,Matrix.mul_apply,he,Pi.basisFun_apply,Matrix.one_apply,Pi.single_apply,smul_eq_mul] using J
+    change (∑ k, b.repr ((Pi.basisFun ℂ (Fin m)) i) k * F (T k) j) = (1 : Matrix (Fin m) (Fin m) ℂ) i j
+    have H : (∑ k, b.repr ((Pi.basisFun ℂ (Fin m)) i) k * F (T k) j) = ((Pi.basisFun ℂ (Fin m)) i) j := by
+      simpa only [he,Finset.sum_apply,Pi.smul_apply,smul_eq_mul] using J
+    rw [H]
+    simp [Pi.basisFun_apply,Matrix.one_apply,Pi.single_apply]
   exact ⟨T,Matrix.det_ne_zero_of_left_inverse hD⟩
 
 theorem minimal_stationary_sample (V : ℝ → ℂ) (n : ℕ) (hn : 0 < n) (hmin : noLowerStationary V n) :
