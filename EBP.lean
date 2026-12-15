@@ -56935,7 +56935,7 @@ theorem jet_mon_variation (X : ℝ → ℕ → ℂ) (x h : ℕ → ℂ) (js : Li
     have he : X 0=x := funext hx
     simp only [jetMon,jetMonSlope]
     apply H.congr_deriv
-    rw [he] <;> ring
+    rw [he]
 
 
 theorem jet_poly_variation (X : ℝ → ℕ → ℂ) (x h : ℕ → ℂ) (p : ajPoly)
@@ -57157,7 +57157,7 @@ theorem moving_stationary_variation (W : ℝ → ℝ → ℂ) (C : ℝ → ℕ �
     apply HasDerivAt.fun_sum
     intro i _
     apply ((hC (i+1)).mul (hf (i+1))).congr_deriv
-    rw [hc,he] <;> ring
+    rw [hc,he]
   have H' := (hf n).add hsum
   have hfun : (fun e : ℝ => ajValue (W e) (ajStationary n (C e)) t) =
       (fun e : ℝ => aoF (W e) 1 n t+∑ i ∈ Finset.range (n-1), C e (i+1)*aoF (W e) 1 (i+1) t) :=
@@ -57539,7 +57539,7 @@ theorem X_variation (K : ℝ) (A V : ℝ → ℝ) (u b : ℝ) (ha : A 0≠0)
   have H := (((hV.pow 2).add ((hA.pow 2).const_mul K)).div (hA.pow 4) (pow_ne_zero 4 ha))
   apply H.congr_deriv
   simp only [Nat.cast_ofNat,Nat.reduceSub,pow_one,Pi.pow_apply,Pi.add_apply,Pi.mul_apply]
-  field_simp [ha] <;> ring
+  field_simp [ha]
 
 
 theorem Y_variation (A V W : ℝ → ℝ) (u b z : ℝ) (ha : A 0≠0)
@@ -57549,7 +57549,7 @@ theorem Y_variation (A V W : ℝ → ℝ) (u b z : ℝ) (ha : A 0≠0)
   have H := (((hA.mul hW).sub (hV.pow 2)).div (hA.pow 4) (pow_ne_zero 4 ha))
   apply H.congr_deriv
   simp only [Nat.cast_ofNat,Nat.reduceSub,pow_one,Pi.pow_apply,Pi.sub_apply,Pi.mul_apply]
-  field_simp [ha] <;> ring
+  field_simp [ha]
 
 
 theorem curvature_sum_variation (K a v w u b z : ℝ) (ha : a≠0) :
