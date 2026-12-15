@@ -58328,6 +58328,7 @@ theorem sampled_branch_value_at_zero (A : ℝ → Matrix ι ι ℂ) (b c : ℝ �
     c 0 j=recoveredCoefficient (A 0) (b 0) j :=
   (recovered_coefficient_eq _ _ _ hs.self_of_nhds h0 j).symm
 
+omit [DecidableEq ι] in
 theorem sampled_tangent_equation (A : ℝ → Matrix ι ι ℂ) (b c : ℝ → ι → ℂ)
     (D : Matrix ι ι ℂ) (d v : ι → ℂ)
     (hA : ∀ i j, HasDerivAt (fun e => A e i j) (D i j) 0)
@@ -58342,7 +58343,6 @@ theorem sampled_tangent_equation (A : ℝ → Matrix ι ι ℂ) (b c : ℝ → �
     exact (hA i j).mul (hc j)
   have he : (fun e => ∑ j, A e i j*c e j)=ᶠ[𝓝 (0:ℝ)] (fun e => b e i) := by
     filter_upwards [hs] with e he
-    change (∑ j, A e i j*c e j)=b e i
     exact congrFun he i
   have J := h.unique ((hb i).congr_of_eventuallyEq he)
   change (∑ j, A 0 i j*d j)+(∑ j, D i j*c 0 j)=v i
@@ -58737,9 +58737,13 @@ def coefficientFromFin (n : ℕ) (u : Fin (n-1) → ℂ) (j : ℕ) : ℂ :=
 
 theorem coefficient_from_fin_succ (n : ℕ) (u : Fin (n-1) → ℂ) (j : Fin (n-1)) :
     coefficientFromFin n u (j.val+1)=u j := by
-  have h : j.val+1-1 < n-1 ∧ 0 < j.val+1 := by omega
+  have h : j.val+1-1 < n-1 ∧ 0 < j.val+1 := by
+    exact ⟨by simpa only [Nat.add_sub_cancel] using j.isLt, Nat.zero_lt_succ _⟩
+  have hj : (⟨j.val+1-1,h.1⟩ : Fin (n-1)) = j := by
+    apply Fin.ext
+    exact Nat.add_sub_cancel j.val 1
   unfold coefficientFromFin
-  rw [dif_pos h] <;> exact congrArg u (Fin.ext (by omega))
+  rw [dif_pos h,hj]
 
 theorem lower_flow_sample (V : ℝ → ℂ) (n : ℕ) (T : Fin (n-1) → ℝ) (d : ℕ → ℂ) (i : Fin (n-1)) :
     lowerFlowCorrection V n d (T i)=(flowSample V n T).mulVec (fun j => d (j.val+1)) i := by
@@ -58806,8 +58810,8 @@ theorem tangent_residual_iff (V H : ℝ → ℂ) (n : ℕ) (c : ℕ → ℂ) (T 
 theorem tangent_residual_obstruction (V H : ℝ → ℂ) (n : ℕ) (c : ℕ → ℂ) (T : Fin (n-1) → ℝ)
     (hdet : (flowSample V n T).det ≠ 0) (t : ℝ) (h : tangentResidual V H n c T t ≠ 0) :
     ¬ ∃ d : ℕ → ℂ,∀ r,stationarySlope V H n c r+lowerFlowCorrection V n d r=0 := by
-  intro H
-  exact h (((tangent_residual_iff V H n c T hdet).mp H) t)
+  intro hex
+  exact h (((tangent_residual_iff V H n c T hdet).mp hex) t)
 
 theorem finite_gap_residual_obstruction (W : ℝ → ℝ → ℂ) (V H : ℝ → ℂ) (n : ℕ)
     (T : Fin (n-1) → ℝ) (hV : atSmooth V) (hH : atSmooth H)
@@ -59050,6 +59054,7 @@ theorem quadratic_wick_difference (ω : A →ₗ[ℂ] ℂ) (hω : ω 1=1) (a b c
       ← normalized_central_pair ω hω b c bc hbc,← normalized_central_pair ω hω b d bd hbd]
   ring
 
+omit [Algebra ℂ A] in
 theorem quadratic_commutator_local (a b c d : A)
     (hac : AX129.comm a c=0) (had : AX129.comm a d=0)
     (hbc : AX129.comm b c=0) (hbd : AX129.comm b d=0) : AX129.comm (a*b) (c*d)=0 := by
@@ -59058,9 +59063,11 @@ theorem quadratic_commutator_local (a b c d : A)
 
 theorem quadratic_identity_subtractions (a b c d : A) (u v : ℂ) :
     AX129.comm (a*b-u • (1:A)) (c*d-v • (1:A))=AX129.comm (a*b) (c*d) := by
+  have central (z : ℂ) (x : A) : x*(z • (1:A))=(z • (1:A))*x := by
+    rw [Algebra.mul_smul_comm,Algebra.smul_mul_assoc,mul_one,one_mul]
   unfold AX129.comm
-  simp only [mul_sub,sub_mul,Algebra.mul_smul_comm,Algebra.smul_mul_assoc,mul_one,one_mul]
-  try simp only [smul_smul,mul_comm u v]
+  simp only [mul_sub,sub_mul]
+  rw [central v (a*b),central u (c*d),central u (v • (1:A))]
   abel
 
 theorem quadratic_connected_expectation (ω : A →ₗ[ℂ] ℂ) (hω : ω 1=1) (a b c d : A) (ac ad bc bd u v : ℂ)
@@ -59455,7 +59462,11 @@ theorem evaluation_rows_sample {m : ℕ} (F : ℝ → Fin m → ℂ)
     have H : (∑ k, b.repr ((Pi.basisFun ℂ (Fin m)) i) k * F (T k) j) = ((Pi.basisFun ℂ (Fin m)) i) j := by
       simpa only [he,Finset.sum_apply,Pi.smul_apply,smul_eq_mul] using J
     rw [H]
-    simp [Pi.basisFun_apply,Matrix.one_apply,Pi.single_apply]
+    by_cases hij : i=j
+    · subst j
+      simp [Pi.basisFun_apply,Matrix.one_apply,Pi.single_apply]
+    · have hji : j ≠ i := Ne.symm hij
+      simp [Pi.basisFun_apply,Matrix.one_apply,Pi.single_apply,hij,hji]
   exact ⟨T,Matrix.det_ne_zero_of_left_inverse hD⟩
 
 theorem minimal_stationary_sample (V : ℝ → ℂ) (n : ℕ) (hn : 0 < n) (hmin : noLowerStationary V n) :
