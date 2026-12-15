@@ -62361,7 +62361,8 @@ theorem scalar_boundary_local_negative (m : ℝ) (hm : m ≠ 0) (D : ℝ → ℝ
   have hmul := (lt_div_iff₀ hd).1 hrl
   have hh := mul_le_mul_of_nonneg_right (le_abs_self C) hr.1.le
   apply scalar_boundary_negative m D C r hr.1 (hD r ⟨hr.1,hrT⟩)
-  have hle : |C|*r ≤ (|C|+1)*r := by nlinarith only [hr.1]
+  have hle : |C| * r ≤ (|C| + 1) * r :=
+    mul_le_mul_of_nonneg_right (by linarith : |C| ≤ |C| + 1) hr.1.le
   exact (hh.trans hle).trans_lt hmul
 
 theorem scalar_boundary_massless (D : ℝ → ℝ) (r : ℝ) : scalarBoundary 0 D r=D r := by simp [scalarBoundary]
