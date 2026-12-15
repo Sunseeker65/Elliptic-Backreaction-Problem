@@ -55382,7 +55382,9 @@ theorem euler_from_energy (K l E : ℝ) (a v w : ℝ → ℝ) (t : ℝ)
     (hR : ricci (X K (a t) (v t)) (Y (a t) (v t) (w t))= -12*l) :
     euler (X K (a t) (v t)) (Y (a t) (v t) (w t))=24*(l^2-(E/(a t)^4)^2) := by
   obtain ⟨hX,hY⟩ := curvature_from_energy K l E a v w t hn h hR
-  rw [hX,hY,background_euler]
+  rw [hX,hY]
+  unfold euler
+  ring
 
 theorem euler_trace_from_energy (K l E B : ℝ) (a v w : ℝ → ℝ) (t : ℝ)
     (hn : a t≠0) (h : energy K l a v t=E)
@@ -55939,13 +55941,16 @@ theorem wick_metric_orthogonal_contact (a : ℝ → ℝ) (t p q P Q k : ℝ) (C 
   have H : TemperedDistribution.smulLeftCLM ℂ (fun _ : ℝ => (0:ℂ)) (awRetardedTensor |k|)=0 := by
     apply ContinuousLinearMap.ext
     intro f
-    rw [TemperedDistribution.smulLeftCLM_apply_apply]
+    change (TemperedDistribution.smulLeftCLM ℂ (fun _ : ℝ => (0:ℂ)) (awRetardedTensor |k|)) f = (0:ℂ)
     have hf : SchwartzMap.smulLeftCLM ℂ (fun _ : ℝ => (0:ℂ)) f=0 := by
       ext r
+      change (SchwartzMap.smulLeftCLM ℂ (fun _ : ℝ => (0:ℂ)) f) r = (0:ℂ)
       rw [SchwartzMap.smulLeftCLM_apply_apply (Function.HasTemperateGrowth.const (0:ℂ))]
-      simp
-    change awRetardedTensor |k| (SchwartzMap.smulLeftCLM ℂ (fun _ : ℝ => (0:ℂ)) f)=0
-    rw [hf,map_zero]
+      exact zero_smul ℂ (f r)
+    calc
+      _ = awRetardedTensor |k| (SchwartzMap.smulLeftCLM ℂ (fun _ : ℝ => (0:ℂ)) f) :=
+        TemperedDistribution.smulLeftCLM_apply_apply _ _ _
+      _ = 0 := by rw [hf,map_zero]
   rw [H,zero_add]
 
 theorem wick_metric_history_obstruction (a : ℝ → ℝ) (t p q k T : ℝ) (ha : a t≠0)
@@ -56135,28 +56140,33 @@ theorem finite_rank_residual_invariant (w r : ι → ℝ) (F : α → ι → ℝ
     observation w (fun i => r i-tangentProfile F c i)=observation w r := by
   rw [observation_sub,tangent_annihilator w F c H,sub_zero]
 
-theorem observation_absolute_bound (w r : ι → ℝ) : |observation w r|≤∑ i, |w i|*|r i| := by
+theorem observation_absolute_bound (w r : ι → ℝ) :
+    abs (observation w r) ≤ ∑ i, abs (w i) * abs (r i) := by
   unfold observation
   calc
-    |∑ i,w i*r i|≤∑ i,|w i*r i| := by
+    abs (∑ i, w i * r i) ≤ ∑ i, abs (w i * r i) := by
       apply abs_le.mpr
       constructor
-      · rw [← Finset.sum_neg_distrib]
-        exact Finset.sum_le_sum (fun i _ => neg_abs_le (w i*r i))
-      · exact Finset.sum_le_sum (fun i _ => le_abs_self (w i*r i))
-    _=∑ i,|w i|*|r i| := by simp only [abs_mul]
+      · calc
+          -(∑ i, abs (w i * r i)) = ∑ i, -abs (w i * r i) := by
+            rw [Finset.sum_neg_distrib]
+          _ ≤ ∑ i, w i * r i := Finset.sum_le_sum (fun i _ => neg_abs_le (w i * r i))
+      · exact Finset.sum_le_sum (fun i _ => le_abs_self (w i * r i))
+    _ = ∑ i, abs (w i) * abs (r i) := by simp only [abs_mul]
 
-theorem observation_uniform_bound (w r : ι → ℝ) (ε : ℝ) (H : ∀ i,|r i|≤ε) :
-    |observation w r|≤ε*∑ i,|w i| := by
+theorem observation_uniform_bound (w r : ι → ℝ) (ε : ℝ) (H : ∀ i, abs (r i) ≤ ε) :
+    abs (observation w r) ≤ ε * (∑ i, abs (w i)) := by
   apply le_trans (observation_absolute_bound w r)
   rw [Finset.mul_sum]
   apply Finset.sum_le_sum
   intro i _
-  simpa only [mul_comm ε] using mul_le_mul_of_nonneg_left (H i) (abs_nonneg (w i))
+  calc
+    abs (w i) * abs (r i) = abs (r i) * abs (w i) := mul_comm _ _
+    _ ≤ ε * abs (w i) := mul_le_mul_of_nonneg_right (H i) (abs_nonneg (w i))
 
 theorem finite_rank_robust_obstruction (w r : ι → ℝ) (F : α → ι → ℝ) (ε : ℝ)
-    (H : ∀ j,observation w (F j)=0) (hn : ε*(∑ i,|w i|)<|observation w r|) :
-    ¬ ∃ c : α → ℝ,∀ i,|r i-tangentProfile F c i|≤ε := by
+    (H : ∀ j, observation w (F j) = 0) (hn : ε * (∑ i, abs (w i)) < abs (observation w r)) :
+    ¬ ∃ c : α → ℝ, ∀ i, abs (r i - tangentProfile F c i) ≤ ε := by
   rintro ⟨c,hc⟩
   have hb := observation_uniform_bound w (fun i => r i-tangentProfile F c i) ε hc
   rw [finite_rank_residual_invariant w r F c H] at hb
