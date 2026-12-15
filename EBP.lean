@@ -58196,3 +58196,1564 @@ set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX129.wick_finite_counterterms_nonlocal
 set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX129.wick_finite_counterterms_obstruction
+
+
+/-! AX130. Regular stationary branches without assumed differentiability of
+coefficients; infinite separated rank of the causal tensor tail; exact
+Green/resolvent and CCR variations; conditional continuum interface.
+No axiom identifies a constructed spectral distribution with the full
+locally covariant renormalized metric derivative. -/
+namespace EBP.AX130
+open EBP EBP.AX97 EBP.AX99 EBP.AX118 EBP.AX128 EBP.AX129
+open Filter Set MeasureTheory Matrix
+open scoped Topology SchwartzMap BigOperators
+noncomputable section
+set_option maxHeartbeats 40000000
+set_option linter.unusedSimpArgs false
+set_option linter.unnecessarySeqFocus false
+
+section RegularSampling
+variable {ι : Type*} [Fintype ι] [DecidableEq ι]
+
+-- Leibniz polynomial: this argument does not assume differentiability of
+-- inversion, or of any of the unknown coefficients.
+theorem determinant_path_differentiable (A : ℝ → Matrix ι ι ℂ)
+    (h : ∀ i j, DifferentiableAt ℝ (fun e => A e i j) 0) :
+    DifferentiableAt ℝ (fun e => (A e).det) 0 := by
+  simp only [Matrix.det_apply']
+  apply DifferentiableAt.fun_sum
+  intro σ _
+  apply differentiableAt_const.mul
+  apply DifferentiableAt.fun_finsetProd
+  intro i _
+  exact h (σ i) i
+
+theorem determinant_path_continuous (A : ℝ → Matrix ι ι ℂ)
+    (h : ∀ i j, DifferentiableAt ℝ (fun e => A e i j) 0) :
+    ContinuousAt (fun e => (A e).det) 0 :=
+  (determinant_path_differentiable A h).continuousAt
+
+theorem determinant_path_regular (A : ℝ → Matrix ι ι ℂ)
+    (h : ∀ i j, DifferentiableAt ℝ (fun e => A e i j) 0) (h0 : (A 0).det ≠ 0) :
+    ∀ᶠ e in 𝓝 (0:ℝ), (A e).det ≠ 0 :=
+  (determinant_path_continuous A h).eventually_ne h0
+
+theorem updated_column_differentiable (A : ℝ → Matrix ι ι ℂ) (b : ℝ → ι → ℂ) (j : ι)
+    (hA : ∀ i j, DifferentiableAt ℝ (fun e => A e i j) 0)
+    (hb : ∀ i, DifferentiableAt ℝ (fun e => b e i) 0) :
+    ∀ i k, DifferentiableAt ℝ (fun e => (A e).updateCol j (b e) i k) 0 := by
+  intro i k
+  by_cases hk : k=j
+  · subst k
+    simpa only [Matrix.updateCol_self] using hb i
+  · simpa only [Matrix.updateCol_ne hk] using hA i k
+
+def recoveredCoefficient (A : Matrix ι ι ℂ) (b : ι → ℂ) (j : ι) : ℂ :=
+  A.cramer b j / A.det
+
+theorem cramer_path_differentiable (A : ℝ → Matrix ι ι ℂ) (b : ℝ → ι → ℂ) (j : ι)
+    (hA : ∀ i j, DifferentiableAt ℝ (fun e => A e i j) 0)
+    (hb : ∀ i, DifferentiableAt ℝ (fun e => b e i) 0) :
+    DifferentiableAt ℝ (fun e => (A e).cramer (b e) j) 0 := by
+  simp only [Matrix.cramer_apply]
+  exact determinant_path_differentiable _ (updated_column_differentiable A b j hA hb)
+
+theorem recovered_coefficient_differentiable (A : ℝ → Matrix ι ι ℂ) (b : ℝ → ι → ℂ) (j : ι)
+    (hA : ∀ i j, DifferentiableAt ℝ (fun e => A e i j) 0)
+    (hb : ∀ i, DifferentiableAt ℝ (fun e => b e i) 0) (h0 : (A 0).det ≠ 0) :
+    DifferentiableAt ℝ (fun e => recoveredCoefficient (A e) (b e) j) 0 :=
+  (cramer_path_differentiable A b j hA hb).div (determinant_path_differentiable A hA) h0
+
+theorem cramer_of_solution (A : Matrix ι ι ℂ) (b c : ι → ℂ) (h : A.mulVec c=b) :
+    A.cramer b=A.det • c := by
+  rw [← h,Matrix.cramer_eq_adjugate_mulVec,Matrix.mulVec_mulVec,Matrix.adjugate_mul,Matrix.smul_mulVec,Matrix.one_mulVec]
+
+theorem recovered_coefficient_eq (A : Matrix ι ι ℂ) (b c : ι → ℂ) (h : A.mulVec c=b)
+    (hdet : A.det ≠ 0) (j : ι) : recoveredCoefficient A b j=c j := by
+  unfold recoveredCoefficient
+  rw [cramer_of_solution A b c h]
+  change (A.det*c j)/A.det=c j
+  field_simp [hdet]
+
+theorem sampled_solution_unique (A : Matrix ι ι ℂ) (b c d : ι → ℂ)
+    (hc : A.mulVec c=b) (hd : A.mulVec d=b) (hdet : A.det ≠ 0) : c=d := by
+  funext j
+  exact (recovered_coefficient_eq A b c hc hdet j).symm.trans (recovered_coefficient_eq A b d hd hdet j)
+
+theorem sampled_solution_exists (A : Matrix ι ι ℂ) (b : ι → ℂ) (hdet : A.det ≠ 0) :
+    A.mulVec (recoveredCoefficient A b)=b := by
+  have h : recoveredCoefficient A b=A.det⁻¹ • A.cramer b := by
+    funext j
+    change A.cramer b j / A.det=A.det⁻¹*(A.cramer b j)
+    rw [div_eq_mul_inv,mul_comm]
+  rw [h,Matrix.mulVec_smul,Matrix.mulVec_cramer,smul_smul,inv_mul_cancel₀ hdet,one_smul]
+
+theorem sampled_solution_iff (A : Matrix ι ι ℂ) (b c : ι → ℂ) (hdet : A.det ≠ 0) :
+    A.mulVec c=b ↔ c=recoveredCoefficient A b := by
+  constructor
+  · intro h
+    exact sampled_solution_unique A b c _ h (sampled_solution_exists A b hdet) hdet
+  · rintro rfl
+    exact sampled_solution_exists A b hdet
+
+-- Any branch of pointwise solutions automatically has differentiable
+-- coordinates at a regular sample. No continuity of the given branch.
+theorem sampled_branch_regular (A : ℝ → Matrix ι ι ℂ) (b c : ℝ → ι → ℂ)
+    (hA : ∀ i j, DifferentiableAt ℝ (fun e => A e i j) 0)
+    (hb : ∀ i, DifferentiableAt ℝ (fun e => b e i) 0) (h0 : (A 0).det ≠ 0)
+    (hs : ∀ᶠ e in 𝓝 (0:ℝ), (A e).mulVec (c e)=b e) (j : ι) :
+    DifferentiableAt ℝ (fun e => c e j) 0 := by
+  apply (recovered_coefficient_differentiable A b j hA hb h0).congr_of_eventuallyEq
+  filter_upwards [hs,determinant_path_regular A hA h0] with e he hd
+  exact (recovered_coefficient_eq (A e) (b e) (c e) he hd j).symm
+
+theorem sampled_branch_derivative (A : ℝ → Matrix ι ι ℂ) (b c : ℝ → ι → ℂ)
+    (hA : ∀ i j, DifferentiableAt ℝ (fun e => A e i j) 0)
+    (hb : ∀ i, DifferentiableAt ℝ (fun e => b e i) 0) (h0 : (A 0).det ≠ 0)
+    (hs : ∀ᶠ e in 𝓝 (0:ℝ), (A e).mulVec (c e)=b e) (j : ι) :
+    HasDerivAt (fun e => c e j) (deriv (fun e => c e j) 0) 0 :=
+  (sampled_branch_regular A b c hA hb h0 hs j).hasDerivAt
+
+theorem sampled_branch_germ_unique (A : ℝ → Matrix ι ι ℂ) (b c d : ℝ → ι → ℂ)
+    (hA : ∀ i j, DifferentiableAt ℝ (fun e => A e i j) 0) (h0 : (A 0).det ≠ 0)
+    (hc : ∀ᶠ e in 𝓝 (0:ℝ), (A e).mulVec (c e)=b e)
+    (hd : ∀ᶠ e in 𝓝 (0:ℝ), (A e).mulVec (d e)=b e) :
+    c =ᶠ[𝓝 (0:ℝ)] d := by
+  filter_upwards [hc,hd,determinant_path_regular A hA h0] with e he hf hg
+  exact sampled_solution_unique _ _ _ _ he hf hg
+
+theorem sampled_branch_value_at_zero (A : ℝ → Matrix ι ι ℂ) (b c : ℝ → ι → ℂ)
+    (h0 : (A 0).det ≠ 0) (hs : ∀ᶠ e in 𝓝 (0:ℝ), (A e).mulVec (c e)=b e) (j : ι) :
+    c 0 j=recoveredCoefficient (A 0) (b 0) j :=
+  (recovered_coefficient_eq _ _ _ (mem_of_mem_nhds hs) h0 j).symm
+
+theorem sampled_tangent_equation (A : ℝ → Matrix ι ι ℂ) (b c : ℝ → ι → ℂ)
+    (D : Matrix ι ι ℂ) (d v : ι → ℂ)
+    (hA : ∀ i j, HasDerivAt (fun e => A e i j) (D i j) 0)
+    (hc : ∀ j, HasDerivAt (fun e => c e j) (d j) 0)
+    (hb : ∀ i, HasDerivAt (fun e => b e i) (v i) 0)
+    (hs : ∀ᶠ e in 𝓝 (0:ℝ), (A e).mulVec (c e)=b e) (i : ι) :
+    (A 0).mulVec d i+D.mulVec (c 0) i=v i := by
+  have h : HasDerivAt (fun e => ∑ j, A e i j*c e j)
+      (∑ j, (D i j*c 0 j+A 0 i j*d j)) 0 := by
+    apply HasDerivAt.fun_sum
+    intro j _
+    exact (hA i j).mul (hc j)
+  have he : (fun e => ∑ j, A e i j*c e j)=ᶠ[𝓝 (0:ℝ)] (fun e => b e i) := by
+    filter_upwards [hs] with e he
+    simpa only [Matrix.mulVec_apply,dotProduct] using congrFun he i
+  have J := h.unique ((hb i).congr_of_eventuallyEq he)
+  simpa only [Matrix.mulVec_apply,dotProduct,Finset.sum_add_distrib,add_comm] using J
+
+theorem sampled_tangent_unique (A D : Matrix ι ι ℂ) (c v d e : ι → ℂ)
+    (hdet : A.det ≠ 0) (hd : ∀ i, A.mulVec d i+D.mulVec c i=v i)
+    (he : ∀ i, A.mulVec e i+D.mulVec c i=v i) : d=e := by
+  have h1 : A.mulVec d=fun i => v i-D.mulVec c i := funext (fun i => by rw [← hd i]; ring)
+  have h2 : A.mulVec e=fun i => v i-D.mulVec c i := funext (fun i => by rw [← he i]; ring)
+  exact sampled_solution_unique A _ d e h1 h2 hdet
+
+end RegularSampling
+
+section ActualStationaryBranches
+
+theorem flow_value_at_zero (W : ℝ → ℝ → ℂ) (V : ℝ → ℂ) (j : ℕ) (t : ℝ)
+    (h : ∀ k, agActual (W 0) k t=agActual V k t) : aoF (W 0) 1 j t=aoF V 1 j t := by
+  have he : (fun k => agActual (W 0) k t)=(fun k => agActual V k t) := funext h
+  simp only [aoF,← jet_poly_actual,he]
+
+theorem flow_branch_derivative (W : ℝ → ℝ → ℂ) (V H : ℝ → ℂ) (j : ℕ) (t : ℝ)
+    (h0 : ∀ k, agActual (W 0) k t=agActual V k t)
+    (hd : ∀ k, HasDerivAt (fun e => agActual (W e) k t) (agActual H k t) 0) :
+    HasDerivAt (fun e => aoF (W e) 1 j t) (flowSlope V H j t) 0 := by
+  have J := jet_poly_variation (fun e k => agActual (W e) k t) (fun k => agActual V k t)
+    (fun k => agActual H k t) (ajDiff (ajGD j)) h0 hd
+  change HasDerivAt _ (jetPolySlope (fun k => agActual V k t) (fun k => agActual H k t) (ajDiff (ajGD j))) 0
+  have he : (fun e : ℝ => jetPoly (fun k => agActual (W e) k t) (ajDiff (ajGD j))) =
+      (fun e : ℝ => aoF (W e) 1 j t) := funext (fun e => jet_poly_actual (W e) t (ajDiff (ajGD j)))
+  rw [he] at J
+  exact J
+
+def flowSample (V : ℝ → ℂ) (n : ℕ) (T : Fin (n-1) → ℝ) : Matrix (Fin (n-1)) (Fin (n-1)) ℂ :=
+  fun i j => aoF V 1 (j.val+1) (T i)
+
+def flowTarget (V : ℝ → ℂ) (n : ℕ) (T : Fin (n-1) → ℝ) : Fin (n-1) → ℂ :=
+  fun i => -aoF V 1 n (T i)
+
+def sampledStationaryCoefficients (V : ℝ → ℂ) (n : ℕ) (T : Fin (n-1) → ℝ) (j : ℕ) : ℂ :=
+  if h : j-1 < n-1 ∧ 0 < j then recoveredCoefficient (flowSample V n T) (flowTarget V n T) ⟨j-1,h.1⟩ else 0
+
+theorem stationary_sample_system (V : ℝ → ℂ) (n : ℕ) (T : Fin (n-1) → ℝ) (c : ℕ → ℂ)
+    (h : ∀ t, ajValue V (ajStationary n c) t=0) :
+    (flowSample V n T).mulVec (fun j => c (j.val+1))=flowTarget V n T := by
+  funext i
+  change (∑ j : Fin (n-1), aoF V 1 (j.val+1) (T i)*c (j.val+1))= -aoF V 1 n (T i)
+  rw [Fin.sum_univ_eq_sum_range (fun j => aoF V 1 (j+1) (T i)*c (j+1))]
+  have J := h (T i)
+  rw [ax30_stationary_sum] at J
+  have H : (∑ j ∈ Finset.range (n-1), aoF V 1 (j+1) (T i)*c (j+1))=
+      ∑ j ∈ Finset.range (n-1), c (j+1)*aoF V 1 (j+1) (T i) := by
+    apply Finset.sum_congr rfl
+    intro j _
+    ring
+  rw [H]
+  linear_combination J
+
+theorem stationary_coefficients_recovered (V : ℝ → ℂ) (n : ℕ) (T : Fin (n-1) → ℝ) (c : ℕ → ℂ)
+    (hdet : (flowSample V n T).det ≠ 0) (hs : ∀ t, ajValue V (ajStationary n c) t=0)
+    (j : ℕ) (hj : j ∈ Finset.range (n-1)) : sampledStationaryCoefficients V n T (j+1)=c (j+1) := by
+  have hj' := Finset.mem_range.mp hj
+  have h : j+1-1 < n-1 ∧ 0 < j+1 := by omega
+  simp only [sampledStationaryCoefficients,dif_pos h,Nat.add_sub_cancel]
+  exact recovered_coefficient_eq _ _ _ (stationary_sample_system V n T c hs) hdet ⟨j,hj'⟩
+
+theorem stationary_recovered_equation (V : ℝ → ℂ) (n : ℕ) (T : Fin (n-1) → ℝ)
+    (hdet : (flowSample V n T).det ≠ 0) (h : ∃ c : ℕ → ℂ, ∀ t, ajValue V (ajStationary n c) t=0) :
+    ∀ t, ajValue V (ajStationary n (sampledStationaryCoefficients V n T)) t=0 := by
+  obtain ⟨c,hc⟩ := h
+  intro t
+  rw [ax30_stationary_sum]
+  have J := hc t
+  rw [ax30_stationary_sum] at J
+  have he : (∑ j ∈ Finset.range (n-1), sampledStationaryCoefficients V n T (j+1)*aoF V 1 (j+1) t)=
+      ∑ j ∈ Finset.range (n-1), c (j+1)*aoF V 1 (j+1) t := by
+    apply Finset.sum_congr rfl
+    intro j hj
+    rw [stationary_coefficients_recovered V n T c hdet hc j hj]
+  rw [he]
+  exact J
+
+theorem flow_sample_at_zero (W : ℝ → ℝ → ℂ) (V : ℝ → ℂ) (n : ℕ) (T : Fin (n-1) → ℝ)
+    (h0 : ∀ j t, agActual (W 0) j t=agActual V j t) : flowSample (W 0) n T=flowSample V n T := by
+  ext i j
+  exact flow_value_at_zero W V (j.val+1) (T i) (fun k => h0 k (T i))
+
+theorem flow_sample_regular (W : ℝ → ℝ → ℂ) (V H : ℝ → ℂ) (n : ℕ) (T : Fin (n-1) → ℝ)
+    (h0 : ∀ j t, agActual (W 0) j t=agActual V j t)
+    (hd : ∀ j t, HasDerivAt (fun e => agActual (W e) j t) (agActual H j t) 0)
+    (hdet : (flowSample V n T).det ≠ 0) : ∀ᶠ e in 𝓝 (0:ℝ), (flowSample (W e) n T).det ≠ 0 := by
+  apply determinant_path_regular (fun e => flowSample (W e) n T)
+  · intro i j
+    exact (flow_branch_derivative W V H (j.val+1) (T i) (fun k => h0 k (T i)) (fun k => hd k (T i))).differentiableAt
+  · rw [flow_sample_at_zero W V n T h0]
+    exact hdet
+
+theorem sampled_stationary_branch_differentiable (W : ℝ → ℝ → ℂ) (V H : ℝ → ℂ) (n : ℕ)
+    (T : Fin (n-1) → ℝ) (h0 : ∀ j t, agActual (W 0) j t=agActual V j t)
+    (hd : ∀ j t, HasDerivAt (fun e => agActual (W e) j t) (agActual H j t) 0)
+    (hdet : (flowSample V n T).det ≠ 0) (j : ℕ) :
+    DifferentiableAt ℝ (fun e => sampledStationaryCoefficients (W e) n T j) 0 := by
+  by_cases hj : j-1 < n-1 ∧ 0 < j
+  · simp only [sampledStationaryCoefficients,dif_pos hj]
+    apply recovered_coefficient_differentiable (fun e => flowSample (W e) n T) (fun e => flowTarget (W e) n T)
+    · intro i k
+      exact (flow_branch_derivative W V H (k.val+1) (T i) (fun l => h0 l (T i)) (fun l => hd l (T i))).differentiableAt
+    · intro i
+      exact (flow_branch_derivative W V H n (T i) (fun l => h0 l (T i)) (fun l => hd l (T i))).differentiableAt.neg
+    · rw [flow_sample_at_zero W V n T h0]
+      exact hdet
+  · simp only [sampledStationaryCoefficients,dif_neg hj]
+    exact differentiableAt_const _
+
+-- Pointwise stationarity near zero suffices, even if the coefficients
+-- originally witnessing stationarity are selected discontinuously.
+theorem sampled_stationary_branch_exists (W : ℝ → ℝ → ℂ) (V H : ℝ → ℂ) (n : ℕ)
+    (T : Fin (n-1) → ℝ) (h0 : ∀ j t, agActual (W 0) j t=agActual V j t)
+    (hd : ∀ j t, HasDerivAt (fun e => agActual (W e) j t) (agActual H j t) 0)
+    (hdet : (flowSample V n T).det ≠ 0)
+    (hs : ∀ᶠ e in 𝓝 (0:ℝ), ∃ c : ℕ → ℂ, ∀ t, ajValue (W e) (ajStationary n c) t=0) :
+    ∃ C : ℝ → ℕ → ℂ, (∀ j, DifferentiableAt ℝ (fun e => C e j) 0) ∧
+      (∀ᶠ e in 𝓝 (0:ℝ), ∀ t, ajValue (W e) (ajStationary n (C e)) t=0) := by
+  refine ⟨fun e => sampledStationaryCoefficients (W e) n T,fun j => sampled_stationary_branch_differentiable W V H n T h0 hd hdet j,?_⟩
+  filter_upwards [hs,flow_sample_regular W V H n T h0 hd hdet] with e he hreg
+  exact stationary_recovered_equation (W e) n T hreg he
+
+theorem sampled_stationary_branch_tangent (W : ℝ → ℝ → ℂ) (V H : ℝ → ℂ) (n : ℕ)
+    (T : Fin (n-1) → ℝ) (hV : atSmooth V) (hH : atSmooth H)
+    (h0 : ∀ j t, agActual (W 0) j t=agActual V j t)
+    (hd : ∀ j t, HasDerivAt (fun e => agActual (W e) j t) (agActual H j t) 0)
+    (hdet : (flowSample V n T).det ≠ 0)
+    (hs : ∀ᶠ e in 𝓝 (0:ℝ), ∃ c : ℕ → ℂ, ∀ t, ajValue (W e) (ajStationary n c) t=0) :
+    ∃ d : ℕ → ℂ, ∀ t, stationarySlope V H n (sampledStationaryCoefficients (W 0) n T) t+lowerFlowCorrection V n d t=0 := by
+  let C := fun e => sampledStationaryCoefficients (W e) n T
+  let d := fun j => deriv (fun e => C e j) 0
+  refine ⟨d,fun t => moving_stationary_tangent W C V H n (C 0) d t hV hH (fun j => h0 j t) (fun j => hd j t) (fun _ => rfl) ?_ ?_⟩
+  · intro j
+    exact (sampled_stationary_branch_differentiable W V H n T h0 hd hdet j).hasDerivAt
+  · filter_upwards [hs,flow_sample_regular W V H n T h0 hd hdet] with e he hreg
+    exact stationary_recovered_equation (W e) n T hreg he t
+
+-- Main strengthening of AX129: regular sample, fixed order, but no
+-- derivative hypothesis on the unknown stationary coefficients.
+theorem finite_gap_sampled_branch_obstruction {α : Type*} [Fintype α]
+    (w : α → ℂ) (S : α → ℝ) (W : ℝ → ℝ → ℂ) (V H : ℝ → ℂ) (n : ℕ)
+    (T : Fin (n-1) → ℝ) (hV : atSmooth V) (hH : atSmooth H)
+    (h0 : ∀ j t, agActual (W 0) j t=agActual V j t)
+    (hd : ∀ j t, HasDerivAt (fun e => agActual (W e) j t) (agActual H j t) 0)
+    (hdet : (flowSample V n T).det ≠ 0)
+    (ha : ∀ j ∈ Finset.range (n-1), complexObservation w S (aoF V 1 (j+1))=0)
+    (hn : complexObservation w S (stationarySlope V H n (sampledStationaryCoefficients (W 0) n T)) ≠ 0) :
+    ¬ (∀ᶠ e in 𝓝 (0:ℝ), ∃ c : ℕ → ℂ, ∀ t, ajValue (W e) (ajStationary n c) t=0) := by
+  intro hs
+  exact moving_coefficient_observation_obstruction w S V H n _ ha hn
+    (sampled_stationary_branch_tangent W V H n T hV hH h0 hd hdet hs)
+
+end ActualStationaryBranches
+
+section SeparatedHistoryRank
+-- A triangular array of genuinely separated history probes. Contact
+-- terms do not enter; these probes are not evaluation of a distribution
+-- at a point. Each column corresponds to a single source-time bump.
+
+def sourceTime (x d : ℝ) (j : ℕ) : ℝ := x+2*(j:ℝ)*d
+
+def observationTime (x d : ℝ) (i : ℕ) : ℝ := x+(2*(i:ℝ)+1)*d
+
+def lagTime (d : ℝ) (i j : ℕ) : ℝ := (2*(i:ℝ)+1-2*(j:ℝ))*d
+
+theorem lag_time_difference (x d : ℝ) (i j : ℕ) : observationTime x d i-sourceTime x d j=lagTime d i j := by
+  unfold observationTime sourceTime lagTime
+  ring
+
+theorem lag_time_diagonal (d : ℝ) (i : ℕ) : lagTime d i i=d := by unfold lagTime; ring
+
+theorem lag_time_future (d : ℝ) (hd : 0 < d) (i j : ℕ) (h : i < j) : lagTime d i j ≤ -d := by
+  have hj : (i:ℝ)+1 ≤ (j:ℝ) := by exact_mod_cast (Nat.succ_le_of_lt h)
+  unfold lagTime
+  nlinarith [mul_nonneg (show 0 ≤ (j:ℝ)-(i:ℝ)-1 by linarith) hd.le]
+
+theorem lag_time_past (d : ℝ) (hd : 0 < d) (i j : ℕ) (h : j ≤ i) : d ≤ lagTime d i j := by
+  have hj : (j:ℝ) ≤ (i:ℝ) := by exact_mod_cast h
+  unfold lagTime
+  nlinarith [mul_nonneg (sub_nonneg.mpr hj) hd.le]
+
+theorem lag_time_nonzero (d : ℝ) (hd : 0 < d) (i j : ℕ) : lagTime d i j ≠ 0 := by
+  by_cases h : i < j
+  · have H := lag_time_future d hd i j h
+    linarith
+  · have H := lag_time_past d hd i j (Nat.le_of_not_gt h)
+    linarith
+
+def historyPulse (d : ℝ) (hd : 0 < d) (i j : ℕ) : SchwartzMap ℝ ℂ :=
+  ax29Bump (lagTime d i j-d/4) (lagTime d i j+d/4) (by linarith)
+
+def sourcePulse (x d : ℝ) (hd : 0 < d) (j : ℕ) : SchwartzMap ℝ ℂ :=
+  ax29Bump (sourceTime x d j-d/4) (sourceTime x d j+d/4) (by linarith)
+
+theorem history_pulse_reflect (x d : ℝ) (hd : 0 < d) (i j : ℕ) (r : ℝ) :
+    historyPulse d hd i j r=sourcePulse x d hd j (observationTime x d i-r) := by
+  simp only [historyPulse,sourcePulse,ax29_bump_eval,arBump]
+  apply congrArg Complex.ofReal
+  apply congrArg expNegInvGlue
+  rw [← lag_time_difference x d i j]
+  ring
+
+theorem history_pulse_support (d : ℝ) (hd : 0 < d) (i j : ℕ) :
+    tsupport (historyPulse d hd i j : ℝ → ℂ) ⊆ Icc (lagTime d i j-d/4) (lagTime d i j+d/4) :=
+  ax29_bump_support _ _ _
+
+theorem history_pulse_zero_future (d : ℝ) (hd : 0 < d) (i j : ℕ) (hij : i < j) (r : ℝ) (hr : 0 < r) :
+    historyPulse d hd i j r=0 := by
+  apply aw_test_zero_off_interval (historyPulse d hd i j) (lagTime d i j-d/2) (lagTime d i j+d/2) r
+  · intro s hs
+    have H := history_pulse_support d hd i j hs
+    exact ⟨by linarith [H.1],by linarith [H.2]⟩
+  · intro H
+    have J := lag_time_future d hd i j hij
+    linarith [H.2]
+
+theorem history_pulse_diagonal (d : ℝ) (hd : 0 < d) (i : ℕ) :
+    historyPulse d hd i i=ax29Bump (3*d/4) (5*d/4) (by linarith) := by
+  ext r
+  simp only [historyPulse,ax29_bump_eval,lag_time_diagonal]
+  rw [show d-d/4=3*d/4 by ring,show d+d/4=5*d/4 by ring]
+
+theorem history_pulse_diagonal_support (d : ℝ) (hd : 0 < d) (i : ℕ) :
+    tsupport (historyPulse d hd i i : ℝ → ℂ) ⊆ Ioo (d/2) (3*d/2) := by
+  intro r hr
+  have H := history_pulse_support d hd i i hr
+  rw [lag_time_diagonal] at H
+  exact ⟨by linarith [H.1],by linarith [H.2]⟩
+
+theorem history_pulse_diagonal_germ (d : ℝ) (hd : 0 < d) (i : ℕ) :
+    (historyPulse d hd i i : ℝ → ℂ)=ᶠ[𝓝 (0:ℝ)] (fun _ => 0) := by
+  rw [history_pulse_diagonal d hd i]
+  exact ax29_bump_germ _ _ (by linarith) (by linarith)
+
+theorem history_pulse_future_germ (d : ℝ) (hd : 0 < d) (i j : ℕ) (hij : i < j) :
+    (historyPulse d hd i j : ℝ → ℂ)=ᶠ[𝓝 (0:ℝ)] (fun _ => 0) := by
+  have hlag := lag_time_future d hd i j hij
+  have hnear : ∀ᶠ r : ℝ in 𝓝 (0:ℝ), -d/2 < r :=
+    (continuousAt_const : ContinuousAt (fun _ : ℝ => -d/2) 0).eventually_lt continuousAt_id (by linarith)
+  filter_upwards [hnear] with r hr
+  unfold historyPulse
+  rw [ax29_bump_eval]
+  have hn : r ∉ Ioo (lagTime d i j-d/4) (lagTime d i j+d/4) := by
+    intro H
+    linarith [H.2]
+  rw [ar_bump_zero_outside _ _ _ (by linarith) hn,Complex.ofReal_zero]
+
+theorem retarded_history_future (k d : ℝ) (hd : 0 < d) (i j : ℕ) (hij : i < j) :
+    awRetardedTensor k (historyPulse d hd i j)=0 :=
+  aw_retarded_tensor_causal k _ (fun r hr => history_pulse_zero_future d hd i j hij r hr)
+
+theorem retarded_bump_diagonal_negative (k d ε : ℝ) (hd : 0 < d) (he : 3*d/2 < ε)
+    (hs : ∀ r∈Ioo (0:ℝ) ε, xTensorTail k r < 0) (i : ℕ) :
+    (awRetardedTensor k (historyPulse d hd i i)).re < 0 := by
+  let f := historyPulse d hd i i
+  have ha : 0 < d/2 := by linarith
+  have hab : d/2 < 3*d/2 := by linarith
+  rw [aw_retarded_tensor_represents k (d/2) (3*d/2) ha hab f (history_pulse_diagonal_support d hd i)]
+  have hcont : ContinuousOn (fun r => -(xTensorTail k r*arBump (3*d/4) (5*d/4) r)) (Icc (d/2) (3*d/2)) :=
+    ((ab_tail_continuous_separated k _ _ ha).mul (ar_bump_smooth _ _).continuous.continuousOn).neg
+  have hnon : ∀ r∈Icc (d/2) (3*d/2), 0 ≤ -(xTensorTail k r*arBump (3*d/4) (5*d/4) r) := by
+    intro r hr
+    have ht := hs r ⟨by linarith [hr.1],lt_of_le_of_lt hr.2 he⟩
+    have hb : 0 ≤ arBump (3*d/4) (5*d/4) r := by
+      by_cases h : r∈Ioo (3*d/4) (5*d/4)
+      · exact (ar_bump_positive _ _ _ h).le
+      · rw [ar_bump_zero_outside _ _ _ (by linarith) h]
+    exact neg_nonneg.mpr (mul_nonpos_of_nonpos_of_nonneg ht.le hb)
+  have hpos : 0 < -(xTensorTail k d*arBump (3*d/4) (5*d/4) d) := by
+    apply neg_pos.mpr
+    exact mul_neg_of_neg_of_pos (hs d ⟨hd,by linarith⟩) (ar_bump_positive _ _ _ ⟨by linarith,by linarith⟩)
+  have hp : 0 < ∫ r in d/2..3*d/2, -(xTensorTail k r*arBump (3*d/4) (5*d/4) r) :=
+    intervalIntegral.integral_pos hab hcont (fun r hr => hnon r ⟨hr.1.le,hr.2⟩) ⟨d,⟨by linarith,by linarith⟩,hpos⟩
+  have hf : (fun r => (xTensorTail k r:ℂ)*f r)=(fun r => ((xTensorTail k r*arBump (3*d/4) (5*d/4) r:ℝ):ℂ)) := by
+    funext r
+    dsimp only [f]
+    rw [history_pulse_diagonal d hd i,ax29_bump_eval,Complex.ofReal_mul]
+  rw [hf,intervalIntegral.integral_ofReal,Complex.ofReal_re]
+  rw [intervalIntegral.integral_neg] at hp
+  linarith
+
+theorem retarded_bump_diagonal_nonzero (k d ε : ℝ) (hd : 0 < d) (he : 3*d/2 < ε)
+    (hs : ∀ r∈Ioo (0:ℝ) ε, xTensorTail k r < 0) (i : ℕ) :
+    awRetardedTensor k (historyPulse d hd i i) ≠ 0 := by
+  intro H
+  have J := retarded_bump_diagonal_negative k d ε hd he hs i
+  rw [H,Complex.zero_re] at J
+  exact (lt_irrefl _ J)
+
+-- The scale/polarization factor is permitted to vary independently at
+-- every observed endpoint, as are arbitrary germ-local contact terms.
+def historyMatrix (k d : ℝ) (hd : 0 < d) (N : ℕ) (b : Fin N → ℂ)
+    (C : Fin N → TemperedDistribution ℝ ℂ) : Matrix (Fin N) (Fin N) ℂ :=
+  fun i j => (b i • awRetardedTensor k+C i) (historyPulse d hd i.val j.val)
+
+theorem history_matrix_future_zero (k d : ℝ) (hd : 0 < d) (N : ℕ) (b : Fin N → ℂ)
+    (C : Fin N → TemperedDistribution ℝ ℂ) (hC : ∀ i,germLocal (C i)) (i j : Fin N) (hij : i < j) :
+    historyMatrix k d hd N b C i j=0 := by
+  change b i*awRetardedTensor k (historyPulse d hd i.val j.val)+C i (historyPulse d hd i.val j.val)=0
+  rw [retarded_history_future k d hd i.val j.val hij,hC i _ (history_pulse_future_germ d hd i.val j.val hij),mul_zero,add_zero]
+
+theorem history_matrix_diagonal (k d : ℝ) (hd : 0 < d) (N : ℕ) (b : Fin N → ℂ)
+    (C : Fin N → TemperedDistribution ℝ ℂ) (hC : ∀ i,germLocal (C i)) (i : Fin N) :
+    historyMatrix k d hd N b C i i=b i*awRetardedTensor k (historyPulse d hd i.val i.val) := by
+  change b i*awRetardedTensor k (historyPulse d hd i.val i.val)+C i (historyPulse d hd i.val i.val)=_
+  rw [hC i _ (history_pulse_diagonal_germ d hd i.val),add_zero]
+
+theorem history_matrix_triangular (k d : ℝ) (hd : 0 < d) (N : ℕ) (b : Fin N → ℂ)
+    (C : Fin N → TemperedDistribution ℝ ℂ) (hC : ∀ i,germLocal (C i)) :
+    (historyMatrix k d hd N b C).IsLowerTriangular := by
+  intro i j hij
+  exact history_matrix_future_zero k d hd N b C hC i j hij
+
+theorem history_matrix_det_ne_zero (k d ε : ℝ) (hd : 0 < d) (he : 3*d/2 < ε) (N : ℕ)
+    (hs : ∀ r∈Ioo (0:ℝ) ε, xTensorTail k r < 0) (b : Fin N → ℂ) (hb : ∀ i,b i ≠ 0)
+    (C : Fin N → TemperedDistribution ℝ ℂ) (hC : ∀ i,germLocal (C i)) :
+    (historyMatrix k d hd N b C).det ≠ 0 := by
+  apply (history_matrix_triangular k d hd N b C hC).det_ne_zero_iff.mpr
+  intro i
+  change historyMatrix k d hd N b C i i ≠ 0
+  rw [history_matrix_diagonal k d hd N b C hC]
+  exact mul_ne_zero (hb i) (retarded_bump_diagonal_nonzero k d ε hd he hs i.val)
+
+theorem history_matrix_full_rank (k d ε : ℝ) (hd : 0 < d) (he : 3*d/2 < ε) (N : ℕ)
+    (hs : ∀ r∈Ioo (0:ℝ) ε, xTensorTail k r < 0) (b : Fin N → ℂ) (hb : ∀ i,b i ≠ 0)
+    (C : Fin N → TemperedDistribution ℝ ℂ) (hC : ∀ i,germLocal (C i)) :
+    (historyMatrix k d hd N b C).rank=N := by
+  simpa using Matrix.rank_of_det_ne_zero (history_matrix_det_ne_zero k d ε hd he N hs b hb C hC)
+
+theorem rank_factorization_bound {m n p : ℕ} (A : Matrix (Fin m) (Fin p) ℂ) (B : Matrix (Fin p) (Fin n) ℂ) :
+    (A*B).rank ≤ p := by
+  exact (Matrix.rank_mul_le_left A B).trans (by simpa using Matrix.rank_le_card_width A)
+
+theorem full_rank_no_smaller_factor {N p : ℕ} (M : Matrix (Fin N) (Fin N) ℂ) (hM : M.rank=N) (hp : p < N) :
+    ¬ ∃ (A : Matrix (Fin N) (Fin p) ℂ) (B : Matrix (Fin p) (Fin N) ℂ), M=A*B := by
+  rintro ⟨A,B,h⟩
+  have H := rank_factorization_bound A B
+  rw [← h,hM] at H
+  omega
+
+theorem history_matrix_no_finite_profiles (k d ε : ℝ) (hd : 0 < d) (he : 3*d/2 < ε) (p : ℕ)
+    (hs : ∀ r∈Ioo (0:ℝ) ε, xTensorTail k r < 0) (b : Fin (p+1) → ℂ) (hb : ∀ i,b i ≠ 0)
+    (C : Fin (p+1) → TemperedDistribution ℝ ℂ) (hC : ∀ i,germLocal (C i)) :
+    ¬ ∃ (A : Matrix (Fin (p+1)) (Fin p) ℂ) (B : Matrix (Fin p) (Fin (p+1)) ℂ), historyMatrix k d hd (p+1) b C=A*B :=
+  full_rank_no_smaller_factor _ (history_matrix_full_rank k d ε hd he (p+1) hs b hb C hC) (by omega)
+
+-- All probes fit in an arbitrarily small prescribed open time interval.
+theorem local_history_spacing (k x y : ℝ) (hxy : x < y) (N : ℕ) :
+    ∃ (d ε : ℝ), ∃ hd : 0 < d, 3*d/2 < ε ∧
+      (∀ r∈Ioo (0:ℝ) ε, xTensorTail k r < 0) ∧
+      (∀ i : Fin N, observationTime (x+d) d i.val∈Ioo x y) ∧
+      (∀ j : Fin N, tsupport (sourcePulse (x+d) d hd j.val : ℝ → ℂ) ⊆ Ioo x y) := by
+  obtain ⟨ε,hε,hs⟩ := ah_tail_negative_near_zero k
+  let d := min (ε/4) ((y-x)/(4*((N:ℝ)+1)))
+  have hd : 0 < d := lt_min (by linarith) (div_pos (sub_pos.mpr hxy) (by positivity))
+  have hde : d ≤ ε/4 := min_le_left _ _
+  have hdy : d*(4*((N:ℝ)+1)) ≤ y-x := (le_div_iff₀ (by positivity : 0 < 4*((N:ℝ)+1))).mp (min_le_right _ _)
+  refine ⟨d,ε,hd,by linarith,hs,?_,?_⟩
+  · intro i
+    have hi : (i.val:ℝ) < (N:ℝ) := by exact_mod_cast i.isLt
+    unfold observationTime
+    constructor
+    · nlinarith [mul_nonneg (Nat.cast_nonneg i.val : (0:ℝ) ≤ i.val) hd.le]
+    · nlinarith [mul_nonneg (sub_nonneg.mpr hi.le) hd.le]
+  · intro j r hr
+    have hj : (j.val:ℝ) < (N:ℝ) := by exact_mod_cast j.isLt
+    have H := ax29_bump_support (sourceTime (x+d) d j.val-d/4) (sourceTime (x+d) d j.val+d/4) (by linarith) hr
+    unfold sourceTime at H
+    constructor
+    · nlinarith [H.1,mul_nonneg (Nat.cast_nonneg j.val : (0:ℝ) ≤ j.val) hd.le]
+    · nlinarith [H.2,mul_nonneg (sub_nonneg.mpr hj.le) hd.le]
+
+end SeparatedHistoryRank
+
+section ExplicitTangentialResidual
+-- Eliminate the moving stationary coefficients, not just an individual
+-- preselected annihilator. The residual is computable from finite samples.
+def coefficientFromFin (n : ℕ) (u : Fin (n-1) → ℂ) (j : ℕ) : ℂ :=
+  if h : j-1 < n-1 ∧ 0 < j then u ⟨j-1,h.1⟩ else 0
+
+theorem coefficient_from_fin_succ (n : ℕ) (u : Fin (n-1) → ℂ) (j : Fin (n-1)) :
+    coefficientFromFin n u (j.val+1)=u j := by
+  have h : j.val+1-1 < n-1 ∧ 0 < j.val+1 := by omega
+  simp only [coefficientFromFin,dif_pos h,Nat.add_sub_cancel]
+
+theorem lower_flow_sample (V : ℝ → ℂ) (n : ℕ) (T : Fin (n-1) → ℝ) (d : ℕ → ℂ) (i : Fin (n-1)) :
+    lowerFlowCorrection V n d (T i)=(flowSample V n T).mulVec (fun j => d (j.val+1)) i := by
+  unfold lowerFlowCorrection
+  change (∑ j ∈ Finset.range (n-1), d (j+1)*aoF V 1 (j+1) (T i))=
+    ∑ j : Fin (n-1), aoF V 1 (j.val+1) (T i)*d (j.val+1)
+  rw [Fin.sum_univ_eq_sum_range (fun j => aoF V 1 (j+1) (T i)*d (j+1))]
+  apply Finset.sum_congr rfl
+  intro j _
+  ring
+
+def tangentCorrection (V H : ℝ → ℂ) (n : ℕ) (c : ℕ → ℂ) (T : Fin (n-1) → ℝ) : ℕ → ℂ :=
+  coefficientFromFin n (recoveredCoefficient (flowSample V n T) (fun i => -stationarySlope V H n c (T i)))
+
+def tangentResidual (V H : ℝ → ℂ) (n : ℕ) (c : ℕ → ℂ) (T : Fin (n-1) → ℝ) (t : ℝ) : ℂ :=
+  stationarySlope V H n c t+lowerFlowCorrection V n (tangentCorrection V H n c T) t
+
+theorem tangent_correction_sample (V H : ℝ → ℂ) (n : ℕ) (c : ℕ → ℂ) (T : Fin (n-1) → ℝ)
+    (hdet : (flowSample V n T).det ≠ 0) (i : Fin (n-1)) :
+    lowerFlowCorrection V n (tangentCorrection V H n c T) (T i)= -stationarySlope V H n c (T i) := by
+  rw [lower_flow_sample]
+  have h : (fun j : Fin (n-1) => tangentCorrection V H n c T (j.val+1))=
+      recoveredCoefficient (flowSample V n T) (fun i => -stationarySlope V H n c (T i)) := by
+    funext j
+    exact coefficient_from_fin_succ _ _ j
+  rw [h,sampled_solution_exists _ _ hdet]
+
+theorem tangent_residual_samples_zero (V H : ℝ → ℂ) (n : ℕ) (c : ℕ → ℂ) (T : Fin (n-1) → ℝ)
+    (hdet : (flowSample V n T).det ≠ 0) (i : Fin (n-1)) : tangentResidual V H n c T (T i)=0 := by
+  unfold tangentResidual
+  rw [tangent_correction_sample V H n c T hdet i,add_neg_cancel]
+
+theorem tangent_correction_unique (V H : ℝ → ℂ) (n : ℕ) (c d : ℕ → ℂ) (T : Fin (n-1) → ℝ)
+    (hdet : (flowSample V n T).det ≠ 0) (h : ∀ t,stationarySlope V H n c t+lowerFlowCorrection V n d t=0)
+    (j : Fin (n-1)) : d (j.val+1)=tangentCorrection V H n c T (j.val+1) := by
+  have hs : (flowSample V n T).mulVec (fun i => d (i.val+1))=(fun i => -stationarySlope V H n c (T i)) := by
+    funext i
+    rw [← lower_flow_sample]
+    change lowerFlowCorrection V n d (T i)= -stationarySlope V H n c (T i)
+    linear_combination h (T i)
+  have he := recovered_coefficient_eq _ _ _ hs hdet j
+  rw [tangentCorrection,coefficient_from_fin_succ]
+  exact he.symm
+
+theorem tangent_correction_lower_equal (V H : ℝ → ℂ) (n : ℕ) (c d : ℕ → ℂ) (T : Fin (n-1) → ℝ)
+    (hdet : (flowSample V n T).det ≠ 0) (h : ∀ t,stationarySlope V H n c t+lowerFlowCorrection V n d t=0) (t : ℝ) :
+    lowerFlowCorrection V n d t=lowerFlowCorrection V n (tangentCorrection V H n c T) t := by
+  unfold lowerFlowCorrection
+  apply Finset.sum_congr rfl
+  intro j hj
+  rw [tangent_correction_unique V H n c d T hdet h ⟨j,Finset.mem_range.mp hj⟩]
+
+theorem tangent_residual_iff (V H : ℝ → ℂ) (n : ℕ) (c : ℕ → ℂ) (T : Fin (n-1) → ℝ)
+    (hdet : (flowSample V n T).det ≠ 0) :
+    (∃ d : ℕ → ℂ,∀ t,stationarySlope V H n c t+lowerFlowCorrection V n d t=0) ↔
+      ∀ t,tangentResidual V H n c T t=0 := by
+  constructor
+  · rintro ⟨d,hd⟩ t
+    unfold tangentResidual
+    rw [← tangent_correction_lower_equal V H n c d T hdet hd]
+    exact hd t
+  · intro h
+    exact ⟨tangentCorrection V H n c T,h⟩
+
+theorem tangent_residual_obstruction (V H : ℝ → ℂ) (n : ℕ) (c : ℕ → ℂ) (T : Fin (n-1) → ℝ)
+    (hdet : (flowSample V n T).det ≠ 0) (t : ℝ) (h : tangentResidual V H n c T t ≠ 0) :
+    ¬ ∃ d : ℕ → ℂ,∀ r,stationarySlope V H n c r+lowerFlowCorrection V n d r=0 := by
+  intro H
+  exact h ((tangent_residual_iff V H n c T hdet).mp H t)
+
+theorem finite_gap_residual_obstruction (W : ℝ → ℝ → ℂ) (V H : ℝ → ℂ) (n : ℕ)
+    (T : Fin (n-1) → ℝ) (hV : atSmooth V) (hH : atSmooth H)
+    (h0 : ∀ j t,agActual (W 0) j t=agActual V j t)
+    (hd : ∀ j t,HasDerivAt (fun e => agActual (W e) j t) (agActual H j t) 0)
+    (hdet : (flowSample V n T).det ≠ 0) (t : ℝ)
+    (h : tangentResidual V H n (sampledStationaryCoefficients (W 0) n T) T t ≠ 0) :
+    ¬ (∀ᶠ e in 𝓝 (0:ℝ),∃ c : ℕ → ℂ,∀ r,ajValue (W e) (ajStationary n c) r=0) := by
+  intro hs
+  exact tangent_residual_obstruction V H n _ T hdet t h
+    (sampled_stationary_branch_tangent W V H n T hV hH h0 hd hdet hs)
+
+-- An explicit transverse high jet, with its lower-order values absent at
+-- all reconstruction samples, is sufficient for the residual witness.
+theorem tangent_correction_zero_of_samples (V H : ℝ → ℂ) (n : ℕ) (c : ℕ → ℂ) (T : Fin (n-1) → ℝ)
+    (hdet : (flowSample V n T).det ≠ 0) (h : ∀ i,stationarySlope V H n c (T i)=0) (t : ℝ) :
+    lowerFlowCorrection V n (tangentCorrection V H n c T) t=0 := by
+  have hsol : (flowSample V n T).mulVec (fun _ => (0:ℂ))=(fun i => -stationarySlope V H n c (T i)) := by
+    funext i
+    simp [Matrix.mulVec_apply,dotProduct,h]
+  unfold lowerFlowCorrection
+  apply Finset.sum_eq_zero
+  intro j hj
+  let i : Fin (n-1) := ⟨j,Finset.mem_range.mp hj⟩
+  have he : tangentCorrection V H n c T (i.val+1)=0 := by
+    rw [tangentCorrection,coefficient_from_fin_succ]
+    exact recovered_coefficient_eq _ _ _ hsol hdet i
+  change tangentCorrection V H n c T (i.val+1)*aoF V 1 (i.val+1) t=0
+  rw [he,zero_mul]
+
+theorem tangent_high_jet_residual (V H : ℝ → ℂ) (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) (T : Fin (n-1) → ℝ)
+    (hdet : (flowSample V n T).det ≠ 0) (hs : ∀ i,stationarySlope V H n c (T i)=0)
+    (t : ℝ) (hz : ∀ j < 2*n-1,agActual H j t=0) (hh : agActual H (2*n-1) t ≠ 0) :
+    tangentResidual V H n c T t ≠ 0 := by
+  unfold tangentResidual
+  rw [tangent_correction_zero_of_samples V H n c T hdet hs,add_zero]
+  exact stationary_highest_jet_obstruction V H n hn c t hz hh
+
+end ExplicitTangentialResidual
+
+section GreenAlgebra
+variable {A : Type*} [Ring A]
+
+-- Two-sided inverse identities in an actual algebra. For retarded or
+-- advanced Green maps this algebraic domain must be justified separately.
+def inversePair (P G : A) : Prop := P*G=1 ∧ G*P=1
+
+theorem inverse_pair_unique (P G H : A) (hG : inversePair P G) (hH : inversePair P H) : G=H := by
+  calc
+    G=G*(P*H) := by rw [hH.1,mul_one]
+    _=(G*P)*H := by rw [mul_assoc]
+    _=H := by rw [hG.2,one_mul]
+
+theorem resolvent_left (P Q G H : A) (hG : inversePair P G) (hH : inversePair Q H) :
+    H-G= -H*(Q-P)*G := by
+  calc
+    H-G=H*(P*G)-(H*Q)*G := by rw [hG.1,hH.2,mul_one,one_mul]
+    _= _ := by noncomm_ring
+
+theorem resolvent_right (P Q G H : A) (hG : inversePair P G) (hH : inversePair Q H) :
+    H-G= -G*(Q-P)*H := by
+  calc
+    H-G=(G*P)*H-G*(Q*H) := by rw [hG.2,hH.1,one_mul,mul_one]
+    _= _ := by noncomm_ring
+
+theorem resolvent_symmetric_product (P Q G H : A) (hG : inversePair P G) (hH : inversePair Q H) :
+    H*(Q-P)*G=G*(Q-P)*H := by
+  have h := (resolvent_left P Q G H hG hH).symm.trans (resolvent_right P Q G H hG hH)
+  simpa only [neg_mul,neg_inj] using h
+
+theorem resolvent_affine (P D G H : A) (hG : inversePair P G) (hH : inversePair (P+D) H) :
+    H=G-G*D*H := by
+  have J := resolvent_right P (P+D) G H hG hH
+  rw [add_sub_cancel_left] at J
+  calc
+    H=G+(H-G) := by abel
+    _=G-G*D*H := by rw [J]; noncomm_ring
+
+theorem born_second_left (P Q G H : A) (hG : inversePair P G) (hH : inversePair Q H) :
+    H-G+G*(Q-P)*G=H*(Q-P)*G*(Q-P)*G := by
+  have h := resolvent_left P Q G H hG hH
+  calc
+    H-G+G*(Q-P)*G= -H*(Q-P)*G+G*(Q-P)*G := congrArg (fun z => z+G*(Q-P)*G) h
+    _= -(H-G)*(Q-P)*G := by noncomm_ring
+    _= _ := by rw [h]; noncomm_ring
+
+theorem born_second_right (P Q G H : A) (hG : inversePair P G) (hH : inversePair Q H) :
+    H-G+G*(Q-P)*G=G*(Q-P)*G*(Q-P)*H := by
+  calc
+    H-G+G*(Q-P)*G= -G*(Q-P)*H+G*(Q-P)*G :=
+      congrArg (fun z => z+G*(Q-P)*G) (resolvent_right P Q G H hG hH)
+    _= -G*(Q-P)*(H-G) := by noncomm_ring
+    _= _ := by rw [resolvent_right P Q G H hG hH]; noncomm_ring
+
+def bornPolynomial (G D : A) (n : ℕ) : A := ∑ j ∈ Finset.range n, (-G*D)^j*G
+
+theorem born_polynomial_zero (G D : A) : bornPolynomial G D 0=0 := by simp [bornPolynomial]
+
+theorem born_polynomial_succ (G D : A) (n : ℕ) :
+    bornPolynomial G D (n+1)=bornPolynomial G D n+(-G*D)^n*G := by
+  unfold bornPolynomial
+  rw [Finset.sum_range_succ]
+
+theorem born_remainder_exact (P D G H : A) (hG : inversePair P G) (hH : inversePair (P+D) H) (n : ℕ) :
+    H=bornPolynomial G D n+(-G*D)^n*H := by
+  induction n with
+  | zero => simp [bornPolynomial]
+  | succ n ih =>
+    have h := resolvent_affine P D G H hG hH
+    calc
+      H=bornPolynomial G D n+(-G*D)^n*H := ih
+      _=bornPolynomial G D n+(-G*D)^n*(G-G*D*H) := congrArg (fun z => bornPolynomial G D n+(-G*D)^n*z) h
+      _=bornPolynomial G D (n+1)+(-G*D)^(n+1)*H := by
+        rw [born_polynomial_succ,pow_succ]
+        noncomm_ring
+
+theorem born_first_exact (P D G H : A) (hG : inversePair P G) (hH : inversePair (P+D) H) :
+    H=G-G*D*H := resolvent_affine P D G H hG hH
+
+end GreenAlgebra
+
+section GreenDifferential
+variable {A : Type*} [NormedRing A] [NormedAlgebra ℝ A]
+
+theorem inverse_path_actual_derivative (P G : ℝ → A) (B : A)
+    (hP : HasDerivAt P B 0) (hG : ContinuousAt G 0)
+    (hi : ∀ᶠ e in 𝓝 (0:ℝ),inversePair (P e) (G e)) :
+    HasDerivAt G (-G 0*B*G 0) 0 := by
+  have h0 : inversePair (P 0) (G 0) := mem_of_mem_nhds hi
+  apply hasDerivAt_iff_tendsto_slope.mpr
+  have h1 := (hG.tendsto.mono_left nhdsWithin_le_nhds).neg
+  have h2 := hasDerivAt_iff_tendsto_slope.mp hP
+  have J := (h1.mul h2).mul (tendsto_const_nhds (x := G 0))
+  apply J.congr'
+  filter_upwards [hi.filter_mono nhdsWithin_le_nhds] with e he
+  simp only [slope_def_module]
+  rw [resolvent_left (P 0) (P e) (G 0) (G e) h0 he]
+  simp only [Algebra.mul_smul_comm,Algebra.smul_mul_assoc]
+
+theorem inverse_path_deriv_value (P G : ℝ → A) (B : A)
+    (hP : HasDerivAt P B 0) (hG : ContinuousAt G 0)
+    (hi : ∀ᶠ e in 𝓝 (0:ℝ),inversePair (P e) (G e)) :
+    deriv G 0= -G 0*B*G 0 := (inverse_path_actual_derivative P G B hP hG hi).deriv
+
+theorem inverse_path_expectation_derivative (ω : A →L[ℝ] ℂ) (P G : ℝ → A) (B : A)
+    (hP : HasDerivAt P B 0) (hG : ContinuousAt G 0)
+    (hi : ∀ᶠ e in 𝓝 (0:ℝ),inversePair (P e) (G e)) :
+    HasDerivAt (fun e => ω (G e)) (ω (-G 0*B*G 0)) 0 :=
+  ω.hasFDerivAt.comp_hasDerivAt 0 (inverse_path_actual_derivative P G B hP hG hi)
+
+theorem inverse_path_moving_source (P G S : ℝ → A) (B J : A)
+    (hP : HasDerivAt P B 0) (hG : ContinuousAt G 0) (hS : HasDerivAt S J 0)
+    (hi : ∀ᶠ e in 𝓝 (0:ℝ),inversePair (P e) (G e)) :
+    HasDerivAt (fun e => G e*S e) (-G 0*B*G 0*S 0+G 0*J) 0 :=
+  (inverse_path_actual_derivative P G B hP hG hi).mul hS
+
+theorem inverse_path_linearized_equation (P G : ℝ → A) (B : A)
+    (hP : HasDerivAt P B 0) (hG : ContinuousAt G 0)
+    (hi : ∀ᶠ e in 𝓝 (0:ℝ),inversePair (P e) (G e)) :
+    P 0*deriv G 0+B*G 0=0 := by
+  have h0 : inversePair (P 0) (G 0) := mem_of_mem_nhds hi
+  rw [inverse_path_deriv_value P G B hP hG hi]
+  calc
+    P 0*(-G 0*B*G 0)+B*G 0= -(P 0*G 0)*B*G 0+B*G 0 := by noncomm_ring
+    _=0 := by rw [h0.1]; simp
+
+theorem inverse_path_right_linearized_equation (P G : ℝ → A) (B : A)
+    (hP : HasDerivAt P B 0) (hG : ContinuousAt G 0)
+    (hi : ∀ᶠ e in 𝓝 (0:ℝ),inversePair (P e) (G e)) :
+    deriv G 0*P 0+G 0*B=0 := by
+  have h0 : inversePair (P 0) (G 0) := mem_of_mem_nhds hi
+  rw [inverse_path_deriv_value P G B hP hG hi]
+  calc
+    (-G 0*B*G 0)*P 0+G 0*B= -(G 0*B)*(G 0*P 0)+G 0*B := by noncomm_ring
+    _=0 := by rw [h0.2]; simp
+
+theorem inverse_path_tangent_unique (P G B X : A) (h : inversePair P G) (hx : P*X+B*G=0) :
+    X= -G*B*G := by
+  have J : P*X= -(B*G) := eq_neg_of_add_eq_zero_left hx
+  calc
+    X=(G*P)*X := by rw [h.2,one_mul]
+    _=G*(P*X) := by rw [mul_assoc]
+    _= _ := by rw [J]; noncomm_ring
+
+theorem born_norm_bound (P Q G H : A) (hG : inversePair P G) (hH : inversePair Q H) :
+    ‖H-G+G*(Q-P)*G‖ ≤ ‖H‖*‖Q-P‖*‖G‖*‖Q-P‖*‖G‖ := by
+  rw [born_second_left P Q G H hG hH]
+  calc
+    _ ≤ ‖H*(Q-P)*G*(Q-P)‖*‖G‖ := norm_mul_le _ _
+    _ ≤ ‖H*(Q-P)*G‖*‖Q-P‖*‖G‖ := by gcongr; exact norm_mul_le _ _
+    _ ≤ ‖H*(Q-P)‖*‖G‖*‖Q-P‖*‖G‖ := by gcongr; exact norm_mul_le _ _
+    _ ≤ _ := by gcongr; exact norm_mul_le _ _
+
+end GreenDifferential
+
+section QuadraticResponse
+variable {A : Type*} [Ring A] [Algebra ℂ A]
+
+-- Exact quadratic CCR commutator, without a Wick factorization hypothesis.
+theorem quadratic_commutator (a b c d : A) :
+    AX129.comm (a*b) (c*d)=a*AX129.comm b c*d+a*c*AX129.comm b d+
+      AX129.comm a c*d*b+c*AX129.comm a d*b := by
+  unfold AX129.comm
+  noncomm_ring
+
+theorem quadratic_central_commutator (a b c d : A) (ac ad bc bd : ℂ)
+    (hac : AX129.comm a c=ac • (1:A)) (had : AX129.comm a d=ad • (1:A))
+    (hbc : AX129.comm b c=bc • (1:A)) (hbd : AX129.comm b d=bd • (1:A)) :
+    AX129.comm (a*b) (c*d)=bc • (a*d)+bd • (a*c)+ac • (d*b)+ad • (c*b) := by
+  rw [quadratic_commutator,hac,had,hbc,hbd]
+  simp only [Algebra.mul_smul_comm,Algebra.smul_mul_assoc,mul_one,one_mul]
+
+theorem quadratic_expectation_commutator (ω : A →ₗ[ℂ] ℂ) (a b c d : A) (ac ad bc bd : ℂ)
+    (hac : AX129.comm a c=ac • (1:A)) (had : AX129.comm a d=ad • (1:A))
+    (hbc : AX129.comm b c=bc • (1:A)) (hbd : AX129.comm b d=bd • (1:A)) :
+    ω (AX129.comm (a*b) (c*d))=bc*ω (a*d)+bd*ω (a*c)+ac*ω (d*b)+ad*ω (c*b) := by
+  rw [quadratic_central_commutator a b c d ac ad bc bd hac had hbc hbd]
+  simp only [map_add,map_smul,smul_eq_mul]
+
+theorem normalized_central_pair (ω : A →ₗ[ℂ] ℂ) (hω : ω 1=1) (a b : A) (z : ℂ)
+    (h : AX129.comm a b=z • (1:A)) : ω (a*b)-ω (b*a)=z := by
+  calc
+    _=ω (AX129.comm a b) := by simp [AX129.comm]
+    _=z := by rw [h,map_smul,hω,smul_eq_mul,mul_one]
+
+-- Recover the difference of Wick contractions from CCR and two-point
+-- expectations alone, for central commutators and normalized state.
+theorem quadratic_wick_difference (ω : A →ₗ[ℂ] ℂ) (hω : ω 1=1) (a b c d : A) (ac ad bc bd : ℂ)
+    (hac : AX129.comm a c=ac • (1:A)) (had : AX129.comm a d=ad • (1:A))
+    (hbc : AX129.comm b c=bc • (1:A)) (hbd : AX129.comm b d=bd • (1:A)) :
+    ω (AX129.comm (a*b) (c*d))=
+      ω (a*c)*ω (b*d)+ω (a*d)*ω (b*c)-ω (c*a)*ω (d*b)-ω (c*b)*ω (d*a) := by
+  rw [quadratic_expectation_commutator ω a b c d ac ad bc bd hac had hbc hbd]
+  rw [← normalized_central_pair ω hω a c ac hac,← normalized_central_pair ω hω a d ad had,
+      ← normalized_central_pair ω hω b c bc hbc,← normalized_central_pair ω hω b d bd hbd]
+  ring
+
+theorem quadratic_commutator_local (a b c d : A)
+    (hac : AX129.comm a c=0) (had : AX129.comm a d=0)
+    (hbc : AX129.comm b c=0) (hbd : AX129.comm b d=0) : AX129.comm (a*b) (c*d)=0 := by
+  rw [quadratic_commutator,hac,had,hbc,hbd]
+  simp
+
+theorem quadratic_identity_subtractions (a b c d : A) (u v : ℂ) :
+    AX129.comm (a*b-u • (1:A)) (c*d-v • (1:A))=AX129.comm (a*b) (c*d) := by
+  unfold AX129.comm
+  simp only [mul_sub,sub_mul,Algebra.mul_smul_comm,Algebra.smul_mul_assoc,mul_one,one_mul]
+  simp only [smul_smul,mul_comm u v]
+  abel
+
+theorem quadratic_connected_expectation (ω : A →ₗ[ℂ] ℂ) (hω : ω 1=1) (a b c d : A) (ac ad bc bd u v : ℂ)
+    (hac : AX129.comm a c=ac • (1:A)) (had : AX129.comm a d=ad • (1:A))
+    (hbc : AX129.comm b c=bc • (1:A)) (hbd : AX129.comm b d=bd • (1:A)) :
+    ω (AX129.comm (a*b-u • (1:A)) (c*d-v • (1:A)))=
+      ω (a*c)*ω (b*d)+ω (a*d)*ω (b*c)-ω (c*a)*ω (d*b)-ω (c*b)*ω (d*a) := by
+  rw [quadratic_identity_subtractions]
+  exact quadratic_wick_difference ω hω a b c d ac ad bc bd hac had hbc hbd
+
+theorem comm_smul_left (a b : A) (z : ℂ) : AX129.comm (z • a) b=z • AX129.comm a b := by
+  simp [AX129.comm,smul_sub,Algebra.smul_mul_assoc,Algebra.mul_smul_comm]
+
+theorem comm_smul_right (a b : A) (z : ℂ) : AX129.comm a (z • b)=z • AX129.comm a b := by
+  simp [AX129.comm,smul_sub,Algebra.smul_mul_assoc,Algebra.mul_smul_comm]
+
+theorem comm_sum_left {ι : Type*} (s : Finset ι) (a : ι → A) (b : A) :
+    AX129.comm (∑ i∈s,a i) b=∑ i∈s,AX129.comm (a i) b := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp [AX129.comm]
+  | @insert i s hi ih => simp only [Finset.sum_insert hi,AX129.comm_add_left,ih]
+
+theorem comm_sum_right {ι : Type*} (s : Finset ι) (a : A) (b : ι → A) :
+    AX129.comm a (∑ i∈s,b i)=∑ i∈s,AX129.comm a (b i) := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp [AX129.comm]
+  | @insert i s hi ih => simp only [Finset.sum_insert hi,AX129.comm_add_right,ih]
+
+theorem quadratic_vertex_commutator {ι κ : Type*} (s : Finset ι) (t : Finset κ)
+    (a b : ι → A) (c d : κ → A) (u : ι → ℂ) (v : κ → ℂ) :
+    AX129.comm (∑ i∈s,u i • (a i*b i)) (∑ j∈t,v j • (c j*d j))=
+      ∑ i∈s,∑ j∈t,(u i*v j) • AX129.comm (a i*b i) (c j*d j) := by
+  rw [comm_sum_left]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [comm_sum_right]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [comm_smul_left,comm_smul_right,smul_smul]
+
+theorem quadratic_vertex_local {ι κ : Type*} (s : Finset ι) (t : Finset κ)
+    (a b : ι → A) (c d : κ → A) (u : ι → ℂ) (v : κ → ℂ)
+    (h : ∀ i∈s,∀ j∈t,AX129.comm (a i) (c j)=0 ∧ AX129.comm (a i) (d j)=0 ∧
+      AX129.comm (b i) (c j)=0 ∧ AX129.comm (b i) (d j)=0) :
+    AX129.comm (∑ i∈s,u i • (a i*b i)) (∑ j∈t,v j • (c j*d j))=0 := by
+  rw [quadratic_vertex_commutator]
+  apply Finset.sum_eq_zero
+  intro i hi
+  apply Finset.sum_eq_zero
+  intro j hj
+  obtain ⟨h1,h2,h3,h4⟩ := h i hi j hj
+  rw [quadratic_commutator_local _ _ _ _ h1 h2 h3 h4,smul_zero]
+
+end QuadraticResponse
+
+section ActualRegulatedResponse
+-- A one-sided physical Abel limit is sufficient, provided the actual
+-- differentiated expectation has the indicated spectral cutoff. The
+-- latter hypothesis is deliberately not inferred from finite CCR alone.
+def physicalAbelRight (R : TemperedDistribution ℝ ℂ) (g : ℝ → ℂ) (k T : ℝ) : Prop :=
+  ∀ u v : ℝ, 0 < u → u < v → v < T → ∀ f : SchwartzMap ℝ ℂ,
+    tsupport (f : ℝ → ℂ) ⊆ Ioo u v →
+    Tendsto (fun e : ℝ => ∫ r in u..v,(regulatedTail e r k:ℂ)*(g r*f r))
+      (𝓝[ Ioi (0:ℝ)] 0) (𝓝 (R f))
+
+theorem abel_right_of_two_sided (R : TemperedDistribution ℝ ℂ) (g : ℝ → ℂ) (k T : ℝ)
+    (h : AbelPhysical R g k T) : physicalAbelRight R g k T := by
+  intro u v hu huv hv f hf
+  exact (h u v hu huv hv f hf).mono_left nhdsWithin_le_nhds
+
+theorem physical_right_tail (R : TemperedDistribution ℝ ℂ) (g : ℝ → ℂ) (k T u v : ℝ)
+    (hg : Function.HasTemperateGrowth g) (hR : physicalAbelRight R g k T)
+    (hu : 0 < u) (huv : u < v) (hv : v < T) :
+    awRepresentsOn R (fun r => g r*(xTensorTail k r:ℂ)) u v := by
+  intro f hf
+  have h := ax118_weak_abel_limit u v k hu huv (fun r => g r*f r) (hg.1.continuous.mul f.continuous)
+  haveI : NeBot (𝓝[Ioi (0:ℝ)] 0) := by infer_instance
+  calc
+    R f=∫ r in u..v,(xTensorTail k r:ℂ)*(g r*f r) := tendsto_nhds_unique (hR u v hu huv hv f hf) (h.mono_left nhdsWithin_le_nhds)
+    _=∫ r in u..v,(g r*(xTensorTail k r:ℂ))*f r := by
+      apply intervalIntegral.integral_congr
+      intro r _
+      ring
+
+theorem physical_right_response_agrees (R : TemperedDistribution ℝ ℂ) (g : ℝ → ℂ) (k T u v : ℝ)
+    (hg : Function.HasTemperateGrowth g) (hR : physicalAbelRight R g k T)
+    (C : TemperedDistribution ℝ ℂ) (hC : germLocal C) (hu : 0 < u) (huv : u < v) (hv : v < T)
+    (f : SchwartzMap ℝ ℂ) (hf : tsupport (f : ℝ → ℂ) ⊆ Ioo u v) : R f=response g k C f := by
+  rw [physical_right_tail R g k T u v hg hR hu huv hv f hf,response_separated g k u v C hg hC hu huv f hf]
+
+theorem physical_right_contact_independent (R S : TemperedDistribution ℝ ℂ) (g : ℝ → ℂ) (k T u v : ℝ)
+    (hg : Function.HasTemperateGrowth g) (hR : physicalAbelRight R g k T) (hS : physicalAbelRight S g k T)
+    (hu : 0 < u) (huv : u < v) (hv : v < T) (f : SchwartzMap ℝ ℂ)
+    (hf : tsupport (f : ℝ → ℂ) ⊆ Ioo u v) : R f=S f := by
+  rw [physical_right_tail R g k T u v hg hR hu huv hv f hf,physical_right_tail S g k T u v hg hS hu huv hv f hf]
+
+theorem regulated_expectation_cutoff_derivative (F : ℝ → ℝ → ℝ) (p q P Q e r k : ℝ) (he : 0 < e)
+    (hF : ∀ L, HasDerivAt (F L) (spectralCommutator p q P Q e r k L).re 0) :
+    Tendsto (fun L => deriv (F L) 0) atTop (𝓝 (firstCutoffLimit p q P Q e r k)) := by
+  have heq : (fun L => deriv (F L) 0)=(fun L => (spectralCommutator p q P Q e r k L).re) := funext (fun L => (hF L).deriv)
+  rw [heq]
+  exact spectral_commutator_cutoff_limit p q P Q e r k he
+
+theorem regulated_expectation_cutoff_value (F : ℝ → ℝ → ℝ) (p q P Q e r k : ℝ)
+    (he : 0 < e) (hF : ∀ L,HasDerivAt (F L) (spectralCommutator p q P Q e r k L).re 0)
+    (J : ℝ) (hJ : Tendsto (fun L => deriv (F L) 0) atTop (𝓝 J)) : J=firstCutoffLimit p q P Q e r k :=
+  tendsto_nhds_unique hJ (regulated_expectation_cutoff_derivative F p q P Q e r k he hF)
+
+-- If a genuine regulated expectation family supplies its pointwise
+-- derivatives, then independent first limits determine the second
+-- weak limit on every separated test. R is not defined as that limit.
+theorem two_regulator_physical_interface (a : ℝ → ℝ) (t p q P Q k T : ℝ)
+    (F : ℝ → ℝ → ℝ → ℝ → ℝ) (J : ℝ → ℝ → ℝ) (R : TemperedDistribution ℝ ℂ)
+    (hF : ∀ e r L, 0 < e → HasDerivAt (F e r L) (spectralCommutator p q P Q e r k L).re 0)
+    (hJ : ∀ e r, 0 < e → Tendsto (fun L => deriv (F e r L) 0) atTop (𝓝 (J e r)))
+    (hR : ∀ u v : ℝ,0 < u → u < v → v < T → ∀ f : SchwartzMap ℝ ℂ,
+      tsupport (f : ℝ → ℂ) ⊆ Ioo u v →
+      Tendsto (fun e : ℝ => ∫ r in u..v,(J e r:ℂ)*((1/(a t)^4:ℝ):ℂ)*f r)
+        (𝓝[Ioi (0:ℝ)] 0) (𝓝 (R f))) :
+    physicalAbelRight R (fun _ => metricResponseCoefficient a t (wickNorm p q P Q)) |k| T := by
+  intro u v hu huv hv f hf
+  apply (hR u v hu huv hv f hf).congr'
+  filter_upwards [self_mem_nhdsWithin] with e he
+  have he' : 0 < e := he
+  apply intervalIntegral.integral_congr
+  intro r _
+  rw [regulated_expectation_cutoff_value (F e r) p q P Q e r k he' (fun L => hF e r L he') (J e r) (hJ e r he')]
+  unfold firstCutoffLimit metricResponseCoefficient
+  push_cast
+  ring
+
+theorem separated_physical_wick_match (a : ℝ → ℝ) (t p q P Q k T u v : ℝ)
+    (R : TemperedDistribution ℝ ℂ) (hR : physicalAbelRight R (fun _ => metricResponseCoefficient a t (wickNorm p q P Q)) |k| T)
+    (C : TemperedDistribution ℝ ℂ) (hC : germLocal C) (hu : 0 < u) (huv : u < v) (hv : v < T)
+    (f : SchwartzMap ℝ ℂ) (hf : tsupport (f : ℝ → ℂ) ⊆ Ioo u v) : R f=wickMetricResponse a t p q P Q k C f :=
+  physical_right_response_agrees R _ |k| T u v (Function.HasTemperateGrowth.const _) hR C hC hu huv hv f hf
+
+end ActualRegulatedResponse
+
+section PhysicalHistoryRank
+-- The rank statement is independent of contact terms and only needs the
+-- separated physical interface on past probes, plus genuine causality.
+def physicalHistoryMatrix (d : ℝ) (hd : 0 < d) (N : ℕ)
+    (R : Fin N → TemperedDistribution ℝ ℂ) : Matrix (Fin N) (Fin N) ℂ :=
+  fun i j => R i (historyPulse d hd i.val j.val)
+
+theorem physical_history_upper_zero (d : ℝ) (hd : 0 < d) (N : ℕ)
+    (R : Fin N → TemperedDistribution ℝ ℂ) (hR : ∀ i,awCausal (R i)) (i j : Fin N) (hij : i < j) :
+    physicalHistoryMatrix d hd N R i j=0 :=
+  hR i _ (fun r hr => history_pulse_zero_future d hd i.val j.val hij r hr)
+
+theorem physical_history_lower_triangular (d : ℝ) (hd : 0 < d) (N : ℕ)
+    (R : Fin N → TemperedDistribution ℝ ℂ) (hR : ∀ i,awCausal (R i)) :
+    (physicalHistoryMatrix d hd N R).IsLowerTriangular :=
+  fun i j hij => physical_history_upper_zero d hd N R hR i j hij
+
+theorem constant_multiplier_distribution (b : ℂ) (R : TemperedDistribution ℝ ℂ) :
+    TemperedDistribution.smulLeftCLM ℂ (fun _ : ℝ => b) R=b • R := by
+  apply ContinuousLinearMap.ext
+  intro f
+  have hf : SchwartzMap.smulLeftCLM ℂ (fun _ : ℝ => b) f=b • f := by
+    ext r
+    change (SchwartzMap.smulLeftCLM ℂ (fun _ : ℝ => b) f) r=b • f r
+    rw [SchwartzMap.smulLeftCLM_apply_apply (Function.HasTemperateGrowth.const b)]
+  calc
+    _=R (SchwartzMap.smulLeftCLM ℂ (fun _ : ℝ => b) f) := TemperedDistribution.smulLeftCLM_apply_apply _ _ _
+    _=R (b • f) := by rw [hf]
+    _=(b • R) f := by simp only [map_smul,ContinuousLinearMap.smul_apply]
+
+theorem constant_response_value (b : ℂ) (k : ℝ) (C : TemperedDistribution ℝ ℂ) (f : SchwartzMap ℝ ℂ) :
+    response (fun _ => b) k C f=b*awRetardedTensor k f+C f := by
+  unfold response
+  rw [constant_multiplier_distribution]
+  rfl
+
+theorem physical_history_diagonal (k d T : ℝ) (hd : 0 < d) (hT : 3*d/2 < T) (N : ℕ)
+    (b : Fin N → ℂ) (R : Fin N → TemperedDistribution ℝ ℂ)
+    (hR : ∀ i,physicalAbelRight (R i) (fun _ => b i) k T) (i : Fin N) :
+    physicalHistoryMatrix d hd N R i i=b i*awRetardedTensor k (historyPulse d hd i.val i.val) := by
+  have H := physical_right_response_agrees (R i) (fun _ => b i) k T (d/2) (3*d/2)
+    (Function.HasTemperateGrowth.const _) (hR i) 0 (by intro f _; rfl) (by linarith) (by linarith) hT
+    (historyPulse d hd i.val i.val) (history_pulse_diagonal_support d hd i.val)
+  change R i (historyPulse d hd i.val i.val)=_
+  rw [H,constant_response_value]
+  simp
+
+theorem physical_history_det_ne_zero (k d ε T : ℝ) (hd : 0 < d) (he : 3*d/2 < ε) (hT : 3*d/2 < T) (N : ℕ)
+    (hs : ∀ r∈Ioo (0:ℝ) ε,xTensorTail k r < 0) (b : Fin N → ℂ) (hb : ∀ i,b i ≠ 0)
+    (R : Fin N → TemperedDistribution ℝ ℂ) (hc : ∀ i,awCausal (R i))
+    (hR : ∀ i,physicalAbelRight (R i) (fun _ => b i) k T) :
+    (physicalHistoryMatrix d hd N R).det ≠ 0 := by
+  apply (physical_history_lower_triangular d hd N R hc).det_ne_zero_iff.mpr
+  intro i
+  rw [physical_history_diagonal k d T hd hT N b R hR i]
+  exact mul_ne_zero (hb i) (retarded_bump_diagonal_nonzero k d ε hd he hs i.val)
+
+theorem physical_history_full_rank (k d ε T : ℝ) (hd : 0 < d) (he : 3*d/2 < ε) (hT : 3*d/2 < T) (N : ℕ)
+    (hs : ∀ r∈Ioo (0:ℝ) ε,xTensorTail k r < 0) (b : Fin N → ℂ) (hb : ∀ i,b i ≠ 0)
+    (R : Fin N → TemperedDistribution ℝ ℂ) (hc : ∀ i,awCausal (R i))
+    (hR : ∀ i,physicalAbelRight (R i) (fun _ => b i) k T) :
+    (physicalHistoryMatrix d hd N R).rank=N := by
+  simpa using Matrix.rank_of_det_ne_zero (physical_history_det_ne_zero k d ε T hd he hT N hs b hb R hc hR)
+
+-- The actual model Wick extension has an arbitrary number of independent
+-- history profiles on every separated local time chart.
+theorem wick_history_full_rank (a : ℝ → ℝ) (x d ε k p q : ℝ) (hd : 0 < d) (he : 3*d/2 < ε) (N : ℕ)
+    (ha : ∀ i : Fin N,a (observationTime x d i.val) ≠ 0) (hp : p ≠ 0 ∨ q ≠ 0)
+    (hs : ∀ r∈Ioo (0:ℝ) ε,xTensorTail |k| r < 0)
+    (C : Fin N → TemperedDistribution ℝ ℂ) (hC : ∀ i,germLocal (C i)) :
+    (physicalHistoryMatrix d hd N (fun i => wickMetricResponse a (observationTime x d i.val) p q p q k (C i))).rank=N := by
+  let b : Fin N → ℂ := fun i => metricResponseCoefficient a (observationTime x d i.val) (wickNorm p q p q)
+  have hb : ∀ i,b i ≠ 0 := fun i => ax118_metric_coefficient_ne _ _ _ (ha i) (wick_norm_positive p q hp).ne'
+  have h : physicalHistoryMatrix d hd N (fun i => wickMetricResponse a (observationTime x d i.val) p q p q k (C i))=
+      historyMatrix |k| d hd N b C := by
+    ext i j
+    unfold physicalHistoryMatrix historyMatrix wickMetricResponse metricResponse response
+    rw [constant_multiplier_distribution]
+  rw [h]
+  exact history_matrix_full_rank |k| d ε hd he N hs b hb C hC
+
+-- A common finite-dimensional profile family cannot contain every column.
+-- The link to potential variations is explicit, not inferred from stress rank.
+theorem full_rank_transverse_column {N p : ℕ} (M : Matrix (Fin N) (Fin N) ℂ) (hM : M.rank=N) (hp : p < N)
+    (F : Matrix (Fin N) (Fin p) ℂ) : ∃ j : Fin N,¬ ∃ c : Fin p → ℂ,F.mulVec c=fun i => M i j := by
+  classical
+  by_contra h
+  have he : ∀ j : Fin N,∃ c : Fin p → ℂ,F.mulVec c=fun i => M i j := by
+    intro j
+    by_contra hn
+    exact h ⟨j,hn⟩
+  choose c hc using he
+  let B : Matrix (Fin p) (Fin N) ℂ := fun i j => c j i
+  have hB : M=F*B := by
+    ext i j
+    have H := congrFun (hc j) i
+    simpa only [Matrix.mul_apply,Matrix.mulVec_apply,dotProduct,B] using H.symm
+  exact full_rank_no_smaller_factor M hM hp ⟨F,B,hB⟩
+
+theorem physical_history_transverse_column (k d ε T : ℝ) (hd : 0 < d) (he : 3*d/2 < ε) (hT : 3*d/2 < T) (p : ℕ)
+    (hs : ∀ r∈Ioo (0:ℝ) ε,xTensorTail k r < 0) (b : Fin (p+1) → ℂ) (hb : ∀ i,b i ≠ 0)
+    (R : Fin (p+1) → TemperedDistribution ℝ ℂ) (hc : ∀ i,awCausal (R i))
+    (hR : ∀ i,physicalAbelRight (R i) (fun _ => b i) k T)
+    (F : Matrix (Fin (p+1)) (Fin p) ℂ) :
+    ∃ j : Fin (p+1),¬ ∃ c : Fin p → ℂ,F.mulVec c=fun i => R i (historyPulse d hd i.val j.val) :=
+  full_rank_transverse_column _ (physical_history_full_rank k d ε T hd he hT (p+1) hs b hb R hc hR) (by omega) F
+
+-- Invertible observation transfer maps preserve the obstruction. An
+-- actual gravitational solution map still has to be shown to satisfy
+-- such a transfer hypothesis, or an appropriate infinite-dimensional analogue.
+theorem invertible_observation_transfer {N : ℕ} (A B : Matrix (Fin N) (Fin N) ℂ)
+    (ha : A.det ≠ 0) (hb : B.det ≠ 0) : (A*B).det ≠ 0 := by
+  rw [Matrix.det_mul]
+  exact mul_ne_zero ha hb
+
+theorem transferred_observation_rank {N : ℕ} (A B : Matrix (Fin N) (Fin N) ℂ)
+    (ha : A.det ≠ 0) (hb : B.det ≠ 0) : (A*B).rank=N := by
+  simpa using Matrix.rank_of_det_ne_zero (invertible_observation_transfer A B ha hb)
+
+theorem transferred_observation_transverse {N p : ℕ} (A B : Matrix (Fin N) (Fin N) ℂ)
+    (ha : A.det ≠ 0) (hb : B.det ≠ 0) (hp : p < N) (F : Matrix (Fin N) (Fin p) ℂ) :
+    ∃ j : Fin N,¬ ∃ c : Fin p → ℂ,F.mulVec c=fun i => (A*B) i j :=
+  full_rank_transverse_column _ (transferred_observation_rank A B ha hb) hp F
+
+end PhysicalHistoryRank
+
+section MinimalStationarySampling
+-- Minimal stationary order excludes every nonzero linear dependence of
+-- lower flows; this is proved by normalizing its highest nonzero term.
+def noLowerStationary (V : ℝ → ℂ) (n : ℕ) : Prop :=
+  ∀ m : ℕ, 0 < m → m < n → ¬ ∃ c : ℕ → ℂ,∀ t,ajValue V (ajStationary m c) t=0
+
+theorem normalized_flow_relation (V : ℝ → ℂ) (m : ℕ) (a : ℕ → ℂ) (hm : 0 < m) (ha : a m ≠ 0)
+    (h : ∀ t,∑ j∈Finset.range m,a (j+1)*aoF V 1 (j+1) t=0) :
+    ∀ t,ajValue V (ajStationary m (fun j => a j/a m)) t=0 := by
+  intro t
+  rw [ax30_stationary_sum]
+  have H := h t
+  have he : m-1+1=m := by omega
+  have H' : (∑ j∈Finset.range (m-1),a (j+1)*aoF V 1 (j+1) t)+a m*aoF V 1 m t=0 := by
+    have J : (∑ j∈Finset.range (m-1+1),a (j+1)*aoF V 1 (j+1) t)=0 := by simpa only [he] using H
+    rw [Finset.sum_range_succ,he] at J
+    exact J
+  clear H
+  have hh : (∑ j∈Finset.range (m-1), (a (j+1)/a m)*aoF V 1 (j+1) t)=
+      (∑ j∈Finset.range (m-1),a (j+1)*aoF V 1 (j+1) t)/a m := by
+    rw [Finset.sum_div]
+    apply Finset.sum_congr rfl
+    intro j _
+    ring
+  rw [hh]
+  apply (mul_right_cancel₀ ha)
+  rw [zero_mul,add_mul,div_mul_cancel₀ _ ha]
+  linear_combination H'
+
+theorem minimal_lower_flow_coefficients_zero (V : ℝ → ℂ) (n : ℕ) (hmin : noLowerStationary V n) :
+    ∀ m < n,∀ a : ℕ → ℂ,(∀ t,∑ j∈Finset.range m,a (j+1)*aoF V 1 (j+1) t=0) →
+      ∀ j,0 < j → j ≤ m → a j=0 := by
+  intro m
+  induction m with
+  | zero => intro _ a _ j hj hle; omega
+  | succ m ih =>
+    intro hmn a h j hj hle
+    have hz : a (m+1)=0 := by
+      by_contra hn
+      exact hmin (m+1) (by omega) hmn ⟨fun j => a j/a (m+1),normalized_flow_relation V (m+1) a (by omega) hn h⟩
+    by_cases he : j=m+1
+    · rw [he,hz]
+    · apply ih (by omega) a ?_ j hj (by omega)
+      intro t
+      have H := h t
+      rw [Finset.sum_range_succ,hz,zero_mul,add_zero] at H
+      exact H
+
+theorem minimal_lower_flow_independent (V : ℝ → ℂ) (n : ℕ) (hn : 0 < n) (hmin : noLowerStationary V n)
+    (a : Fin (n-1) → ℂ) (h : ∀ t,∑ j : Fin (n-1),a j*aoF V 1 (j.val+1) t=0) : a=0 := by
+  let b := coefficientFromFin n a
+  have hb : ∀ t,∑ j∈Finset.range (n-1),b (j+1)*aoF V 1 (j+1) t=0 := by
+    intro t
+    rw [← Fin.sum_univ_eq_sum_range (fun j => b (j+1)*aoF V 1 (j+1) t)]
+    simpa only [b,coefficient_from_fin_succ] using h t
+  funext j
+  have H := minimal_lower_flow_coefficients_zero V n hmin (n-1) (by omega) b hb (j.val+1) (by omega) (by omega)
+  simpa only [b,coefficient_from_fin_succ] using H
+
+-- The row-span argument uses ordinary finite-dimensional duality. It
+-- finds observation points, rather than requiring their determinant as
+-- an independent hypothesis at minimal order.
+theorem evaluation_rows_span {m : ℕ} (F : ℝ → Fin m → ℂ)
+    (h : ∀ a : Fin m → ℂ,(∀ t,∑ j,a j*F t j=0) → a=0) :
+    Submodule.span ℂ (Set.range F)=⊤ := by
+  by_contra hn
+  obtain ⟨L,hL,hker⟩ := Submodule.exists_le_ker_of_lt_top (Submodule.span ℂ (Set.range F)) (lt_top_iff_ne_top.mpr hn)
+  let b := Pi.basisFun ℂ (Fin m)
+  let a : Fin m → ℂ := fun j => L (b j)
+  have repr (x : Fin m → ℂ) : L x=∑ j,a j*x j := by
+    have hsum : (∑ j,x j • b j)=x := by simpa only [b,Pi.basisFun_repr] using b.sum_repr x
+    calc
+      L x=L (∑ j,x j • b j) := by rw [hsum]
+      _= _ := by
+        rw [map_sum]
+        apply Finset.sum_congr rfl
+        intro j _
+        rw [map_smul,smul_eq_mul]
+        exact mul_comm _ _
+  have ha : a=0 := h a (fun t => by
+    rw [← repr]
+    exact hker (Submodule.subset_span ⟨t,rfl⟩))
+  apply hL
+  ext x
+  rw [repr,ha]
+  simp
+
+theorem evaluation_rows_sample {m : ℕ} (F : ℝ → Fin m → ℂ)
+    (h : Submodule.span ℂ (Set.range F)=⊤) :
+    ∃ T : Fin m → ℝ, (Matrix.of (fun i j => F (T i) j)).det ≠ 0 := by
+  classical
+  have hs : ⊤ ≤ Submodule.span ℂ (Set.range F) := by rw [h]
+  let B := Module.Basis.ofSpan hs
+  let e := (Pi.basisFun ℂ (Fin m)).indexEquiv B
+  let b := B.reindex e.symm
+  have hb : ∀ i : Fin m,b i∈Set.range F := by
+    intro i
+    apply Module.Basis.ofSpan_subset hs
+    refine ⟨e i,?_⟩
+    simp [b]
+  choose T hT using hb
+  let A : Matrix (Fin m) (Fin m) ℂ := Matrix.of (fun i j => F (T i) j)
+  let D : Matrix (Fin m) (Fin m) ℂ := Matrix.of (fun i j => b.repr ((Pi.basisFun ℂ (Fin m)) i) j)
+  have hD : D*A=1 := by
+    ext i j
+    have J := congrFun (b.sum_repr ((Pi.basisFun ℂ (Fin m)) i)) j
+    have he : ∀ k : Fin m,F (T k) j=b k j := fun k => congrFun (hT k) j
+    simpa [D,A,Matrix.mul_apply,he,Pi.basisFun_apply,Matrix.one_apply,Pi.single_apply,smul_eq_mul] using J
+  exact ⟨T,Matrix.det_ne_zero_of_left_inverse hD⟩
+
+theorem minimal_stationary_sample (V : ℝ → ℂ) (n : ℕ) (hn : 0 < n) (hmin : noLowerStationary V n) :
+    ∃ T : Fin (n-1) → ℝ,(flowSample V n T).det ≠ 0 := by
+  exact evaluation_rows_sample (fun t j => aoF V 1 (j.val+1) t)
+    (evaluation_rows_span _ (fun a h => minimal_lower_flow_independent V n hn hmin a h))
+
+-- At a minimal fixed order, a differentiable coefficient branch is no
+-- longer a separate premise. Variable/unbounded order is not covered.
+theorem minimal_stationary_branch_exists (W : ℝ → ℝ → ℂ) (V H : ℝ → ℂ) (n : ℕ)
+    (hn : 0 < n) (hmin : noLowerStationary V n)
+    (h0 : ∀ j t,agActual (W 0) j t=agActual V j t)
+    (hd : ∀ j t,HasDerivAt (fun e => agActual (W e) j t) (agActual H j t) 0)
+    (hs : ∀ᶠ e in 𝓝 (0:ℝ),∃ c : ℕ → ℂ,∀ t,ajValue (W e) (ajStationary n c) t=0) :
+    ∃ C : ℝ → ℕ → ℂ,(∀ j,DifferentiableAt ℝ (fun e => C e j) 0) ∧
+      (∀ᶠ e in 𝓝 (0:ℝ),∀ t,ajValue (W e) (ajStationary n (C e)) t=0) := by
+  obtain ⟨T,hT⟩ := minimal_stationary_sample V n hn hmin
+  exact sampled_stationary_branch_exists W V H n T h0 hd hT hs
+
+end MinimalStationarySampling
+
+section MainObstructions
+
+theorem minimal_stationary_residual_obstruction (W : ℝ → ℝ → ℂ) (V H : ℝ → ℂ) (n : ℕ)
+    (hV : atSmooth V) (hH : atSmooth H)
+    (h0 : ∀ j t,agActual (W 0) j t=agActual V j t)
+    (hd : ∀ j t,HasDerivAt (fun e => agActual (W e) j t) (agActual H j t) 0)
+    (h : ∃ T : Fin (n-1) → ℝ, (flowSample V n T).det ≠ 0 ∧
+      ∃ t,tangentResidual V H n (sampledStationaryCoefficients (W 0) n T) T t ≠ 0) :
+    ¬ (∀ᶠ e in 𝓝 (0:ℝ),∃ c : ℕ → ℂ,∀ r,ajValue (W e) (ajStationary n c) r=0) := by
+  obtain ⟨T,hT,t,ht⟩ := h
+  exact finite_gap_residual_obstruction W V H n T hV hH h0 hd hT t ht
+
+-- Every local interval of a nonvanishing scale supports arbitrarily
+-- large full-rank observation arrays with actual Schwartz histories.
+theorem local_wick_arbitrary_rank (a : ℝ → ℝ) (x y k p q : ℝ) (hxy : x < y)
+    (ha : ∀ t∈Ioo x y,a t ≠ 0) (hp : p ≠ 0 ∨ q ≠ 0) (N : ℕ)
+    (C : Fin N → TemperedDistribution ℝ ℂ) (hC : ∀ i,germLocal (C i)) :
+    ∃ d : ℝ,∃ hd : 0 < d,
+      (∀ i : Fin N,observationTime (x+d) d i.val∈Ioo x y) ∧
+      (∀ j : Fin N,tsupport (sourcePulse (x+d) d hd j.val : ℝ → ℂ) ⊆ Ioo x y) ∧
+      (physicalHistoryMatrix d hd N
+        (fun i => wickMetricResponse a (observationTime (x+d) d i.val) p q p q k (C i))).rank=N := by
+  obtain ⟨d,ε,hd,he,hs,ho,hp'⟩ := local_history_spacing |k| x y hxy N
+  exact ⟨d,hd,ho,hp',wick_history_full_rank a (x+d) d ε k p q hd he N (fun i => ha _ (ho i)) hp hs C hC⟩
+
+theorem local_wick_transverse_history (a : ℝ → ℝ) (x y k p q : ℝ) (hxy : x < y)
+    (ha : ∀ t∈Ioo x y,a t ≠ 0) (hp : p ≠ 0 ∨ q ≠ 0) (m : ℕ)
+    (C : Fin (m+1) → TemperedDistribution ℝ ℂ) (hC : ∀ i,germLocal (C i))
+    (F : ℝ → Fin m → ℂ) :
+    ∃ d : ℝ,∃ hd : 0 < d,∃ j : Fin (m+1),
+      tsupport (sourcePulse (x+d) d hd j.val : ℝ → ℂ) ⊆ Ioo x y ∧
+      ¬ ∃ c : Fin m → ℂ,∀ i : Fin (m+1),
+        wickMetricResponse a (observationTime (x+d) d i.val) p q p q k (C i) (historyPulse d hd i.val j.val)=
+          ∑ l,F (observationTime (x+d) d i.val) l*c l := by
+  obtain ⟨d,hd,_,hS,hM⟩ := local_wick_arbitrary_rank a x y k p q hxy ha hp (m+1) C hC
+  let A : Matrix (Fin (m+1)) (Fin m) ℂ := fun i l => F (observationTime (x+d) d i.val) l
+  obtain ⟨j,hj⟩ := full_rank_transverse_column _ hM (by omega : m < m+1) A
+  refine ⟨d,hd,j,hS j,?_⟩
+  rintro ⟨c,hc⟩
+  apply hj
+  refine ⟨c,funext (fun i => ?_)⟩
+  change (∑ l,F (observationTime (x+d) d i.val) l*c l)=
+    wickMetricResponse a (observationTime (x+d) d i.val) p q p q k (C i) (historyPulse d hd i.val j.val)
+  exact (hc i).symm
+
+-- A fixed finite-rank tangent representation and an invertible response
+-- transfer are incompatible. This theorem is a conditional bridge, not
+-- a construction of the actual gravitational response map.
+theorem rank_transfer_tangent_obstruction {N p : ℕ} (M L : Matrix (Fin N) (Fin N) ℂ)
+    (hM : M.det ≠ 0) (hL : L.det ≠ 0) (hp : p < N)
+    (F : Matrix (Fin N) (Fin p) ℂ) (C : Matrix (Fin p) (Fin N) ℂ) : L*M ≠ F*C := by
+  intro h
+  exact full_rank_no_smaller_factor _ (transferred_observation_rank L M hL hM) hp ⟨F,C,h⟩
+
+end MainObstructions
+
+end
+end EBP.AX130
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.determinant_path_differentiable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.determinant_path_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.determinant_path_regular
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.updated_column_differentiable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.cramer_path_differentiable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.recovered_coefficient_differentiable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.cramer_of_solution
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.recovered_coefficient_eq
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.sampled_solution_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.sampled_solution_exists
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.sampled_solution_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.sampled_branch_regular
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.sampled_branch_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.sampled_branch_germ_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.sampled_branch_value_at_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.sampled_tangent_equation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.sampled_tangent_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.flow_value_at_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.flow_branch_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.stationary_sample_system
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.stationary_coefficients_recovered
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.stationary_recovered_equation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.flow_sample_at_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.flow_sample_regular
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.sampled_stationary_branch_differentiable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.sampled_stationary_branch_exists
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.sampled_stationary_branch_tangent
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.finite_gap_sampled_branch_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.lag_time_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.lag_time_diagonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.lag_time_future
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.lag_time_past
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.lag_time_nonzero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.history_pulse_reflect
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.history_pulse_support
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.history_pulse_zero_future
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.history_pulse_diagonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.history_pulse_diagonal_support
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.history_pulse_diagonal_germ
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.history_pulse_future_germ
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.retarded_history_future
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.retarded_bump_diagonal_negative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.retarded_bump_diagonal_nonzero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.history_matrix_future_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.history_matrix_diagonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.history_matrix_triangular
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.history_matrix_det_ne_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.history_matrix_full_rank
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.rank_factorization_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.full_rank_no_smaller_factor
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.history_matrix_no_finite_profiles
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.local_history_spacing
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.coefficient_from_fin_succ
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.lower_flow_sample
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.tangent_correction_sample
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.tangent_residual_samples_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.tangent_correction_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.tangent_correction_lower_equal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.tangent_residual_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.tangent_residual_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.finite_gap_residual_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.tangent_correction_zero_of_samples
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.tangent_high_jet_residual
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.inverse_pair_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.resolvent_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.resolvent_right
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.resolvent_symmetric_product
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.resolvent_affine
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.born_second_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.born_second_right
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.born_polynomial_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.born_polynomial_succ
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.born_remainder_exact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.born_first_exact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.inverse_path_actual_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.inverse_path_deriv_value
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.inverse_path_expectation_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.inverse_path_moving_source
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.inverse_path_linearized_equation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.inverse_path_right_linearized_equation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.inverse_path_tangent_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.born_norm_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.quadratic_commutator
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.quadratic_central_commutator
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.quadratic_expectation_commutator
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.normalized_central_pair
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.quadratic_wick_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.quadratic_commutator_local
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.quadratic_identity_subtractions
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.quadratic_connected_expectation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.comm_smul_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.comm_smul_right
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.comm_sum_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.comm_sum_right
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.quadratic_vertex_commutator
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.quadratic_vertex_local
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.abel_right_of_two_sided
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.physical_right_tail
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.physical_right_response_agrees
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.physical_right_contact_independent
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.regulated_expectation_cutoff_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.regulated_expectation_cutoff_value
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.two_regulator_physical_interface
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.separated_physical_wick_match
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.physical_history_upper_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.physical_history_lower_triangular
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.constant_multiplier_distribution
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.constant_response_value
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.physical_history_diagonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.physical_history_det_ne_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.physical_history_full_rank
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.wick_history_full_rank
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.full_rank_transverse_column
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.physical_history_transverse_column
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.invertible_observation_transfer
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.transferred_observation_rank
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.transferred_observation_transverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.normalized_flow_relation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.minimal_lower_flow_coefficients_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.minimal_lower_flow_independent
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.evaluation_rows_span
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.evaluation_rows_sample
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.minimal_stationary_sample
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.minimal_stationary_branch_exists
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.minimal_stationary_residual_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.local_wick_arbitrary_rank
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.local_wick_transverse_history
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX130.rank_transfer_tangent_obstruction
