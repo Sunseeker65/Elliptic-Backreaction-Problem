@@ -56358,3 +56358,1744 @@ set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX128.observation_uniform_bound
 set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX128.finite_rank_robust_obstruction
+
+
+
+/-! AX129: first variations of regulated observables, massive two-body
+spectral candidates, and all-order stationary KdV tangent tests.
+The full curved-spacetime in-in identification and renormalized coincident
+Ward identity remain external; no conclusion asserts them by definition. -/
+namespace EBP.AX129
+open EBP EBP.AX97 EBP.AX99 EBP.AX118 EBP.AX128
+open EBP.AX79 EBP.AX93C EBP.AX114 EBP.AX127
+open Filter Set MeasureTheory
+open scoped Topology SchwartzMap BigOperators
+noncomputable section
+set_option maxHeartbeats 30000000
+set_option linter.unusedSimpArgs false
+set_option linter.unnecessarySeqFocus false
+
+section RegulatedKubo
+-- Exact first-order algebra before taking the continuum limit.
+variable {A : Type*} [Ring A]
+def comm (X Y : A) : A := X*Y-Y*X
+
+theorem comm_add_left (X Y Z : A) : comm (X+Y) Z=comm X Z+comm Y Z := by
+  unfold comm; noncomm_ring
+
+theorem comm_add_right (X Y Z : A) : comm X (Y+Z)=comm X Y+comm X Z := by
+  unfold comm; noncomm_ring
+
+theorem comm_product_left (X Y Z : A) : comm (X*Y) Z=X*comm Y Z+comm X Z*Y := by
+  unfold comm; noncomm_ring
+
+theorem comm_product_right (X Y Z : A) : comm X (Y*Z)=comm X Y*Z+Y*comm X Z := by
+  unfold comm; noncomm_ring
+
+theorem comm_jacobi (X Y Z : A) : comm X (comm Y Z)+comm Y (comm Z X)+comm Z (comm X Y)=0 := by
+  unfold comm; noncomm_ring
+
+theorem comm_identity (X : A) : comm X 1=0 := by simp [comm]
+
+theorem comm_reverse (X Y : A) : comm Y X= -comm X Y := by unfold comm; abel
+
+theorem first_order_conjugation (B X : A) :
+    (1+B)*X*(1-B)=X+comm B X-B*X*B := by unfold comm; noncomm_ring
+
+theorem first_order_moving_observable (B X Y : A) :
+    (1+B)*(X+Y)*(1-B)=X+Y+comm B X+comm B Y-B*X*B-B*Y*B := by
+  unfold comm; noncomm_ring
+
+theorem ordered_two_vertices (B C X : A) :
+    comm (B+C) X=comm B X+comm C X := comm_add_left B C X
+
+end RegulatedKubo
+
+section ExpectationDerivative
+-- A finite regulator can use any complex associative algebra with a
+-- linear expectation. The two Taylor factors are independent: this
+-- calculation is not a claim of exact unitarity at finite epsilon.
+variable {A : Type*} [Ring A] [Algebra ℂ A]
+def regulatedExpectation (ω : A →ₗ[ℂ] ℂ) (B X Y : A) (e : ℝ) : ℂ :=
+  ω ((1+(e:ℂ) • B)*(X+(e:ℂ) • Y)*(1-(e:ℂ) • B))
+
+def vertexSlope (ω : A →ₗ[ℂ] ℂ) (B X Y : A) : ℂ := ω (Y+comm B X)
+
+def vertexQuadratic (ω : A →ₗ[ℂ] ℂ) (B X Y : A) : ℂ := ω (comm B Y-B*X*B)
+
+def vertexCubic (ω : A →ₗ[ℂ] ℂ) (B Y : A) : ℂ := -ω (B*Y*B)
+
+theorem expectation_polynomial (ω : A →ₗ[ℂ] ℂ) (B X Y : A) (e : ℝ) :
+    regulatedExpectation ω B X Y e=ω X+(e:ℂ)*vertexSlope ω B X Y+
+      (e:ℂ)^2*vertexQuadratic ω B X Y+(e:ℂ)^3*vertexCubic ω B Y := by
+  unfold regulatedExpectation vertexSlope vertexQuadratic vertexCubic comm
+  simp only [mul_add,add_mul,mul_sub,sub_mul,one_mul,mul_one,Algebra.smul_mul_assoc,
+    Algebra.mul_smul_comm,smul_smul,map_add,map_sub,map_smul,smul_eq_mul]
+  ring
+
+theorem expectation_at_zero (ω : A →ₗ[ℂ] ℂ) (B X Y : A) : regulatedExpectation ω B X Y 0=ω X := by
+  simp [regulatedExpectation]
+
+theorem slope_linear_vertex (ω : A →ₗ[ℂ] ℂ) (B C X Y Z : A) :
+    vertexSlope ω (B+C) X (Y+Z)=vertexSlope ω B X Y+vertexSlope ω C X Z := by
+  unfold vertexSlope
+  rw [comm_add_left]
+  simp only [map_add]
+  ring
+
+theorem slope_linear_observable (ω : A →ₗ[ℂ] ℂ) (B X X' Y Y' : A) :
+    vertexSlope ω B (X+X') (Y+Y')=vertexSlope ω B X Y+vertexSlope ω B X' Y' := by
+  unfold vertexSlope
+  rw [comm_add_right]
+  simp only [map_add]
+  ring
+
+theorem slope_contact (ω : A →ₗ[ℂ] ℂ) (B X Y Z : A) :
+    vertexSlope ω B X (Y+Z)-vertexSlope ω B X Y=ω Z := by
+  unfold vertexSlope
+  simp only [map_add]
+  ring
+
+theorem slope_fixed_observable (ω : A →ₗ[ℂ] ℂ) (B X : A) : vertexSlope ω B X 0=ω (comm B X) := by
+  simp [vertexSlope]
+
+theorem slope_central_vertex (ω : A →ₗ[ℂ] ℂ) (B X Y : A) (h : B*X=X*B) :
+    vertexSlope ω B X Y=ω Y := by simp [vertexSlope,comm,h]
+
+theorem slope_metric_vertex (ω : A →ₗ[ℂ] ℂ) (B X Y : A) (c : ℂ) :
+    vertexSlope ω (c • B) X Y=ω Y+c*ω (comm B X) := by
+  unfold vertexSlope comm
+  simp only [Algebra.smul_mul_assoc,Algebra.mul_smul_comm,map_add,map_sub,map_smul,smul_eq_mul]
+  ring
+
+theorem slope_kubo_sign (ω : A →ₗ[ℂ] ℂ) (B X Y : A) :
+    vertexSlope ω (Complex.I • B) X Y=ω Y+Complex.I*(ω (B*X)-ω (X*B)) := by
+  rw [slope_metric_vertex]
+  simp [comm]
+
+-- Exact difference quotient, including every second and third order term.
+theorem expectation_difference_quotient (ω : A →ₗ[ℂ] ℂ) (B X Y : A) (e : ℝ) (he : e≠0) :
+    (regulatedExpectation ω B X Y e-ω X)/(e:ℂ)=vertexSlope ω B X Y+
+      (e:ℂ)*vertexQuadratic ω B X Y+(e:ℂ)^2*vertexCubic ω B Y := by
+  rw [expectation_polynomial]
+  have h : (e:ℂ)≠0 := by exact_mod_cast he
+  field_simp [h]
+  ring
+
+theorem expectation_first_variation (ω : A →ₗ[ℂ] ℂ) (B X Y : A) :
+    Tendsto (fun e : ℝ => (regulatedExpectation ω B X Y e-ω X)/(e:ℂ))
+      (𝓝[≠] (0:ℝ)) (𝓝 (vertexSlope ω B X Y)) := by
+  have hc : Continuous (fun e : ℝ => vertexSlope ω B X Y+(e:ℂ)*vertexQuadratic ω B X Y+
+      (e:ℂ)^2*vertexCubic ω B Y) := by fun_prop
+  have H := (hc.continuousAt (x:= (0:ℝ))).tendsto.mono_left (nhdsWithin_le_nhds : 𝓝[≠] (0:ℝ) ≤ 𝓝 0)
+  have H' : Tendsto (fun e : ℝ => vertexSlope ω B X Y+(e:ℂ)*vertexQuadratic ω B X Y+
+      (e:ℂ)^2*vertexCubic ω B Y) (𝓝[≠] (0:ℝ)) (𝓝 (vertexSlope ω B X Y)) := by simpa using H
+  apply H'.congr'
+  filter_upwards [self_mem_nhdsWithin] with e he
+  exact (expectation_difference_quotient ω B X Y e (by simpa using he)).symm
+
+end ExpectationDerivative
+
+section WickAndMetric
+-- Pair contractions at a finite regulator. The reverse ordering is
+-- complex conjugation for Hermitian observables in a fixed state.
+def connectedPair (ac ad bc bd : ℂ) : ℂ := ac*bd+ad*bc
+
+theorem connected_pair_subtract (ab cd ac ad bc bd : ℂ) :
+    ab*cd+ac*bd+ad*bc-ab*cd=connectedPair ac ad bc bd := by unfold connectedPair; ring
+
+theorem connected_pair_exchange_left (ac ad bc bd : ℂ) : connectedPair bc bd ac ad=connectedPair ac ad bc bd := by unfold connectedPair; ring
+
+theorem connected_pair_exchange_right (ac ad bc bd : ℂ) : connectedPair ad ac bd bc=connectedPair ac ad bc bd := by unfold connectedPair; ring
+
+theorem connected_pair_conjugate (ac ad bc bd : ℂ) :
+    star (connectedPair ac ad bc bd)=connectedPair (star ac) (star ad) (star bc) (star bd) := by simp [connectedPair,star_add,star_mul,mul_comm]
+
+theorem connected_pair_left_weight (g h ac ad bc bd : ℂ) :
+    connectedPair (g*ac) (g*ad) (h*bc) (h*bd)=g*h*connectedPair ac ad bc bd := by unfold connectedPair; ring
+
+theorem connected_pair_right_weight (g h ac ad bc bd : ℂ) :
+    connectedPair (g*ac) (h*ad) (g*bc) (h*bd)=g*h*connectedPair ac ad bc bd := by unfold connectedPair; ring
+
+theorem hermitian_commutator_im (z : ℂ) : -Complex.I*(z-star z)=((2*z.im:ℝ):ℂ) := by
+  apply Complex.ext <;> simp [Complex.mul_re,Complex.mul_im,Complex.sub_re,Complex.sub_im] <;> ring
+
+theorem hermitian_commutator_weight (c : ℝ) (z : ℂ) :
+    -Complex.I*((c:ℂ)*z-star ((c:ℂ)*z))=((2*c*z.im:ℝ):ℂ) := by
+  rw [hermitian_commutator_im]
+  simp [Complex.mul_im,mul_assoc,mul_comm,mul_left_comm]
+
+theorem hermitian_connected_commutator (ac ad bc bd : ℂ) :
+    -Complex.I*(connectedPair ac ad bc bd-connectedPair (star ac) (star ad) (star bc) (star bd))=
+      ((2*(connectedPair ac ad bc bd).im:ℝ):ℂ) := by
+  rw [← connected_pair_conjugate,hermitian_commutator_im]
+
+-- Explicit spatial TT perturbation with two transverse axes. Its
+-- determinant, inverse and contraction are computed at first order.
+def ttDet (p q e : ℝ) : ℝ := (1+e*p)*(1-e*p)-(e*q)^2
+
+def ttInverseXX (p q e : ℝ) : ℝ := (1-e*p)/ttDet p q e
+def ttInverseYY (p q e : ℝ) : ℝ := (1+e*p)/ttDet p q e
+def ttInverseXY (p q e : ℝ) : ℝ := -(e*q)/ttDet p q e
+
+theorem tt_determinant_exact (p q e : ℝ) : ttDet p q e=1-e^2*(p^2+q^2) := by unfold ttDet; ring
+
+theorem tt_determinant_derivative (p q e : ℝ) : HasDerivAt (ttDet p q) (-2*e*(p^2+q^2)) e := by
+  have H : ttDet p q=(fun t => 1-t^2*(p^2+q^2)) := funext (tt_determinant_exact p q)
+  rw [H]
+  apply ((hasDerivAt_const e (1:ℝ)).sub ((hasDerivAt_pow 2 e).mul_const (p^2+q^2))).congr_deriv
+  ring
+
+theorem tt_volume_first_variation (p q : ℝ) : HasDerivAt (ttDet p q) 0 0 := by simpa using tt_determinant_derivative p q 0
+
+theorem tt_volume_positive_near (p q : ℝ) : ∀ᶠ e in 𝓝 (0:ℝ),0<ttDet p q e := by
+  have hc := (tt_volume_first_variation p q).continuousAt
+  exact hc.eventually (Ioi_mem_nhds (by norm_num [ttDet] : 0<ttDet p q 0))
+
+theorem tt_inverse_xx_first (p q : ℝ) : HasDerivAt (ttInverseXX p q) (-p) 0 := by
+  unfold ttInverseXX
+  have H := ((hasDerivAt_const (0:ℝ) (1:ℝ)).sub ((hasDerivAt_id (0:ℝ)).mul_const p)).div
+    (tt_volume_first_variation p q) (by norm_num [ttDet])
+  convert H using 1 <;> norm_num [ttDet]
+
+theorem tt_inverse_yy_first (p q : ℝ) : HasDerivAt (ttInverseYY p q) p 0 := by
+  unfold ttInverseYY
+  have H := ((hasDerivAt_const (0:ℝ) (1:ℝ)).add ((hasDerivAt_id (0:ℝ)).mul_const p)).div
+    (tt_volume_first_variation p q) (by norm_num [ttDet])
+  convert H using 1 <;> norm_num [ttDet]
+
+theorem tt_inverse_xy_first (p q : ℝ) : HasDerivAt (ttInverseXY p q) (-q) 0 := by
+  unfold ttInverseXY
+  have H := (((hasDerivAt_id (0:ℝ)).mul_const q).neg).div
+    (tt_volume_first_variation p q) (by norm_num [ttDet])
+  convert H using 1 <;> norm_num [ttDet]
+
+def ttKinetic (p q x y e : ℝ) : ℝ := ttInverseXX p q e*x^2+2*ttInverseXY p q e*x*y+ttInverseYY p q e*y^2
+
+def ttVertex (p q x y : ℝ) : ℝ := p*(x^2-y^2)+2*q*x*y
+
+theorem tt_kinetic_first_variation (p q x y : ℝ) : HasDerivAt (ttKinetic p q x y) (-ttVertex p q x y) 0 := by
+  unfold ttKinetic ttVertex
+  have H := (((tt_inverse_xx_first p q).mul_const (x^2)).add
+    ((((tt_inverse_xy_first p q).const_mul 2).mul_const x).mul_const y)).add
+    ((tt_inverse_yy_first p q).mul_const (y^2))
+  apply H.congr_deriv
+  ring
+
+theorem tt_vertex_trace_free (p q : ℝ) : ttVertex p q 1 0+ttVertex p q 0 1=0 := by norm_num [ttVertex]
+
+theorem tt_vertex_bilinear (p q P Q x y : ℝ) :
+    ttVertex (p+P) (q+Q) x y=ttVertex p q x y+ttVertex P Q x y := by unfold ttVertex; ring
+
+theorem tt_vertex_scaling (p q x y c : ℝ) : ttVertex p q (c*x) (c*y)=c^2*ttVertex p q x y := by unfold ttVertex; ring
+
+theorem tt_vertex_metric_conformal (a p q x y : ℝ) :
+    a^2*ttVertex p q (x/a) (y/a)=ttVertex p q x y ∨ a=0 := by
+  by_cases h : a=0
+  · exact Or.inr h
+  · left; unfold ttVertex; field_simp [h]; ring
+
+-- The two-point cutoff is the existing angularly integrated spectrum.
+def spectralPair (p q P Q e r k R : ℝ) : ℂ :=
+  ∫ w in |k|..R, (polarizedDensity p q P Q k w:ℂ)*Complex.exp (-spectralZ e r*(w:ℂ))
+
+def spectralCommutator (p q P Q e r k R : ℝ) : ℂ :=
+  -Complex.I*(spectralPair p q P Q e r k R-star (spectralPair p q P Q e r k R))
+
+theorem spectral_commutator_exact (p q P Q e r k R : ℝ) :
+    spectralCommutator p q P Q e r k R=(wickCutoff p q P Q e r k R:ℂ) := by
+  unfold spectralCommutator
+  rw [hermitian_commutator_im]
+  rfl
+
+theorem spectral_commutator_real (p q P Q e r k R : ℝ) :
+    (spectralCommutator p q P Q e r k R).im=0 := by rw [spectral_commutator_exact]; simp
+
+theorem spectral_commutator_cutoff_limit (p q P Q e r k : ℝ) (he : 0<e) :
+    Tendsto (fun R => (spectralCommutator p q P Q e r k R).re) atTop
+      (𝓝 (wickNorm p q P Q*regulatedTail e r |k|)) := by
+  simpa only [spectral_commutator_exact,Complex.ofReal_re] using wick_cutoff_limit p q P Q e r k he
+
+-- This realizes the second (Abel) limit of the first spectral limit on
+-- separated tests, without assuming AbelPhysical of the constructed R.
+def firstCutoffLimit (p q P Q e r k : ℝ) : ℝ := wickNorm p q P Q*regulatedTail e r |k|
+
+theorem spectral_limit_abel (a : ℝ → ℝ) (t p q P Q k u v : ℝ)
+    (C : TemperedDistribution ℝ ℂ) (hC : germLocal C) (hu : 0<u) (huv : u<v)
+    (f : SchwartzMap ℝ ℂ) (hf : tsupport (f : ℝ → ℂ) ⊆ Ioo u v) :
+    Tendsto (fun e : ℝ => ∫ r in u..v, (firstCutoffLimit p q P Q e r k:ℂ)*((1/(a t)^4:ℝ):ℂ)*f r)
+      (𝓝 0) (𝓝 (wickMetricResponse a t p q P Q k C f)) := by
+  have H := wick_metric_abel a t p q P Q k (v+1) C hC u v hu huv (by linarith) f hf
+  apply H.congr'
+  apply Eventually.of_forall
+  intro e
+  apply intervalIntegral.integral_congr
+  intro r _
+  unfold firstCutoffLimit metricResponseCoefficient
+  push_cast
+  ring
+
+theorem spectral_limit_contact_independent (a : ℝ → ℝ) (t p q P Q k u v : ℝ)
+    (C D : TemperedDistribution ℝ ℂ) (hC : germLocal C) (hD : germLocal D) (hu : 0<u)
+    (f : SchwartzMap ℝ ℂ) (hf : tsupport (f : ℝ → ℂ) ⊆ Ioo u v) :
+    wickMetricResponse a t p q P Q k C f=wickMetricResponse a t p q P Q k D f :=
+  response_scheme_separated _ _ u v C D hC hD hu f hf
+
+end WickAndMetric
+
+section MassivePairDensity
+-- Explicit center-of-mass phase-space factor. This is the density of
+-- the indicated two-body angular model, not a proof of the full massive
+-- curved-space response. s denotes positive timelike invariant energy².
+def invariantS (w k : ℝ) : ℝ := w^2-k^2
+def pairRadiusSq (m s : ℝ) : ℝ := (s-4*m^2)/4
+def pairSpeed (m s : ℝ) : ℝ := Real.sqrt (1-4*m^2/s)
+def pairPhase (m s : ℝ) : ℝ := if 4*m^2<s then pairSpeed m s else 0
+
+def massiveAngularDensity (p q P Q m s : ℝ) : ℝ :=
+  ((∫ u in (-1:ℝ)..1, (1-u^2)^2)*
+    (∫ v in (0:ℝ)..(2*Real.pi), angularVertex p q v*angularVertex P Q v))/(4*Real.pi)*
+       (pairRadiusSq m s)^2/(16*Real.pi^2)*pairPhase m s
+
+def massiveTTDensity (p q P Q m s : ℝ) : ℝ := wickNorm p q P Q*(s-4*m^2)^2*pairPhase m s
+
+theorem pair_radius_on_shell (m p E : ℝ) (h : E^2=p^2+m^2) : pairRadiusSq m ((2*E)^2)=p^2 := by
+  unfold pairRadiusSq; nlinarith only [h]
+
+theorem pair_radius_threshold (m : ℝ) : pairRadiusSq m (4*m^2)=0 := by simp [pairRadiusSq]
+
+theorem pair_radius_positive (m s : ℝ) (h : 4*m^2<s) : 0<pairRadiusSq m s := by unfold pairRadiusSq; linarith
+
+theorem pair_radius_mass_even (m s : ℝ) : pairRadiusSq (-m) s=pairRadiusSq m s := by unfold pairRadiusSq; ring
+
+theorem pair_radius_scaling (m s c : ℝ) : pairRadiusSq (c*m) (c^2*s)=c^2*pairRadiusSq m s := by unfold pairRadiusSq; ring
+
+theorem invariant_positive_above (m s : ℝ) (h : 4*m^2<s) : 0<s := by nlinarith [sq_nonneg m]
+
+theorem pair_speed_sq (m s : ℝ) (h : 4*m^2<s) : pairSpeed m s ^ 2=1-4*m^2/s := by
+  unfold pairSpeed
+  apply Real.sq_sqrt
+  have hs := invariant_positive_above m s h
+  apply sub_nonneg.mpr
+  exact (div_le_iff₀ hs).2 (by linarith)
+
+theorem pair_speed_positive (m s : ℝ) (h : 4*m^2<s) : 0<pairSpeed m s := by
+  unfold pairSpeed
+  apply Real.sqrt_pos.2
+  have hs := invariant_positive_above m s h
+  apply sub_pos.mpr
+  exact (div_lt_iff₀ hs).2 (by linarith)
+
+theorem pair_speed_le_one (m s : ℝ) (h : 4*m^2<s) : pairSpeed m s≤1 := by
+  have hn : 0≤4*m^2/s := div_nonneg (by positivity) (invariant_positive_above m s h).le
+  have he := pair_speed_sq m s h
+  by_contra! H
+  have hh := mul_pos (sub_pos.mpr H) (show 0<pairSpeed m s+1 by linarith)
+  nlinarith only [hn,he,hh]
+
+theorem pair_speed_massless (s : ℝ) : pairSpeed 0 s=1 := by norm_num [pairSpeed]
+
+theorem pair_speed_mass_even (m s : ℝ) : pairSpeed (-m) s=pairSpeed m s := by unfold pairSpeed; rw [neg_sq]
+
+theorem pair_speed_on_shell (m p E : ℝ) (h : E^2=p^2+m^2) (he : 0<E) (hp : 0≤p) :
+    pairSpeed m ((2*E)^2)=p/E := by
+  unfold pairSpeed
+  have hq : 1-4*m^2/(2*E)^2=(p/E)^2 := by
+    field_simp [he.ne']; nlinarith only [h]
+  rw [hq,Real.sqrt_sq (div_nonneg hp he.le)]
+
+theorem pair_phase_below (m s : ℝ) (h : s≤4*m^2) : pairPhase m s=0 := by simp [pairPhase,not_lt.mpr h]
+
+theorem pair_phase_above (m s : ℝ) (h : 4*m^2<s) : pairPhase m s=pairSpeed m s := by simp [pairPhase,h]
+
+theorem pair_phase_nonnegative (m s : ℝ) : 0≤pairPhase m s := by
+  unfold pairPhase; split_ifs with h
+  · exact (pair_speed_positive m s h).le
+  · norm_num
+
+theorem pair_phase_bounded (m s : ℝ) : pairPhase m s≤1 := by
+  unfold pairPhase; split_ifs with h
+  · exact pair_speed_le_one m s h
+  · norm_num
+
+theorem pair_phase_pos_iff (m s : ℝ) : 0<pairPhase m s ↔ 4*m^2<s := by
+  constructor
+  · intro H; by_contra! h; rw [pair_phase_below m s h] at H; exact (lt_irrefl _ H)
+  · intro h; rw [pair_phase_above m s h]; exact pair_speed_positive m s h
+
+theorem pair_phase_mass_even (m s : ℝ) : pairPhase (-m) s=pairPhase m s := by
+  unfold pairPhase; rw [neg_sq,pair_speed_mass_even]
+
+theorem pair_phase_massless (s : ℝ) (hs : 0<s) : pairPhase 0 s=1 := by
+  rw [pair_phase_above 0 s (by simpa using hs),pair_speed_massless]
+
+theorem pair_speed_mass_monotone (m M s : ℝ) (hm : m^2≤M^2) (h : 4*M^2<s) :
+    pairSpeed M s≤pairSpeed m s := by
+  unfold pairSpeed
+  apply Real.sqrt_le_sqrt
+  have hs := invariant_positive_above M s h
+  have H : 4*m^2/s≤4*M^2/s := div_le_div_of_nonneg_right (by linarith) hs.le
+  linarith
+
+theorem pair_phase_mass_monotone (m M s : ℝ) (hm : m^2≤M^2) : pairPhase M s≤pairPhase m s := by
+  by_cases h : 4*M^2<s
+  · have h' : 4*m^2<s := by linarith
+    rw [pair_phase_above M s h,pair_phase_above m s h']
+    exact pair_speed_mass_monotone m M s hm h
+  · rw [pair_phase_below M s (le_of_not_gt h)]
+    exact pair_phase_nonnegative m s
+
+theorem massive_angular_exact (p q P Q m s : ℝ) :
+    massiveAngularDensity p q P Q m s=massiveTTDensity p q P Q m s := by
+  unfold massiveAngularDensity massiveTTDensity pairRadiusSq wickNorm ySpin2Coefficient
+  rw [aw_spin2_polar_integral,ax118_angular_bilinear_integral]
+  field_simp [Real.pi_ne_zero]
+  ring
+
+theorem massive_tt_below (p q P Q m s : ℝ) (h : s≤4*m^2) : massiveTTDensity p q P Q m s=0 := by
+  simp [massiveTTDensity,pair_phase_below m s h]
+
+theorem massive_tt_threshold (p q P Q m : ℝ) : massiveTTDensity p q P Q m (4*m^2)=0 := by
+  exact massive_tt_below p q P Q m _ le_rfl
+
+theorem massive_tt_massless (p q P Q k w : ℝ) (h : 0<w^2-k^2) :
+    massiveTTDensity p q P Q 0 (w^2-k^2)=polarizedDensity p q P Q k w := by
+  rw [wick_density_normalization]
+  simp [massiveTTDensity,pair_phase_massless _ h]
+
+theorem massive_tt_mass_even (p q P Q m s : ℝ) : massiveTTDensity p q P Q (-m) s=massiveTTDensity p q P Q m s := by
+  unfold massiveTTDensity; rw [neg_sq,pair_phase_mass_even]
+
+theorem massive_tt_swap (p q P Q m s : ℝ) : massiveTTDensity p q P Q m s=massiveTTDensity P Q p q m s := by
+  unfold massiveTTDensity; rw [wick_norm_symmetric]
+
+theorem massive_tt_orthogonal (p q P Q m s : ℝ) (h : p*P+q*Q=0) : massiveTTDensity p q P Q m s=0 := by
+  simp [massiveTTDensity,wick_norm_orthogonal p q P Q h]
+
+theorem massive_tt_nonnegative (p q m s : ℝ) : 0≤massiveTTDensity p q p q m s := by
+  unfold massiveTTDensity
+  have h : 0≤wickNorm p q p q := by
+    unfold wickNorm
+    exact mul_nonneg (by nlinarith [sq_nonneg p,sq_nonneg q]) (by linarith [y_spin2_positive])
+  exact mul_nonneg (mul_nonneg h (sq_nonneg _)) (pair_phase_nonnegative m s)
+
+theorem massive_tt_positive (p q m s : ℝ) (hp : p≠0 ∨ q≠0) (hs : 4*m^2<s) : 0<massiveTTDensity p q p q m s := by
+  unfold massiveTTDensity
+  exact mul_pos (mul_pos (wick_norm_positive p q hp) (sq_pos_of_ne_zero (sub_pos.mpr hs).ne')) ((pair_phase_pos_iff m s).2 hs)
+
+theorem massive_tt_positive_iff (p q m s : ℝ) (hp : p≠0 ∨ q≠0) : 0<massiveTTDensity p q p q m s ↔ 4*m^2<s := by
+  constructor
+  · intro H; by_contra! h; rw [massive_tt_below p q p q m s h] at H; exact (lt_irrefl _ H)
+  · exact massive_tt_positive p q m s hp
+
+theorem massive_tt_upper (p q m s : ℝ) (hs : 4*m^2<s) : massiveTTDensity p q p q m s≤wickNorm p q p q*s^2 := by
+  have hW : 0≤wickNorm p q p q := by
+    unfold wickNorm
+    exact mul_nonneg (by nlinarith [sq_nonneg p,sq_nonneg q]) (by linarith [y_spin2_positive])
+  have hS : 0<s := invariant_positive_above m s hs
+  have hdiff : 0≤s-4*m^2 := by linarith
+  have hb : (s-4*m^2)^2≤s^2 := by
+    nlinarith [mul_nonneg (sq_nonneg m) (show 0≤s+(s-4*m^2) by linarith)]
+  unfold massiveTTDensity
+  calc
+    _ ≤ wickNorm p q p q*(s-4*m^2)^2*1 := mul_le_mul_of_nonneg_left (pair_phase_bounded m s) (mul_nonneg hW (sq_nonneg _))
+    _ ≤ _ := by rw [mul_one]; exact mul_le_mul_of_nonneg_left hb hW
+
+theorem massive_tt_add_left (p q p' q' P Q m s : ℝ) :
+    massiveTTDensity (p+p') (q+q') P Q m s=massiveTTDensity p q P Q m s+massiveTTDensity p' q' P Q m s := by
+  unfold massiveTTDensity wickNorm; ring
+
+theorem massive_tt_scale_left (c p q P Q m s : ℝ) :
+    massiveTTDensity (c*p) (c*q) P Q m s=c*massiveTTDensity p q P Q m s := by
+  unfold massiveTTDensity wickNorm; ring
+
+theorem massive_tt_add_right (p q P Q P' Q' m s : ℝ) :
+    massiveTTDensity p q (P+P') (Q+Q') m s=massiveTTDensity p q P Q m s+massiveTTDensity p q P' Q' m s := by
+  unfold massiveTTDensity wickNorm; ring
+
+theorem massive_tt_scale_right (c p q P Q m s : ℝ) :
+    massiveTTDensity p q (c*P) (c*Q) m s=c*massiveTTDensity p q P Q m s := by
+  unfold massiveTTDensity wickNorm; ring
+
+-- Massive on-shell stress trace vertex. Convention: twice the coefficient
+-- of the bilinear scalar vertex, with signature (-,+,+,+).
+def traceVertex (xi m s : ℝ) : ℝ := (6*xi-1)*s-2*m^2
+
+def traceSpectralWeight (xi m s : ℝ) : ℝ := (traceVertex xi m s)^2*pairPhase m s
+
+theorem trace_vertex_on_shell (xi m s d : ℝ) (h : d=m^2-s/2) :
+    2*((6*xi-1)*(-d)+(6*xi-2)*m^2)=traceVertex xi m s := by rw [h]; unfold traceVertex; ring
+
+theorem trace_vertex_conformal (m s : ℝ) : traceVertex (1/6) m s= -2*m^2 := by unfold traceVertex; ring
+
+theorem trace_vertex_minimal (m s : ℝ) : traceVertex 0 m s= -s-2*m^2 := by unfold traceVertex; ring
+
+theorem trace_vertex_massless (xi s : ℝ) : traceVertex xi 0 s=(6*xi-1)*s := by simp [traceVertex]
+
+theorem trace_vertex_unique_zero (xi m s : ℝ) (hs : s≠0) :
+    traceVertex xi m s=0 ↔ xi=(1+2*m^2/s)/6 := by
+  unfold traceVertex
+  constructor
+  · intro H; apply (eq_div_iff (by norm_num : (6:ℝ)≠0)).2
+    have H' : (6*xi-1)=2*m^2/s := (eq_div_iff hs).2 (by linarith only [H])
+    linarith only [H']
+  · intro H; rw [H]; field_simp [hs]; ring
+
+theorem trace_weight_nonnegative (xi m s : ℝ) : 0≤traceSpectralWeight xi m s := by
+  unfold traceSpectralWeight; exact mul_nonneg (sq_nonneg _) (pair_phase_nonnegative m s)
+
+theorem trace_weight_below (xi m s : ℝ) (h : s≤4*m^2) : traceSpectralWeight xi m s=0 := by
+  simp [traceSpectralWeight,pair_phase_below m s h]
+
+theorem trace_weight_zero_above (xi m s : ℝ) (h : 4*m^2<s) : traceSpectralWeight xi m s=0 ↔ traceVertex xi m s=0 := by
+  unfold traceSpectralWeight
+  have hp := ((pair_phase_pos_iff m s).2 h).ne'
+  simp [mul_eq_zero,hp,pow_eq_zero_iff]
+
+theorem trace_weight_conformal_massless (s : ℝ) : traceSpectralWeight (1/6) 0 s=0 := by simp [traceSpectralWeight,trace_vertex_conformal]
+
+theorem trace_weight_conformal_massive (m s : ℝ) (hm : m≠0) (hs : 4*m^2<s) : 0<traceSpectralWeight (1/6) m s := by
+  unfold traceSpectralWeight
+  rw [trace_vertex_conformal]
+  exact mul_pos (sq_pos_of_ne_zero (mul_ne_zero (by norm_num) (pow_ne_zero 2 hm))) ((pair_phase_pos_iff m s).2 hs)
+
+theorem trace_weight_minimal_positive (m s : ℝ) (hs : 4*m^2<s) : 0<traceSpectralWeight 0 m s := by
+  unfold traceSpectralWeight
+  rw [trace_vertex_minimal]
+  have hp : -s-2*m^2<0 := by nlinarith [invariant_positive_above m s hs,sq_nonneg m]
+  exact mul_pos (sq_pos_of_ne_zero hp.ne) ((pair_phase_pos_iff m s).2 hs)
+
+end MassivePairDensity
+
+section StationaryTangent
+-- Evaluate differential polynomials on an independent jet, and compute
+-- their exact first variation (all orders, not a finite table).
+def jetMon (x : ℕ → ℂ) : List ℕ → ℂ
+  | [] => 1
+  | j::js => x j*jetMon x js
+
+def jetMonSlope (x h : ℕ → ℂ) : List ℕ → ℂ
+  | [] => 0
+  | j::js => h j*jetMon x js+x j*jetMonSlope x h js
+
+def jetPoly (x : ℕ → ℂ) : ajPoly → ℂ
+  | [] => 0
+  | (c,js)::p => c*jetMon x js+jetPoly x p
+
+def jetPolySlope (x h : ℕ → ℂ) : ajPoly → ℂ
+  | [] => 0
+  | (c,js)::p => c*jetMonSlope x h js+jetPolySlope x h p
+
+theorem jet_mon_actual (V : ℝ → ℂ) (t : ℝ) (js : List ℕ) :
+    jetMon (fun j => agActual V j t) js=agActualMon V js t := by
+  induction js with
+  | nil => rfl
+  | cons j js ih => simp only [jetMon,agActualMon,ih]
+
+theorem jet_poly_actual (V : ℝ → ℂ) (t : ℝ) (p : ajPoly) :
+    jetPoly (fun j => agActual V j t) p=ajValue V p t := by
+  induction p with
+  | nil => rfl
+  | cons z p ih => rcases z with ⟨c,js⟩; rw [aj_value_cons]; simp only [jetPoly,jet_mon_actual,ih]
+
+theorem jet_mon_variation (X : ℝ → ℕ → ℂ) (x h : ℕ → ℂ) (js : List ℕ)
+    (hx : ∀ j,X 0 j=x j) (hd : ∀ j,HasDerivAt (fun e => X e j) (h j) 0) :
+    HasDerivAt (fun e => jetMon (X e) js) (jetMonSlope x h js) 0 := by
+  induction js with
+  | nil => exact hasDerivAt_const _ _
+  | cons j js ih =>
+    have H := (hd j).mul ih
+    have he : X 0=x := funext hx
+    simpa only [jetMon,jetMonSlope,he] using H
+
+theorem jet_poly_variation (X : ℝ → ℕ → ℂ) (x h : ℕ → ℂ) (p : ajPoly)
+    (hx : ∀ j,X 0 j=x j) (hd : ∀ j,HasDerivAt (fun e => X e j) (h j) 0) :
+    HasDerivAt (fun e => jetPoly (X e) p) (jetPolySlope x h p) 0 := by
+  induction p with
+  | nil => exact hasDerivAt_const _ _
+  | cons z p ih =>
+    rcases z with ⟨c,js⟩
+    exact ((jet_mon_variation X x h js hx hd).const_mul c).add ih
+
+theorem jet_mon_slope_zero (x : ℕ → ℂ) (js : List ℕ) : jetMonSlope x (fun _ => 0) js=0 := by
+  induction js with
+  | nil => rfl
+  | cons j js ih => simp [jetMonSlope,ih]
+
+theorem jet_mon_slope_add (x h k : ℕ → ℂ) (js : List ℕ) :
+    jetMonSlope x (fun i => h i+k i) js=jetMonSlope x h js+jetMonSlope x k js := by
+  induction js with
+  | nil => simp [jetMonSlope]
+  | cons j js ih => simp only [jetMonSlope,ih]; ring
+
+theorem jet_mon_slope_scale (x h : ℕ → ℂ) (c : ℂ) (js : List ℕ) :
+    jetMonSlope x (fun i => c*h i) js=c*jetMonSlope x h js := by
+  induction js with
+  | nil => simp [jetMonSlope]
+  | cons j js ih => simp only [jetMonSlope,ih]; ring
+
+theorem jet_poly_slope_zero (x : ℕ → ℂ) (p : ajPoly) : jetPolySlope x (fun _ => 0) p=0 := by
+  induction p with
+  | nil => rfl
+  | cons z p ih => rcases z with ⟨c,js⟩; simp [jetPolySlope,jet_mon_slope_zero,ih]
+
+theorem jet_poly_slope_add (x h k : ℕ → ℂ) (p : ajPoly) :
+    jetPolySlope x (fun i => h i+k i) p=jetPolySlope x h p+jetPolySlope x k p := by
+  induction p with
+  | nil => simp [jetPolySlope]
+  | cons z p ih => rcases z with ⟨c,js⟩; simp only [jetPolySlope,jet_mon_slope_add,ih]; ring
+
+theorem jet_poly_slope_scale (x h : ℕ → ℂ) (c : ℂ) (p : ajPoly) :
+    jetPolySlope x (fun i => c*h i) p=c*jetPolySlope x h p := by
+  induction p with
+  | nil => simp [jetPolySlope]
+  | cons z p ih => rcases z with ⟨d,js⟩; simp only [jetPolySlope,jet_mon_slope_scale,ih]; ring
+
+theorem jet_poly_slope_sub (x h k : ℕ → ℂ) (p : ajPoly) :
+    jetPolySlope x (fun i => h i-k i) p=jetPolySlope x h p-jetPolySlope x k p := by
+  have H : (fun i => h i-k i)=(fun i => h i+(-1:ℂ)*k i) := by funext i; ring
+  rw [H,jet_poly_slope_add,jet_poly_slope_scale]; ring
+
+theorem jet_mon_slope_congr (x h k : ℕ → ℂ) (js : List ℕ) (H : ∀ j∈js,h j=k j) :
+    jetMonSlope x h js=jetMonSlope x k js := by
+  induction js with
+  | nil => rfl
+  | cons j js ih =>
+    have hj := H j (by simp)
+    have hh : ∀ i∈js,h i=k i := fun i hi => H i (by simp [hi])
+    simp only [jetMonSlope,hj,ih hh]
+
+theorem jet_poly_slope_congr (x h k : ℕ → ℂ) (p : ajPoly)
+    (H : ∀ z∈p,∀ j∈z.2,h j=k j) : jetPolySlope x h p=jetPolySlope x k p := by
+  induction p with
+  | nil => rfl
+  | cons z p ih =>
+    rcases z with ⟨c,js⟩
+    have hz : ∀ j∈js,h j=k j := H (c,js) (by simp)
+    have hp : ∀ z∈p,∀ j∈z.2,h j=k j := fun z hz j hj => H z (by simp [hz]) j hj
+    simp only [jetPolySlope,jet_mon_slope_congr x h k js hz,ih hp]
+
+theorem index_le_sum (j : ℕ) (js : List ℕ) (h : j∈js) : j≤js.sum := by
+  induction js with
+  | nil => simp at h
+  | cons a as ih =>
+    simp only [List.mem_cons] at h
+    rw [List.sum_cons]
+    rcases h with rfl|h
+    · omega
+    · have H := ih h; omega
+
+theorem stationary_remainder_order (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) :
+    ∃ p : ajPoly,ajStationary n c=(-2,[2*n-1])::p ∧ ∀ z∈p,∀ j∈z.2,j<2*n-1 := by
+  obtain ⟨p,hp,h⟩ := aj_stationary_normal n hn c
+  refine ⟨p,hp,?_⟩
+  intro z hz j hj
+  have H := index_le_sum j z.2 hj
+  rcases h z hz with h₁|h₂ <;> omega
+
+def stationarySlope (V H : ℝ → ℂ) (n : ℕ) (c : ℕ → ℂ) (t : ℝ) : ℂ :=
+  jetPolySlope (fun j => agActual V j t) (fun j => agActual H j t) (ajStationary n c)
+
+def flowSlope (V H : ℝ → ℂ) (n : ℕ) (t : ℝ) : ℂ :=
+  jetPolySlope (fun j => agActual V j t) (fun j => agActual H j t) (ajDiff (ajGD n))
+
+theorem stationary_slope_principal (V H : ℝ → ℂ) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) (t : ℝ) :
+    ∃ p : ajPoly, (∀ z∈p,∀ j∈z.2,j<2*n-1) ∧ stationarySlope V H n c t=
+      -2*agActual H (2*n-1) t+jetPolySlope (fun j => agActual V j t) (fun j => agActual H j t) p := by
+  obtain ⟨p,hp,h⟩ := stationary_remainder_order n hn c
+  refine ⟨p,h,?_⟩
+  unfold stationarySlope
+  rw [hp]
+  simp [jetPolySlope,jetMonSlope,jetMon] <;> ring
+
+theorem stationary_slope_add (V H J : ℝ → ℂ) (hH : atSmooth H) (hJ : atSmooth J) (n : ℕ) (c : ℕ → ℂ) (t : ℝ) :
+    stationarySlope V (fun s => H s+J s) n c t=stationarySlope V H n c t+stationarySlope V J n c t := by
+  unfold stationarySlope
+  simp only [ax51_jet_add H J hH hJ]
+  exact jet_poly_slope_add _ _ _ _
+
+theorem stationary_slope_scale (V H : ℝ → ℂ) (hH : atSmooth H) (d : ℂ) (n : ℕ) (c : ℕ → ℂ) (t : ℝ) :
+    stationarySlope V (fun s => d*H s) n c t=d*stationarySlope V H n c t := by
+  unfold stationarySlope
+  simp only [ax51_jet_const_mul H hH d]
+  exact jet_poly_slope_scale _ _ _ _
+
+theorem actual_jet_affine (V H : ℝ → ℂ) (hV : atSmooth V) (hH : atSmooth H) (e : ℝ) (j : ℕ) (t : ℝ) :
+    agActual (fun s => V s+(e:ℂ)*H s) j t=agActual V j t+(e:ℂ)*agActual H j t := by
+  rw [ax51_jet_add V _ hV (contDiff_const.mul hH) j,ax51_jet_const_mul H hH (e:ℂ) j]
+
+theorem affine_jet_variation (V H : ℝ → ℂ) (hV : atSmooth V) (hH : atSmooth H) (j : ℕ) (t : ℝ) :
+    HasDerivAt (fun e : ℝ => agActual (fun s => V s+(e:ℂ)*H s) j t) (agActual H j t) 0 := by
+  have he : (fun e : ℝ => agActual (fun s => V s+(e:ℂ)*H s) j t)=
+      (fun e : ℝ => agActual V j t+(e:ℂ)*agActual H j t) := funext (fun e => actual_jet_affine V H hV hH e j t)
+  rw [he]
+  have hd : HasDerivAt (fun e : ℝ => (e:ℂ)) 1 0 := by
+    change HasDerivAt Complex.ofRealCLM _ _
+    simpa using (Complex.ofRealCLM.hasFDerivAt).hasDerivAt
+  simpa using (hasDerivAt_const (0:ℝ) (agActual V j t)).add (hd.mul_const (agActual H j t))
+
+theorem stationary_affine_variation (V H : ℝ → ℂ) (hV : atSmooth V) (hH : atSmooth H)
+    (n : ℕ) (c : ℕ → ℂ) (t : ℝ) :
+    HasDerivAt (fun e : ℝ => ajValue (fun s => V s+(e:ℂ)*H s) (ajStationary n c) t) (stationarySlope V H n c t) 0 := by
+  have hd := jet_poly_variation (fun e j => agActual (fun s => V s+(e:ℂ)*H s) j t)
+    (fun j => agActual V j t) (fun j => agActual H j t) (ajStationary n c)
+    (fun j => by simpa using actual_jet_affine V H hV hH 0 j t)
+    (fun j => affine_jet_variation V H hV hH j t)
+  simpa only [jet_poly_actual,stationarySlope] using hd
+
+theorem stationary_general_variation (W : ℝ → ℝ → ℂ) (V H : ℝ → ℂ)
+    (n : ℕ) (c : ℕ → ℂ) (t : ℝ)
+    (h0 : ∀ j,agActual (W 0) j t=agActual V j t)
+    (hd : ∀ j,HasDerivAt (fun e => agActual (W e) j t) (agActual H j t) 0) :
+    HasDerivAt (fun e => ajValue (W e) (ajStationary n c) t) (stationarySlope V H n c t) 0 := by
+  simpa only [jet_poly_actual,stationarySlope] using jet_poly_variation
+    (fun e j => agActual (W e) j t) (fun j => agActual V j t) (fun j => agActual H j t) (ajStationary n c) h0 hd
+
+theorem stationary_branch_tangent (W : ℝ → ℝ → ℂ) (V H : ℝ → ℂ)
+    (n : ℕ) (c : ℕ → ℂ) (t : ℝ)
+    (h0 : ∀ j,agActual (W 0) j t=agActual V j t)
+    (hd : ∀ j,HasDerivAt (fun e => agActual (W e) j t) (agActual H j t) 0)
+    (hs : ∀ᶠ e in 𝓝 (0:ℝ),ajValue (W e) (ajStationary n c) t=0) : stationarySlope V H n c t=0 := by
+  have H' := stationary_general_variation W V H n c t h0 hd
+  exact H'.unique ((hasDerivAt_const (0:ℝ) (0:ℂ)).congr_of_eventuallyEq hs)
+
+theorem stationary_branch_obstruction (W : ℝ → ℝ → ℂ) (V H : ℝ → ℂ)
+    (n : ℕ) (c : ℕ → ℂ) (t : ℝ)
+    (h0 : ∀ j,agActual (W 0) j t=agActual V j t)
+    (hd : ∀ j,HasDerivAt (fun e => agActual (W e) j t) (agActual H j t) 0)
+    (hn : stationarySlope V H n c t≠0) :
+    ¬ ∀ᶠ e in 𝓝 (0:ℝ),ajValue (W e) (ajStationary n c) t=0 :=
+  fun hs => hn (stationary_branch_tangent W V H n c t h0 hd hs)
+
+-- If the lower jets vanish at one observation point, the normalized
+-- leading coefficient -2 makes every nonzero highest jet an obstruction.
+theorem jet_mon_slope_vanish (x h : ℕ → ℂ) (js : List ℕ) (H : ∀ j∈js,h j=0) : jetMonSlope x h js=0 := by
+  rw [jet_mon_slope_congr x h (fun _ => 0) js H,jet_mon_slope_zero]
+
+theorem jet_poly_slope_vanish (x h : ℕ → ℂ) (p : ajPoly) (H : ∀ z∈p,∀ j∈z.2,h j=0) : jetPolySlope x h p=0 := by
+  rw [jet_poly_slope_congr x h (fun _ => 0) p H,jet_poly_slope_zero]
+
+theorem stationary_highest_jet_test (V H : ℝ → ℂ) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) (t : ℝ)
+    (hz : ∀ j<2*n-1,agActual H j t=0) : stationarySlope V H n c t= -2*agActual H (2*n-1) t := by
+  obtain ⟨p,hp,h⟩ := stationary_slope_principal V H n hn c t
+  rw [h,jet_poly_slope_vanish _ _ p (fun z hz' j hj => hz j (hp z hz' j hj)),add_zero]
+
+theorem stationary_highest_jet_obstruction (V H : ℝ → ℂ) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) (t : ℝ)
+    (hz : ∀ j<2*n-1,agActual H j t=0) (h : agActual H (2*n-1) t≠0) : stationarySlope V H n c t≠0 := by
+  rw [stationary_highest_jet_test V H n hn c t hz]
+  exact mul_ne_zero (by norm_num) h
+
+-- Coefficients are allowed to move as well. Differentiate the actual
+-- normalized sum, not merely a fixed stationary equation.
+theorem moving_stationary_variation (W : ℝ → ℝ → ℂ) (C : ℝ → ℕ → ℂ) (V H : ℝ → ℂ)
+    (n : ℕ) (c d : ℕ → ℂ) (t : ℝ)
+    (h0 : ∀ j,agActual (W 0) j t=agActual V j t)
+    (hd : ∀ j,HasDerivAt (fun e => agActual (W e) j t) (agActual H j t) 0)
+    (hc : ∀ j,C 0 j=c j) (hC : ∀ j,HasDerivAt (fun e => C e j) (d j) 0) :
+    HasDerivAt (fun e => ajValue (W e) (ajStationary n (C e)) t)
+      (flowSlope V H n t+∑ i ∈ Finset.range (n-1),
+        (d (i+1)*aoF V 1 (i+1) t+c (i+1)*flowSlope V H (i+1) t)) 0 := by
+  have hf (j : ℕ) : HasDerivAt (fun e => aoF (W e) 1 j t) (flowSlope V H j t) 0 := by
+    simpa only [aoF,aoIter,jet_poly_actual,flowSlope] using jet_poly_variation
+      (fun e k => agActual (W e) k t) (fun k => agActual V k t) (fun k => agActual H k t) (ajDiff (ajGD j)) h0 hd
+  have he (j : ℕ) : aoF (W 0) 1 j t=aoF V 1 j t := by
+    have H' : (fun k => agActual (W 0) k t)=(fun k => agActual V k t) := funext h0
+    simp only [aoF,← jet_poly_actual,H']
+  have hsum : HasDerivAt (fun e => ∑ i ∈ Finset.range (n-1),C e (i+1)*aoF (W e) 1 (i+1) t)
+      (∑ i ∈ Finset.range (n-1), (d (i+1)*aoF V 1 (i+1) t+c (i+1)*flowSlope V H (i+1) t)) 0 := by
+    apply HasDerivAt.fun_sum
+    intro i _
+    simpa only [hc,he] using (hC (i+1)).mul (hf (i+1))
+  have H' := (hf n).add hsum
+  simpa only [ax30_stationary_sum] using H'
+
+end StationaryTangent
+
+section ActualSpectralMeasures
+-- Polynomial growth suffices for the actual positive measure. No smoothness
+-- at the two-particle threshold is required for this construction.
+def densityMeasure (g : ℝ → ℝ) : Measure ℝ := volume.withDensity (fun r => ENNReal.ofReal (g r))
+
+theorem density_measure_temperate (g : ℝ → ℝ) (hg : Measurable g) (hp : ∀ r,0≤g r)
+    (C : ℝ) (hC : 0≤C) (m : ℕ) (hb : ∀ r,g r≤C*(1+‖r‖)^m) : (densityMeasure g).HasTemperateGrowth := by
+  let μ : Measure ℝ := volume
+  let n := μ.integrablePower
+  have hi : Integrable (avDecay (E:=ℝ) n) μ := by
+    rw [show avDecay (E:=ℝ) n=(fun r : ℝ => (1+‖r‖)^(-(n:ℝ))) from funext (av_decay_eq_rpow n)]
+    exact μ.integrable_pow_neg_integrablePower
+  constructor
+  refine ⟨n+m,?_⟩
+  rw [← show avDecay (E:=ℝ) (n+m)=(fun r : ℝ => (1+‖r‖)^(-((n+m:ℕ):ℝ))) from funext (av_decay_eq_rpow (n+m))]
+  unfold densityMeasure
+  rw [integrable_withDensity_iff hg.ennreal_ofReal (Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
+  apply (hi.const_mul C).mono'
+  · exact ((av_decay_continuous (E:=ℝ) (n+m)).measurable.mul hg.ennreal_ofReal.ennreal_toReal).aestronglyMeasurable
+  · apply Eventually.of_forall
+    intro r
+    rw [ENNReal.toReal_ofReal (hp r),Real.norm_eq_abs,abs_of_nonneg (mul_nonneg (av_decay_positive _ _).le (hp r))]
+    calc
+      avDecay (n+m) r*g r≤avDecay (n+m) r*(C*(1+‖r‖)^m) := mul_le_mul_of_nonneg_left (hb r) (av_decay_positive _ _).le
+      _=C*avDecay n r := by
+        unfold avDecay
+        rw [pow_add]
+        field_simp [show (1+‖r‖:ℝ)≠0 by positivity]
+
+
+theorem phase_measurable (m : ℝ) : Measurable (pairPhase m) := by
+  unfold pairPhase pairSpeed
+  exact Measurable.ite (measurableSet_Ioi) (by fun_prop) measurable_const
+
+theorem massive_tt_measurable (p q P Q m : ℝ) : Measurable (massiveTTDensity p q P Q m) := by
+  unfold massiveTTDensity
+  exact (show Measurable (fun s : ℝ => wickNorm p q P Q*(s-4*m^2)^2) by fun_prop).mul (phase_measurable m)
+
+theorem trace_weight_measurable (xi m : ℝ) : Measurable (traceSpectralWeight xi m) := by
+  unfold traceSpectralWeight traceVertex
+  exact (show Measurable (fun s : ℝ => ((6*xi-1)*s-2*m^2)^2) by fun_prop).mul (phase_measurable m)
+
+def massiveEnergyDensity (p q m k w : ℝ) : ℝ := massiveTTDensity p q p q m (invariantS w k)
+def massiveTraceEnergy (xi m k w : ℝ) : ℝ := traceSpectralWeight xi m (invariantS w k)
+
+theorem massive_energy_measurable (p q m k : ℝ) : Measurable (massiveEnergyDensity p q m k) :=
+  (massive_tt_measurable p q p q m).comp (by unfold invariantS; fun_prop)
+
+theorem trace_energy_measurable (xi m k : ℝ) : Measurable (massiveTraceEnergy xi m k) :=
+  (trace_weight_measurable xi m).comp (by unfold invariantS; fun_prop)
+
+theorem massive_energy_nonnegative (p q m k w : ℝ) : 0≤massiveEnergyDensity p q m k w := massive_tt_nonnegative p q m _
+
+theorem trace_energy_nonnegative (xi m k w : ℝ) : 0≤massiveTraceEnergy xi m k w := trace_weight_nonnegative xi m _
+
+theorem massive_energy_even (p q m k w : ℝ) : massiveEnergyDensity p q m k (-w)=massiveEnergyDensity p q m k w := by
+  simp [massiveEnergyDensity,invariantS]
+
+theorem massive_energy_gap (p q m k w : ℝ) (h : w^2≤k^2+4*m^2) : massiveEnergyDensity p q m k w=0 :=
+  massive_tt_below p q p q m _ (by unfold invariantS; linarith)
+
+theorem trace_energy_gap (xi m k w : ℝ) (h : w^2≤k^2+4*m^2) : massiveTraceEnergy xi m k w=0 :=
+  trace_weight_below xi m _ (by unfold invariantS; linarith)
+
+theorem massive_energy_positive (p q m k w : ℝ) (hp : p≠0 ∨ q≠0) (h : k^2+4*m^2<w^2) :
+    0<massiveEnergyDensity p q m k w := massive_tt_positive p q m _ hp (by unfold invariantS; linarith)
+
+theorem massive_energy_growth (p q m k w : ℝ) : massiveEnergyDensity p q m k w≤wickNorm p q p q*(1+‖w‖)^4 := by
+  have hW : 0≤wickNorm p q p q := by
+    unfold wickNorm
+    exact mul_nonneg (by nlinarith [sq_nonneg p,sq_nonneg q]) (by linarith [y_spin2_positive])
+  by_cases h : k^2+4*m^2<w^2
+  · have hs : 4*m^2<invariantS w k := by unfold invariantS; linarith
+    have hp : 0≤invariantS w k := (invariant_positive_above m _ hs).le
+    have hw : invariantS w k≤(1+‖w‖)^2 := by
+      unfold invariantS
+      rw [Real.norm_eq_abs]
+      nlinarith [sq_nonneg k,sq_abs w,abs_nonneg w]
+    have hb : (invariantS w k)^2≤(1+‖w‖)^4 := by
+      have H := pow_le_pow_left₀ hp hw 2
+      convert H using 1 <;> ring
+    exact (massive_tt_upper p q m _ hs).trans (mul_le_mul_of_nonneg_left hb hW)
+  · rw [massive_energy_gap p q m k w (le_of_not_gt h)]
+    exact mul_nonneg hW (by positivity)
+
+def traceGrowthConstant (xi m : ℝ) : ℝ := (abs (6*xi-1)+2*m^2)^2
+
+theorem trace_energy_growth (xi m k w : ℝ) : massiveTraceEnergy xi m k w≤traceGrowthConstant xi m*(1+‖w‖)^4 := by
+  by_cases h : k^2+4*m^2<w^2
+  · have hs : 4*m^2<invariantS w k := by unfold invariantS; linarith
+    have hp : 0≤invariantS w k := (invariant_positive_above m _ hs).le
+    have hw : invariantS w k≤(1+‖w‖)^2 := by
+      unfold invariantS; rw [Real.norm_eq_abs]; nlinarith [sq_nonneg k,sq_abs w,abs_nonneg w]
+    have h1 : 1≤(1+‖w‖)^2 := by nlinarith [norm_nonneg w,sq_nonneg ‖w‖]
+    have ha : abs (traceVertex xi m (invariantS w k))≤(abs (6*xi-1)+2*m^2)*(1+‖w‖)^2 := by
+      unfold traceVertex
+      calc
+        _≤abs ((6*xi-1)*invariantS w k)+abs (2*m^2) := abs_sub _ _
+        _=abs (6*xi-1)*invariantS w k+2*m^2 := by rw [abs_mul,abs_of_nonneg hp,abs_of_nonneg (by positivity : 0≤2*m^2)]
+        _≤_ := by
+          have H := mul_le_mul_of_nonneg_left hw (abs_nonneg (6*xi-1))
+          have J := mul_le_mul_of_nonneg_left h1 (show 0≤2*m^2 by positivity)
+          nlinarith only [H,J]
+    have hb := pow_le_pow_left₀ (abs_nonneg (traceVertex xi m (invariantS w k))) ha 2
+    rw [sq_abs] at hb
+    unfold massiveTraceEnergy traceSpectralWeight traceGrowthConstant
+    calc
+      _≤traceVertex xi m (invariantS w k)^2*1 := mul_le_mul_of_nonneg_left (pair_phase_bounded m _) (sq_nonneg _)
+      _≤_ := by rw [mul_one]; convert hb using 1 <;> ring
+  · rw [trace_energy_gap xi m k w (le_of_not_gt h)]
+    exact mul_nonneg (sq_nonneg _) (by positivity)
+
+theorem massive_energy_measure_temperate (p q m k : ℝ) : (densityMeasure (massiveEnergyDensity p q m k)).HasTemperateGrowth := by
+  apply density_measure_temperate _ (massive_energy_measurable p q m k) (massive_energy_nonnegative p q m k) (wickNorm p q p q) _ 4
+  · unfold wickNorm
+    exact mul_nonneg (by nlinarith [sq_nonneg p,sq_nonneg q]) (by linarith [y_spin2_positive])
+  · exact massive_energy_growth p q m k
+
+theorem trace_energy_measure_temperate (xi m k : ℝ) : (densityMeasure (massiveTraceEnergy xi m k)).HasTemperateGrowth :=
+  density_measure_temperate _ (trace_energy_measurable xi m k) (trace_energy_nonnegative xi m k) _ (sq_nonneg _) 4 (trace_energy_growth xi m k)
+
+def signedDensitySpectrum (g : ℝ → ℝ) (hg : (densityMeasure g).HasTemperateGrowth) : TemperedDistribution ℝ ℂ := by
+  letI := hg
+  letI := aw_restrict_temperate (densityMeasure g) (Ioi (0:ℝ))
+  letI := aw_restrict_temperate (densityMeasure g) (Iio (0:ℝ))
+  exact ((densityMeasure g).restrict (Ioi 0)).toTemperedDistribution-((densityMeasure g).restrict (Iio 0)).toTemperedDistribution
+
+theorem signed_density_eval (g : ℝ → ℝ) (hg : (densityMeasure g).HasTemperateGrowth) (f : SchwartzMap ℝ ℂ) :
+    signedDensitySpectrum g hg f=(∫ w in Ioi (0:ℝ), f w ∂(densityMeasure g))-(∫ w in Iio (0:ℝ), f w ∂(densityMeasure g)) := by
+  letI := hg
+  letI := aw_restrict_temperate (densityMeasure g) (Ioi (0:ℝ))
+  letI := aw_restrict_temperate (densityMeasure g) (Iio (0:ℝ))
+  unfold signedDensitySpectrum
+  change ((densityMeasure g).restrict (Ioi 0)).toTemperedDistribution f-((densityMeasure g).restrict (Iio 0)).toTemperedDistribution f=_
+  rw [Measure.toTemperedDistribution_apply,Measure.toTemperedDistribution_apply]
+
+def massiveTTSpectrum (p q m k : ℝ) : TemperedDistribution ℝ ℂ :=
+  signedDensitySpectrum _ (massive_energy_measure_temperate p q m k)
+def massiveScalarSpectrum (xi m k : ℝ) : TemperedDistribution ℝ ℂ :=
+  signedDensitySpectrum _ (trace_energy_measure_temperate xi m k)
+
+theorem massive_tt_spectrum_eval (p q m k : ℝ) (f : SchwartzMap ℝ ℂ) :
+    massiveTTSpectrum p q m k f=(∫ w in Ioi (0:ℝ), f w ∂(densityMeasure (massiveEnergyDensity p q m k)))-
+      (∫ w in Iio (0:ℝ), f w ∂(densityMeasure (massiveEnergyDensity p q m k))) := signed_density_eval _ _ f
+
+theorem massive_scalar_spectrum_eval (xi m k : ℝ) (f : SchwartzMap ℝ ℂ) :
+    massiveScalarSpectrum xi m k f=(∫ w in Ioi (0:ℝ), f w ∂(densityMeasure (massiveTraceEnergy xi m k)))-
+      (∫ w in Iio (0:ℝ), f w ∂(densityMeasure (massiveTraceEnergy xi m k))) := signed_density_eval _ _ f
+
+-- Vanishing of actual distributional pairings below threshold, not merely
+-- the pointwise kinematical density test.
+theorem density_measure_integral_zero (g : ℝ → ℝ) (hg : Measurable g) (hp : ∀ r,0≤g r)
+    (f : SchwartzMap ℝ ℂ) (S : Set ℝ) (h : ∀ r, (g r:ℂ)*f r=0) :
+    ∫ r in S, f r ∂(densityMeasure g)=0 := by
+  rw [densityMeasure, restrict_withDensity' S (fun r : ℝ => ENNReal.ofReal (g r))]
+  rw [integral_withDensity_eq_integral_toReal_smul hg.ennreal_ofReal (Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
+  rw [← integral_zero ℝ ℂ]
+  apply integral_congr_ae
+  exact Eventually.of_forall (fun r => by rw [ENNReal.toReal_ofReal (hp r),Complex.real_smul]; exact h r)
+
+theorem massive_tt_spectral_gap (p q m k : ℝ) (f : SchwartzMap ℝ ℂ)
+    (hf : ∀ w,k^2+4*m^2<w^2 → f w=0) : massiveTTSpectrum p q m k f=0 := by
+  rw [massive_tt_spectrum_eval]
+  have H (r : ℝ) : (massiveEnergyDensity p q m k r:ℂ)*f r=0 := by
+    by_cases h : k^2+4*m^2<r^2
+    · rw [hf r h,mul_zero]
+    · rw [massive_energy_gap p q m k r (le_of_not_gt h),Complex.ofReal_zero,zero_mul]
+  rw [density_measure_integral_zero _ (massive_energy_measurable p q m k) (massive_energy_nonnegative p q m k) f _ H,
+    density_measure_integral_zero _ (massive_energy_measurable p q m k) (massive_energy_nonnegative p q m k) f _ H,sub_self]
+
+theorem massive_scalar_spectral_gap (xi m k : ℝ) (f : SchwartzMap ℝ ℂ)
+    (hf : ∀ w,k^2+4*m^2<w^2 → f w=0) : massiveScalarSpectrum xi m k f=0 := by
+  rw [massive_scalar_spectrum_eval]
+  have H (r : ℝ) : (massiveTraceEnergy xi m k r:ℂ)*f r=0 := by
+    by_cases h : k^2+4*m^2<r^2
+    · rw [hf r h,mul_zero]
+    · rw [trace_energy_gap xi m k r (le_of_not_gt h),Complex.ofReal_zero,zero_mul]
+  rw [density_measure_integral_zero _ (trace_energy_measurable xi m k) (trace_energy_nonnegative xi m k) f _ H,
+    density_measure_integral_zero _ (trace_energy_measurable xi m k) (trace_energy_nonnegative xi m k) f _ H,sub_self]
+
+def massiveTTTime (p q m k : ℝ) : TemperedDistribution ℝ ℂ := FourierTransform.fourier (massiveTTSpectrum p q m k)
+def massiveScalarTime (xi m k : ℝ) : TemperedDistribution ℝ ℂ := FourierTransform.fourier (massiveScalarSpectrum xi m k)
+
+end ActualSpectralMeasures
+
+section MovingCoefficients
+
+def lowerFlowCorrection (V : ℝ → ℂ) (n : ℕ) (d : ℕ → ℂ) (t : ℝ) : ℂ :=
+  ∑ i ∈ Finset.range (n-1),d (i+1)*aoF V 1 (i+1) t
+
+theorem stationary_slope_flow_sum (V H : ℝ → ℂ) (hV : atSmooth V) (hH : atSmooth H)
+    (n : ℕ) (c : ℕ → ℂ) (t : ℝ) : stationarySlope V H n c t=
+      flowSlope V H n t+∑ i ∈ Finset.range (n-1),c (i+1)*flowSlope V H (i+1) t := by
+  have hd := moving_stationary_variation (fun e s => V s+(e:ℂ)*H s) (fun _ => c) V H n c (fun _ => 0) t
+    (fun j => by simpa using actual_jet_affine V H hV hH 0 j t)
+    (fun j => affine_jet_variation V H hV hH j t) (fun _ => rfl) (fun j => hasDerivAt_const _ _)
+  have he := (stationary_affine_variation V H hV hH n c t).unique hd
+  simpa using he
+
+theorem moving_stationary_tangent (W : ℝ → ℝ → ℂ) (C : ℝ → ℕ → ℂ) (V H : ℝ → ℂ)
+    (n : ℕ) (c d : ℕ → ℂ) (t : ℝ) (hV : atSmooth V) (hH : atSmooth H)
+    (h0 : ∀ j,agActual (W 0) j t=agActual V j t)
+    (hd : ∀ j,HasDerivAt (fun e => agActual (W e) j t) (agActual H j t) 0)
+    (hc : ∀ j,C 0 j=c j) (hC : ∀ j,HasDerivAt (fun e => C e j) (d j) 0)
+    (hs : ∀ᶠ e in 𝓝 (0:ℝ),ajValue (W e) (ajStationary n (C e)) t=0) :
+    stationarySlope V H n c t+lowerFlowCorrection V n d t=0 := by
+  have J := (moving_stationary_variation W C V H n c d t h0 hd hc hC).unique
+    ((hasDerivAt_const (0:ℝ) (0:ℂ)).congr_of_eventuallyEq hs)
+  rw [stationary_slope_flow_sum V H hV hH n c t]
+  unfold lowerFlowCorrection
+  rw [Finset.sum_add_distrib] at J
+  linear_combination J
+
+theorem lower_flow_add (V : ℝ → ℂ) (n : ℕ) (d e : ℕ → ℂ) (t : ℝ) :
+    lowerFlowCorrection V n (fun i => d i+e i) t=lowerFlowCorrection V n d t+lowerFlowCorrection V n e t := by
+  unfold lowerFlowCorrection
+  simp only [add_mul,Finset.sum_add_distrib]
+
+theorem lower_flow_scale (V : ℝ → ℂ) (n : ℕ) (d : ℕ → ℂ) (z : ℂ) (t : ℝ) :
+    lowerFlowCorrection V n (fun i => z*d i) t=z*lowerFlowCorrection V n d t := by
+  unfold lowerFlowCorrection
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro i _; ring
+
+theorem lower_flow_vanish (V : ℝ → ℂ) (n : ℕ) (d : ℕ → ℂ) (t : ℝ)
+    (H : ∀ i∈Finset.range (n-1),aoF V 1 (i+1) t=0) : lowerFlowCorrection V n d t=0 := by
+  unfold lowerFlowCorrection
+  apply Finset.sum_eq_zero
+  intro i hi; rw [H i hi,mul_zero]
+
+theorem lower_flow_one (V : ℝ → ℂ) (d : ℕ → ℂ) (t : ℝ) : lowerFlowCorrection V 1 d t=0 := by
+  simp [lowerFlowCorrection]
+
+theorem lower_flow_two (V : ℝ → ℂ) (d : ℕ → ℂ) (t : ℝ) : lowerFlowCorrection V 2 d t=d 1*aoF V 1 1 t := by
+  norm_num [lowerFlowCorrection,Finset.sum_range_succ]
+
+theorem moving_highest_jet_obstruction (W : ℝ → ℝ → ℂ) (C : ℝ → ℕ → ℂ) (V H : ℝ → ℂ)
+    (n : ℕ) (hn : 0<n) (c d : ℕ → ℂ) (t : ℝ) (hV : atSmooth V) (hH : atSmooth H)
+    (h0 : ∀ j,agActual (W 0) j t=agActual V j t)
+    (hd : ∀ j,HasDerivAt (fun e => agActual (W e) j t) (agActual H j t) 0)
+    (hc : ∀ j,C 0 j=c j) (hC : ∀ j,HasDerivAt (fun e => C e j) (d j) 0)
+    (hz : ∀ j<2*n-1,agActual H j t=0) (h : agActual H (2*n-1) t≠0)
+    (hv : ∀ i∈Finset.range (n-1),aoF V 1 (i+1) t=0) :
+    ¬ ∀ᶠ e in 𝓝 (0:ℝ),ajValue (W e) (ajStationary n (C e)) t=0 := by
+  intro hs
+  have H' := moving_stationary_tangent W C V H n c d t hV hH h0 hd hc hC hs
+  rw [lower_flow_vanish V n d t hv,add_zero] at H'
+  exact stationary_highest_jet_obstruction V H n hn c t hz h H'
+
+variable {ι : Type*} [Fintype ι]
+def complexObservation (w : ι → ℂ) (T : ι → ℝ) (F : ℝ → ℂ) : ℂ := ∑ i,w i*F (T i)
+
+theorem complex_observation_add (w : ι → ℂ) (T : ι → ℝ) (F G : ℝ → ℂ) :
+    complexObservation w T (fun t => F t+G t)=complexObservation w T F+complexObservation w T G := by
+  unfold complexObservation; simp only [mul_add,Finset.sum_add_distrib]
+
+theorem complex_observation_scale (w : ι → ℂ) (T : ι → ℝ) (F : ℝ → ℂ) (z : ℂ) :
+    complexObservation w T (fun t => z*F t)=z*complexObservation w T F := by
+  unfold complexObservation
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl; intro i _; ring
+
+theorem complex_observation_zero (w : ι → ℂ) (T : ι → ℝ) (F : ℝ → ℂ) (h : ∀ t,F t=0) : complexObservation w T F=0 := by
+  simp [complexObservation,h]
+
+theorem complex_observation_lower (w : ι → ℂ) (T : ι → ℝ) (V : ℝ → ℂ) (n : ℕ) (d : ℕ → ℂ) :
+    complexObservation w T (lowerFlowCorrection V n d)=
+      ∑ j ∈ Finset.range (n-1),d (j+1)*complexObservation w T (aoF V 1 (j+1)) := by
+  unfold complexObservation lowerFlowCorrection
+  simp only [Finset.mul_sum]
+  rw [Finset.sum_comm]
+  apply Finset.sum_congr rfl; intro j _
+  apply Finset.sum_congr rfl; intro i _; ring
+
+theorem complex_observation_annihilator (w : ι → ℂ) (T : ι → ℝ) (V : ℝ → ℂ) (n : ℕ) (d : ℕ → ℂ)
+    (h : ∀ j∈Finset.range (n-1),complexObservation w T (aoF V 1 (j+1))=0) :
+    complexObservation w T (lowerFlowCorrection V n d)=0 := by
+  rw [complex_observation_lower]
+  apply Finset.sum_eq_zero; intro j hj; rw [h j hj,mul_zero]
+
+theorem moving_coefficient_observation_obstruction (w : ι → ℂ) (T : ι → ℝ) (V H : ℝ → ℂ)
+    (n : ℕ) (c : ℕ → ℂ)
+    (h : ∀ j∈Finset.range (n-1),complexObservation w T (aoF V 1 (j+1))=0)
+    (hn : complexObservation w T (stationarySlope V H n c)≠0) :
+    ¬ ∃ d : ℕ → ℂ,∀ t,stationarySlope V H n c t+lowerFlowCorrection V n d t=0 := by
+  rintro ⟨d,hd⟩
+  have he := complex_observation_zero w T _ hd
+  rw [complex_observation_add,complex_observation_annihilator w T V n d h,add_zero] at he
+  exact hn he
+
+-- A genuine finite-gap continuation must supply a differentiable branch
+-- of stationary coefficients at a fixed order. This conditional theorem
+-- does not deduce uniform genus or regularity of coefficients from mere
+-- pointwise finite-gap existence.
+theorem finite_gap_regular_branch_obstruction (w : ι → ℂ) (T : ι → ℝ) (W : ℝ → ℝ → ℂ)
+    (V H : ℝ → ℂ) (n : ℕ) (c : ℕ → ℂ) (hV : atSmooth V) (hH : atSmooth H)
+    (h0 : ∀ j t,agActual (W 0) j t=agActual V j t)
+    (hd : ∀ j t,HasDerivAt (fun e => agActual (W e) j t) (agActual H j t) 0)
+    (ha : ∀ j∈Finset.range (n-1),complexObservation w T (aoF V 1 (j+1))=0)
+    (hn : complexObservation w T (stationarySlope V H n c)≠0) :
+    ¬ ∃ (C : ℝ → ℕ → ℂ) (d : ℕ → ℂ), (∀ j,C 0 j=c j) ∧
+      (∀ j,HasDerivAt (fun e => C e j) (d j) 0) ∧
+      (∀ t,∀ᶠ e in 𝓝 (0:ℝ),ajValue (W e) (ajStationary n (C e)) t=0) := by
+  rintro ⟨C,d,hC,hD,hs⟩
+  apply moving_coefficient_observation_obstruction w T V H n c ha hn
+  exact ⟨d,fun t => moving_stationary_tangent W C V H n c d t hV hH (fun j => h0 j t) (fun j => hd j t) hC hD (hs t)⟩
+
+end MovingCoefficients
+
+section GeometricVariations
+-- Independent metric parameter epsilon, not conformal time. The tangent
+-- is obtained by actual differentiation of the reduced curvature map.
+def potentialVariation (a w u z : ℝ) : ℝ := z/a-w*u/a^2
+
+theorem potential_variation (A W : ℝ → ℝ) (a w u z : ℝ) (ha : a≠0)
+    (hA0 : A 0=a) (hW0 : W 0=w) (hA : HasDerivAt A u 0) (hW : HasDerivAt W z 0) :
+    HasDerivAt (fun e => W e/A e) (potentialVariation a w u z) 0 := by
+  have H := hW.div hA (by rw [hA0]; exact ha)
+  apply H.congr_deriv
+  rw [hA0,hW0]
+  unfold potentialVariation
+  field_simp [ha]; ring
+
+theorem potential_variation_zero_iff (a w u z : ℝ) (ha : a≠0) : potentialVariation a w u z=0 ↔ a*z=w*u := by
+  unfold potentialVariation
+  constructor
+  · intro h; field_simp [ha] at h; nlinarith only [h]
+  · intro h; field_simp [ha]; nlinarith only [h]
+
+theorem potential_variation_homothety (a w c : ℝ) (ha : a≠0) : potentialVariation a w (c*a) (c*w)=0 := by
+  apply (potential_variation_zero_iff a w _ _ ha).2; ring
+
+theorem potential_variation_add (a w u z U Z : ℝ) :
+    potentialVariation a w (u+U) (z+Z)=potentialVariation a w u z+potentialVariation a w U Z := by
+  unfold potentialVariation; ring
+
+theorem potential_variation_scale (a w u z c : ℝ) : potentialVariation a w (c*u) (c*z)=c*potentialVariation a w u z := by
+  unfold potentialVariation; ring
+
+def dX (K a v u b : ℝ) : ℝ := 2*v*b/a^4+2*K*u/a^3-4*u*(v^2+K*a^2)/a^5
+
+def dY (a v w u b z : ℝ) : ℝ := (u*w+a*z-2*v*b)/a^4-4*u*(a*w-v^2)/a^5
+
+theorem X_variation (K : ℝ) (A V : ℝ → ℝ) (u b : ℝ) (ha : A 0≠0)
+    (hA : HasDerivAt A u 0) (hV : HasDerivAt V b 0) :
+    HasDerivAt (fun e => X K (A e) (V e)) (dX K (A 0) (V 0) u b) 0 := by
+  unfold X dX
+  apply (((hV.pow 2).add ((hA.pow 2).const_mul K)).div (hA.pow 4) (pow_ne_zero _ ha)).congr_deriv
+  field_simp [ha]; ring
+
+theorem Y_variation (A V W : ℝ → ℝ) (u b z : ℝ) (ha : A 0≠0)
+    (hA : HasDerivAt A u 0) (hV : HasDerivAt V b 0) (hW : HasDerivAt W z 0) :
+    HasDerivAt (fun e => Y (A e) (V e) (W e)) (dY (A 0) (V 0) (W 0) u b z) 0 := by
+  unfold Y dY
+  apply ((((hA.mul hW).sub (hV.pow 2))).div (hA.pow 4) (pow_ne_zero _ ha)).congr_deriv
+  field_simp [ha]; ring
+
+theorem curvature_sum_variation (K a v w u b z : ℝ) (ha : a≠0) :
+    6*(dX K a v u b+dY a v w u b z)=6*(K*u+z)/a^3-18*u*(K*a+w)/a^4 := by
+  unfold dX dY; field_simp [ha]; ring
+
+theorem scalar_curvature_variation (K : ℝ) (A V W : ℝ → ℝ) (u b z : ℝ) (ha : A 0≠0)
+    (hA : HasDerivAt A u 0) (hV : HasDerivAt V b 0) (hW : HasDerivAt W z 0) :
+    HasDerivAt (fun e => ricci (X K (A e) (V e)) (Y (A e) (V e) (W e)))
+      (6*(K*u+z)/(A 0)^3-18*u*(K*A 0+W 0)/(A 0)^4) 0 := by
+  unfold ricci
+  apply (((X_variation K A V u b ha hA hV).add (Y_variation A V W u b z ha hA hV hW)).const_mul 6).congr_deriv
+  exact curvature_sum_variation K _ _ _ u b z ha
+
+theorem euler_variation (F G : ℝ → ℝ) (f g : ℝ) (hF : HasDerivAt F f 0) (hG : HasDerivAt G g 0) :
+    HasDerivAt (fun e => euler (F e) (G e)) (24*(f*G 0+F 0*g)) 0 := by
+  unfold euler
+  exact (hF.mul hG).const_mul 24
+
+theorem ricci_square_variation (F G : ℝ → ℝ) (f g : ℝ) (hF : HasDerivAt F f 0) (hG : HasDerivAt G g 0) :
+    HasDerivAt (fun e => ricciSq (F e) (G e)) (12*((2*F 0+G 0)*f+(F 0+2*G 0)*g)) 0 := by
+  unfold ricciSq
+  apply ((((hF.pow 2).add (hF.mul hG)).add (hG.pow 2)).const_mul 12).congr_deriv
+  ring
+
+theorem riemann_square_variation (F G : ℝ → ℝ) (f g : ℝ) (hF : HasDerivAt F f 0) (hG : HasDerivAt G g 0) :
+    HasDerivAt (fun e => riemannSq (F e) (G e)) (24*(F 0*f+G 0*g)) 0 := by
+  unfold riemannSq
+  apply (((hF.pow 2).add (hG.pow 2)).const_mul 12).congr_deriv
+  ring
+
+theorem constant_scalar_tangent (K : ℝ) (A V W : ℝ → ℝ) (u b z l : ℝ) (ha : A 0≠0)
+    (hA : HasDerivAt A u 0) (hV : HasDerivAt V b 0) (hW : HasDerivAt W z 0)
+    (h : ∀ᶠ e in 𝓝 (0:ℝ),ricci (X K (A e) (V e)) (Y (A e) (V e) (W e))= -12*l) :
+    (A 0)*(K*u+z)=3*u*(K*A 0+W 0) := by
+  have H := (scalar_curvature_variation K A V W u b z ha hA hV hW).unique
+    ((hasDerivAt_const (0:ℝ) (-12*l)).congr_of_eventuallyEq h)
+  field_simp [ha] at H
+  nlinarith only [H]
+
+theorem euler_constant_ricci_tangent (x y f g : ℝ) (h : f+g=0) :
+    24*(f*y+x*g)=24*f*(y-x) := by linear_combination (24*x)*h
+
+theorem euler_and_ricci_tangent_rigidity (x y f g : ℝ) (h : x≠y) (hR : f+g=0)
+    (hE : f*y+x*g=0) : f=0 ∧ g=0 := by
+  have he : f*(y-x)=0 := by linear_combination hE-x*hR
+  have hf := (mul_eq_zero.mp he).resolve_right (sub_ne_zero.mpr (Ne.symm h))
+  exact ⟨hf,by linarith⟩
+
+theorem trace_residual_variation (κ Λ B b : ℝ) (R E D M : ℝ → ℝ) (r e d m : ℝ)
+    (hR : HasDerivAt R r 0) (hE : HasDerivAt E e 0) (hD : HasDerivAt D d 0) (hM : HasDerivAt M m 0) :
+    HasDerivAt (fun s => totalResidual κ Λ B b (R s) (E s) (D s) (M s)) (-r+κ*(B/24)*e-κ*b*d-κ*m) 0 := by
+  unfold totalResidual
+  have J := (((hE.const_mul (-(B/24))).add (hD.const_mul b)).add hM).const_mul κ
+  apply ((hR.neg.add (hasDerivAt_const (0:ℝ) (4*Λ))).sub J).congr_deriv
+  ring
+
+theorem trace_linearized_balance (κ Λ B b : ℝ) (R E D M : ℝ → ℝ) (r e d m : ℝ)
+    (hR : HasDerivAt R r 0) (hE : HasDerivAt E e 0) (hD : HasDerivAt D d 0) (hM : HasDerivAt M m 0)
+    (h : ∀ᶠ s in 𝓝 (0:ℝ),totalResidual κ Λ B b (R s) (E s) (D s) (M s)=0) :
+    -r+κ*(B/24)*e-κ*b*d-κ*m=0 :=
+  (trace_residual_variation κ Λ B b R E D M r e d m hR hE hD hM).unique
+    ((hasDerivAt_const (0:ℝ) (0:ℝ)).congr_of_eventuallyEq h)
+
+theorem trace_linearized_compensation (κ B b r e d m : ℝ) (hk : κ≠0)
+    (h : -r+κ*(B/24)*e-κ*b*d-κ*m=0) : m= -r/κ+(B/24)*e-b*d := by
+  have H : (m-(B/24)*e+b*d)*κ= -r := by linear_combination -h
+  have J := (eq_div_iff hk).2 H
+  linarith only [J]
+
+end GeometricVariations
+
+section ExactEvolutionVariation
+-- FHT interaction-picture proof pattern: the product derivative, with
+-- actual differentiable operator paths and independent source variation.
+variable {A : Type*} [NormedRing A] [NormedAlgebra ℝ A]
+
+theorem inverse_path_tangent (U V : ℝ → A) (B D : A)
+    (hU : HasDerivAt U B 0) (hV : HasDerivAt V D 0) (hu : U 0=1) (hv : V 0=1)
+    (h : ∀ᶠ e in 𝓝 (0:ℝ),U e*V e=1) : B+D=0 := by
+  have H := (hU.mul hV).unique ((hasDerivAt_const (0:ℝ) (1:A)).congr_of_eventuallyEq h)
+  simpa only [hu,hv,mul_one,one_mul] using H
+
+theorem inverse_path_derivative (U V : ℝ → A) (B D : A)
+    (hU : HasDerivAt U B 0) (hV : HasDerivAt V D 0) (hu : U 0=1) (hv : V 0=1)
+    (h : ∀ᶠ e in 𝓝 (0:ℝ),U e*V e=1) : D= -B := by
+  have H := inverse_path_tangent U V B D hU hV hu hv h
+  apply eq_neg_of_add_eq_zero_left
+  exact H
+
+theorem conjugated_observable_derivative (U X V : ℝ → A) (B Y : A)
+    (hU : HasDerivAt U B 0) (hX : HasDerivAt X Y 0) (hV : HasDerivAt V (-B) 0)
+    (hu : U 0=1) (hv : V 0=1) :
+    HasDerivAt (fun e => U e*X e*V e) (Y+comm B (X 0)) 0 := by
+  apply ((hU.mul hX).mul hV).congr_deriv
+  simp only [hu,hv,mul_one,one_mul,comm]
+  noncomm_ring
+
+theorem conjugated_inverse_derivative (U X V : ℝ → A) (B D Y : A)
+    (hU : HasDerivAt U B 0) (hX : HasDerivAt X Y 0) (hV : HasDerivAt V D 0)
+    (hu : U 0=1) (hv : V 0=1) (hi : ∀ᶠ e in 𝓝 (0:ℝ),U e*V e=1) :
+    HasDerivAt (fun e => U e*X e*V e) (Y+comm B (X 0)) 0 := by
+  have H := inverse_path_derivative U V B D hU hV hu hv hi
+  rw [H] at hV
+  exact conjugated_observable_derivative U X V B Y hU hX hV hu hv
+
+theorem expectation_inverse_derivative (ω : A →L[ℝ] ℂ) (U X V : ℝ → A) (B D Y : A)
+    (hU : HasDerivAt U B 0) (hX : HasDerivAt X Y 0) (hV : HasDerivAt V D 0)
+    (hu : U 0=1) (hv : V 0=1) (hi : ∀ᶠ e in 𝓝 (0:ℝ),U e*V e=1) :
+    HasDerivAt (fun e => ω (U e*X e*V e)) (ω Y+ω (comm B (X 0))) 0 := by
+  have H := conjugated_inverse_derivative U X V B D Y hU hX hV hu hv hi
+  have J := ω.hasFDerivAt.comp_hasDerivAt 0 H
+  simpa only [map_add,Function.comp_def] using J
+
+theorem expectation_contact_only (ω : A →L[ℝ] ℂ) (U X V : ℝ → A) (B D Y : A)
+    (hU : HasDerivAt U B 0) (hX : HasDerivAt X Y 0) (hV : HasDerivAt V D 0)
+    (hu : U 0=1) (hv : V 0=1) (hi : ∀ᶠ e in 𝓝 (0:ℝ),U e*V e=1) (h : B*X 0=X 0*B) :
+    HasDerivAt (fun e => ω (U e*X e*V e)) (ω Y) 0 := by
+  simpa only [comm,h,sub_self,map_zero,add_zero] using expectation_inverse_derivative ω U X V B D Y hU hX hV hu hv hi
+
+theorem interaction_picture_variation (L X R : ℝ → A) (t : ℝ) (B C E : A)
+    (hL : HasDerivAt L (L t*B) t) (hX : HasDerivAt X (-(B*X t)+X t*C+E) t)
+    (hR : HasDerivAt R (-(C*R t)) t) : HasDerivAt (fun u => L u*X u*R u) (L t*E*R t) t := by
+  convert (hL.mul hX).mul hR using 1 <;> simp only [Pi.mul_apply] <;> noncomm_ring
+
+theorem interaction_picture_expectation (ω : A →L[ℝ] ℂ) (L X R : ℝ → A) (t : ℝ) (B C E : A)
+    (hL : HasDerivAt L (L t*B) t) (hX : HasDerivAt X (-(B*X t)+X t*C+E) t)
+    (hR : HasDerivAt R (-(C*R t)) t) : HasDerivAt (fun u => ω (L u*X u*R u)) (ω (L t*E*R t)) t := by
+  exact ω.hasFDerivAt.comp_hasDerivAt t (interaction_picture_variation L X R t B C E hL hX hR)
+
+end ExactEvolutionVariation
+
+section WardLinearization
+-- Exact FLRW mixed-stress Ward equation and its parameter derivative.
+def wardResidual (H r p d : ℝ) : ℝ := d+3*H*(r+p)
+def traceVariation (r p : ℝ) : ℝ := -r+3*p
+
+theorem ward_trace_reduction (H r p d T : ℝ) (h : -r+3*p=T) : wardResidual H r p d=d+H*(4*r+T) := by
+  unfold wardResidual; linear_combination H*h
+
+theorem ward_residual_derivative (H R P D : ℝ → ℝ) (h r p d : ℝ)
+    (hH : HasDerivAt H h 0) (hR : HasDerivAt R r 0) (hP : HasDerivAt P p 0) (hD : HasDerivAt D d 0) :
+    HasDerivAt (fun e => wardResidual (H e) (R e) (P e) (D e))
+      (wardResidual (H 0) r p d+3*h*(R 0+P 0)) 0 := by
+  unfold wardResidual
+  apply (hD.add ((hH.mul (hR.add hP)).const_mul 3)).congr_deriv
+  ring
+
+theorem trace_family_derivative (R P : ℝ → ℝ) (r p : ℝ) (hR : HasDerivAt R r 0) (hP : HasDerivAt P p 0) :
+    HasDerivAt (fun e => -R e+3*P e) (traceVariation r p) 0 := by
+  unfold traceVariation; exact hR.neg.add (hP.const_mul 3)
+
+theorem ward_family_tangent (H R P D : ℝ → ℝ) (h r p d : ℝ)
+    (hH : HasDerivAt H h 0) (hR : HasDerivAt R r 0) (hP : HasDerivAt P p 0) (hD : HasDerivAt D d 0)
+    (hc : ∀ᶠ e in 𝓝 (0:ℝ),wardResidual (H e) (R e) (P e) (D e)=0) :
+    wardResidual (H 0) r p d+3*h*(R 0+P 0)=0 :=
+  (ward_residual_derivative H R P D h r p d hH hR hP hD).unique ((hasDerivAt_const (0:ℝ) (0:ℝ)).congr_of_eventuallyEq hc)
+
+theorem ward_tangent_reduced (H r p d h R P T : ℝ) (ht : traceVariation r p=T)
+    (hc : wardResidual H r p d+3*h*(R+P)=0) : d+H*(4*r+T)+3*h*(R+P)=0 := by
+  rw [ward_trace_reduction H r p d T ht] at hc
+  exact hc
+
+theorem ward_tangent_pressure (r p T : ℝ) (h : traceVariation r p=T) : p=(T+r)/3 := by
+  unfold traceVariation at h; linarith
+
+theorem ward_tangent_hubble (A V : ℝ → ℝ) (u b : ℝ) (ha : A 0≠0)
+    (hA : HasDerivAt A u 0) (hV : HasDerivAt V b 0) :
+    HasDerivAt (fun e => V e/A e) (b/A 0-V 0*u/(A 0)^2) 0 :=
+  potential_variation A V (A 0) (V 0) u b ha rfl rfl hA hV
+
+theorem ward_tangent_homogeneous_difference (H r p d r' p' d' h R P T : ℝ)
+    (ht : traceVariation r p=T) (ht' : traceVariation r' p'=T)
+    (hc : wardResidual H r p d+3*h*(R+P)=0) (hc' : wardResidual H r' p' d'+3*h*(R+P)=0) :
+    d-d'+4*H*(r-r')=0 := by
+  have A := ward_tangent_reduced H r p d h R P T ht hc
+  have B := ward_tangent_reduced H r' p' d' h R P T ht' hc'
+  linear_combination A-B
+
+theorem ward_tangent_weighted_difference (a v r s : ℝ → ℝ) (t dr ds : ℝ) (ha : a t≠0)
+    (hA : HasDerivAt a (v t) t) (hr : HasDerivAt r dr t) (hs : HasDerivAt s ds t)
+    (hc : dr-ds+4*(v t/a t)*(r t-s t)=0) : HasDerivAt (fun u => (a u)^4*(r u-s u)) 0 t := by
+  apply ((hA.pow 4).mul (hr.sub hs)).congr_deriv
+  have H : 4*(a t)^3*v t*(r t-s t)+(a t)^4*(dr-ds)=(a t)^4*(dr-ds+4*(v t/a t)*(r t-s t)) := by
+    field_simp [ha] <;> ring
+  rw [hc,mul_zero] at H
+  norm_num <;> linear_combination H
+
+theorem ward_tangent_difference_classification (a v r s dr ds : ℝ → ℝ) (x t : ℝ)
+    (ha : ∀ u,a u≠0) (hA : ∀ u,HasDerivAt a (v u) u)
+    (hr : ∀ u,HasDerivAt r (dr u) u) (hs : ∀ u,HasDerivAt s (ds u) u)
+    (hc : ∀ u,dr u-ds u+4*(v u/a u)*(r u-s u)=0) :
+    r t-s t=(a x)^4*(r x-s x)/(a t)^4 := by
+  have hd (u : ℝ) := ward_tangent_weighted_difference a v r s u (dr u) (ds u) (ha u) (hA u) (hr u) (hs u) (hc u)
+  have H := is_const_of_deriv_eq_zero (fun u => (hd u).differentiableAt) (fun u => (hd u).deriv) t x
+  exact (eq_div_iff (pow_ne_zero 4 (ha t))).2 (by simpa only [mul_comm] using H)
+
+end WardLinearization
+
+section NonlocalRenormalization
+-- Arbitrarily many local finite counterterms remain local. The separation
+-- obstruction applies after taking any such finite renormalization.
+theorem finite_contacts_local {ι : Type*} (I : Finset ι) (C : ι → TemperedDistribution ℝ ℂ)
+    (hC : ∀ i∈I,germLocal (C i)) : germLocal (∑ i ∈ I,C i) := by
+  classical
+  induction I using Finset.induction_on with
+  | empty => simpa using ax99_germ_zero
+  | @insert i I hi ih =>
+    rw [Finset.sum_insert hi]
+    exact ax97_germLocal_add _ _ (hC i (Finset.mem_insert_self _ _)) (ih (fun j hj => hC j (Finset.mem_insert_of_mem hj)))
+
+theorem finite_weighted_contacts_local {ι : Type*} (I : Finset ι) (C : ι → TemperedDistribution ℝ ℂ)
+    (d : ι → ℂ) (hC : ∀ i∈I,germLocal (C i)) : germLocal (∑ i ∈ I,d i • C i) :=
+  finite_contacts_local I _ (fun i hi => ax97_germLocal_smul _ _ (hC i hi))
+
+theorem wick_finite_counterterms_nonlocal {ι : Type*} (I : Finset ι) (C : ι → TemperedDistribution ℝ ℂ)
+    (a : ℝ → ℝ) (t p q k : ℝ) (d : ι → ℂ) (ha : a t≠0) (hp : p≠0 ∨ q≠0) (hC : ∀ i∈I,germLocal (C i)) :
+    ¬ germLocal (wickMetricResponse a t p q p q k (∑ i ∈ I,d i • C i)) :=
+  wick_metric_diagonal_nonlocal a t p q k _ ha hp (finite_weighted_contacts_local I C d hC)
+
+theorem wick_finite_counterterms_obstruction {ι : Type*} (I : Finset ι) (C : ι → TemperedDistribution ℝ ℂ)
+    (a : ℝ → ℝ) (t p q k T : ℝ) (d : ι → ℂ) (ha : a t≠0) (hp : p≠0 ∨ q≠0) (hT : 0<T)
+    (κ : ℂ) (hk : κ≠0) (L : TemperedDistribution ℝ ℂ) (hL : germLocal L) (hC : ∀ i∈I,germLocal (C i)) :
+    ∃ (u v : ℝ) (f : SchwartzMap ℝ ℂ),0<u ∧ u<v ∧ v<T ∧ tsupport (f : ℝ → ℂ)⊆Ioo u v ∧
+      (f : ℝ → ℂ)=ᶠ[𝓝 (0:ℝ)] (fun _ => 0) ∧ L f≠κ*wickMetricResponse a t p q p q k (∑ i ∈ I,d i • C i) f :=
+  wick_metric_history_obstruction a t p q k T ha hp hT κ hk L _ hL (finite_weighted_contacts_local I C d hC)
+
+end NonlocalRenormalization
+
+end
+end EBP.AX129
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.comm_add_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.comm_add_right
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.comm_product_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.comm_product_right
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.comm_jacobi
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.comm_identity
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.comm_reverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.first_order_conjugation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.first_order_moving_observable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.ordered_two_vertices
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.expectation_polynomial
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.expectation_at_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.slope_linear_vertex
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.slope_linear_observable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.slope_contact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.slope_fixed_observable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.slope_central_vertex
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.slope_metric_vertex
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.slope_kubo_sign
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.expectation_difference_quotient
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.expectation_first_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.connected_pair_subtract
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.connected_pair_exchange_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.connected_pair_exchange_right
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.connected_pair_conjugate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.connected_pair_left_weight
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.connected_pair_right_weight
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.hermitian_commutator_im
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.hermitian_commutator_weight
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.hermitian_connected_commutator
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.tt_determinant_exact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.tt_determinant_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.tt_volume_first_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.tt_volume_positive_near
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.tt_inverse_xx_first
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.tt_inverse_yy_first
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.tt_inverse_xy_first
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.tt_kinetic_first_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.tt_vertex_trace_free
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.tt_vertex_bilinear
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.tt_vertex_scaling
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.tt_vertex_metric_conformal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.spectral_commutator_exact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.spectral_commutator_real
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.spectral_commutator_cutoff_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.spectral_limit_abel
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.spectral_limit_contact_independent
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_radius_on_shell
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_radius_threshold
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_radius_positive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_radius_mass_even
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_radius_scaling
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.invariant_positive_above
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_speed_sq
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_speed_positive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_speed_le_one
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_speed_massless
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_speed_mass_even
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_speed_on_shell
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_phase_below
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_phase_above
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_phase_nonnegative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_phase_bounded
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_phase_pos_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_phase_mass_even
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_phase_massless
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_speed_mass_monotone
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.pair_phase_mass_monotone
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_angular_exact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_tt_below
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_tt_threshold
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_tt_massless
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_tt_mass_even
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_tt_swap
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_tt_orthogonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_tt_nonnegative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_tt_positive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_tt_positive_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_tt_upper
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_tt_add_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_tt_scale_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_tt_add_right
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_tt_scale_right
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_vertex_on_shell
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_vertex_conformal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_vertex_minimal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_vertex_massless
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_vertex_unique_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_weight_nonnegative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_weight_below
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_weight_zero_above
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_weight_conformal_massless
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_weight_conformal_massive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_weight_minimal_positive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.jet_mon_actual
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.jet_poly_actual
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.jet_mon_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.jet_poly_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.jet_mon_slope_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.jet_mon_slope_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.jet_mon_slope_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.jet_poly_slope_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.jet_poly_slope_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.jet_poly_slope_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.jet_poly_slope_sub
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.jet_mon_slope_congr
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.jet_poly_slope_congr
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.index_le_sum
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.stationary_remainder_order
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.stationary_slope_principal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.stationary_slope_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.stationary_slope_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.actual_jet_affine
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.affine_jet_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.stationary_affine_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.stationary_general_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.stationary_branch_tangent
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.stationary_branch_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.jet_mon_slope_vanish
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.jet_poly_slope_vanish
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.stationary_highest_jet_test
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.stationary_highest_jet_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.moving_stationary_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.density_measure_temperate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.phase_measurable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_tt_measurable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_weight_measurable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_energy_measurable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_energy_measurable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_energy_nonnegative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_energy_nonnegative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_energy_even
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_energy_gap
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_energy_gap
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_energy_positive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_energy_growth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_energy_growth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_energy_measure_temperate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_energy_measure_temperate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.signed_density_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_tt_spectrum_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_scalar_spectrum_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.density_measure_integral_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_tt_spectral_gap
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.massive_scalar_spectral_gap
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.stationary_slope_flow_sum
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.moving_stationary_tangent
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.lower_flow_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.lower_flow_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.lower_flow_vanish
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.lower_flow_one
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.lower_flow_two
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.moving_highest_jet_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.complex_observation_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.complex_observation_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.complex_observation_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.complex_observation_lower
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.complex_observation_annihilator
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.moving_coefficient_observation_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.finite_gap_regular_branch_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.potential_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.potential_variation_zero_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.potential_variation_homothety
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.potential_variation_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.potential_variation_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.X_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.Y_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.curvature_sum_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.scalar_curvature_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.euler_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.ricci_square_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.riemann_square_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.constant_scalar_tangent
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.euler_constant_ricci_tangent
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.euler_and_ricci_tangent_rigidity
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_residual_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_linearized_balance
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_linearized_compensation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.inverse_path_tangent
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.inverse_path_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.conjugated_observable_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.conjugated_inverse_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.expectation_inverse_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.expectation_contact_only
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.interaction_picture_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.interaction_picture_expectation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.ward_trace_reduction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.ward_residual_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.trace_family_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.ward_family_tangent
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.ward_tangent_reduced
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.ward_tangent_pressure
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.ward_tangent_hubble
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.ward_tangent_homogeneous_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.ward_tangent_weighted_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.ward_tangent_difference_classification
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.finite_contacts_local
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.finite_weighted_contacts_local
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.wick_finite_counterterms_nonlocal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX129.wick_finite_counterterms_obstruction
