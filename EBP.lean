@@ -60973,7 +60973,14 @@ theorem high_order_zero_initial_unique (m : ℕ) (hm : 0 < m) (A : ℝ → Fin m
     intro r hr
     have he : A' r=A r := by dsimp [A']; rw [clipped_time_identity a b r ⟨hr.1.le,hr.2.le⟩]
     have H := jet_vector_derivative m A U r (h r)
-    simpa only [companionField,he] using H
+    have heval : companionField m A' r (jetVector m U r) = companionField m A r (jetVector m U r) := by
+      unfold companionField
+      funext i
+      by_cases hi : i.val+1 < m
+      · simp only [dif_pos hi]
+      · simp only [dif_neg hi, he]
+    rw [heval]
+    exact H
   have hz : ∀ r∈Ioo a b,HasDerivAt (fun _ : ℝ => (0:Fin m→ℂ))
       (companionField m A' r ((fun _ : ℝ => (0:Fin m→ℂ)) r)) r := by
     intro r _
@@ -61065,7 +61072,7 @@ theorem lower_slope_actual_expansion (m : ℕ) (V U : Profile) (p : ajPoly) (t :
   change agActual U.val j.val t*slopeCoefficients m V p t j=_
   ring
 
-theorem stationary_slope_coefficients (V U : Profile) (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ)
+theorem stationary_slope_coefficients (V U : Profile) (n : ℕ) (_hn : 0 < n) (c : ℕ → ℂ)
     (p : ajPoly) (hp : ajStationary n c=(-2,[2*n-1])::p)
     (hl : ∀ z∈p,∀ j∈z.2,j < 2*n-1) (t : ℝ) :
     stationarySlope V.val U.val n c t= -2*agActual U.val (2*n-1) t+
@@ -61195,7 +61202,7 @@ theorem tangent_pairs_spanning_profiles (V : Profile) (n : ℕ) (hn : 0 < n) (c 
     ∃ m : ℕ,m ≤ (2*n-1)+(n-1) ∧ ∃ P : Fin m → Profile,∀ z : tangentPairs V n c,FiniteProfiles P z.val.1 := by
   letI : FiniteDimensional ℂ (tangentPairs V n c) := tangent_pairs_finite_dimensional V n hn c
   let m := Module.finrank ℂ (tangentPairs V n c)
-  let B : Basis (Fin m) ℂ (tangentPairs V n c) := Module.finBasis ℂ (tangentPairs V n c)
+  let B : Module.Basis (Fin m) ℂ (tangentPairs V n c) := Module.finBasis ℂ (tangentPairs V n c)
   let P : Fin m → Profile := fun j => (B j).val.1
   refine ⟨m,tangent_pairs_dimension_bound V n hn c,P,?_⟩
   intro z
@@ -61421,8 +61428,8 @@ theorem phase_profile_inverse (r : ℝ) : mulProfile (phaseProfile r) (phaseProf
   rw [phase_profile_add,add_neg_cancel,phase_profile_zero]
 
 theorem pair_density_profile_eval (p q P Q k w : ℝ) :
-    (pairDensityProfile p q P Q k).val w=(polarizedDensity p q P Q k w:ℂ) := by
-  change (wickNorm p q P Q:ℂ)*((w:ℂ)^2-(k:ℂ)^2)^2=(polarizedDensity p q P Q k w:ℂ)
+    (pairDensityProfile p q P Q k).val w=(EBP.AX118.polarizedDensity p q P Q k w:ℂ) := by
+  change (wickNorm p q P Q:ℂ)*((w:ℂ)^2-(k:ℂ)^2)^2=(EBP.AX118.polarizedDensity p q P Q k w:ℂ)
   simp only [wick_density_normalization,Complex.ofReal_mul,Complex.ofReal_pow,Complex.ofReal_sub]
 
 theorem cutoff_pair_integral (p q P Q e r k R : ℝ) :
@@ -61434,9 +61441,10 @@ theorem cutoff_pair_integral (p q P Q e r k R : ℝ) :
   intro w _
   rw [pair_density_profile_eval]
   rw [mul_assoc,← Complex.exp_add]
-  congr 1
-  unfold spectralZ
-  ring
+  have he : -(e:ℂ)*(w:ℂ)+(-(r:ℂ)*Complex.I)*(w:ℂ) = -EBP.AX118.spectralZ e r*(w:ℂ) := by
+    unfold EBP.AX118.spectralZ
+    ring
+  rw [he]
 
 def phaseFunctional (w : Profile) (lo hi r : ℝ) : Profile →ₗ[ℂ] ℂ :=
   (cutoffFunctional w lo hi).comp (mulProfile (phaseProfile (-r)))
@@ -61597,7 +61605,7 @@ theorem reduced_commutator_real (p q P Q e k R r : ℝ)
 theorem reduced_commutator_cutoff_limit (p q P Q e k r : ℝ) (he : 0 < e)
     (h : ∀ R,spectralPair p q P Q e (-r) k R=star (spectralPair p q P Q e r k R)) :
     Tendsto (fun R => (-Complex.I*vacuumEval (EBP.AX129.comm (cutoffVertex p q P Q e k R 0)
-      (cutoffVertex p q P Q e k R r))).re) atTop (𝓝 (wickNorm p q P Q*regulatedTail e r (|k|))) := by
+      (cutoffVertex p q P Q e k R r))).re) atTop (𝓝 (wickNorm p q P Q*EBP.AX118.regulatedTail e r (|k|))) := by
   have H := spectral_commutator_cutoff_limit p q P Q e r k he
   apply H.congr'
   exact Eventually.of_forall (fun R => by rw [reduced_commutator_of_hermiticity p q P Q e k R r (h R)])
