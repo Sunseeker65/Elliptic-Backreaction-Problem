@@ -62902,7 +62902,7 @@ theorem bare_damped_improper (e r : ℝ) (he : 0 < e) (hr : r ≠ 0) :
 theorem bare_damped_value (e r : ℝ) (he : 0 < e) (hr : r ≠ 0) :
     (∫ w in Ioi (0:ℝ), bareDamped e r w)=r/(e^2+r^2) := by
   rw [bare_damped_improper e r he hr]
-  simp [awAbelPrimitive]
+  simp [awAbelPrimitive] <;> ring
 
 def scalarRegulated (m k e r : ℝ) : ℝ := scalarAbelPrincipal m e r+defectResponse m k (e,r)
 
@@ -62998,14 +62998,14 @@ theorem scalar_clipped_pair_exact (m k u v e : ℝ) (hu : 0 < u) (huv : u < v) (
   apply intervalIntegral.integral_congr
   intro r hr
   rw [Set.uIcc_of_le huv.le] at hr
-  rw [scalar_clipped_exact m k u e r hu hr.1]
+  exact congrArg (fun z : ℝ => (z:ℂ)*f r) (scalar_clipped_exact m k u e r hu hr.1)
 
 theorem scalar_clipped_pair_zero (m k u v : ℝ) (hu : 0 < u) (huv : u < v) (f : ℝ → ℂ) :
     (∫ r in u..v,(scalarClipped m k u (0,r):ℂ)*f r)=∫ r in u..v,(exactScalarBoundary m k r:ℂ)*f r := by
   apply intervalIntegral.integral_congr
   intro r hr
   rw [Set.uIcc_of_le huv.le] at hr
-  rw [scalar_clipped_zero m k u r hu hr.1]
+  exact congrArg (fun z : ℝ => (z:ℂ)*f r) (scalar_clipped_zero m k u r hu hr.1)
 
 theorem scalar_weak_abel (m k u v : ℝ) (hu : 0 < u) (huv : u < v) (f : ℝ → ℂ) (hf : Continuous f) :
     Tendsto (fun e : ℝ => ∫ r in u..v,(scalarRegulated m k e r:ℂ)*f r) (𝓝 0)
@@ -63028,7 +63028,7 @@ theorem scalar_improper_weak_abel_right (m k u v : ℝ) (hu : 0 < u) (huv : u < 
   apply intervalIntegral.integral_congr
   intro r hr
   rw [Set.uIcc_of_le huv.le] at hr
-  rw [scalar_regulated_exact m k e r he (ne_of_gt (hu.trans_le hr.1))]
+  exact congrArg (fun z : ℝ => (z:ℂ)*f r) (scalar_regulated_exact m k e r he (ne_of_gt (hu.trans_le hr.1))).symm
 
 end ExactFlatAbel
 
@@ -63081,11 +63081,17 @@ def retardedPositiveDistribution (g : ℝ → ℝ) (hg : Measurable g) (B : ℝ)
 theorem retarded_positive_eval (g : ℝ → ℝ) (hg : Measurable g) (B : ℝ) (hB : 0 ≤ B) (hb : ∀ r, |g r| ≤ B) (f : SchwartzMap ℝ ℂ) :
     retardedPositiveDistribution g hg B hB hb f=∫ r, (retardedPositive g r:ℂ)*f r := by
   letI := retarded_positive_temperate g hg B hB hb
-  unfold retardedPositiveDistribution
-  rw [Measure.toTemperedDistribution_apply,densityMeasure,integral_withDensity_eq_integral_toReal_smul (retarded_positive_measurable g hg).ennreal_ofReal
+  change (densityMeasure (retardedPositive g)).toTemperedDistribution f = _
+  simp only [Measure.toTemperedDistribution_apply]
+  change (∫ r, f r ∂(volume.withDensity (fun s => ENNReal.ofReal (retardedPositive g s)))) = _
+  rw [integral_withDensity_eq_integral_toReal_smul (retarded_positive_measurable g hg).ennreal_ofReal
     (Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
   apply integral_congr_ae
-  exact Eventually.of_forall (fun r => by rw [ENNReal.toReal_ofReal (retarded_positive_nonnegative g r)]; rfl)
+  apply Eventually.of_forall
+  intro r
+  change (ENNReal.ofReal (retardedPositive g r)).toReal • f r = (retardedPositive g r:ℂ)*f r
+  rw [ENNReal.toReal_ofReal (retarded_positive_nonnegative g r)]
+  rfl
 
 theorem retarded_positive_causal (g : ℝ → ℝ) (hg : Measurable g) (B : ℝ) (hB : 0 ≤ B) (hb : ∀ r, |g r| ≤ B) :
     awCausal (retardedPositiveDistribution g hg B hB hb) := by
@@ -63094,9 +63100,10 @@ theorem retarded_positive_causal (g : ℝ → ℝ) (hg : Measurable g) (B : ℝ)
   apply integral_congr_ae
   apply Eventually.of_forall
   intro r
+  change (retardedPositive g r:ℂ)*f r = 0
   by_cases hr : 0 < r
-  · rw [hf r hr,mul_zero]
-  · rw [retarded_positive_zero g r (le_of_not_gt hr),Complex.ofReal_zero,zero_mul]
+  · simp only [hf r hr,mul_zero]
+  · simp only [retarded_positive_zero g r (le_of_not_gt hr),Complex.ofReal_zero,zero_mul]
 
 theorem retarded_positive_represents (g : ℝ → ℝ) (hg : Measurable g) (B : ℝ) (hB : 0 ≤ B) (hb : ∀ r, |g r| ≤ B)
     (u v : ℝ) (hu : 0 < u) (huv : u < v) :
@@ -63106,12 +63113,11 @@ theorem retarded_positive_represents (g : ℝ → ℝ) (hg : Measurable g) (B : 
   apply integral_congr_ae
   apply Eventually.of_forall
   intro r
+  change (retardedPositive g r:ℂ)*f r = (Ioc u v).indicator (fun s => ((max (g s) 0:ℝ):ℂ)*f s) r
   by_cases hr : r∈Ioc u v
-  · rw [Set.indicator_of_mem hr]
-    unfold retardedPositive
-    rw [if_pos (hu.trans hr.1)]
+  · simp only [Set.indicator_of_mem hr,retardedPositive,if_pos (hu.trans hr.1)]
   · have hn : r∉Ioo u v := fun hh => hr ⟨hh.1,hh.2.le⟩
-    rw [Set.indicator_of_notMem hr,aw_test_zero_off_interval f u v r hf hn,mul_zero]
+    simp only [Set.indicator_of_notMem hr,aw_test_zero_off_interval f u v r hf hn,mul_zero]
 
 def boundedRetarded (g : ℝ → ℝ) (hg : Continuous g) (B : ℝ) (hB : 0 ≤ B) (hb : ∀ r, |g r| ≤ B) : TemperedDistribution ℝ ℂ :=
   retardedPositiveDistribution g hg.measurable B hB hb-
@@ -63139,9 +63145,10 @@ theorem bounded_retarded_represents (g : ℝ → ℝ) (hg : Continuous g) (B : �
   intro r hr
   rw [Set.uIcc_of_le huv.le] at hr
   have H := retarded_positive_difference g r (hu.trans_le hr.1)
-  unfold retardedPositive at H
-  rw [if_pos (hu.trans_le hr.1),if_pos (hu.trans_le hr.1)] at H
-  rw [← sub_mul,← Complex.ofReal_sub,H]
+  have Hreal : max (g r) 0 - max (-g r) 0 = g r := by
+    simpa only [retardedPositive,if_pos (hu.trans_le hr.1)] using H
+  change ((max (g r) 0:ℝ):ℂ)*f r - ((max (-g r) 0:ℝ):ℂ)*f r = (g r:ℂ)*f r
+  rw [← sub_mul,← Complex.ofReal_sub,Hreal]
 
 def remainderDistribution (m k : ℝ) : TemperedDistribution ℝ ℂ :=
   boundedRetarded (scalarRemainder m k) (scalar_remainder_continuous m k) (2*defectMass m k)
@@ -63177,10 +63184,14 @@ theorem flat_scalar_response_represents (m k u v : ℝ) (hu : 0 < u) (huv : u < 
   rw [H f hf]
   apply intervalIntegral.integral_congr
   intro r _
-  unfold exactScalarBoundary scalarBoundary xBareKernel
-  push_cast
-  simp only [zero_mul,Real.cos_zero,Complex.ofReal_one,mul_one]
-  ring
+  change ((4*(m:ℂ)^4)*(xBareKernel 0 r:ℂ)+(scalarRemainder m k r:ℂ))*f r = (exactScalarBoundary m k r:ℂ)*f r
+  have hreal : 4*m^4*xBareKernel 0 r+scalarRemainder m k r=exactScalarBoundary m k r := by
+    unfold exactScalarBoundary scalarBoundary xBareKernel
+    simp only [zero_mul,Real.cos_zero,mul_one]
+    ring
+  have hcomplex := congrArg Complex.ofReal hreal
+  push_cast at hcomplex
+  exact congrArg (fun z : ℂ => z*f r) hcomplex
 
 theorem flat_scalar_representation (m k T : ℝ) : scalarRepresents (flatScalarResponse m k) (exactScalarBoundary m k) T :=
   fun u v hu huv _ => flat_scalar_response_represents m k u v hu huv
@@ -63340,10 +63351,12 @@ theorem bounded_retarded_full_eval (g : ℝ → ℝ) (hg : Continuous g) (B : �
   apply integral_congr_ae
   apply Eventually.of_forall
   intro r
+  change (retardedPositive g r:ℂ)*f r - (retardedPositive (fun s => -g s) r:ℂ)*f r =
+    (Ioi (0:ℝ)).indicator (fun s => (g s:ℂ)) r*f r
   rw [← sub_mul,← Complex.ofReal_sub]
   by_cases hr : 0 < r
-  · rw [retarded_positive_difference g r hr,Set.indicator_of_mem (show r ∈ Ioi (0:ℝ) from hr)]
-  · rw [retarded_positive_zero g r (le_of_not_gt hr),retarded_positive_zero (fun s => -g s) r (le_of_not_gt hr),sub_self,Complex.ofReal_zero,
+  · simp only [retarded_positive_difference g r hr,Set.indicator_of_mem (show r ∈ Ioi (0:ℝ) from hr)]
+  · simp only [retarded_positive_zero g r (le_of_not_gt hr),retarded_positive_zero (fun s => -g s) r (le_of_not_gt hr),sub_self,Complex.ofReal_zero,
       Set.indicator_of_notMem (show r ∉ Ioi (0:ℝ) from hr)]
 
 theorem remainder_distribution_full_eval (m k : ℝ) (f : SchwartzMap ℝ ℂ) :
@@ -63355,10 +63368,11 @@ theorem log_primitive_global_eval (f : SchwartzMap ℝ ℂ) : awLogPrimitive f=�
   apply integral_congr_ae
   apply Eventually.of_forall
   intro r
+  change (Ioi (0:ℝ)).indicator (fun s => (Real.log s:ℂ)*f s) r = logRetardedFunction r*f r
   unfold logRetardedFunction
   by_cases hr : r∈Ioi (0:ℝ)
-  · rw [Set.indicator_of_mem hr,Set.indicator_of_mem hr]
-  · rw [Set.indicator_of_notMem hr,Set.indicator_of_notMem hr,zero_mul]
+  · simp only [Set.indicator_of_mem hr]
+  · simp only [Set.indicator_of_notMem hr,zero_mul]
 
 theorem bare_zero_multiplier (f : SchwartzMap ℝ ℂ) : SchwartzMap.smulLeftCLM ℂ (awCosMultiplier 0) f=f := by
   ext r
@@ -63367,9 +63381,7 @@ theorem bare_zero_multiplier (f : SchwartzMap ℝ ℂ) : SchwartzMap.smulLeftCLM
 
 theorem bare_zero_full_eval (f : SchwartzMap ℝ ℂ) : awRetardedBare 0 f=2*∫ r,logRetardedFunction r*deriv (f : ℝ → ℂ) r := by
   rw [aw_retarded_bare_eval,bare_zero_multiplier,log_primitive_global_eval]
-  congr 1
-  apply integral_congr_ae
-  exact Eventually.of_forall (fun r => by rw [SchwartzMap.derivCLM_apply])
+  <;> simp only [SchwartzMap.derivCLM_apply]
 
 theorem flat_scalar_full_eval (m k : ℝ) (f : SchwartzMap ℝ ℂ) :
     flatScalarResponse m k f=8*(m:ℂ)^4*(∫ r,logRetardedFunction r*deriv (f : ℝ → ℂ) r)+
@@ -63424,7 +63436,7 @@ def flatForcedProfile (m k x d : ℝ) (hd : 0 < d) (j : ℕ) : Profile :=
 theorem history_pulse_reflect_derivative (x d : ℝ) (hd : 0 < d) (i j : ℕ) (r : ℝ) :
     deriv (historyPulse d hd i j : ℝ → ℂ) r= -deriv (sourcePulse x d hd j : ℝ → ℂ) (observationTime x d i-r) := by
   have h : HasDerivAt (fun s : ℝ => observationTime x d i-s) (-1) r := by
-    simpa using (hasDerivAt_const r (observationTime x d i)).sub (hasDerivAt_id r)
+    exact ((hasDerivAt_const r (observationTime x d i)).sub (hasDerivAt_id r)).congr_deriv (by ring)
   have hf : DifferentiableAt ℝ (sourcePulse x d hd j : ℝ → ℂ) (observationTime x d i-r) := (sourcePulse x d hd j).differentiableAt
   have H := hf.hasDerivAt.scomp r h
   have H' : HasDerivAt (fun s => sourcePulse x d hd j (observationTime x d i-s))
@@ -63442,11 +63454,14 @@ theorem flat_forced_observation (m k x d : ℝ) (hd : 0 < d) (i j : ℕ) :
       -(∫ r,logRetardedFunction r*deriv (sourcePulse x d hd j : ℝ → ℂ) (observationTime x d i-r)) := by
     rw [← integral_neg]
     apply integral_congr_ae
-    exact Eventually.of_forall (fun r => by rw [history_pulse_reflect_derivative x d hd i j r,mul_neg])
+    exact Eventually.of_forall (fun r => by
+      change logRetardedFunction r*deriv (historyPulse d hd i j : ℝ → ℂ) r =
+        -(logRetardedFunction r*deriv (sourcePulse x d hd j : ℝ → ℂ) (observationTime x d i-r))
+      rw [history_pulse_reflect_derivative x d hd i j r,mul_neg])
   have h2 : (∫ r,remainderRetardedFunction m k r*historyPulse d hd i j r)=
       ∫ r,remainderRetardedFunction m k r*sourcePulse x d hd j (observationTime x d i-r) := by
     apply integral_congr_ae
-    exact Eventually.of_forall (fun r => by rw [history_pulse_reflect x d hd i j r])
+    exact Eventually.of_forall (fun r => congrArg (fun z : ℂ => remainderRetardedFunction m k r*z) (history_pulse_reflect x d hd i j r))
   rw [h1,h2]
   ring
 
@@ -63601,7 +63616,7 @@ theorem exact_scalar_scaled_identity (m k r : ℝ) (hr : r ≠ 0) : r*exactScala
   field_simp [hr] <;> ring
 
 theorem exact_scalar_scaled_bound (m k r : ℝ) (hr : r ≠ 0) :
-    |r*exactScalarBoundary m k r+8*m^4| ≤ |r|*(2*defectMass m k) := by
+    |r*exactScalarBoundary m k r+8*m^4| ≤ |r| * (2*defectMass m k) := by
   rw [exact_scalar_scaled_identity m k r hr,abs_mul]
   exact mul_le_mul_of_nonneg_left (scalar_remainder_bound m k r) (abs_nonneg _)
 
