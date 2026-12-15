@@ -61207,13 +61207,18 @@ theorem tangent_pairs_spanning_profiles (V : Profile) (n : ℕ) (hn : 0 < n) (c 
   refine ⟨m,tangent_pairs_dimension_bound V n hn c,P,?_⟩
   intro z
   refine ⟨fun j => B.repr z j,?_⟩
-  have H := B.sum_repr z
+  have H : (∑ j : Fin m, B.repr z j • B j) = z := B.sum_repr z
   let L : (tangentPairs V n c) →ₗ[ℂ] Profile :=
     (LinearMap.fst ℂ Profile (Fin (n-1)→ℂ)).comp (tangentPairs V n c).subtype
-  have h := congrArg L H
-  rw [map_sum] at h
-  simp only [map_smul] at h
-  exact h.symm
+  calc
+    z.val.1 = L z := rfl
+    _ = L (∑ j : Fin m, B.repr z j • B j) := congrArg (fun x : tangentPairs V n c => L x) H.symm
+    _ = ∑ j : Fin m, B.repr z j • P j := by
+      rw [map_sum]
+      apply Finset.sum_congr rfl
+      intro j _
+      rw [map_smul]
+      rfl
 
 theorem tangent_pair_of_lower_flow (V U : Profile) (n : ℕ) (c d : ℕ → ℂ)
     (h : ∀ t,stationarySlope V.val U.val n c t+lowerFlowCorrection V.val n d t=0) :
@@ -61439,12 +61444,21 @@ theorem cutoff_pair_integral (p q P Q e r k R : ℝ) :
     Complex.exp (-(r:ℂ)*Complex.I*(w:ℂ)))=_
   apply intervalIntegral.integral_congr
   intro w _
-  rw [pair_density_profile_eval]
-  rw [mul_assoc,← Complex.exp_add]
   have he : -(e:ℂ)*(w:ℂ)+(-(r:ℂ)*Complex.I)*(w:ℂ) = -EBP.AX118.spectralZ e r*(w:ℂ) := by
     unfold EBP.AX118.spectralZ
     ring
-  rw [he]
+  calc
+    (pairDensityProfile p q P Q k).val w * Complex.exp (-(e:ℂ)*(w:ℂ)) *
+        Complex.exp (-(r:ℂ)*Complex.I*(w:ℂ)) =
+      (EBP.AX118.polarizedDensity p q P Q k w:ℂ) *
+        (Complex.exp (-(e:ℂ)*(w:ℂ)) * Complex.exp (-(r:ℂ)*Complex.I*(w:ℂ))) := by
+          rw [pair_density_profile_eval, mul_assoc]
+    _ = (EBP.AX118.polarizedDensity p q P Q k w:ℂ) *
+        Complex.exp (-(e:ℂ)*(w:ℂ)+(-(r:ℂ)*Complex.I)*(w:ℂ)) :=
+          congrArg (fun z : ℂ => (EBP.AX118.polarizedDensity p q P Q k w:ℂ)*z) (Complex.exp_add _ _).symm
+    _ = (EBP.AX118.polarizedDensity p q P Q k w:ℂ) *
+        Complex.exp (-EBP.AX118.spectralZ e r*(w:ℂ)) :=
+          congrArg (fun z : ℂ => (EBP.AX118.polarizedDensity p q P Q k w:ℂ)*Complex.exp z) he
 
 def phaseFunctional (w : Profile) (lo hi r : ℝ) : Profile →ₗ[ℂ] ℂ :=
   (cutoffFunctional w lo hi).comp (mulProfile (phaseProfile (-r)))
@@ -61608,7 +61622,8 @@ theorem reduced_commutator_cutoff_limit (p q P Q e k r : ℝ) (he : 0 < e)
       (cutoffVertex p q P Q e k R r))).re) atTop (𝓝 (wickNorm p q P Q*EBP.AX118.regulatedTail e r (|k|))) := by
   have H := spectral_commutator_cutoff_limit p q P Q e r k he
   apply H.congr'
-  exact Eventually.of_forall (fun R => by rw [reduced_commutator_of_hermiticity p q P Q e k R r (h R)])
+  exact Eventually.of_forall (fun R => (congrArg Complex.re
+    (reduced_commutator_of_hermiticity p q P Q e k R r (h R))).symm)
 
 theorem reduced_variation_exact (p q P Q e k R r : ℝ)
     (h : spectralPair p q P Q e (-r) k R=star (spectralPair p q P Q e r k R)) :
@@ -61616,10 +61631,9 @@ theorem reduced_variation_exact (p q P Q e k R r : ℝ)
       (cutoffVertex p q P Q e k R r) 0 δ-vacuumEval (cutoffVertex p q P Q e k R r))/(δ:ℂ))
       (𝓝[≠] (0:ℝ)) (𝓝 (wickCutoff p q P Q e r k R:ℂ)) := by
   have H := cutoff_vertex_variation p q P Q e k R 0 r
-  rw [sub_zero,zero_sub,h] at H
-  change Tendsto _ _ (𝓝 (spectralCommutator p q P Q e r k R)) at H
-  rw [spectral_commutator_exact] at H
-  exact H
+  have he := spectral_commutator_exact p q P Q e r k R
+  unfold spectralCommutator at he
+  simpa only [sub_zero,zero_sub,h,he] using H
 
 end SpectralRegulatorConsequences
 
