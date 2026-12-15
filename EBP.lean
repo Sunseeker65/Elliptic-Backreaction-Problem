@@ -61200,14 +61200,17 @@ theorem tangent_pairs_dimension_bound (V : Profile) (n : ℕ) (hn : 0 < n) (c : 
 
 theorem tangent_pairs_spanning_profiles (V : Profile) (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) :
     ∃ m : ℕ,m ≤ (2*n-1)+(n-1) ∧ ∃ P : Fin m → Profile,∀ z : tangentPairs V n c,FiniteProfiles P z.val.1 := by
-  letI : FiniteDimensional ℂ (tangentPairs V n c) := tangent_pairs_finite_dimensional V n hn c
+  classical
+  letI : Module.Finite ℂ (tangentPairs V n c) := tangent_pairs_finite_dimensional V n hn c
+  letI : Module.Free ℂ (tangentPairs V n c) := Module.Free.of_divisionRing ℂ (tangentPairs V n c)
   let m := Module.finrank ℂ (tangentPairs V n c)
   let B : Module.Basis (Fin m) ℂ (tangentPairs V n c) := Module.finBasis ℂ (tangentPairs V n c)
   let P : Fin m → Profile := fun j => (B j).val.1
   refine ⟨m,tangent_pairs_dimension_bound V n hn c,P,?_⟩
   intro z
   refine ⟨fun j => B.repr z j,?_⟩
-  have H : (∑ j : Fin m, B.repr z j • B j) = z := B.sum_repr z
+  have H : (∑ j : Fin m, B.repr z j • B j) = z :=
+    Module.Basis.sum_repr B z
   let L : (tangentPairs V n c) →ₗ[ℂ] Profile :=
     (LinearMap.fst ℂ Profile (Fin (n-1)→ℂ)).comp (tangentPairs V n c).subtype
   calc
