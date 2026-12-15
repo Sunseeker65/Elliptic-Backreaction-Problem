@@ -59803,3 +59803,2249 @@ set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX130.local_wick_transverse_history
 set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX130.rank_transfer_tangent_obstruction
+
+
+
+/-! AX131. Dynamical rank transfer, sector-specific linearized gravity,
+finite-order stationary obstruction and a concrete reduced spectral-vacuum
+regularization. The reduced vacuum is not asserted to be the full curved
+QFT. The scalar trace source and TT stress source are deliberately distinct. -/
+namespace EBP.AX131
+open EBP EBP.AX128 EBP.AX129 EBP.AX130
+open Filter Set MeasureTheory Matrix
+open scoped Topology SchwartzMap BigOperators NNReal
+noncomputable section
+set_option maxHeartbeats 40000000
+set_option linter.unusedSimpArgs false
+set_option linter.unnecessarySeqFocus false
+set_option linter.unusedSectionVars false
+
+section SmoothProfiles
+
+/-- A genuine complex vector space of globally smooth time profiles. -/
+def smoothProfiles : Submodule ℂ (ℝ → ℂ) where
+  carrier := {f | atSmooth f}
+  zero_mem' := by exact contDiff_const
+  add_mem' := by
+    intro f g hf hg
+    exact (show atSmooth f from hf).add (show atSmooth g from hg)
+  smul_mem' := by
+    intro c f hf
+    change atSmooth (fun t => c*f t)
+    exact contDiff_const.mul (show atSmooth f from hf)
+
+abbrev Profile := ↥smoothProfiles
+
+def profile (f : ℝ → ℂ) (hf : atSmooth f) : Profile := ⟨f,hf⟩
+
+theorem profile_smooth (f : Profile) : atSmooth (f : ℝ → ℂ) := f.property
+
+theorem profile_eq_of_values (f g : Profile) (h : ∀ t, f.val t=g.val t) : f=g :=
+  Subtype.ext (funext h)
+
+def evalProfile (t : ℝ) : Profile →ₗ[ℂ] ℂ where
+  toFun f := f.val t
+  map_add' _ _ := rfl
+  map_smul' _ _ := rfl
+
+def jetMap (n : ℕ) : Profile →ₗ[ℂ] Profile where
+  toFun f := profile (agActual f.val n) (at_smooth_actual f.val f.property n)
+  map_add' f g := by
+    apply profile_eq_of_values
+    intro t
+    change agActual (fun r => f.val r+g.val r) n t=agActual f.val n t+agActual g.val n t
+    rw [ax51_jet_add f.val g.val f.property g.property n]
+  map_smul' c f := by
+    apply profile_eq_of_values
+    intro t
+    change agActual (fun r => c*f.val r) n t=c*agActual f.val n t
+    rw [ax51_jet_const_mul f.val f.property c n]
+
+def mulProfile (a : Profile) : Profile →ₗ[ℂ] Profile where
+  toFun f := profile (fun t => a.val t*f.val t) (a.property.mul f.property)
+  map_add' f g := by
+    apply profile_eq_of_values
+    intro t
+    change a.val t*(f.val t+g.val t)=a.val t*f.val t+a.val t*g.val t
+    ring
+  map_smul' c f := by
+    apply profile_eq_of_values
+    intro t
+    change a.val t*(c*f.val t)=c*(a.val t*f.val t)
+    ring
+
+def constProfile (z : ℂ) : Profile := profile (fun _ => z) contDiff_const
+
+def invProfile (a : Profile) (ha : ∀ t,a.val t ≠ 0) : Profile :=
+  profile (fun t => (a.val t)⁻¹) (a.property.inv ha)
+
+def odeMap (V : Profile) (E : ℂ) : Profile →ₗ[ℂ] Profile :=
+  -jetMap 2+mulProfile V-E • LinearMap.id
+
+theorem jet_map_eval (n : ℕ) (f : Profile) (t : ℝ) : (jetMap n f).val t=agActual f.val n t := rfl
+
+theorem jet_map_zero_order (f : Profile) : jetMap 0 f=f := by
+  apply profile_eq_of_values
+  intro t
+  rfl
+
+theorem jet_map_succ_eval (n : ℕ) (f : Profile) (t : ℝ) :
+    (jetMap (n+1) f).val t=deriv ((jetMap n f).val) t := rfl
+
+theorem jet_map_comp (n m : ℕ) (f : Profile) : jetMap n (jetMap m f)=jetMap (m+n) f := by
+  induction n with
+  | zero => simp only [jet_map_zero_order, Nat.add_zero]
+  | succ n ih =>
+    have he := congrArg Subtype.val ih
+    apply profile_eq_of_values
+    intro t
+    change deriv (agActual (agActual f.val m) n) t=deriv (agActual f.val (m+n)) t
+    exact congrFun (congrArg deriv he) t
+
+theorem jet_map_derivative (n : ℕ) (f : Profile) (t : ℝ) :
+    HasDerivAt ((jetMap n f).val) ((jetMap (n+1) f).val t) t :=
+  (at_smooth_all_jets f.val f.property n t).hasDerivAt
+
+theorem mul_profile_eval (a f : Profile) (t : ℝ) : (mulProfile a f).val t=a.val t*f.val t := rfl
+
+theorem mul_profile_comp (a b f : Profile) : mulProfile a (mulProfile b f)=mulProfile (mulProfile a b) f := by
+  apply profile_eq_of_values
+  intro t
+  change a.val t*(b.val t*f.val t)=(a.val t*b.val t)*f.val t
+  ring
+
+theorem mul_inverse_left (a f : Profile) (ha : ∀ t,a.val t ≠ 0) :
+    mulProfile (invProfile a ha) (mulProfile a f)=f := by
+  apply profile_eq_of_values
+  intro t
+  change (a.val t)⁻¹*(a.val t*f.val t)=f.val t
+  rw [← mul_assoc,inv_mul_cancel₀ (ha t),one_mul]
+
+theorem mul_inverse_right (a f : Profile) (ha : ∀ t,a.val t ≠ 0) :
+    mulProfile a (mulProfile (invProfile a ha) f)=f := by
+  apply profile_eq_of_values
+  intro t
+  change a.val t*((a.val t)⁻¹*f.val t)=f.val t
+  rw [← mul_assoc,mul_inv_cancel₀ (ha t),one_mul]
+
+theorem mul_profile_injective (a : Profile) (ha : ∀ t,a.val t ≠ 0) : Function.Injective (mulProfile a) := by
+  intro f g h
+  have H := congrArg (mulProfile (invProfile a ha)) h
+  rwa [mul_inverse_left a f ha,mul_inverse_left a g ha] at H
+
+theorem mul_profile_surjective (a : Profile) (ha : ∀ t,a.val t ≠ 0) : Function.Surjective (mulProfile a) := by
+  intro f
+  exact ⟨mulProfile (invProfile a ha) f,mul_inverse_right a f ha⟩
+
+theorem ode_map_eval (V f : Profile) (E : ℂ) (t : ℝ) :
+    (odeMap V E f).val t=atL V.val f.val t-E*f.val t := rfl
+
+theorem ode_map_zero_iff (V f : Profile) (E : ℂ) : odeMap V E f=0 ↔ ∀ t,atL V.val f.val t=E*f.val t := by
+  constructor
+  · intro h t
+    have H := congrArg (evalProfile t) h
+    change (odeMap V E f).val t=0 at H
+    rw [ode_map_eval] at H
+    exact sub_eq_zero.mp H
+  · intro h
+    apply profile_eq_of_values
+    intro t
+    change (odeMap V E f).val t=0
+    rw [ode_map_eval,h t,sub_self]
+
+theorem ode_map_eq_iff (V f F : Profile) (E : ℂ) :
+    odeMap V E f=F ↔ ∀ t,atL V.val f.val t-E*f.val t=F.val t := by
+  constructor
+  · intro h t
+    rw [← ode_map_eval,h]
+  · intro h
+    apply profile_eq_of_values
+    intro t
+    rw [ode_map_eval,h t]
+
+theorem ode_map_shift (V f : Profile) (E : ℂ) :
+    odeMap V E f=odeMap (V-constProfile E) 0 f := by
+  apply profile_eq_of_values
+  intro t
+  rw [ode_map_eval,ode_map_eval]
+  unfold atL
+  change -agActual f.val 2 t+V.val t*f.val t-E*f.val t=
+    -agActual f.val 2 t+(V.val t-E)*f.val t-0*f.val t
+  ring
+
+theorem ode_map_change_potential (V W f : Profile) (E : ℂ) :
+    odeMap V E f-odeMap W E f=mulProfile (V-W) f := by
+  apply profile_eq_of_values
+  intro t
+  change (odeMap V E f).val t-(odeMap W E f).val t=(V.val t-W.val t)*f.val t
+  rw [ode_map_eval,ode_map_eval]
+  unfold atL
+  ring
+
+end SmoothProfiles
+
+section ActualGreenTransfer
+
+/-- Normalized homogeneous solutions, constructed below from the existing
+whole-line initial-value theorem, rather than assumed as an inverse. -/
+structure Fundamental (V : Profile) (E : ℂ) where
+  p : Profile
+  q : Profile
+  p0 : p.val 0=1
+  p1 : deriv p.val 0=0
+  q0 : q.val 0=0
+  q1 : deriv q.val 0=1
+  pEq : odeMap V E p=0
+  qEq : odeMap V E q=0
+
+theorem fundamental_bounded_exists (V : Profile) (E : ℂ) (M : ℝ≥0)
+    (hM : ∀ t,‖V.val t-E‖ ≤ (M:ℝ)) : Nonempty (Fundamental V E) := by
+  obtain ⟨p,hp,hp0,hp1,hpe⟩ := ax59_schrodinger_ivp V.val E 1 0 V.property M hM
+  obtain ⟨q,hq,hq0,hq1,hqe⟩ := ax59_schrodinger_ivp V.val E 0 1 V.property M hM
+  exact ⟨⟨profile p hp,profile q hq,hp0,hp1,hq0,hq1,
+    (ode_map_zero_iff V (profile p hp) E).2 hpe,(ode_map_zero_iff V (profile q hq) E).2 hqe⟩⟩
+
+theorem fundamental_periodic_exists (V : Profile) (E : ℂ) (T : ℝ) (hT : T≠0)
+    (hp : Function.Periodic V.val T) : Nonempty (Fundamental V E) := by
+  obtain ⟨p,q,hp',hq,hp0,hp1,hq0,hq1,hpe,hqe⟩ := ax59_fundamental_exists V.val E T hT V.property hp
+  exact ⟨⟨profile p hp',profile q hq,hp0,hp1,hq0,hq1,
+    (ode_map_zero_iff V (profile p hp') E).2 hpe,(ode_map_zero_iff V (profile q hq) E).2 hqe⟩⟩
+
+theorem fundamental_wronskian {V : Profile} {E : ℂ} (B : Fundamental V E) (t : ℝ) :
+    ax30Wronskian B.p.val B.q.val t=1 := by
+  rw [ax30_wronskian_constant V.val B.p.val B.q.val E B.p.property B.q.property
+    ((ode_map_zero_iff V B.p E).1 B.pEq) ((ode_map_zero_iff V B.q E).1 B.qEq) t 0]
+  simp [ax30Wronskian,B.p0,B.p1,B.q0,B.q1]
+
+theorem fundamental_homogeneous_representation {V : Profile} {E : ℂ} (B : Fundamental V E)
+    (f : Profile) (hf : odeMap V E f=0) (t : ℝ) :
+    f.val t=f.val 0*B.p.val t+deriv f.val 0*B.q.val t :=
+  ax51_solution_initial V.val B.p.val B.q.val f.val E B.p.property B.q.property f.property
+    ((ode_map_zero_iff V B.p E).1 B.pEq) ((ode_map_zero_iff V B.q E).1 B.qEq)
+    ((ode_map_zero_iff V f E).1 hf) B.p0 B.p1 B.q0 B.q1 t
+
+theorem fundamental_zero_initial_unique {V : Profile} {E : ℂ} (B : Fundamental V E)
+    (f : Profile) (hf : odeMap V E f=0) (h0 : f.val 0=0) (h1 : deriv f.val 0=0) : f=0 := by
+  apply profile_eq_of_values
+  intro t
+  change f.val t=0
+  rw [fundamental_homogeneous_representation B f hf t,h0,h1]
+  simp
+
+theorem ode_same_source_unique {V : Profile} {E : ℂ} (B : Fundamental V E) (f g : Profile)
+    (h : odeMap V E f=odeMap V E g) (h0 : f.val 0=g.val 0) (h1 : deriv f.val 0=deriv g.val 0) : f=g := by
+  have he : odeMap V E (f-g)=0 := by rw [map_sub,h,sub_self]
+  have hv : (f-g).val 0=0 := sub_eq_zero.mpr h0
+  have hj : deriv (f-g).val 0=0 := by
+    have H := congrArg (evalProfile 0) (map_sub (jetMap 1) f g)
+    change deriv (f-g).val 0=deriv f.val 0-deriv g.val 0 at H
+    rw [H,h1,sub_self]
+  exact sub_eq_zero.mp (fundamental_zero_initial_unique B (f-g) he hv hj)
+
+/-- Oriented Volterra Green formula, with zero Cauchy data at time zero.
+Only the future part is used as a retarded initial-value solution. -/
+def greenProfile {V : Profile} {E : ℂ} (B : Fundamental V E) (F : Profile) : Profile :=
+  profile (ax54GreenTrial B.p.val B.q.val F.val 1 0 0)
+    (ax67_green_smooth V.val B.p.val B.q.val F.val E 1 0 0 V.property
+      B.p.property B.q.property F.property ((ode_map_zero_iff V B.p E).1 B.pEq)
+      ((ode_map_zero_iff V B.q E).1 B.qEq) (fundamental_wronskian B) one_ne_zero)
+
+theorem green_profile_formula {V : Profile} {E : ℂ} (B : Fundamental V E) (F : Profile) (t : ℝ) :
+    (greenProfile B F).val t=B.p.val t*(∫ r in 0..t,B.q.val r*F.val r)-
+      B.q.val t*(∫ r in 0..t,B.p.val r*F.val r) := by
+  change ax54GreenTrial B.p.val B.q.val F.val 1 0 0 t=_
+  unfold ax54GreenTrial
+  rw [intervalIntegral.integral_symm (f := fun r => B.q.val r*F.val r) t 0]
+  ring
+
+theorem green_profile_equation {V : Profile} {E : ℂ} (B : Fundamental V E) (F : Profile) :
+    odeMap V E (greenProfile B F)=F := by
+  apply (ode_map_eq_iff V (greenProfile B F) F E).2
+  intro t
+  exact ax54_green_trial_equation V.val B.p.val B.q.val F.val E 1 0 0
+    B.p.property B.q.property F.property.continuous ((ode_map_zero_iff V B.p E).1 B.pEq)
+    ((ode_map_zero_iff V B.q E).1 B.qEq) (fundamental_wronskian B) one_ne_zero t
+
+theorem green_profile_initial {V : Profile} {E : ℂ} (B : Fundamental V E) (F : Profile) :
+    (greenProfile B F).val 0=0 := by rw [green_profile_formula]; simp
+
+theorem green_primitive_derivative (p F : Profile) (t : ℝ) :
+    HasDerivAt (fun x : ℝ => ∫ r in 0..x,p.val r*F.val r) (p.val t*F.val t) t := by
+  have h := p.property.continuous.mul F.property.continuous
+  exact (intervalIntegral.integral_hasStrictDerivAt_right (h.intervalIntegrable (μ := volume) 0 t)
+    (h.stronglyMeasurableAtFilter _ _) h.continuousAt).hasDerivAt
+
+theorem green_profile_derivative {V : Profile} {E : ℂ} (B : Fundamental V E) (F : Profile) (t : ℝ) :
+    HasDerivAt (greenProfile B F).val
+      (deriv B.p.val t*(∫ r in 0..t,B.q.val r*F.val r)-
+       deriv B.q.val t*(∫ r in 0..t,B.p.val r*F.val r)) t := by
+  rw [show (greenProfile B F).val=(fun t => B.p.val t*(∫ r in 0..t,B.q.val r*F.val r)-
+    B.q.val t*(∫ r in 0..t,B.p.val r*F.val r)) from funext (green_profile_formula B F)]
+  have H := (((at_smooth_all_jets B.p.val B.p.property 0 t).hasDerivAt.mul
+    (green_primitive_derivative B.q F t)).sub
+    ((at_smooth_all_jets B.q.val B.q.property 0 t).hasDerivAt.mul (green_primitive_derivative B.p F t)))
+  apply H.congr_deriv
+  simp only [agActual]
+  ring
+
+theorem green_profile_initial_derivative {V : Profile} {E : ℂ} (B : Fundamental V E) (F : Profile) :
+    deriv (greenProfile B F).val 0=0 := by rw [(green_profile_derivative B F 0).deriv]; simp
+
+theorem green_profile_second_derivative {V : Profile} {E : ℂ} (B : Fundamental V E) (F : Profile) (t : ℝ) :
+    deriv (deriv (greenProfile B F).val) t=(V.val t-E)*(greenProfile B F).val t-F.val t := by
+  have H := (ode_map_eq_iff V (greenProfile B F) F E).1 (green_profile_equation B F) t
+  change -deriv (deriv (greenProfile B F).val) t+V.val t*(greenProfile B F).val t-E*(greenProfile B F).val t=F.val t at H
+  linear_combination -H
+
+theorem green_profile_add {V : Profile} {E : ℂ} (B : Fundamental V E) (F H : Profile) :
+    greenProfile B (F+H)=greenProfile B F+greenProfile B H := by
+  apply ode_same_source_unique B
+  · rw [green_profile_equation,map_add,green_profile_equation,green_profile_equation]
+  · change (greenProfile B (F+H)).val 0=(greenProfile B F).val 0+(greenProfile B H).val 0
+    simp only [green_profile_initial,add_zero]
+  · have h := congrArg (evalProfile 0) (map_add (jetMap 1) (greenProfile B F) (greenProfile B H))
+    change deriv ((greenProfile B F+greenProfile B H).val) 0=
+      deriv (greenProfile B F).val 0+deriv (greenProfile B H).val 0 at h
+    rw [h,green_profile_initial_derivative,green_profile_initial_derivative,green_profile_initial_derivative,add_zero]
+
+theorem green_profile_smul {V : Profile} {E : ℂ} (B : Fundamental V E) (F : Profile) (c : ℂ) :
+    greenProfile B (c • F)=c • greenProfile B F := by
+  apply ode_same_source_unique B
+  · rw [green_profile_equation,map_smul,green_profile_equation]
+  · change (greenProfile B (c • F)).val 0=c*(greenProfile B F).val 0
+    simp only [green_profile_initial,mul_zero]
+  · have h := congrArg (evalProfile 0) (map_smul (jetMap 1) c (greenProfile B F))
+    change deriv ((c • greenProfile B F).val) 0=c*deriv (greenProfile B F).val 0 at h
+    rw [h,green_profile_initial_derivative,green_profile_initial_derivative,mul_zero]
+
+def greenMap {V : Profile} {E : ℂ} (B : Fundamental V E) : Profile →ₗ[ℂ] Profile where
+  toFun := greenProfile B
+  map_add' := green_profile_add B
+  map_smul' c F := green_profile_smul B F c
+
+theorem green_right_inverse {V : Profile} {E : ℂ} (B : Fundamental V E) (F : Profile) :
+    odeMap V E (greenMap B F)=F := green_profile_equation B F
+
+theorem green_left_inverse_zero_initial {V : Profile} {E : ℂ} (B : Fundamental V E) (f : Profile)
+    (h0 : f.val 0=0) (h1 : deriv f.val 0=0) : greenMap B (odeMap V E f)=f := by
+  apply ode_same_source_unique B
+  · exact green_right_inverse B _
+  · exact (green_profile_initial B _).trans h0.symm
+  · exact (green_profile_initial_derivative B _).trans h1.symm
+
+theorem green_map_injective {V : Profile} {E : ℂ} (B : Fundamental V E) : Function.Injective (greenMap B) := by
+  intro F H h
+  have H' := congrArg (odeMap V E) h
+  rwa [green_right_inverse,green_right_inverse] at H'
+
+theorem ode_map_surjective {V : Profile} {E : ℂ} (B : Fundamental V E) : Function.Surjective (odeMap V E) := by
+  intro F
+  exact ⟨greenMap B F,green_right_inverse B F⟩
+
+theorem green_map_eq_zero {V : Profile} {E : ℂ} (B : Fundamental V E) (F : Profile) :
+    greenMap B F=0 ↔ F=0 := by
+  constructor
+  · intro h
+    apply green_map_injective B
+    rwa [map_zero]
+  · rintro rfl
+    exact map_zero _
+
+theorem green_independent_fundamental {V : Profile} {E : ℂ} (B C : Fundamental V E) (F : Profile) :
+    greenMap B F=greenMap C F := by
+  apply ode_same_source_unique B
+  · rw [green_right_inverse,green_right_inverse]
+  · exact (green_profile_initial B F).trans (green_profile_initial C F).symm
+  · exact (green_profile_initial_derivative B F).trans (green_profile_initial_derivative C F).symm
+
+theorem green_causal_zero_value {V : Profile} {E : ℂ} (B : Fundamental V E) (F : Profile) (t : ℝ)
+    (ht : 0 ≤ t) (hF : ∀ r∈Icc (0:ℝ) t,F.val r=0) : (greenMap B F).val t=0 := by
+  rw [show (greenMap B F).val t=(greenProfile B F).val t from rfl,green_profile_formula]
+  have hp : (∫ r in 0..t,B.p.val r*F.val r)=0 := by
+    calc
+      _ = ∫ r in 0..t,(0:ℂ) := by
+        apply intervalIntegral.integral_congr
+        intro r hr
+        rw [uIcc_of_le ht] at hr
+        rw [hF r hr,mul_zero]
+      _ = 0 := by simp
+  have hq : (∫ r in 0..t,B.q.val r*F.val r)=0 := by
+    calc
+      _ = ∫ r in 0..t,(0:ℂ) := by
+        apply intervalIntegral.integral_congr
+        intro r hr
+        rw [uIcc_of_le ht] at hr
+        rw [hF r hr,mul_zero]
+      _ = 0 := by simp
+  rw [hp,hq]
+  ring
+
+theorem green_causal_agreement {V : Profile} {E : ℂ} (B : Fundamental V E) (F H : Profile) (t : ℝ)
+    (ht : 0≤t) (h : ∀ r∈Icc (0:ℝ) t,F.val r=H.val r) :
+    (greenMap B F).val t=(greenMap B H).val t := by
+  have H' := green_causal_zero_value B (F-H) t ht (fun r hr => sub_eq_zero.mpr (h r hr))
+  rw [map_sub] at H'
+  exact sub_eq_zero.mp H'
+
+theorem green_homogeneous_remainder {V : Profile} {E : ℂ} (B : Fundamental V E) (f : Profile) :
+    f=greenMap B (odeMap V E f)+f.val 0 • B.p+deriv f.val 0 • B.q := by
+  let g := f-greenMap B (odeMap V E f)
+  have hg : odeMap V E g=0 := by dsimp [g]; rw [map_sub,green_right_inverse,sub_self]
+  have h0 : g.val 0=f.val 0 := by change f.val 0-(greenMap B (odeMap V E f)).val 0=f.val 0; rw [show (greenMap B (odeMap V E f)).val 0=0 from green_profile_initial B _]; ring
+  have h1 : deriv g.val 0=deriv f.val 0 := by
+    have H := congrArg (evalProfile 0) (map_sub (jetMap 1) f (greenMap B (odeMap V E f)))
+    change deriv g.val 0=deriv f.val 0-deriv (greenMap B (odeMap V E f)).val 0 at H
+    rw [show deriv (greenMap B (odeMap V E f)).val 0=0 from green_profile_initial_derivative B _,sub_zero] at H
+    exact H
+  apply profile_eq_of_values
+  intro t
+  have H := fundamental_homogeneous_representation B g hg t
+  rw [h0,h1] at H
+  change f.val t-(greenMap B (odeMap V E f)).val t=f.val 0*B.p.val t+deriv f.val 0*B.q.val t at H
+  change f.val t=(greenMap B (odeMap V E f)).val t+f.val 0*B.p.val t+deriv f.val 0*B.q.val t
+  linear_combination H
+
+end ActualGreenTransfer
+
+section RankTransfer
+variable {X Y Z : Type*} [AddCommGroup X] [Module ℂ X]
+  [AddCommGroup Y] [Module ℂ Y] [AddCommGroup Z] [Module ℂ Z]
+
+/-- A finite profile representation. The profiles themselves may be
+arbitrary vectors in a function space, not only sampled values. -/
+def FiniteProfiles {m : ℕ} (P : Fin m → X) (u : X) : Prop :=
+  ∃ c : Fin m → ℂ, u=∑ j,c j • P j
+
+def observationMatrix {N M : ℕ} (O : Fin N → X →ₗ[ℂ] ℂ) (U : Fin M → X) : Matrix (Fin N) (Fin M) ℂ :=
+  fun i j => O i (U j)
+
+def pullObservations {N : ℕ} (O : Fin N → Y →ₗ[ℂ] ℂ) (L : X →ₗ[ℂ] Y) : Fin N → X →ₗ[ℂ] ℂ :=
+  fun i => (O i).comp L
+
+theorem finite_profiles_map {m : ℕ} (L : X →ₗ[ℂ] Y) (P : Fin m → X) (u : X)
+    (h : FiniteProfiles P u) : FiniteProfiles (fun j => L (P j)) (L u) := by
+  obtain ⟨c,hc⟩ := h
+  refine ⟨c,?_⟩
+  rw [hc,map_sum]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [map_smul]
+
+theorem finite_profiles_add {m : ℕ} (P : Fin m → X) (u v : X)
+    (hu : FiniteProfiles P u) (hv : FiniteProfiles P v) : FiniteProfiles P (u+v) := by
+  obtain ⟨c,hc⟩ := hu
+  obtain ⟨d,hd⟩ := hv
+  refine ⟨fun j => c j+d j,?_⟩
+  rw [hc,hd,← Finset.sum_add_distrib]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [add_smul]
+
+theorem finite_profiles_scale {m : ℕ} (P : Fin m → X) (u : X) (z : ℂ)
+    (hu : FiniteProfiles P u) : FiniteProfiles P (z • u) := by
+  obtain ⟨c,hc⟩ := hu
+  refine ⟨fun j => z*c j,?_⟩
+  rw [hc,Finset.smul_sum]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [smul_smul]
+
+theorem finite_profiles_zero {m : ℕ} (P : Fin m → X) : FiniteProfiles P (0:X) := by
+  exact ⟨fun _ => 0,by simp⟩
+
+theorem finite_profiles_sub {m : ℕ} (P : Fin m → X) (u v : X)
+    (hu : FiniteProfiles P u) (hv : FiniteProfiles P v) : FiniteProfiles P (u-v) := by
+  have h := finite_profiles_add P u ((-1:ℂ) • v) hu (finite_profiles_scale P v (-1) hv)
+  simpa only [neg_one_smul,sub_eq_add_neg] using h
+
+theorem finite_profiles_linear_combination {m N : ℕ} (P : Fin m → X) (U : Fin N → X) (a : Fin N → ℂ)
+    (h : ∀ j,FiniteProfiles P (U j)) : FiniteProfiles P (∑ j,a j • U j) := by
+  classical
+  have H : ∀ s : Finset (Fin N), FiniteProfiles P (∑ j∈s,a j • U j) := by
+    intro s
+    induction s using Finset.induction_on with
+    | empty => simpa using finite_profiles_zero P
+    | @insert j s hj ih =>
+      rw [Finset.sum_insert hj]
+      exact finite_profiles_add P _ _ (finite_profiles_scale P _ _ (h j)) ih
+  exact H Finset.univ
+
+theorem finite_profiles_observation_factor {N M m : ℕ} (O : Fin N → X →ₗ[ℂ] ℂ) (U : Fin M → X)
+    (P : Fin m → X) (h : ∀ j,FiniteProfiles P (U j)) :
+    ∃ C : Matrix (Fin m) (Fin M) ℂ,observationMatrix O U=observationMatrix O P*C := by
+  classical
+  choose c hc using h
+  let C : Matrix (Fin m) (Fin M) ℂ := fun i j => c j i
+  refine ⟨C,?_⟩
+  ext i j
+  change O i (U j)=∑ l,O i (P l)*c j l
+  rw [hc j,map_sum]
+  apply Finset.sum_congr rfl
+  intro l _
+  rw [map_smul,smul_eq_mul,mul_comm]
+
+theorem finite_profiles_rank_bound {N M m : ℕ} (O : Fin N → X →ₗ[ℂ] ℂ) (U : Fin M → X)
+    (P : Fin m → X) (h : ∀ j,FiniteProfiles P (U j)) : (observationMatrix O U).rank ≤ m := by
+  obtain ⟨C,hC⟩ := finite_profiles_observation_factor O U P h
+  rw [hC]
+  exact rank_factorization_bound _ _
+
+theorem observation_pullback {N M : ℕ} (O : Fin N → Y →ₗ[ℂ] ℂ) (L : X →ₗ[ℂ] Y) (U : Fin M → X) :
+    observationMatrix (pullObservations O L) U=observationMatrix O (fun j => L (U j)) := rfl
+
+theorem observation_left_inverse {N M : ℕ} (O : Fin N → Y →ₗ[ℂ] ℂ) (L : X →ₗ[ℂ] Y)
+    (U : Fin M → X) (S : Fin M → Y) (h : ∀ j,L (U j)=S j) :
+    observationMatrix (pullObservations O L) U=observationMatrix O S := by
+  ext i j
+  change O i (L (U j))=O i (S j)
+  rw [h j]
+
+theorem observation_rank_left_inverse {N M : ℕ} (O : Fin N → Y →ₗ[ℂ] ℂ) (L : X →ₗ[ℂ] Y)
+    (U : Fin M → X) (S : Fin M → Y) (h : ∀ j,L (U j)=S j) :
+    (observationMatrix (pullObservations O L) U).rank=(observationMatrix O S).rank := by
+  rw [observation_left_inverse O L U S h]
+
+theorem full_rank_excludes_profiles {N m : ℕ} (O : Fin N → X →ₗ[ℂ] ℂ) (U : Fin N → X)
+    (hM : (observationMatrix O U).rank=N) (hm : m<N) (P : Fin m → X) :
+    ¬ ∀ j,FiniteProfiles P (U j) := by
+  intro h
+  have H := finite_profiles_rank_bound O U P h
+  omega
+
+theorem full_rank_transverse_profile {N m : ℕ} (O : Fin N → X →ₗ[ℂ] ℂ) (U : Fin N → X)
+    (hM : (observationMatrix O U).rank=N) (hm : m<N) (P : Fin m → X) :
+    ∃ j,¬ FiniteProfiles P (U j) := by
+  classical
+  by_contra h
+  apply full_rank_excludes_profiles O U hM hm P
+  intro j
+  by_contra hj
+  exact h ⟨j,hj⟩
+
+theorem full_rank_transfer_excludes_profiles {N m : ℕ} (O : Fin N → Y →ₗ[ℂ] ℂ) (L : X →ₗ[ℂ] Y)
+    (U : Fin N → X) (S : Fin N → Y) (h : ∀ j,L (U j)=S j)
+    (hM : (observationMatrix O S).rank=N) (hm : m<N) (P : Fin m → X) :
+    ∃ j,¬ FiniteProfiles P (U j) := by
+  apply full_rank_transverse_profile (pullObservations O L) U _ hm P
+  rwa [observation_left_inverse O L U S h]
+
+theorem full_rank_transfer_chain {N m : ℕ} (O : Fin N → Z →ₗ[ℂ] ℂ) (L : X →ₗ[ℂ] Y) (K : Y →ₗ[ℂ] Z)
+    (U : Fin N → X) (S : Fin N → Y) (T : Fin N → Z)
+    (hL : ∀ j,L (U j)=S j) (hK : ∀ j,K (S j)=T j)
+    (hM : (observationMatrix O T).rank=N) (hm : m<N) (P : Fin m → X) :
+    ∃ j,¬ FiniteProfiles P (U j) := by
+  apply full_rank_transfer_excludes_profiles O (K.comp L) U T _ hM hm P
+  intro j
+  change K (L (U j))=T j
+  rw [hL j,hK j]
+
+theorem full_rank_transfer_left_inverse {N m : ℕ} (O : Fin N → Y →ₗ[ℂ] ℂ) (L : X →ₗ[ℂ] Y)
+    (G : Y →ₗ[ℂ] X) (S : Fin N → Y) (h : ∀ j,L (G (S j))=S j)
+    (hM : (observationMatrix O S).rank=N) (hm : m<N) (P : Fin m → X) :
+    ∃ j,¬ FiniteProfiles P (G (S j)) :=
+  full_rank_transfer_excludes_profiles O L _ S h hM hm P
+
+theorem full_rank_no_nonzero_relation {N : ℕ} (O : Fin N → X →ₗ[ℂ] ℂ) (U : Fin N → X)
+    (hM : (observationMatrix O U).det≠0) (c : Fin N → ℂ) (h : ∑ j,c j • U j=0) : c=0 := by
+  have hs : (observationMatrix O U).mulVec c=0 := by
+    funext i
+    have H := congrArg (O i) h
+    rw [map_sum,map_zero] at H
+    change (∑ j,O i (U j)*c j)=0
+    calc
+      _=∑ j,O i (c j • U j) := by
+        apply Finset.sum_congr rfl
+        intro j _
+        rw [map_smul,smul_eq_mul,mul_comm]
+      _=0 := H
+  exact sampled_solution_unique _ 0 c 0 hs (by simp) hM
+
+theorem full_rank_relation_transfer {N : ℕ} (O : Fin N → Y →ₗ[ℂ] ℂ) (L : X →ₗ[ℂ] Y)
+    (U : Fin N → X) (S : Fin N → Y) (h : ∀ j,L (U j)=S j)
+    (hM : (observationMatrix O S).det≠0) (c : Fin N → ℂ) (hc : ∑ j,c j • U j=0) : c=0 := by
+  apply full_rank_no_nonzero_relation (pullObservations O L) U _ c hc
+  rwa [observation_left_inverse O L U S h]
+
+end RankTransfer
+
+section GreenRank
+
+def timeObservations {N : ℕ} (T : Fin N → ℝ) : Fin N → Profile →ₗ[ℂ] ℂ := fun i => evalProfile (T i)
+
+theorem time_observation_eval {N M : ℕ} (T : Fin N → ℝ) (U : Fin M → Profile) (i : Fin N) (j : Fin M) :
+    observationMatrix (timeObservations T) U i j=(U j).val (T i) := rfl
+
+theorem green_source_observation {N M : ℕ} {V : Profile} {E : ℂ} (B : Fundamental V E)
+    (O : Fin N → Profile →ₗ[ℂ] ℂ) (F : Fin M → Profile) :
+    observationMatrix (pullObservations O (odeMap V E)) (fun j => greenMap B (F j))=observationMatrix O F :=
+  observation_left_inverse O (odeMap V E) _ F (fun j => green_right_inverse B (F j))
+
+theorem green_source_rank {N M : ℕ} {V : Profile} {E : ℂ} (B : Fundamental V E)
+    (O : Fin N → Profile →ₗ[ℂ] ℂ) (F : Fin M → Profile) :
+    (observationMatrix (pullObservations O (odeMap V E)) (fun j => greenMap B (F j))).rank=(observationMatrix O F).rank := by
+  rw [green_source_observation B O F]
+
+theorem green_source_transverse {N m : ℕ} {V : Profile} {E : ℂ} (B : Fundamental V E)
+    (O : Fin N → Profile →ₗ[ℂ] ℂ) (F : Fin N → Profile) (P : Fin m → Profile)
+    (hM : (observationMatrix O F).rank=N) (hm : m<N) : ∃ j,¬ FiniteProfiles P (greenMap B (F j)) :=
+  full_rank_transfer_excludes_profiles O (odeMap V E) _ F (fun j => green_right_inverse B (F j)) hM hm P
+
+theorem forced_profiles_transverse {N m : ℕ} (V : Profile) (E : ℂ) (O : Fin N → Profile →ₗ[ℂ] ℂ)
+    (F U : Fin N → Profile) (P : Fin m → Profile) (h : ∀ j,odeMap V E (U j)=F j)
+    (hM : (observationMatrix O F).rank=N) (hm : m<N) : ∃ j,¬ FiniteProfiles P (U j) :=
+  full_rank_transfer_excludes_profiles O (odeMap V E) U F h hM hm P
+
+theorem green_source_independence {N : ℕ} {V : Profile} {E : ℂ} (B : Fundamental V E)
+    (O : Fin N → Profile →ₗ[ℂ] ℂ) (F : Fin N → Profile) (c : Fin N → ℂ)
+    (hM : (observationMatrix O F).det≠0) (h : ∑ j,c j • greenMap B (F j)=0) : c=0 :=
+  full_rank_relation_transfer O (odeMap V E) _ F (fun j => green_right_inverse B (F j)) hM c h
+
+theorem forced_homogeneous_addition_rank {N M : ℕ} {V : Profile} {E : ℂ} (B : Fundamental V E)
+    (O : Fin N → Profile →ₗ[ℂ] ℂ) (F H : Fin M → Profile) (h : ∀ j,odeMap V E (H j)=0) :
+    observationMatrix (pullObservations O (odeMap V E)) (fun j => greenMap B (F j)+H j)=observationMatrix O F := by
+  apply observation_left_inverse
+  intro j
+  rw [map_add,green_right_inverse,h j,add_zero]
+
+theorem forced_homogeneous_addition_transverse {N m : ℕ} {V : Profile} {E : ℂ} (B : Fundamental V E)
+    (O : Fin N → Profile →ₗ[ℂ] ℂ) (F H : Fin N → Profile) (P : Fin m → Profile)
+    (h : ∀ j,odeMap V E (H j)=0) (hM : (observationMatrix O F).rank=N) (hm : m<N) :
+    ∃ j,¬ FiniteProfiles P (greenMap B (F j)+H j) := by
+  apply full_rank_transverse_profile (pullObservations O (odeMap V E)) _ _ hm P
+  rwa [forced_homogeneous_addition_rank B O F H h]
+
+theorem weighted_green_right_inverse {V : Profile} {E : ℂ} (B : Fundamental V E) (a F : Profile)
+    (ha : ∀ t,a.val t≠0) :
+    mulProfile (invProfile a ha) (odeMap V E (greenMap B (mulProfile a F)))=F := by
+  rw [green_right_inverse,mul_inverse_left]
+
+theorem weighted_green_transverse {N m : ℕ} {V : Profile} {E : ℂ} (B : Fundamental V E) (a : Profile)
+    (ha : ∀ t,a.val t≠0) (O : Fin N → Profile →ₗ[ℂ] ℂ) (F : Fin N → Profile) (P : Fin m → Profile)
+    (hM : (observationMatrix O F).rank=N) (hm : m<N) :
+    ∃ j,¬ FiniteProfiles P (greenMap B (mulProfile a (F j))) := by
+  apply full_rank_transfer_excludes_profiles O ((mulProfile (invProfile a ha)).comp (odeMap V E)) _ F _ hM hm P
+  exact fun j => weighted_green_right_inverse B a (F j) ha
+
+theorem weighted_green_injective {V : Profile} {E : ℂ} (B : Fundamental V E) (a : Profile)
+    (ha : ∀ t,a.val t≠0) : Function.Injective ((greenMap B).comp (mulProfile a)) := by
+  intro F H h
+  apply mul_profile_injective a ha
+  exact green_map_injective B h
+
+end GreenRank
+
+section SourcedTensorGravity
+
+-- Product differentiation on the actual smooth profile space.
+theorem profile_product_first_jet (a f : Profile) :
+    jetMap 1 (mulProfile a f)=mulProfile (jetMap 1 a) f+mulProfile a (jetMap 1 f) := by
+  apply profile_eq_of_values
+  intro t
+  change deriv (fun r => a.val r*f.val r) t=deriv a.val t*f.val t+a.val t*deriv f.val t
+  exact ((at_smooth_all_jets a.val a.property 0 t).hasDerivAt.mul
+    (at_smooth_all_jets f.val f.property 0 t).hasDerivAt).deriv
+
+theorem profile_product_second_jet (a f : Profile) :
+    jetMap 2 (mulProfile a f)=mulProfile (jetMap 2 a) f+
+      (2:ℂ) • mulProfile (jetMap 1 a) (jetMap 1 f)+mulProfile a (jetMap 2 f) := by
+  have h := congrArg (jetMap 1) (profile_product_first_jet a f)
+  rw [jet_map_comp,map_add,profile_product_first_jet,profile_product_first_jet,jet_map_comp,jet_map_comp] at h
+  rw [h]
+  apply profile_eq_of_values
+  intro t
+  change ((jetMap 2 a).val t*f.val t+(jetMap 1 a).val t*(jetMap 1 f).val t)+
+    ((jetMap 1 a).val t*(jetMap 1 f).val t+a.val t*(jetMap 2 f).val t)=
+    (jetMap 2 a).val t*f.val t+(2:ℂ)*((jetMap 1 a).val t*(jetMap 1 f).val t)+a.val t*(jetMap 2 f).val t
+  ring
+
+/-- Exact source version of AX AL. The sign of the source is fixed by
+using the Schrödinger operator -d²/dt²+V. -/
+theorem sourced_tensor_rescale_jet (a v w h dh ddh K T F : ℂ) (ha : a≠0) :
+    ddh+2*(v/a)*dh+(T-K)*h=F ↔
+    -(w*h+2*v*dh+a*ddh)+(w/a+K)*(a*h)-T*(a*h)= -a*F := by
+  have H : -(w*h+2*v*dh+a*ddh)+(w/a+K)*(a*h)-T*(a*h)=
+      -a*(ddh+2*(v/a)*dh+(T-K)*h) := by field_simp [ha]; ring
+  rw [H]
+  constructor
+  · intro hF; rw [hF]
+  · intro hF
+    exact mul_left_cancel₀ (neg_ne_zero.mpr ha) hF
+
+def scalePotential (a : Profile) (ha : ∀ t,a.val t≠0) : Profile :=
+  mulProfile (invProfile a ha) (jetMap 2 a)
+
+def tensorPotential (a : Profile) (ha : ∀ t,a.val t≠0) (K : ℂ) : Profile :=
+  scalePotential a ha+constProfile K
+
+def tensorAmplitudeOp (a : Profile) (ha : ∀ t,a.val t≠0) (K T : ℂ) : Profile →ₗ[ℂ] Profile :=
+  jetMap 2+(2:ℂ) • ((mulProfile (mulProfile (invProfile a ha) (jetMap 1 a))).comp (jetMap 1))+(T-K) • LinearMap.id
+
+theorem scale_potential_eval (a : Profile) (ha : ∀ t,a.val t≠0) (t : ℝ) :
+    (scalePotential a ha).val t=agActual a.val 2 t/a.val t := by
+  change (a.val t)⁻¹*agActual a.val 2 t=agActual a.val 2 t/a.val t
+  rw [div_eq_mul_inv,mul_comm]
+
+theorem tensor_potential_eval (a : Profile) (ha : ∀ t,a.val t≠0) (K : ℂ) (t : ℝ) :
+    (tensorPotential a ha K).val t=agActual a.val 2 t/a.val t+K := by
+  change (scalePotential a ha).val t+K=_
+  rw [scale_potential_eval]
+
+theorem tensor_amplitude_eval (a h : Profile) (ha : ∀ t,a.val t≠0) (K T : ℂ) (t : ℝ) :
+    (tensorAmplitudeOp a ha K T h).val t=agActual h.val 2 t+
+      2*(agActual a.val 1 t/a.val t)*agActual h.val 1 t+(T-K)*h.val t := by
+  change agActual h.val 2 t+(2:ℂ)*((a.val t)⁻¹*agActual a.val 1 t*agActual h.val 1 t)+
+    (T-K)*h.val t=_
+  rw [div_eq_mul_inv]
+  ring
+
+theorem tensor_operator_conjugacy (a h : Profile) (ha : ∀ t,a.val t≠0) (K T : ℂ) :
+    odeMap (tensorPotential a ha K) T (mulProfile a h)= -mulProfile a (tensorAmplitudeOp a ha K T h) := by
+  apply profile_eq_of_values
+  intro t
+  rw [ode_map_eval]
+  unfold atL
+  change -(jetMap 2 (mulProfile a h)).val t+(tensorPotential a ha K).val t*(a.val t*h.val t)-
+    T*(a.val t*h.val t)= -(a.val t*(tensorAmplitudeOp a ha K T h).val t)
+  rw [profile_product_second_jet,tensor_potential_eval,tensor_amplitude_eval]
+  change -(agActual a.val 2 t*h.val t+(2:ℂ)*(agActual a.val 1 t*agActual h.val 1 t)+a.val t*agActual h.val 2 t)+
+    (agActual a.val 2 t/a.val t+K)*(a.val t*h.val t)-T*(a.val t*h.val t)=_
+  field_simp [ha t]
+  ring
+
+theorem tensor_operator_source_iff (a h F : Profile) (ha : ∀ t,a.val t≠0) (K T : ℂ) :
+    tensorAmplitudeOp a ha K T h=F ↔
+    odeMap (tensorPotential a ha K) T (mulProfile a h)= -mulProfile a F := by
+  rw [tensor_operator_conjugacy]
+  constructor
+  · intro hF; rw [hF]
+  · intro hF
+    exact mul_profile_injective a ha (neg_injective hF)
+
+def tensorGreen (a : Profile) (ha : ∀ t,a.val t≠0) (K T : ℂ)
+    (B : Fundamental (tensorPotential a ha K) T) : Profile →ₗ[ℂ] Profile :=
+  (mulProfile (invProfile a ha)).comp ((greenMap B).comp (-mulProfile a))
+
+theorem tensor_green_rescaled (a F : Profile) (ha : ∀ t,a.val t≠0) (K T : ℂ)
+    (B : Fundamental (tensorPotential a ha K) T) :
+    mulProfile a (tensorGreen a ha K T B F)=greenMap B (-mulProfile a F) := by
+  change mulProfile a (mulProfile (invProfile a ha) (greenMap B (-mulProfile a F)))=_
+  exact mul_inverse_right a _ ha
+
+theorem tensor_green_equation (a F : Profile) (ha : ∀ t,a.val t≠0) (K T : ℂ)
+    (B : Fundamental (tensorPotential a ha K) T) :
+    tensorAmplitudeOp a ha K T (tensorGreen a ha K T B F)=F := by
+  apply (tensor_operator_source_iff a _ F ha K T).2
+  rw [tensor_green_rescaled,green_right_inverse]
+
+theorem tensor_green_injective (a : Profile) (ha : ∀ t,a.val t≠0) (K T : ℂ)
+    (B : Fundamental (tensorPotential a ha K) T) : Function.Injective (tensorGreen a ha K T B) := by
+  intro F H h
+  have H' := congrArg (tensorAmplitudeOp a ha K T) h
+  rwa [tensor_green_equation,tensor_green_equation] at H'
+
+theorem tensor_green_initial (a F : Profile) (ha : ∀ t,a.val t≠0) (K T : ℂ)
+    (B : Fundamental (tensorPotential a ha K) T) : (tensorGreen a ha K T B F).val 0=0 := by
+  change (a.val 0)⁻¹*(greenProfile B (-mulProfile a F)).val 0=0
+  rw [green_profile_initial,mul_zero]
+
+theorem tensor_green_initial_derivative (a F : Profile) (ha : ∀ t,a.val t≠0) (K T : ℂ)
+    (B : Fundamental (tensorPotential a ha K) T) : deriv (tensorGreen a ha K T B F).val 0=0 := by
+  let U := greenMap B (-mulProfile a F)
+  change deriv (mulProfile (invProfile a ha) U).val 0=0
+  have H := congrArg (evalProfile 0) (profile_product_first_jet (invProfile a ha) U)
+  change deriv (mulProfile (invProfile a ha) U).val 0=
+    deriv (invProfile a ha).val 0*U.val 0+(invProfile a ha).val 0*deriv U.val 0 at H
+  rw [H,show U.val 0=0 from green_profile_initial B _,show deriv U.val 0=0 from green_profile_initial_derivative B _]
+  ring
+
+theorem tensor_green_unique (a h F : Profile) (ha : ∀ t,a.val t≠0) (K T : ℂ)
+    (B : Fundamental (tensorPotential a ha K) T) (he : tensorAmplitudeOp a ha K T h=F)
+    (h0 : h.val 0=0) (h1 : deriv h.val 0=0) : tensorGreen a ha K T B F=h := by
+  apply mul_profile_injective a ha
+  rw [tensor_green_rescaled]
+  have hs := (tensor_operator_source_iff a h F ha K T).1 he
+  have hv : (mulProfile a h).val 0=0 := by change a.val 0*h.val 0=0; rw [h0,mul_zero]
+  have hd : deriv (mulProfile a h).val 0=0 := by
+    have H := congrArg (evalProfile 0) (profile_product_first_jet a h)
+    change deriv (mulProfile a h).val 0=deriv a.val 0*h.val 0+a.val 0*deriv h.val 0 at H
+    rw [H,h0,h1,mul_zero,mul_zero,add_zero]
+  rw [← hs]
+  exact green_left_inverse_zero_initial B _ hv hd
+
+theorem tensor_green_causal (a F : Profile) (ha : ∀ t,a.val t≠0) (K T : ℂ)
+    (B : Fundamental (tensorPotential a ha K) T) (t : ℝ) (ht : 0≤t)
+    (hF : ∀ r∈Icc (0:ℝ) t,F.val r=0) : (tensorGreen a ha K T B F).val t=0 := by
+  change (a.val t)⁻¹*(greenMap B (-mulProfile a F)).val t=0
+  rw [green_causal_zero_value B _ t ht]
+  · ring
+  · intro r hr
+    change -(a.val r*F.val r)=0
+    rw [hF r hr,mul_zero,neg_zero]
+
+-- With an arbitrary explicitly fixed nonzero coupling γ, the usual TT
+-- stress source is γ a² Π. No scalar trace response is inferred from it.
+def tensorStressWeight (a : Profile) (γ : ℂ) : Profile :=
+  γ • mulProfile a a
+
+theorem tensor_stress_weight_nonzero (a : Profile) (ha : ∀ t,a.val t≠0) (γ : ℂ) (hγ : γ≠0) (t : ℝ) :
+    (tensorStressWeight a γ).val t≠0 := by
+  change γ*(a.val t*a.val t)≠0
+  exact mul_ne_zero hγ (mul_ne_zero (ha t) (ha t))
+
+def tensorStressTransfer (a : Profile) (ha : ∀ t,a.val t≠0) (K T γ : ℂ)
+    (B : Fundamental (tensorPotential a ha K) T) : Profile →ₗ[ℂ] Profile :=
+  (tensorGreen a ha K T B).comp (mulProfile (tensorStressWeight a γ))
+
+def tensorStressRecover (a : Profile) (ha : ∀ t,a.val t≠0) (K T γ : ℂ) (hγ : γ≠0) : Profile →ₗ[ℂ] Profile :=
+  (mulProfile (invProfile (tensorStressWeight a γ) (tensor_stress_weight_nonzero a ha γ hγ))).comp
+    (tensorAmplitudeOp a ha K T)
+
+theorem tensor_stress_transfer_equation (a F : Profile) (ha : ∀ t,a.val t≠0) (K T γ : ℂ)
+    (B : Fundamental (tensorPotential a ha K) T) :
+    tensorAmplitudeOp a ha K T (tensorStressTransfer a ha K T γ B F)=mulProfile (tensorStressWeight a γ) F :=
+  tensor_green_equation a _ ha K T B
+
+theorem tensor_stress_left_inverse (a F : Profile) (ha : ∀ t,a.val t≠0) (K T γ : ℂ) (hγ : γ≠0)
+    (B : Fundamental (tensorPotential a ha K) T) :
+    tensorStressRecover a ha K T γ hγ (tensorStressTransfer a ha K T γ B F)=F := by
+  change mulProfile (invProfile (tensorStressWeight a γ) _) (tensorAmplitudeOp a ha K T
+    (tensorStressTransfer a ha K T γ B F))=F
+  rw [tensor_stress_transfer_equation,mul_inverse_left]
+
+theorem tensor_stress_transfer_injective (a : Profile) (ha : ∀ t,a.val t≠0) (K T γ : ℂ) (hγ : γ≠0)
+    (B : Fundamental (tensorPotential a ha K) T) : Function.Injective (tensorStressTransfer a ha K T γ B) := by
+  intro F H h
+  have H' := congrArg (tensorStressRecover a ha K T γ hγ) h
+  rwa [tensor_stress_left_inverse,tensor_stress_left_inverse] at H'
+
+theorem tensor_stress_transfer_rank {N M : ℕ} (a : Profile) (ha : ∀ t,a.val t≠0) (K T γ : ℂ) (hγ : γ≠0)
+    (B : Fundamental (tensorPotential a ha K) T) (O : Fin N → Profile →ₗ[ℂ] ℂ) (F : Fin M → Profile) :
+    (observationMatrix (pullObservations O (tensorStressRecover a ha K T γ hγ))
+      (fun j => tensorStressTransfer a ha K T γ B (F j))).rank=(observationMatrix O F).rank :=
+  observation_rank_left_inverse O _ _ F (fun j => tensor_stress_left_inverse a (F j) ha K T γ hγ B)
+
+theorem tensor_stress_transverse {N m : ℕ} (a : Profile) (ha : ∀ t,a.val t≠0) (K T γ : ℂ) (hγ : γ≠0)
+    (B : Fundamental (tensorPotential a ha K) T) (O : Fin N → Profile →ₗ[ℂ] ℂ) (F : Fin N → Profile)
+    (P : Fin m → Profile) (hM : (observationMatrix O F).rank=N) (hm : m<N) :
+    ∃ j,¬ FiniteProfiles P (tensorStressTransfer a ha K T γ B (F j)) :=
+  full_rank_transfer_left_inverse O (tensorStressRecover a ha K T γ hγ) _ F
+    (fun j => tensor_stress_left_inverse a (F j) ha K T γ hγ B) hM hm P
+
+end SourcedTensorGravity
+
+section ScalarTraceGravity
+
+-- The trace of the Einstein equation and the background spectral
+-- potential lead to different second-order maps. The scalar forcing
+-- here is the actual trace forcing, NOT the TT Wick spectrum.
+def tracePotential (V : Profile) (K : ℂ) : Profile := (3:ℂ) • V+constProfile (2*K)
+
+def traceMap (V : Profile) (K : ℂ) : Profile →ₗ[ℂ] Profile := odeMap (tracePotential V K) 0
+
+def potentialMap (a V : Profile) (ha : ∀ t,a.val t≠0) : Profile →ₗ[ℂ] Profile :=
+  -(mulProfile (invProfile a ha)).comp (odeMap V 0)
+
+theorem trace_potential_eval (V : Profile) (K : ℂ) (t : ℝ) : (tracePotential V K).val t=3*V.val t+2*K := by
+  change (3:ℂ)*V.val t+2*K=_
+  rfl
+
+theorem trace_map_eval (V U : Profile) (K : ℂ) (t : ℝ) :
+    (traceMap V K U).val t= -agActual U.val 2 t+(3*V.val t+2*K)*U.val t := by
+  unfold traceMap
+  rw [ode_map_eval]
+  unfold atL
+  rw [trace_potential_eval]
+  ring
+
+theorem potential_map_eval (a V U : Profile) (ha : ∀ t,a.val t≠0) (t : ℝ) :
+    (potentialMap a V ha U).val t=(agActual U.val 2 t-V.val t*U.val t)/a.val t := by
+  change -((a.val t)⁻¹*(odeMap V 0 U).val t)=_
+  rw [ode_map_eval]
+  unfold atL
+  rw [div_eq_mul_inv]
+  ring
+
+theorem potential_map_weighted (a V U : Profile) (ha : ∀ t,a.val t≠0) :
+    -mulProfile a (potentialMap a V ha U)=odeMap V 0 U := by
+  apply profile_eq_of_values
+  intro t
+  change -(a.val t*(potentialMap a V ha U).val t)=(odeMap V 0 U).val t
+  rw [potential_map_eval,ode_map_eval]
+  unfold atL
+  field_simp [ha t]
+  ring
+
+theorem trace_potential_relation (a V U : Profile) (ha : ∀ t,a.val t≠0) (K : ℂ) :
+    traceMap V K U= -mulProfile a (potentialMap a V ha U)+
+      (2:ℂ) • mulProfile (V+constProfile K) U := by
+  rw [potential_map_weighted]
+  apply profile_eq_of_values
+  intro t
+  rw [trace_map_eval]
+  change _=(odeMap V 0 U).val t+(2:ℂ)*((V.val t+K)*U.val t)
+  rw [ode_map_eval]
+  unfold atL
+  ring
+
+theorem trace_flat_potential_identity (a V U : Profile) (ha : ∀ t,a.val t≠0) (K : ℂ)
+    (hV : V+constProfile K=0) : traceMap V K U= -mulProfile a (potentialMap a V ha U) := by
+  rw [trace_potential_relation a V U ha K,hV]
+  have h : mulProfile (0:Profile) U=0 := by
+    apply profile_eq_of_values
+    intro t
+    change 0*U.val t=0
+    ring
+  rw [h,smul_zero,add_zero]
+
+-- Algebraic identity for the actual scalar curvature derivative in
+-- AX129, independent of the first scale-factor derivative variation.
+theorem trace_curvature_jet (K a w u z : ℝ) (ha : a≠0) :
+    6*(K*u+z)/a^3-18*u*(K*a+w)/a^4=
+      -6/a^3*(-z+(3*(w/a)+2*K)*u) := by field_simp [ha]; ring
+
+theorem trace_curvature_derivative (K : ℝ) (A V W : ℝ → ℝ) (u b z : ℝ) (ha : A 0≠0)
+    (hA : HasDerivAt A u 0) (hV : HasDerivAt V b 0) (hW : HasDerivAt W z 0) :
+    HasDerivAt (fun e => ricci (X K (A e) (V e)) (Y (A e) (V e) (W e)))
+      (-6/(A 0)^3*(-z+(3*(W 0/A 0)+2*K)*u)) 0 := by
+  rw [← trace_curvature_jet K (A 0) (W 0) u z ha]
+  exact scalar_curvature_variation K A V W u b z ha hA hV hW
+
+theorem trace_einstein_variation (K : ℝ) (A V W S : ℝ → ℝ) (u b z s κ Λ : ℝ) (ha : A 0≠0)
+    (hA : HasDerivAt A u 0) (hV : HasDerivAt V b 0) (hW : HasDerivAt W z 0) (hS : HasDerivAt S s 0)
+    (h : ∀ᶠ e in 𝓝 (0:ℝ), -ricci (X K (A e) (V e)) (Y (A e) (V e) (W e))+4*Λ=κ*S e) :
+    -z+(3*(W 0/A 0)+2*K)*u=κ*(A 0)^3*s/6 := by
+  have hd := ((trace_curvature_derivative K A V W u b z ha hA hV hW).neg).add
+    (hasDerivAt_const (0:ℝ) (4*Λ))
+  have H := hd.unique ((hS.const_mul κ).congr_of_eventuallyEq h)
+  simp only [add_zero] at H
+  field_simp [ha] at H ⊢
+  nlinarith only [H]
+
+theorem potential_jet_trace_coupling (a w u z K κ s : ℝ) (ha : a≠0)
+    (h : -z+(3*(w/a)+2*K)*u=κ*a^3*s/6) :
+    z/a-w*u/a^2=2*(w/a+K)*u/a-κ*a^2*s/6 := by
+  field_simp [ha] at h ⊢
+  nlinarith only [h]
+
+theorem flat_curvature_trace_potential (a w u z K κ s : ℝ) (ha : a≠0)
+    (hR : w/a+K=0) (h : -z+(3*(w/a)+2*K)*u=κ*a^3*s/6) :
+    z/a-w*u/a^2= -κ*a^2*s/6 := by
+  rw [potential_jet_trace_coupling a w u z K κ s ha h,hR]
+  ring
+
+theorem potential_zero_trace_mode (a w u z K κ s : ℝ) (ha : a≠0)
+    (hP : z/a-w*u/a^2=0) (h : -z+(3*(w/a)+2*K)*u=κ*a^3*s/6) :
+    2*(w/a+K)*u=κ*a^3*s/6 := by
+  have H := potential_jet_trace_coupling a w u z K κ s ha h
+  rw [hP] at H
+  field_simp [ha] at H ⊢
+  nlinarith only [H]
+
+def scalarScaleTransfer (V : Profile) (K : ℂ) (B : Fundamental (tracePotential V K) 0) : Profile →ₗ[ℂ] Profile := greenMap B
+
+def scalarPotentialTransfer (a V : Profile) (ha : ∀ t,a.val t≠0) (K : ℂ)
+    (B : Fundamental (tracePotential V K) 0) : Profile →ₗ[ℂ] Profile :=
+  (potentialMap a V ha).comp (scalarScaleTransfer V K B)
+
+def scalarScaleRecover (a V : Profile) (B : Fundamental V 0) : Profile →ₗ[ℂ] Profile :=
+  (greenMap B).comp (-mulProfile a)
+
+def scalarForcingRecover (a V : Profile) (K : ℂ) (B : Fundamental V 0) : Profile →ₗ[ℂ] Profile :=
+  (traceMap V K).comp (scalarScaleRecover a V B)
+
+theorem scalar_scale_equation (V F : Profile) (K : ℂ) (B : Fundamental (tracePotential V K) 0) :
+    traceMap V K (scalarScaleTransfer V K B F)=F := green_right_inverse B F
+
+theorem scalar_scale_zero_value (V F : Profile) (K : ℂ) (B : Fundamental (tracePotential V K) 0) :
+    (scalarScaleTransfer V K B F).val 0=0 := green_profile_initial B F
+
+theorem scalar_scale_zero_derivative (V F : Profile) (K : ℂ) (B : Fundamental (tracePotential V K) 0) :
+    deriv (scalarScaleTransfer V K B F).val 0=0 := green_profile_initial_derivative B F
+
+theorem scalar_scale_recovery (a V U : Profile) (ha : ∀ t,a.val t≠0) (B : Fundamental V 0)
+    (h0 : U.val 0=0) (h1 : deriv U.val 0=0) : scalarScaleRecover a V B (potentialMap a V ha U)=U := by
+  change greenMap B (-mulProfile a (potentialMap a V ha U))=U
+  rw [potential_map_weighted]
+  exact green_left_inverse_zero_initial B U h0 h1
+
+theorem scalar_potential_transfer_recover_scale (a V F : Profile) (ha : ∀ t,a.val t≠0) (K : ℂ)
+    (B : Fundamental (tracePotential V K) 0) (C : Fundamental V 0) :
+    scalarScaleRecover a V C (scalarPotentialTransfer a V ha K B F)=scalarScaleTransfer V K B F :=
+  scalar_scale_recovery a V _ ha C (scalar_scale_zero_value V F K B) (scalar_scale_zero_derivative V F K B)
+
+theorem scalar_potential_transfer_left_inverse (a V F : Profile) (ha : ∀ t,a.val t≠0) (K : ℂ)
+    (B : Fundamental (tracePotential V K) 0) (C : Fundamental V 0) :
+    scalarForcingRecover a V K C (scalarPotentialTransfer a V ha K B F)=F := by
+  change traceMap V K (scalarScaleRecover a V C (scalarPotentialTransfer a V ha K B F))=F
+  rw [scalar_potential_transfer_recover_scale,scalar_scale_equation]
+
+theorem scalar_potential_transfer_injective (a V : Profile) (ha : ∀ t,a.val t≠0) (K : ℂ)
+    (B : Fundamental (tracePotential V K) 0) (C : Fundamental V 0) : Function.Injective (scalarPotentialTransfer a V ha K B) := by
+  intro F H h
+  have H' := congrArg (scalarForcingRecover a V K C) h
+  rwa [scalar_potential_transfer_left_inverse,scalar_potential_transfer_left_inverse] at H'
+
+theorem scalar_potential_transfer_rank {N M : ℕ} (a V : Profile) (ha : ∀ t,a.val t≠0) (K : ℂ)
+    (B : Fundamental (tracePotential V K) 0) (C : Fundamental V 0) (O : Fin N → Profile →ₗ[ℂ] ℂ) (F : Fin M → Profile) :
+    (observationMatrix (pullObservations O (scalarForcingRecover a V K C))
+      (fun j => scalarPotentialTransfer a V ha K B (F j))).rank=(observationMatrix O F).rank :=
+  observation_rank_left_inverse O _ _ F (fun j => scalar_potential_transfer_left_inverse a V (F j) ha K B C)
+
+theorem scalar_potential_transfer_transverse {N m : ℕ} (a V : Profile) (ha : ∀ t,a.val t≠0) (K : ℂ)
+    (B : Fundamental (tracePotential V K) 0) (C : Fundamental V 0) (O : Fin N → Profile →ₗ[ℂ] ℂ)
+    (F : Fin N → Profile) (P : Fin m → Profile) (hM : (observationMatrix O F).rank=N) (hm : m<N) :
+    ∃ j,¬ FiniteProfiles P (scalarPotentialTransfer a V ha K B (F j)) :=
+  full_rank_transfer_left_inverse O (scalarForcingRecover a V K C) _ F
+    (fun j => scalar_potential_transfer_left_inverse a V (F j) ha K B C) hM hm P
+
+-- Nonzero trace coupling κ a³/6 in conformal time.
+def scalarStressWeight (a : Profile) (κ : ℂ) : Profile := (κ/6) • mulProfile a (mulProfile a a)
+
+theorem scalar_stress_weight_eval (a : Profile) (κ : ℂ) (t : ℝ) :
+    (scalarStressWeight a κ).val t=κ*(a.val t)^3/6 := by
+  change (κ/6)*(a.val t*(a.val t*a.val t))=_
+  ring
+
+theorem scalar_stress_weight_nonzero (a : Profile) (ha : ∀ t,a.val t≠0) (κ : ℂ) (hκ : κ≠0) (t : ℝ) :
+    (scalarStressWeight a κ).val t≠0 := by
+  rw [scalar_stress_weight_eval]
+  exact div_ne_zero (mul_ne_zero hκ (pow_ne_zero _ (ha t))) (by norm_num)
+
+def scalarStressTransfer (a V : Profile) (ha : ∀ t,a.val t≠0) (K κ : ℂ)
+    (B : Fundamental (tracePotential V K) 0) : Profile →ₗ[ℂ] Profile :=
+  (scalarPotentialTransfer a V ha K B).comp (mulProfile (scalarStressWeight a κ))
+
+def scalarStressRecover (a V : Profile) (ha : ∀ t,a.val t≠0) (K κ : ℂ) (hκ : κ≠0)
+    (C : Fundamental V 0) : Profile →ₗ[ℂ] Profile :=
+  (mulProfile (invProfile (scalarStressWeight a κ) (scalar_stress_weight_nonzero a ha κ hκ))).comp
+    (scalarForcingRecover a V K C)
+
+theorem scalar_stress_left_inverse (a V F : Profile) (ha : ∀ t,a.val t≠0) (K κ : ℂ) (hκ : κ≠0)
+    (B : Fundamental (tracePotential V K) 0) (C : Fundamental V 0) :
+    scalarStressRecover a V ha K κ hκ C (scalarStressTransfer a V ha K κ B F)=F := by
+  change mulProfile (invProfile (scalarStressWeight a κ) _) (scalarForcingRecover a V K C
+    (scalarPotentialTransfer a V ha K B (mulProfile (scalarStressWeight a κ) F)))=F
+  rw [scalar_potential_transfer_left_inverse,mul_inverse_left]
+
+theorem scalar_stress_transfer_injective (a V : Profile) (ha : ∀ t,a.val t≠0) (K κ : ℂ) (hκ : κ≠0)
+    (B : Fundamental (tracePotential V K) 0) (C : Fundamental V 0) : Function.Injective (scalarStressTransfer a V ha K κ B) := by
+  intro F H h
+  have H' := congrArg (scalarStressRecover a V ha K κ hκ C) h
+  rwa [scalar_stress_left_inverse,scalar_stress_left_inverse] at H'
+
+theorem scalar_stress_rank {N M : ℕ} (a V : Profile) (ha : ∀ t,a.val t≠0) (K κ : ℂ) (hκ : κ≠0)
+    (B : Fundamental (tracePotential V K) 0) (C : Fundamental V 0) (O : Fin N → Profile →ₗ[ℂ] ℂ) (F : Fin M → Profile) :
+    (observationMatrix (pullObservations O (scalarStressRecover a V ha K κ hκ C))
+      (fun j => scalarStressTransfer a V ha K κ B (F j))).rank=(observationMatrix O F).rank :=
+  observation_rank_left_inverse O _ _ F (fun j => scalar_stress_left_inverse a V (F j) ha K κ hκ B C)
+
+theorem scalar_stress_transverse {N m : ℕ} (a V : Profile) (ha : ∀ t,a.val t≠0) (K κ : ℂ) (hκ : κ≠0)
+    (B : Fundamental (tracePotential V K) 0) (C : Fundamental V 0) (O : Fin N → Profile →ₗ[ℂ] ℂ)
+    (F : Fin N → Profile) (P : Fin m → Profile) (hM : (observationMatrix O F).rank=N) (hm : m<N) :
+    ∃ j,¬ FiniteProfiles P (scalarStressTransfer a V ha K κ B (F j)) :=
+  full_rank_transfer_left_inverse O (scalarStressRecover a V ha K κ hκ C) _ F
+    (fun j => scalar_stress_left_inverse a V (F j) ha K κ hκ B C) hM hm P
+
+end ScalarTraceGravity
+
+section HigherOrderUniqueness
+
+-- The principal stationary variation has order m=2n-1. These
+-- lemmas identify an actual finite-dimensional jet evolution, not
+-- merely a count of formal derivatives.
+def jetVector (m : ℕ) (U : Profile) (t : ℝ) : Fin m → ℂ := fun i => agActual U.val i.val t
+
+def companionField (m : ℕ) (A : ℝ → Fin m → ℂ) (t : ℝ) (x : Fin m → ℂ) : Fin m → ℂ :=
+  fun i => if h : i.val+1<m then x ⟨i.val+1,h⟩ else ∑ j,A t j*x j
+
+theorem companion_field_zero (m : ℕ) (A : ℝ → Fin m → ℂ) (t : ℝ) : companionField m A t 0=0 := by
+  funext i
+  unfold companionField
+  split <;> simp
+
+theorem companion_field_add (m : ℕ) (A : ℝ → Fin m → ℂ) (t : ℝ) (x y : Fin m → ℂ) :
+    companionField m A t (x+y)=companionField m A t x+companionField m A t y := by
+  funext i
+  change (if h : i.val+1<m then (x+y) ⟨i.val+1,h⟩ else ∑ j,A t j*(x+y) j)=
+    (if h : i.val+1<m then x ⟨i.val+1,h⟩ else ∑ j,A t j*x j)+
+    (if h : i.val+1<m then y ⟨i.val+1,h⟩ else ∑ j,A t j*y j)
+  by_cases h : i.val+1<m
+  · simp only [dif_pos h,Pi.add_apply]
+  · simp only [dif_neg h,Pi.add_apply,mul_add,Finset.sum_add_distrib]
+
+theorem companion_field_scale (m : ℕ) (A : ℝ → Fin m → ℂ) (t : ℝ) (c : ℂ) (x : Fin m → ℂ) :
+    companionField m A t (c • x)=c • companionField m A t x := by
+  funext i
+  change (if h : i.val+1<m then c*x ⟨i.val+1,h⟩ else ∑ j,A t j*(c*x j))=
+    c*(if h : i.val+1<m then x ⟨i.val+1,h⟩ else ∑ j,A t j*x j)
+  by_cases h : i.val+1<m
+  · simp only [dif_pos h]
+  · simp only [dif_neg h,Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro j _
+    ring
+
+theorem companion_field_sub (m : ℕ) (A : ℝ → Fin m → ℂ) (t : ℝ) (x y : Fin m → ℂ) :
+    companionField m A t (x-y)=companionField m A t x-companionField m A t y := by
+  rw [sub_eq_add_neg,show -y=(-1:ℂ) • y by simp,companion_field_add,companion_field_scale]
+  simp
+
+theorem companion_field_norm (m : ℕ) (A : ℝ → Fin m → ℂ) (t : ℝ) (x : Fin m → ℂ) (M : ℝ≥0)
+    (hM : ∑ j,‖A t j‖ ≤ (M:ℝ)) : ‖companionField m A t x‖ ≤ (1+(M:ℝ))*‖x‖ := by
+  apply (pi_norm_le_iff_of_nonneg (mul_nonneg (by positivity) (norm_nonneg x))).2
+  intro i
+  by_cases h : i.val+1<m
+  · change ‖(if h : i.val+1<m then x ⟨i.val+1,h⟩ else ∑ j,A t j*x j)‖≤_
+    rw [dif_pos h]
+    exact (norm_le_pi_norm x ⟨i.val+1,h⟩).trans (by nlinarith [M.coe_nonneg,norm_nonneg x])
+  · change ‖(if h : i.val+1<m then x ⟨i.val+1,h⟩ else ∑ j,A t j*x j)‖≤_
+    rw [dif_neg h]
+    calc
+      ‖∑ j,A t j*x j‖ ≤ ∑ j,‖A t j*x j‖ := norm_sum_le _ _
+      _ = ∑ j,‖A t j‖*‖x j‖ := by simp only [norm_mul]
+      _ ≤ ∑ j,‖A t j‖*‖x‖ := Finset.sum_le_sum (fun j _ => mul_le_mul_of_nonneg_left (norm_le_pi_norm x j) (norm_nonneg _))
+      _ = (∑ j,‖A t j‖)*‖x‖ := by rw [Finset.sum_mul]
+      _ ≤ (M:ℝ)*‖x‖ := mul_le_mul_of_nonneg_right hM (norm_nonneg x)
+      _ ≤ (1+(M:ℝ))*‖x‖ := by nlinarith [norm_nonneg x]
+
+theorem companion_field_lipschitz (m : ℕ) (A : ℝ → Fin m → ℂ) (t : ℝ) (M : ℝ≥0)
+    (hM : ∑ j,‖A t j‖ ≤ (M:ℝ)) : LipschitzWith (1+M) (companionField m A t) := by
+  apply LipschitzWith.of_dist_le_mul
+  intro x y
+  rw [dist_eq_norm,dist_eq_norm,← companion_field_sub]
+  push_cast
+  exact companion_field_norm m A t (x-y) M hM
+
+theorem jet_vector_derivative (m : ℕ) (A : ℝ → Fin m → ℂ) (U : Profile) (t : ℝ)
+    (h : agActual U.val m t=∑ j,A t j*agActual U.val j.val t) :
+    HasDerivAt (jetVector m U) (companionField m A t (jetVector m U t)) t := by
+  apply hasDerivAt_pi.mpr
+  intro i
+  have H := (at_smooth_all_jets U.val U.property i.val t).hasDerivAt
+  change HasDerivAt (agActual U.val i.val) (agActual U.val (i.val+1) t) t at H
+  apply H.congr_deriv
+  change agActual U.val (i.val+1) t=(if h : i.val+1<m then agActual U.val (i.val+1) t else ∑ j,A t j*agActual U.val j.val t)
+  by_cases hi : i.val+1<m
+  · rw [dif_pos hi]
+  · have he : i.val+1=m := by omega
+    rw [dif_neg hi,he,h]
+
+theorem clipped_time_mem (a b t : ℝ) (hab : a≤b) : max a (min b t) ∈ Icc a b :=
+  ⟨le_max_left _ _,max_le hab (min_le_left _ _)⟩
+
+theorem clipped_time_identity (a b t : ℝ) (h : t∈Icc a b) : max a (min b t)=t := by
+  rw [min_eq_right h.2,max_eq_right h.1]
+
+theorem companion_local_bound (m : ℕ) (A : ℝ → Fin m → ℂ) (hA : ∀ j,Continuous (fun t => A t j))
+    (a b : ℝ) (hab : a≤b) : ∃ M : ℝ≥0,∀ t∈Icc a b,∑ j,‖A t j‖≤(M:ℝ) := by
+  have hc : Continuous (fun t => ∑ j,‖A t j‖) := continuous_finset_sum _ (fun j _ => (hA j).norm)
+  obtain ⟨z,hz,hmax⟩ := isCompact_Icc.exists_isMaxOn (show (Icc a b).Nonempty from ⟨a,le_rfl,hab⟩) hc.continuousOn
+  let M : ℝ≥0 := ⟨∑ j,‖A z j‖,Finset.sum_nonneg (fun j _ => norm_nonneg _)⟩
+  exact ⟨M,fun t ht => hmax ht⟩
+
+theorem high_order_zero_initial_unique (m : ℕ) (hm : 0<m) (A : ℝ → Fin m → ℂ)
+    (hA : ∀ j,Continuous (fun t => A t j)) (U : Profile)
+    (h : ∀ t,agActual U.val m t=∑ j,A t j*agActual U.val j.val t)
+    (h0 : ∀ j : Fin m,agActual U.val j.val 0=0) : U=0 := by
+  apply profile_eq_of_values
+  intro t
+  let a := min 0 t-1
+  let b := max 0 t+1
+  have ha : a<0 := by dsimp [a]; linarith [min_le_left (0:ℝ) t]
+  have hb : 0<b := by dsimp [b]; linarith [le_max_left (0:ℝ) t]
+  have ht : t∈Ioo a b := by
+    constructor
+    · dsimp [a]; linarith [min_le_right (0:ℝ) t]
+    · dsimp [b]; linarith [le_max_right (0:ℝ) t]
+  obtain ⟨M,hM⟩ := companion_local_bound m A hA a b (ha.le.trans hb.le)
+  let A' := fun r : ℝ => A (max a (min b r))
+  have hl : ∀ r, LipschitzWith (1+M) (companionField m A' r) := fun r =>
+    companion_field_lipschitz m A' r M (hM _ (clipped_time_mem a b r (ha.le.trans hb.le)))
+  have hder : ∀ r∈Ioo a b,HasDerivAt (jetVector m U) (companionField m A' r (jetVector m U r)) r := by
+    intro r hr
+    have he : A' r=A r := by dsimp [A']; rw [clipped_time_identity a b r ⟨hr.1.le,hr.2.le⟩]
+    have H := jet_vector_derivative m A U r (h r)
+    simpa only [companionField,he] using H
+  have hz : ∀ r∈Ioo a b,HasDerivAt (fun _ : ℝ => (0:Fin m→ℂ))
+      (companionField m A' r ((fun _ : ℝ => (0:Fin m→ℂ)) r)) r := by
+    intro r _
+    rw [companion_field_zero]
+    exact hasDerivAt_const r _
+  have H := ax59_interval_unique (companionField m A') (1+M) hl (jetVector m U) (fun _ => 0) a b t
+    ⟨ha,hb⟩ ht hder hz (funext h0)
+  have H0 := congrFun H ⟨0,hm⟩
+  exact H0
+
+end HigherOrderUniqueness
+
+section StationaryTangentDimension
+
+def truncatedJet (m : ℕ) (x : Fin m → ℂ) (j : ℕ) : ℂ := if h : j<m then x ⟨j,h⟩ else 0
+
+theorem truncated_jet_add (m : ℕ) (x y : Fin m → ℂ) :
+    truncatedJet m (x+y)=fun j => truncatedJet m x j+truncatedJet m y j := by
+  funext j
+  unfold truncatedJet
+  by_cases h : j<m <;> simp [h]
+
+theorem truncated_jet_scale (m : ℕ) (x : Fin m → ℂ) (c : ℂ) :
+    truncatedJet m (c • x)=fun j => c*truncatedJet m x j := by
+  funext j
+  unfold truncatedJet
+  by_cases h : j<m <;> simp [h,smul_eq_mul]
+
+theorem truncated_jet_actual (m : ℕ) (U : Profile) (t : ℝ) (j : ℕ) (hj : j<m) :
+    truncatedJet m (jetVector m U t) j=agActual U.val j t := by simp [truncatedJet,hj,jetVector]
+
+def truncatedSlopeMap (m : ℕ) (x : ℕ → ℂ) (p : ajPoly) : (Fin m → ℂ) →ₗ[ℂ] ℂ where
+  toFun h := jetPolySlope x (truncatedJet m h) p
+  map_add' h k := by rw [truncated_jet_add,jet_poly_slope_add]
+  map_smul' c h := by rw [truncated_jet_scale,jet_poly_slope_scale]; rfl
+
+def slopeCoefficients (m : ℕ) (V : Profile) (p : ajPoly) (t : ℝ) (j : Fin m) : ℂ :=
+  truncatedSlopeMap m (fun i => agActual V.val i t) p ((Pi.basisFun ℂ (Fin m)) j)
+
+theorem truncated_slope_expansion (m : ℕ) (x : ℕ → ℂ) (p : ajPoly) (h : Fin m → ℂ) :
+    jetPolySlope x (truncatedJet m h) p=∑ j,h j*truncatedSlopeMap m x p ((Pi.basisFun ℂ (Fin m)) j) := by
+  let L := truncatedSlopeMap m x p
+  let b := Pi.basisFun ℂ (Fin m)
+  have hs : (∑ j,h j • b j)=h := by simpa only [b,Pi.basisFun_repr] using b.sum_repr h
+  change L h=_
+  calc
+    L h = L (∑ j,h j • b j) := congrArg L hs.symm
+    _ = _ := by
+      rw [map_sum]
+      apply Finset.sum_congr rfl
+      intro j _
+      rw [map_smul,smul_eq_mul]
+
+theorem jet_mon_continuous (x : ℕ → ℝ → ℂ) (hx : ∀ j,Continuous (x j)) (js : List ℕ) :
+    Continuous (fun t => jetMon (fun j => x j t) js) := by
+  induction js with
+  | nil => exact continuous_const
+  | cons j js ih => exact (hx j).mul ih
+
+theorem jet_mon_slope_continuous (x h : ℕ → ℝ → ℂ) (hx : ∀ j,Continuous (x j)) (hh : ∀ j,Continuous (h j))
+    (js : List ℕ) : Continuous (fun t => jetMonSlope (fun j => x j t) (fun j => h j t) js) := by
+  induction js with
+  | nil => exact continuous_const
+  | cons j js ih => exact ((hh j).mul (jet_mon_continuous x hx js)).add ((hx j).mul ih)
+
+theorem jet_poly_slope_continuous (x h : ℕ → ℝ → ℂ) (hx : ∀ j,Continuous (x j)) (hh : ∀ j,Continuous (h j))
+    (p : ajPoly) : Continuous (fun t => jetPolySlope (fun j => x j t) (fun j => h j t) p) := by
+  induction p with
+  | nil => exact continuous_const
+  | cons z p ih =>
+    rcases z with ⟨c,js⟩
+    exact (continuous_const.mul (jet_mon_slope_continuous x h hx hh js)).add ih
+
+theorem slope_coefficient_continuous (m : ℕ) (V : Profile) (p : ajPoly) (j : Fin m) :
+    Continuous (fun t => slopeCoefficients m V p t j) := by
+  exact jet_poly_slope_continuous (fun i => agActual V.val i)
+    (fun i _ => truncatedJet m ((Pi.basisFun ℂ (Fin m)) j) i)
+    (fun i => (at_smooth_actual V.val V.property i).continuous) (fun _ => continuous_const) p
+
+theorem lower_slope_actual_expansion (m : ℕ) (V U : Profile) (p : ajPoly) (t : ℝ)
+    (hp : ∀ z∈p,∀ j∈z.2,j<m) :
+    jetPolySlope (fun i => agActual V.val i t) (fun i => agActual U.val i t) p=
+      ∑ j : Fin m,slopeCoefficients m V p t j*agActual U.val j.val t := by
+  rw [jet_poly_slope_congr _ _ (truncatedJet m (jetVector m U t)) p
+    (fun z hz j hj => (truncated_jet_actual m U t j (hp z hz j hj)).symm)]
+  rw [truncated_slope_expansion]
+  apply Finset.sum_congr rfl
+  intro j _
+  change agActual U.val j.val t*slopeCoefficients m V p t j=_
+  ring
+
+theorem stationary_slope_coefficients (V U : Profile) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (p : ajPoly) (hp : ajStationary n c=(-2,[2*n-1])::p)
+    (hl : ∀ z∈p,∀ j∈z.2,j<2*n-1) (t : ℝ) :
+    stationarySlope V.val U.val n c t= -2*agActual U.val (2*n-1) t+
+      ∑ j : Fin (2*n-1),slopeCoefficients (2*n-1) V p t j*agActual U.val j.val t := by
+  unfold stationarySlope
+  rw [hp]
+  simp only [jetPolySlope,jetMonSlope,jetMon,mul_one,mul_zero,add_zero]
+  rw [lower_slope_actual_expansion _ _ _ _ _ hl]
+
+theorem stationary_homogeneous_jet_equation (V U : Profile) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (p : ajPoly) (hp : ajStationary n c=(-2,[2*n-1])::p)
+    (hl : ∀ z∈p,∀ j∈z.2,j<2*n-1) (h : ∀ t,stationarySlope V.val U.val n c t=0) (t : ℝ) :
+    agActual U.val (2*n-1) t=∑ j : Fin (2*n-1),(slopeCoefficients (2*n-1) V p t j/2)*agActual U.val j.val t := by
+  have H := h t
+  rw [stationary_slope_coefficients V U n hn c p hp hl t] at H
+  have he : (∑ j : Fin (2*n-1),(slopeCoefficients (2*n-1) V p t j/2)*agActual U.val j.val t)=
+      (∑ j : Fin (2*n-1),slopeCoefficients (2*n-1) V p t j*agActual U.val j.val t)/2 := by
+    rw [Finset.sum_div]
+    apply Finset.sum_congr rfl
+    intro j _
+    ring
+  rw [he]
+  linear_combination (-1/2:ℂ)*H
+
+theorem stationary_zero_initial_unique (V U : Profile) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (h : ∀ t,stationarySlope V.val U.val n c t=0) (h0 : ∀ j : Fin (2*n-1),agActual U.val j.val 0=0) : U=0 := by
+  obtain ⟨p,hp,hl⟩ := stationary_remainder_order n hn c
+  exact high_order_zero_initial_unique (2*n-1) (by omega)
+    (fun t j => slopeCoefficients (2*n-1) V p t j/2)
+    (fun j => (slope_coefficient_continuous (2*n-1) V p j).div_const 2) U
+    (stationary_homogeneous_jet_equation V U n hn c p hp hl h) h0
+
+def tangentPairValue (V : Profile) (n : ℕ) (c : ℕ → ℂ) (t : ℝ)
+    (z : Profile × (Fin (n-1) → ℂ)) : ℂ :=
+  stationarySlope V.val z.1.val n c t+∑ j : Fin (n-1),z.2 j*aoF V.val 1 (j.val+1) t
+
+theorem tangent_pair_add (V : Profile) (n : ℕ) (c : ℕ → ℂ) (t : ℝ)
+    (z w : Profile × (Fin (n-1) → ℂ)) :
+    tangentPairValue V n c t (z+w)=tangentPairValue V n c t z+tangentPairValue V n c t w := by
+  unfold tangentPairValue
+  change stationarySlope V.val (fun r => z.1.val r+w.1.val r) n c t+
+    (∑ j : Fin (n-1),(z.2 j+w.2 j)*aoF V.val 1 (j.val+1) t)=_
+  rw [stationary_slope_add V.val z.1.val w.1.val z.1.property w.1.property n c t]
+  simp only [add_mul,Finset.sum_add_distrib]
+  ring
+
+theorem tangent_pair_scale (V : Profile) (n : ℕ) (c : ℕ → ℂ) (t : ℝ)
+    (z : Profile × (Fin (n-1) → ℂ)) (d : ℂ) :
+    tangentPairValue V n c t (d • z)=d*tangentPairValue V n c t z := by
+  unfold tangentPairValue
+  change stationarySlope V.val (fun r => d*z.1.val r) n c t+
+    (∑ j : Fin (n-1),(d*z.2 j)*aoF V.val 1 (j.val+1) t)=_
+  rw [stationary_slope_scale V.val z.1.val z.1.property d n c t,mul_add,Finset.mul_sum]
+  congr 1
+  apply Finset.sum_congr rfl
+  intro j _
+  ring
+
+def tangentFunctional (V : Profile) (n : ℕ) (c : ℕ → ℂ) (t : ℝ) :
+    (Profile × (Fin (n-1) → ℂ)) →ₗ[ℂ] ℂ where
+  toFun := tangentPairValue V n c t
+  map_add' := tangent_pair_add V n c t
+  map_smul' d z := tangent_pair_scale V n c t z d
+
+def tangentPairs (V : Profile) (n : ℕ) (c : ℕ → ℂ) : Submodule ℂ (Profile × (Fin (n-1) → ℂ)) where
+  carrier := {z | ∀ t,tangentFunctional V n c t z=0}
+  zero_mem' := by intro t; exact map_zero _
+  add_mem' := by
+    intro z w hz hw t
+    rw [map_add,hz t,hw t,add_zero]
+  smul_mem' := by
+    intro d z hz t
+    rw [map_smul,hz t,smul_zero]
+
+def tangentJetData (V : Profile) (n : ℕ) (c : ℕ → ℂ) :
+    (tangentPairs V n c) →ₗ[ℂ] ((Fin (2*n-1)→ℂ) × (Fin (n-1)→ℂ)) where
+  toFun z := (jetVector (2*n-1) z.val.1 0,z.val.2)
+  map_add' z w := by
+    apply Prod.ext
+    · funext j
+      change agActual (fun r => z.val.1.val r+w.val.1.val r) j.val 0=
+        agActual z.val.1.val j.val 0+agActual w.val.1.val j.val 0
+      rw [ax51_jet_add _ _ z.val.1.property w.val.1.property j.val]
+    · rfl
+  map_smul' d z := by
+    apply Prod.ext
+    · funext j
+      change agActual (fun r => d*z.val.1.val r) j.val 0=d*agActual z.val.1.val j.val 0
+      rw [ax51_jet_const_mul _ z.val.1.property d j.val]
+    · rfl
+
+theorem tangent_jet_data_zero_unique (V : Profile) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (z : tangentPairs V n c) (h : tangentJetData V n c z=0) : z=0 := by
+  have h0 : ∀ j : Fin (2*n-1),agActual z.val.1.val j.val 0=0 := fun j => congrFun (congrArg Prod.fst h) j
+  have hc : z.val.2=0 := congrArg Prod.snd h
+  have hs : ∀ t,stationarySlope V.val z.val.1.val n c t=0 := by
+    intro t
+    have H := z.property t
+    change stationarySlope V.val z.val.1.val n c t+∑ j : Fin (n-1),z.val.2 j*aoF V.val 1 (j.val+1) t=0 at H
+    simpa [hc] using H
+  have hu := stationary_zero_initial_unique V z.val.1 n hn c hs h0
+  apply Subtype.ext
+  exact Prod.ext hu hc
+
+theorem tangent_jet_data_injective (V : Profile) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) :
+    Function.Injective (tangentJetData V n c) := by
+  intro z w h
+  have H : tangentJetData V n c (z-w)=0 := by rw [map_sub,h,sub_self]
+  exact sub_eq_zero.mp (tangent_jet_data_zero_unique V n hn c (z-w) H)
+
+theorem tangent_pairs_finite_dimensional (V : Profile) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) :
+    FiniteDimensional ℂ (tangentPairs V n c) :=
+  FiniteDimensional.of_injective (tangentJetData V n c) (tangent_jet_data_injective V n hn c)
+
+-- Every tangent pair (including the moving coefficients) is determined
+-- by 2n-1 initial jets and n-1 coefficient variations.
+theorem tangent_pairs_dimension_bound (V : Profile) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) :
+    Module.finrank ℂ (tangentPairs V n c) ≤ (2*n-1)+(n-1) := by
+  letI := tangent_pairs_finite_dimensional V n hn c
+  have H := LinearMap.finrank_le_finrank_of_injective (tangent_jet_data_injective V n hn c)
+  simpa [Module.finrank_prod,Module.finrank_pi] using H
+
+theorem tangent_pairs_spanning_profiles (V : Profile) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) :
+    ∃ m : ℕ,m≤(2*n-1)+(n-1) ∧ ∃ P : Fin m → Profile,∀ z : tangentPairs V n c,FiniteProfiles P z.val.1 := by
+  letI := tangent_pairs_finite_dimensional V n hn c
+  let m := Module.finrank ℂ (tangentPairs V n c)
+  let B := Module.finBasis ℂ (tangentPairs V n c)
+  let P : Fin m → Profile := fun j => (B j).val.1
+  refine ⟨m,tangent_pairs_dimension_bound V n hn c,P,?_⟩
+  intro z
+  refine ⟨fun j => B.repr z j,?_⟩
+  have H := B.sum_repr z
+  let L : (tangentPairs V n c) →ₗ[ℂ] Profile :=
+    (LinearMap.fst ℂ Profile (Fin (n-1)→ℂ)).comp (tangentPairs V n c).subtype
+  have h := congrArg L H
+  rw [map_sum] at h
+  simp only [map_smul] at h
+  exact h.symm
+
+theorem tangent_pair_of_lower_flow (V U : Profile) (n : ℕ) (c d : ℕ → ℂ)
+    (h : ∀ t,stationarySlope V.val U.val n c t+lowerFlowCorrection V.val n d t=0) :
+    ∃ z : tangentPairs V n c,z.val.1=U := by
+  let z : Profile × (Fin (n-1)→ℂ) := (U,fun j => d (j.val+1))
+  have hz : z∈tangentPairs V n c := by
+    intro t
+    change stationarySlope V.val U.val n c t+∑ j : Fin (n-1),d (j.val+1)*aoF V.val 1 (j.val+1) t=0
+    rw [Fin.sum_univ_eq_sum_range (fun j => d (j+1)*aoF V.val 1 (j+1) t)]
+    exact h t
+  exact ⟨⟨z,hz⟩,rfl⟩
+
+theorem full_rank_excludes_stationary_tangent {N : ℕ} (V : Profile) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (O : Fin N → Profile →ₗ[ℂ] ℂ) (U : Fin N → Profile) (hM : (observationMatrix O U).rank=N)
+    (hN : (2*n-1)+(n-1)<N) : ∃ j,¬ ∃ d : ℕ → ℂ,
+      ∀ t,stationarySlope V.val (U j).val n c t+lowerFlowCorrection V.val n d t=0 := by
+  obtain ⟨m,hm,P,hP⟩ := tangent_pairs_spanning_profiles V n hn c
+  obtain ⟨j,hj⟩ := full_rank_transverse_profile O U hM (hm.trans_lt hN) P
+  refine ⟨j,?_⟩
+  rintro ⟨d,hd⟩
+  obtain ⟨z,hz⟩ := tangent_pair_of_lower_flow V (U j) n c d hd
+  apply hj
+  rw [← hz]
+  exact hP z
+
+-- Fixed-order stationary obstruction after an actual source-to-potential
+-- transfer. Here the rank belongs to the scalar forcing, not to TT stress.
+theorem scalar_stationary_tangent_obstruction {N : ℕ} (a V : Profile) (ha : ∀ t,a.val t≠0) (K : ℂ)
+    (B : Fundamental (tracePotential V K) 0) (C : Fundamental V 0) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (O : Fin N → Profile →ₗ[ℂ] ℂ) (F : Fin N → Profile) (hM : (observationMatrix O F).rank=N)
+    (hN : (2*n-1)+(n-1)<N) : ∃ j,¬ ∃ d : ℕ → ℂ,∀ t,
+      stationarySlope V.val (scalarPotentialTransfer a V ha K B (F j)).val n c t+lowerFlowCorrection V.val n d t=0 := by
+  apply full_rank_excludes_stationary_tangent V n hn c
+    (pullObservations O (scalarForcingRecover a V K C)) (fun j => scalarPotentialTransfer a V ha K B (F j)) _ hN
+  rw [scalar_potential_transfer_rank a V ha K B C O F,hM]
+
+theorem scalar_stress_stationary_tangent_obstruction {N : ℕ} (a V : Profile) (ha : ∀ t,a.val t≠0) (K κ : ℂ) (hκ : κ≠0)
+    (B : Fundamental (tracePotential V K) 0) (C : Fundamental V 0) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (O : Fin N → Profile →ₗ[ℂ] ℂ) (F : Fin N → Profile) (hM : (observationMatrix O F).rank=N)
+    (hN : (2*n-1)+(n-1)<N) : ∃ j,¬ ∃ d : ℕ → ℂ,∀ t,
+      stationarySlope V.val (scalarStressTransfer a V ha K κ B (F j)).val n c t+lowerFlowCorrection V.val n d t=0 := by
+  apply full_rank_excludes_stationary_tangent V n hn c
+    (pullObservations O (scalarStressRecover a V ha K κ hκ C)) (fun j => scalarStressTransfer a V ha K κ B (F j)) _ hN
+  rw [scalar_stress_rank a V ha K κ hκ B C O F,hM]
+
+end StationaryTangentDimension
+
+section FeedbackTransfer
+variable {X Y : Type*} [AddCommGroup X] [Module ℂ X] [AddCommGroup Y] [Module ℂ Y]
+
+-- This section proves source recovery even in the presence of linear
+-- feedback. Existence of the full feedback solution is not assumed proven.
+theorem feedback_source_recovery (L K : X →ₗ[ℂ] Y) (G : Y →ₗ[ℂ] X)
+    (hG : ∀ F,L (G F)=F) (U : X) (F : Y) (h : U=G (F+K U)) :
+    (L-K) U=F := by
+  have H : L U=F+K U := (congrArg L h).trans (hG _)
+  change L U-K U=F
+  rw [H,add_sub_cancel_right]
+
+theorem feedback_source_unique (L K : X →ₗ[ℂ] Y) (G : Y →ₗ[ℂ] X)
+    (hG : ∀ F,L (G F)=F) (U : X) (F H : Y)
+    (hF : U=G (F+K U)) (hH : U=G (H+K U)) : F=H :=
+  (feedback_source_recovery L K G hG U F hF).symm.trans (feedback_source_recovery L K G hG U H hH)
+
+theorem feedback_equation_add (G : Y →ₗ[ℂ] X) (K : X →ₗ[ℂ] Y)
+    (U V : X) (F H : Y) (hU : U=G (F+K U)) (hV : V=G (H+K V)) :
+    U+V=G (F+H+K (U+V)) := by
+  rw [map_add K,show F+H+(K U+K V)=(F+K U)+(H+K V) by abel,map_add G,← hU,← hV]
+
+theorem feedback_equation_scale (G : Y →ₗ[ℂ] X) (K : X →ₗ[ℂ] Y)
+    (U : X) (F : Y) (z : ℂ) (hU : U=G (F+K U)) :
+    z • U=G (z • F+K (z • U)) := by
+  rw [map_smul K,← smul_add,map_smul G,← hU]
+
+theorem feedback_observation_matrix {N M : ℕ} (L K : X →ₗ[ℂ] Y) (G : Y →ₗ[ℂ] X)
+    (hG : ∀ F,L (G F)=F) (O : Fin N → Y →ₗ[ℂ] ℂ) (U : Fin M → X) (F : Fin M → Y)
+    (h : ∀ j,U j=G (F j+K (U j))) :
+    observationMatrix (pullObservations O (L-K)) U=observationMatrix O F :=
+  observation_left_inverse O (L-K) U F (fun j => feedback_source_recovery L K G hG _ _ (h j))
+
+theorem feedback_observation_rank {N M : ℕ} (L K : X →ₗ[ℂ] Y) (G : Y →ₗ[ℂ] X)
+    (hG : ∀ F,L (G F)=F) (O : Fin N → Y →ₗ[ℂ] ℂ) (U : Fin M → X) (F : Fin M → Y)
+    (h : ∀ j,U j=G (F j+K (U j))) :
+    (observationMatrix (pullObservations O (L-K)) U).rank=(observationMatrix O F).rank := by
+  rw [feedback_observation_matrix L K G hG O U F h]
+
+theorem feedback_transverse {N m : ℕ} (L K : X →ₗ[ℂ] Y) (G : Y →ₗ[ℂ] X)
+    (hG : ∀ F,L (G F)=F) (O : Fin N → Y →ₗ[ℂ] ℂ) (U : Fin N → X) (F : Fin N → Y)
+    (h : ∀ j,U j=G (F j+K (U j))) (hM : (observationMatrix O F).rank=N) (hm : m<N)
+    (P : Fin m → X) : ∃ j,¬ FiniteProfiles P (U j) :=
+  full_rank_transfer_excludes_profiles O (L-K) U F (fun j => feedback_source_recovery L K G hG _ _ (h j)) hM hm P
+
+theorem feedback_relation_transfer {N : ℕ} (L K : X →ₗ[ℂ] Y) (G : Y →ₗ[ℂ] X)
+    (hG : ∀ F,L (G F)=F) (O : Fin N → Y →ₗ[ℂ] ℂ) (U : Fin N → X) (F : Fin N → Y)
+    (h : ∀ j,U j=G (F j+K (U j))) (hM : (observationMatrix O F).det≠0) (c : Fin N → ℂ)
+    (hc : ∑ j,c j • U j=0) : c=0 :=
+  full_rank_relation_transfer O (L-K) U F (fun j => feedback_source_recovery L K G hG _ _ (h j)) hM c hc
+
+end FeedbackTransfer
+
+section SpectralVacuum
+
+-- Concrete algebraic vacuum plus one spectral excitation sector. The
+-- cutoff pairing is an actual integral. No representation of the full
+-- curved-space field algebra is inferred from this reduced model.
+abbrev VacuumSpace := ℂ × Profile
+
+def vacuumVector : VacuumSpace := (1,0)
+
+def cutoffFunctional (w : Profile) (lo hi : ℝ) : Profile →ₗ[ℂ] ℂ where
+  toFun f := ∫ x in lo..hi,w.val x*f.val x
+  map_add' f g := by
+    change (∫ x in lo..hi,w.val x*(f.val x+g.val x))=
+      (∫ x in lo..hi,w.val x*f.val x)+(∫ x in lo..hi,w.val x*g.val x)
+    have he : ∀ x,w.val x*(f.val x+g.val x)=w.val x*f.val x+w.val x*g.val x := fun x => mul_add _ _ _
+    simp only [he]
+    exact intervalIntegral.integral_add ((w.property.continuous.mul f.property.continuous).intervalIntegrable _ _)
+      ((w.property.continuous.mul g.property.continuous).intervalIntegrable _ _)
+  map_smul' z f := by
+    change (∫ x in lo..hi,w.val x*(z*f.val x))=z*(∫ x in lo..hi,w.val x*f.val x)
+    have he : ∀ x,w.val x*(z*f.val x)=z*(w.val x*f.val x) := fun x => by ring
+    simp only [he,intervalIntegral.integral_const_mul]
+
+def spectralVertex (l : Profile →ₗ[ℂ] ℂ) (p : Profile) : Module.End ℂ VacuumSpace where
+  toFun z := (l z.2,z.1 • p)
+  map_add' x y := by
+    apply Prod.ext
+    · exact l.map_add x.2 y.2
+    · exact add_smul x.1 y.1 p
+  map_smul' c z := by
+    apply Prod.ext
+    · exact l.map_smul c z.2
+    · exact smul_smul c z.1 p
+
+def vacuumEval : Module.End ℂ VacuumSpace →ₗ[ℂ] ℂ where
+  toFun A := (A vacuumVector).1
+  map_add' _ _ := rfl
+  map_smul' _ _ := rfl
+
+theorem spectral_vertex_apply (l : Profile →ₗ[ℂ] ℂ) (p : Profile) (z : VacuumSpace) :
+    spectralVertex l p z=(l z.2,z.1 • p) := rfl
+
+theorem spectral_vertex_vacuum (l : Profile →ₗ[ℂ] ℂ) (p : Profile) :
+    spectralVertex l p vacuumVector=(0,p) := by simp [spectralVertex,vacuumVector]
+
+theorem vacuum_eval_identity : vacuumEval (1 : Module.End ℂ VacuumSpace)=1 := rfl
+
+theorem spectral_vertex_centered (l : Profile →ₗ[ℂ] ℂ) (p : Profile) : vacuumEval (spectralVertex l p)=0 := by
+  change (spectralVertex l p vacuumVector).1=0
+  rw [spectral_vertex_vacuum]
+
+theorem spectral_vertex_pair (l m : Profile →ₗ[ℂ] ℂ) (p q : Profile) :
+    vacuumEval (spectralVertex l p*spectralVertex m q)=l q := by
+  change (spectralVertex l p (spectralVertex m q vacuumVector)).1=l q
+  rw [spectral_vertex_vacuum,spectral_vertex_apply]
+
+theorem spectral_vertex_commutator (l m : Profile →ₗ[ℂ] ℂ) (p q : Profile) :
+    vacuumEval (EBP.AX129.comm (spectralVertex l p) (spectralVertex m q))=l q-m p := by
+  rw [EBP.AX129.comm,map_sub,spectral_vertex_pair,spectral_vertex_pair]
+
+theorem spectral_vertex_triple_centered (l m n : Profile →ₗ[ℂ] ℂ) (p q r : Profile) :
+    vacuumEval (spectralVertex l p*spectralVertex m q*spectralVertex n r)=0 := by
+  change (spectralVertex l p (spectralVertex m q (spectralVertex n r vacuumVector))).1=0
+  rw [spectral_vertex_vacuum,spectral_vertex_apply,spectral_vertex_apply]
+  simp
+
+theorem spectral_vertex_four_point (l m n o : Profile →ₗ[ℂ] ℂ) (p q r s : Profile) :
+    vacuumEval (spectralVertex l p*spectralVertex m q*spectralVertex n r*spectralVertex o s)=l q*n s := by
+  change (spectralVertex l p (spectralVertex m q (spectralVertex n r (spectralVertex o s vacuumVector)))).1=_
+  rw [spectral_vertex_vacuum,spectral_vertex_apply,spectral_vertex_apply,spectral_vertex_apply]
+  simp [mul_comm]
+
+-- The rank-one excitation model is not a Gaussian Fock representation:
+-- its four point function above contains only the adjacent pairing.
+-- It is used solely for a concrete regulated two-point response.
+def energyProfile : Profile := profile (fun w : ℝ => (w:ℂ)) Complex.ofRealCLM.contDiff
+
+def pairDensityProfile (p q P Q k : ℝ) : Profile :=
+  profile (fun w => (wickNorm p q P Q:ℂ)*((w:ℂ)^2-(k:ℂ)^2)^2) (by fun_prop)
+
+def expProfile (z : ℂ) : Profile := profile (fun w : ℝ => Complex.exp (z*(w:ℂ))) (by fun_prop)
+
+def cutoffWeight (p q P Q e k : ℝ) : Profile :=
+  mulProfile (pairDensityProfile p q P Q k) (expProfile (-(e:ℂ)))
+
+def phaseProfile (r : ℝ) : Profile := expProfile (-(r:ℂ)*Complex.I)
+
+theorem phase_profile_zero : phaseProfile 0=constProfile 1 := by
+  apply profile_eq_of_values
+  intro t
+  simp [phaseProfile,expProfile,constProfile,profile]
+
+theorem phase_profile_add (r s : ℝ) : mulProfile (phaseProfile r) (phaseProfile s)=phaseProfile (r+s) := by
+  apply profile_eq_of_values
+  intro t
+  change Complex.exp (-(r:ℂ)*Complex.I*(t:ℂ))*Complex.exp (-(s:ℂ)*Complex.I*(t:ℂ))=
+    Complex.exp (-((r+s:ℝ):ℂ)*Complex.I*(t:ℂ))
+  rw [← Complex.exp_add]
+  congr 1
+  push_cast
+  ring
+
+theorem phase_profile_inverse (r : ℝ) : mulProfile (phaseProfile r) (phaseProfile (-r))=constProfile 1 := by
+  rw [phase_profile_add,add_neg_cancel,phase_profile_zero]
+
+theorem pair_density_profile_eval (p q P Q k w : ℝ) :
+    (pairDensityProfile p q P Q k).val w=(polarizedDensity p q P Q k w:ℂ) := by
+  rw [wick_density_normalization]
+  push_cast
+  rfl
+
+theorem cutoff_pair_integral (p q P Q e r k R : ℝ) :
+    cutoffFunctional (cutoffWeight p q P Q e k) |k| R (phaseProfile r)=spectralPair p q P Q e r k R := by
+  unfold spectralPair
+  change (∫ w in |k|..R,(pairDensityProfile p q P Q k).val w*Complex.exp (-(e:ℂ)*(w:ℂ))*
+    Complex.exp (-(r:ℂ)*Complex.I*(w:ℂ)))=_
+  apply intervalIntegral.integral_congr
+  intro w _
+  rw [pair_density_profile_eval,mul_assoc,← Complex.exp_add]
+  congr 1
+  unfold spectralZ
+  ring
+
+def phaseFunctional (w : Profile) (lo hi r : ℝ) : Profile →ₗ[ℂ] ℂ :=
+  (cutoffFunctional w lo hi).comp (mulProfile (phaseProfile (-r)))
+
+def cutoffVertex (p q P Q e k R r : ℝ) : Module.End ℂ VacuumSpace :=
+  spectralVertex (phaseFunctional (cutoffWeight p q P Q e k) |k| R r) (phaseProfile r)
+
+theorem cutoff_vertex_centered (p q P Q e k R r : ℝ) :
+    vacuumEval (cutoffVertex p q P Q e k R r)=0 := spectral_vertex_centered _ _
+
+theorem cutoff_vertex_pair (p q P Q e k R r s : ℝ) :
+    vacuumEval (cutoffVertex p q P Q e k R r*cutoffVertex p q P Q e k R s)=spectralPair p q P Q e (s-r) k R := by
+  unfold cutoffVertex
+  rw [spectral_vertex_pair]
+  change cutoffFunctional (cutoffWeight p q P Q e k) |k| R (mulProfile (phaseProfile (-r)) (phaseProfile s))=_
+  rw [phase_profile_add,show -r+s=s-r by ring,cutoff_pair_integral]
+
+theorem cutoff_vertex_commutator (p q P Q e k R r s : ℝ) :
+    vacuumEval (EBP.AX129.comm (cutoffVertex p q P Q e k R r) (cutoffVertex p q P Q e k R s))=
+      spectralPair p q P Q e (s-r) k R-spectralPair p q P Q e (r-s) k R := by
+  rw [EBP.AX129.comm,map_sub,cutoff_vertex_pair,cutoff_vertex_pair]
+
+theorem cutoff_vertex_equal_time_commutator (p q P Q e k R r : ℝ) :
+    vacuumEval (EBP.AX129.comm (cutoffVertex p q P Q e k R r) (cutoffVertex p q P Q e k R r))=0 := by
+  rw [cutoff_vertex_commutator,sub_self]
+
+theorem cutoff_vertex_commutator_reverse (p q P Q e k R r s : ℝ) :
+    vacuumEval (EBP.AX129.comm (cutoffVertex p q P Q e k R r) (cutoffVertex p q P Q e k R s))=
+      -vacuumEval (EBP.AX129.comm (cutoffVertex p q P Q e k R s) (cutoffVertex p q P Q e k R r)) := by
+  rw [cutoff_vertex_commutator,cutoff_vertex_commutator]
+  ring
+
+-- An actual Taylor-family variation in the reduced operator algebra.
+theorem cutoff_vertex_variation (p q P Q e k R r s : ℝ) :
+    Tendsto (fun δ : ℝ => (regulatedExpectation vacuumEval
+      ((-Complex.I) • cutoffVertex p q P Q e k R r) (cutoffVertex p q P Q e k R s) 0 δ-
+      vacuumEval (cutoffVertex p q P Q e k R s))/(δ:ℂ))
+      (𝓝[≠] (0:ℝ)) (𝓝 (-Complex.I*(spectralPair p q P Q e (s-r) k R-spectralPair p q P Q e (r-s) k R))) := by
+  have H := expectation_first_variation vacuumEval ((-Complex.I) • cutoffVertex p q P Q e k R r)
+    (cutoffVertex p q P Q e k R s) 0
+  rw [slope_metric_vertex,cutoff_vertex_commutator,map_zero,zero_add] at H
+  exact H
+
+end SpectralVacuum
+
+section BoundedOrder
+
+-- A normalized stationary identity is a genuine nontrivial relation
+-- among the first N flows, for every order m <= N.
+def paddedStationary (m : ℕ) (c : ℕ → ℂ) (j : ℕ) : ℂ :=
+  if j=m then 1 else if j<m then c j else 0
+
+theorem padded_stationary_top (m : ℕ) (c : ℕ → ℂ) : paddedStationary m c m=1 := by simp [paddedStationary]
+
+theorem padded_stationary_lower (m j : ℕ) (c : ℕ → ℂ) (hj : j<m) :
+    paddedStationary m c j=c j := by simp [paddedStationary,ne_of_lt hj,hj]
+
+theorem padded_stationary_upper (m j : ℕ) (c : ℕ → ℂ) (hj : m<j) :
+    paddedStationary m c j=0 := by simp [paddedStationary,ne_of_gt hj,not_lt_of_ge hj.le]
+
+theorem padded_stationary_sum (V : ℝ → ℂ) (m : ℕ) (hm : 0<m) (c : ℕ → ℂ) (t : ℝ) :
+    (∑ j∈Finset.range m,paddedStationary m c (j+1)*aoF V 1 (j+1) t)=ajValue V (ajStationary m c) t := by
+  have he : m-1+1=m := by omega
+  calc
+    _ = ∑ j∈Finset.range (m-1+1),paddedStationary m c (j+1)*aoF V 1 (j+1) t := by rw [he]
+    _ = (∑ j∈Finset.range (m-1),c (j+1)*aoF V 1 (j+1) t)+aoF V 1 m t := by
+      rw [Finset.sum_range_succ,he,padded_stationary_top,one_mul]
+      congr 1
+      apply Finset.sum_congr rfl
+      intro j hj
+      rw [padded_stationary_lower m (j+1) c (by have := Finset.mem_range.mp hj; omega)]
+    _ = _ := by rw [ax30_stationary_sum,add_comm]
+
+theorem padded_stationary_extended_sum (V : ℝ → ℂ) (m N : ℕ) (hm : 0<m) (hN : m≤N)
+    (c : ℕ → ℂ) (t : ℝ) :
+    (∑ j∈Finset.range N,paddedStationary m c (j+1)*aoF V 1 (j+1) t)=ajValue V (ajStationary m c) t := by
+  calc
+    _ = ∑ j∈Finset.range m,paddedStationary m c (j+1)*aoF V 1 (j+1) t := by
+      symm
+      apply Finset.sum_subset (Finset.range_mono hN)
+      intro j _ hj
+      have hle : m≤j := by
+        by_contra hn
+        exact hj (Finset.mem_range.mpr (by omega))
+      rw [padded_stationary_upper m (j+1) c (by omega),zero_mul]
+    _ = _ := padded_stationary_sum V m hm c t
+
+
+def fullFlowSample (V : ℝ → ℂ) (N : ℕ) (T : Fin N → ℝ) : Matrix (Fin N) (Fin N) ℂ :=
+  fun i j => aoF V 1 (j.val+1) (T i)
+
+theorem full_flow_sample_relation (V : ℝ → ℂ) (m N : ℕ) (hm : 0<m) (hN : m≤N)
+    (T : Fin N → ℝ) (c : ℕ → ℂ) (hs : ∀ t,ajValue V (ajStationary m c) t=0) :
+    (fullFlowSample V N T).mulVec (fun j => paddedStationary m c (j.val+1))=0 := by
+  funext i
+  change (∑ j : Fin N,aoF V 1 (j.val+1) (T i)*paddedStationary m c (j.val+1))=0
+  calc
+    _ = ∑ j : Fin N,paddedStationary m c (j.val+1)*aoF V 1 (j.val+1) (T i) := by
+      apply Finset.sum_congr rfl
+      intro j _
+      ring
+    _ = _ := by
+      rw [Fin.sum_univ_eq_sum_range (fun j => paddedStationary m c (j+1)*aoF V 1 (j+1) (T i)),padded_stationary_extended_sum V m N hm hN c,hs]
+
+theorem full_flow_sample_excludes_bounded_order (V : ℝ → ℂ) (N : ℕ) (T : Fin N → ℝ)
+    (hD : (fullFlowSample V N T).det≠0) :
+    ∀ m,0<m → m≤N → ¬ ∃ c : ℕ → ℂ,∀ t,ajValue V (ajStationary m c) t=0 := by
+  intro m hm hN
+  rintro ⟨c,hc⟩
+  have h := full_flow_sample_relation V m N hm hN T c hc
+  have hzero := sampled_solution_unique (fullFlowSample V N T) 0 _ 0 h (by simp) hD
+  have H := congrFun hzero (⟨m-1,by omega⟩ : Fin N)
+  change paddedStationary m c (m-1+1)=0 at H
+  rw [show m-1+1=m by omega,padded_stationary_top] at H
+  exact one_ne_zero H
+
+theorem bounded_order_forces_sample_singular (V : ℝ → ℂ) (m N : ℕ) (hm : 0<m) (hN : m≤N)
+    (T : Fin N → ℝ) (c : ℕ → ℂ) (hs : ∀ t,ajValue V (ajStationary m c) t=0) :
+    (fullFlowSample V N T).det=0 := by
+  by_contra hD
+  exact full_flow_sample_excludes_bounded_order V N T hD m hm hN ⟨c,hs⟩
+
+-- A finite determinant witness also excludes every bounded order in a
+-- neighbourhood, so the witness need not be recomputed at each parameter.
+theorem bounded_order_open_exclusion (W : ℝ → ℝ → ℂ) (N : ℕ) (T : Fin N → ℝ)
+    (hc : ContinuousAt (fun e => (fullFlowSample (W e) N T).det) 0)
+    (hD : (fullFlowSample (W 0) N T).det≠0) :
+    ∀ᶠ e in 𝓝 (0:ℝ),∀ m,0<m → m≤N → ¬ ∃ c : ℕ → ℂ,∀ t,ajValue (W e) (ajStationary m c) t=0 := by
+  filter_upwards [hc.eventually_ne hD] with e he
+  exact full_flow_sample_excludes_bounded_order (W e) N T he
+
+end BoundedOrder
+
+section SpectralRegulatorConsequences
+
+-- The two-point Hermiticity identity is isolated: the reduction to the
+-- actual AX129 spectral commutator is explicit and does not assume a
+-- full stress tensor representation.
+theorem reduced_commutator_of_hermiticity (p q P Q e k R r : ℝ)
+    (h : spectralPair p q P Q e (-r) k R=star (spectralPair p q P Q e r k R)) :
+    -Complex.I*vacuumEval (EBP.AX129.comm (cutoffVertex p q P Q e k R 0) (cutoffVertex p q P Q e k R r))=
+      spectralCommutator p q P Q e r k R := by
+  rw [cutoff_vertex_commutator,sub_zero,zero_sub,h]
+  rfl
+
+theorem reduced_commutator_exact (p q P Q e k R r : ℝ)
+    (h : spectralPair p q P Q e (-r) k R=star (spectralPair p q P Q e r k R)) :
+    -Complex.I*vacuumEval (EBP.AX129.comm (cutoffVertex p q P Q e k R 0) (cutoffVertex p q P Q e k R r))=
+      (wickCutoff p q P Q e r k R:ℂ) := by
+  rw [reduced_commutator_of_hermiticity p q P Q e k R r h,spectral_commutator_exact]
+
+theorem reduced_commutator_real (p q P Q e k R r : ℝ)
+    (h : spectralPair p q P Q e (-r) k R=star (spectralPair p q P Q e r k R)) :
+    (-Complex.I*vacuumEval (EBP.AX129.comm (cutoffVertex p q P Q e k R 0) (cutoffVertex p q P Q e k R r))).im=0 := by
+  rw [reduced_commutator_exact p q P Q e k R r h]
+  exact Complex.ofReal_im _
+
+theorem reduced_commutator_cutoff_limit (p q P Q e k r : ℝ) (he : 0<e)
+    (h : ∀ R,spectralPair p q P Q e (-r) k R=star (spectralPair p q P Q e r k R)) :
+    Tendsto (fun R => (-Complex.I*vacuumEval (EBP.AX129.comm (cutoffVertex p q P Q e k R 0)
+      (cutoffVertex p q P Q e k R r))).re) atTop (𝓝 (wickNorm p q P Q*regulatedTail e r |k|)) := by
+  have H := spectral_commutator_cutoff_limit p q P Q e r k he
+  apply H.congr'
+  exact Eventually.of_forall (fun R => by rw [reduced_commutator_of_hermiticity p q P Q e k R r (h R)])
+
+theorem reduced_variation_exact (p q P Q e k R r : ℝ)
+    (h : spectralPair p q P Q e (-r) k R=star (spectralPair p q P Q e r k R)) :
+    Tendsto (fun δ : ℝ => (regulatedExpectation vacuumEval ((-Complex.I) • cutoffVertex p q P Q e k R 0)
+      (cutoffVertex p q P Q e k R r) 0 δ-vacuumEval (cutoffVertex p q P Q e k R r))/(δ:ℂ))
+      (𝓝[≠] (0:ℝ)) (𝓝 (wickCutoff p q P Q e r k R:ℂ)) := by
+  have H := cutoff_vertex_variation p q P Q e k R 0 r
+  rw [sub_zero,zero_sub,h] at H
+  change Tendsto _ _ (𝓝 (spectralCommutator p q P Q e r k R)) at H
+  rw [spectral_commutator_exact] at H
+  exact H
+
+end SpectralRegulatorConsequences
+
+section FiniteFeedbackConstruction
+variable {X : Type*} [AddCommGroup X] [Module ℂ X]
+
+-- Finite Born/feedback iteration, exact when the final residual vanishes.
+def feedbackIterate (K : X →ₗ[ℂ] X) (F : X) : ℕ → X
+  | 0 => 0
+  | n+1 => F+K (feedbackIterate K F n)
+
+theorem feedback_iterate_add (K : X →ₗ[ℂ] X) (F H : X) (n : ℕ) :
+    feedbackIterate K (F+H) n=feedbackIterate K F n+feedbackIterate K H n := by
+  induction n with
+  | zero => simp [feedbackIterate]
+  | succ n ih => simp only [feedbackIterate,ih,map_add]; abel
+
+theorem feedback_iterate_scale (K : X →ₗ[ℂ] X) (F : X) (c : ℂ) (n : ℕ) :
+    feedbackIterate K (c • F) n=c • feedbackIterate K F n := by
+  induction n with
+  | zero => simp [feedbackIterate]
+  | succ n ih => simp only [feedbackIterate,ih,map_smul,smul_add]
+
+theorem feedback_iterate_increment (K : X →ₗ[ℂ] X) (F : X) (n : ℕ) :
+    feedbackIterate K F (n+1)-feedbackIterate K F n=(K^n) F := by
+  induction n with
+  | zero => simp [feedbackIterate]
+  | succ n ih =>
+    change (F+K (feedbackIterate K F (n+1)))-(F+K (feedbackIterate K F n))=(K^(n+1)) F
+    rw [add_sub_add_left_eq_sub,← map_sub,ih,pow_succ']
+    rfl
+
+theorem feedback_iterate_residual (K : X →ₗ[ℂ] X) (F : X) (n : ℕ) :
+    (LinearMap.id-K) (feedbackIterate K F n)=F-(K^n) F := by
+  have H := feedback_iterate_increment K F n
+  change F+K (feedbackIterate K F n)-feedbackIterate K F n=(K^n) F at H
+  change feedbackIterate K F n-K (feedbackIterate K F n)=_
+  calc
+    _ = F-(F+K (feedbackIterate K F n)-feedbackIterate K F n) := by abel
+    _ = _ := by rw [H]
+
+theorem feedback_iterate_exact (K : X →ₗ[ℂ] X) (F : X) (n : ℕ) (h : (K^n) F=0) :
+    feedbackIterate K F n=F+K (feedbackIterate K F n) := by
+  have H := feedback_iterate_increment K F n
+  rw [h,sub_eq_zero] at H
+  exact H.symm
+
+theorem feedback_nilpotent_source_recovery (K : X →ₗ[ℂ] X) (n : ℕ) (h : K^n=0) (F : X) :
+    (LinearMap.id-K) (feedbackIterate K F n)=F := by
+  rw [feedback_iterate_residual,h,LinearMap.zero_apply,sub_zero]
+
+end FiniteFeedbackConstruction
+
+end
+end EBP.AX131
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.profile_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.profile_eq_of_values
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.jet_map_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.jet_map_zero_order
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.jet_map_succ_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.jet_map_comp
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.jet_map_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.mul_profile_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.mul_profile_comp
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.mul_inverse_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.mul_inverse_right
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.mul_profile_injective
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.mul_profile_surjective
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.ode_map_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.ode_map_zero_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.ode_map_eq_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.ode_map_shift
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.ode_map_change_potential
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.fundamental_bounded_exists
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.fundamental_periodic_exists
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.fundamental_wronskian
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.fundamental_homogeneous_representation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.fundamental_zero_initial_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.ode_same_source_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_profile_formula
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_profile_equation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_profile_initial
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_primitive_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_profile_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_profile_initial_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_profile_second_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_profile_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_profile_smul
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_right_inverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_left_inverse_zero_initial
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_map_injective
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.ode_map_surjective
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_map_eq_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_independent_fundamental
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_causal_zero_value
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_causal_agreement
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_homogeneous_remainder
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.finite_profiles_map
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.finite_profiles_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.finite_profiles_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.finite_profiles_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.finite_profiles_sub
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.finite_profiles_linear_combination
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.finite_profiles_observation_factor
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.finite_profiles_rank_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.observation_pullback
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.observation_left_inverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.observation_rank_left_inverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.full_rank_excludes_profiles
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.full_rank_transverse_profile
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.full_rank_transfer_excludes_profiles
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.full_rank_transfer_chain
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.full_rank_transfer_left_inverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.full_rank_no_nonzero_relation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.full_rank_relation_transfer
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.time_observation_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_source_observation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_source_rank
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_source_transverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.forced_profiles_transverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.green_source_independence
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.forced_homogeneous_addition_rank
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.forced_homogeneous_addition_transverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.weighted_green_right_inverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.weighted_green_transverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.weighted_green_injective
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.profile_product_first_jet
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.profile_product_second_jet
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.sourced_tensor_rescale_jet
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.scale_potential_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tensor_potential_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tensor_amplitude_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tensor_operator_conjugacy
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tensor_operator_source_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tensor_green_rescaled
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tensor_green_equation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tensor_green_injective
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tensor_green_initial
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tensor_green_initial_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tensor_green_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tensor_green_causal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tensor_stress_weight_nonzero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tensor_stress_transfer_equation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tensor_stress_left_inverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tensor_stress_transfer_injective
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tensor_stress_transfer_rank
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tensor_stress_transverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.trace_potential_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.trace_map_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.potential_map_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.potential_map_weighted
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.trace_potential_relation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.trace_flat_potential_identity
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.trace_curvature_jet
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.trace_curvature_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.trace_einstein_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.potential_jet_trace_coupling
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.flat_curvature_trace_potential
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.potential_zero_trace_mode
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.scalar_scale_equation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.scalar_scale_zero_value
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.scalar_scale_zero_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.scalar_scale_recovery
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.scalar_potential_transfer_recover_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.scalar_potential_transfer_left_inverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.scalar_potential_transfer_injective
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.scalar_potential_transfer_rank
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.scalar_potential_transfer_transverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.scalar_stress_weight_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.scalar_stress_weight_nonzero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.scalar_stress_left_inverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.scalar_stress_transfer_injective
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.scalar_stress_rank
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.scalar_stress_transverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.companion_field_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.companion_field_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.companion_field_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.companion_field_sub
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.companion_field_norm
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.companion_field_lipschitz
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.jet_vector_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.clipped_time_mem
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.clipped_time_identity
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.companion_local_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.high_order_zero_initial_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.truncated_jet_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.truncated_jet_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.truncated_jet_actual
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.truncated_slope_expansion
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.jet_mon_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.jet_mon_slope_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.jet_poly_slope_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.slope_coefficient_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.lower_slope_actual_expansion
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.stationary_slope_coefficients
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.stationary_homogeneous_jet_equation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.stationary_zero_initial_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tangent_pair_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tangent_pair_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tangent_jet_data_zero_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tangent_jet_data_injective
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tangent_pairs_finite_dimensional
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tangent_pairs_dimension_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tangent_pairs_spanning_profiles
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.tangent_pair_of_lower_flow
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.full_rank_excludes_stationary_tangent
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.scalar_stationary_tangent_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.scalar_stress_stationary_tangent_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.feedback_source_recovery
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.feedback_source_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.feedback_equation_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.feedback_equation_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.feedback_observation_matrix
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.feedback_observation_rank
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.feedback_transverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.feedback_relation_transfer
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.spectral_vertex_apply
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.spectral_vertex_vacuum
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.vacuum_eval_identity
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.spectral_vertex_centered
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.spectral_vertex_pair
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.spectral_vertex_commutator
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.spectral_vertex_triple_centered
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.spectral_vertex_four_point
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.phase_profile_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.phase_profile_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.phase_profile_inverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.pair_density_profile_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.cutoff_pair_integral
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.cutoff_vertex_centered
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.cutoff_vertex_pair
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.cutoff_vertex_commutator
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.cutoff_vertex_equal_time_commutator
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.cutoff_vertex_commutator_reverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.cutoff_vertex_variation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.padded_stationary_top
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.padded_stationary_lower
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.padded_stationary_upper
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.padded_stationary_sum
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.padded_stationary_extended_sum
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.full_flow_sample_relation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.full_flow_sample_excludes_bounded_order
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.bounded_order_forces_sample_singular
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.bounded_order_open_exclusion
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.reduced_commutator_of_hermiticity
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.reduced_commutator_exact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.reduced_commutator_real
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.reduced_commutator_cutoff_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.reduced_variation_exact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.feedback_iterate_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.feedback_iterate_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.feedback_iterate_increment
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.feedback_iterate_residual
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.feedback_iterate_exact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX131.feedback_nilpotent_source_recovery
