@@ -62159,9 +62159,9 @@ theorem trace_commutator_expectation (ω : A →ₗ[ℂ] ℂ) (m : ℂ) (Q S : A
       m^4*ω (EBP.AX129.comm Q S) := by
   rw [trace_commutator,map_smul,smul_eq_mul]
 
-theorem trace_expectation_nonzero_iff (ω : A →ₗ[ℂ] ℂ) (m : ℂ) (hm : m≠0) (Q S : A) (a b : ℂ) :
-    ω (EBP.AX129.comm (traceObservable m Q a) (traceObservable m S b))≠0 ↔
-      ω (EBP.AX129.comm Q S)≠0 := by
+theorem trace_expectation_nonzero_iff (ω : A →ₗ[ℂ] ℂ) (m : ℂ) (hm : m ≠ 0) (Q S : A) (a b : ℂ) :
+    ω (EBP.AX129.comm (traceObservable m Q a) (traceObservable m S b)) ≠ 0 ↔
+      ω (EBP.AX129.comm Q S) ≠ 0 := by
   rw [trace_commutator_expectation]
   exact ⟨fun h hz => h (by rw [hz,mul_zero]),fun h => mul_ne_zero (pow_ne_zero _ hm) h⟩
 
@@ -62180,9 +62180,9 @@ theorem trace_square_factor (ω : A →ₗ[ℂ] ℂ) (hω : ω 1=1) (m : ℂ) (x
   ring
 
 theorem trace_square_nonzero (ω : A →ₗ[ℂ] ℂ) (hω : ω 1=1) (m : ℂ) (x y : A) (a b z : ℂ)
-    (h : EBP.AX129.comm x y=z • (1:A)) (hm : m≠0) (hz : z≠0)
-    (hs : ω (x*y)+ω (y*x)≠0) :
-    ω (EBP.AX129.comm (traceObservable m (x*x) a) (traceObservable m (y*y) b))≠0 := by
+    (h : EBP.AX129.comm x y=z • (1:A)) (hm : m ≠ 0) (hz : z ≠ 0)
+    (hs : ω (x*y)+ω (y*x) ≠ 0) :
+    ω (EBP.AX129.comm (traceObservable m (x*x) a) (traceObservable m (y*y) b)) ≠ 0 := by
   rw [trace_square_factor ω hω m x y a b z h]
   exact mul_ne_zero (mul_ne_zero (mul_ne_zero (by norm_num) (pow_ne_zero _ hm)) hz) hs
 
@@ -62202,21 +62202,21 @@ theorem scalar_density_formula (m k w : ℝ) : scalarDensity m k w=4*m^4*pairPha
 
 theorem scalar_density_measurable (m k : ℝ) : Measurable (scalarDensity m k) := trace_energy_measurable _ _ _
 
-theorem scalar_density_nonnegative (m k w : ℝ) : 0≤scalarDensity m k w := trace_energy_nonnegative _ _ _ _
+theorem scalar_density_nonnegative (m k w : ℝ) : 0 ≤ scalarDensity m k w := trace_energy_nonnegative (1/6) m k w
 
-theorem scalar_density_upper (m k w : ℝ) : scalarDensity m k w≤4*m^4 := by
+theorem scalar_density_upper (m k w : ℝ) : scalarDensity m k w ≤ 4*m^4 := by
   rw [scalar_density_formula]
-  simpa only [mul_one] using mul_le_mul_of_nonneg_left (pair_phase_bounded m (invariantS w k)) (by positivity : 0≤4*m^4)
+  simpa only [mul_one] using mul_le_mul_of_nonneg_left (pair_phase_bounded m (invariantS w k)) (by positivity : 0 ≤ 4*m^4)
 
 theorem scalar_density_massless (k w : ℝ) : scalarDensity 0 k w=0 := trace_weight_conformal_massless (invariantS w k)
 
-theorem scalar_density_gap (m k w : ℝ) (h : w^2≤k^2+4*m^2) : scalarDensity m k w=0 := trace_energy_gap _ _ _ _ h
+theorem scalar_density_gap (m k w : ℝ) (h : w^2 ≤ k^2+4*m^2) : scalarDensity m k w=0 := trace_energy_gap _ _ _ _ h
 
-theorem scalar_density_positive (m k w : ℝ) (hm : m≠0) (h : k^2+4*m^2<w^2) : 0<scalarDensity m k w :=
+theorem scalar_density_positive (m k w : ℝ) (hm : m ≠ 0) (h : k^2+4*m^2 < w^2) : 0 < scalarDensity m k w :=
   trace_weight_conformal_massive m (invariantS w k) hm (by unfold invariantS; linarith)
 
-theorem scalar_density_positive_iff (m k w : ℝ) (hm : m≠0) :
-    0<scalarDensity m k w ↔ k^2+4*m^2<w^2 := by
+theorem scalar_density_positive_iff (m k w : ℝ) (hm : m ≠ 0) :
+    0 < scalarDensity m k w ↔ k^2+4*m^2 < w^2 := by
   constructor
   · intro h
     by_contra! hn
@@ -62224,8 +62224,8 @@ theorem scalar_density_positive_iff (m k w : ℝ) (hm : m≠0) :
     exact (lt_irrefl _ h)
   · exact scalar_density_positive m k w hm
 
-theorem scalar_density_zero_iff (m k w : ℝ) (hm : m≠0) :
-    scalarDensity m k w=0 ↔ w^2≤k^2+4*m^2 := by
+theorem scalar_density_zero_iff (m k w : ℝ) (hm : m ≠ 0) :
+    scalarDensity m k w=0 ↔ w^2 ≤ k^2+4*m^2 := by
   constructor
   · intro h
     by_contra! hn
@@ -62244,14 +62244,14 @@ theorem scalar_density_mass_even (m k w : ℝ) : scalarDensity (-m) k w=scalarDe
   rw [scalar_density_formula,scalar_density_formula,pair_phase_mass_even]
   ring
 
-theorem phase_defect_nonnegative (m k w : ℝ) : 0≤phaseDefect m k w :=
+theorem phase_defect_nonnegative (m k w : ℝ) : 0 ≤ phaseDefect m k w :=
   sub_nonneg.mpr (pair_phase_bounded m _)
 
-theorem phase_defect_le_one (m k w : ℝ) : phaseDefect m k w≤1 := by
+theorem phase_defect_le_one (m k w : ℝ) : phaseDefect m k w ≤ 1 := by
   unfold phaseDefect
   linarith [pair_phase_nonnegative m (invariantS w k)]
 
-theorem phase_defect_gap (m k w : ℝ) (h : w^2≤k^2+4*m^2) : phaseDefect m k w=1 := by
+theorem phase_defect_gap (m k w : ℝ) (h : w^2 ≤ k^2+4*m^2) : phaseDefect m k w=1 := by
   unfold phaseDefect
   rw [pair_phase_below _ _ (by unfold invariantS; linarith),sub_zero]
 
@@ -62259,23 +62259,26 @@ theorem phase_defect_measurable (m k : ℝ) : Measurable (phaseDefect m k) := by
   unfold phaseDefect
   exact measurable_const.sub ((phase_measurable m).comp (show Measurable (fun w : ℝ => invariantS w k) by unfold invariantS; fun_prop))
 
-theorem phase_defect_rationalized (m k w : ℝ) (h : k^2+4*m^2<w^2) :
+theorem phase_defect_rationalized (m k w : ℝ) (h : k^2+4*m^2 < w^2) :
     phaseDefect m k w*(1+pairPhase m (invariantS w k))=4*m^2/invariantS w k := by
-  have hs : 4*m^2<invariantS w k := by unfold invariantS; linarith
+  have hs : 4*m^2 < invariantS w k := by unfold invariantS; linarith
   unfold phaseDefect
   rw [pair_phase_above _ _ hs]
   nlinarith only [pair_speed_sq m (invariantS w k) hs]
 
-theorem phase_defect_tail_bound (m k w : ℝ) (h : k^2+4*m^2<w^2) :
-    phaseDefect m k w≤4*m^2/invariantS w k := by
+theorem phase_defect_tail_bound (m k w : ℝ) (h : k^2+4*m^2 < w^2) :
+    phaseDefect m k w ≤ 4*m^2/invariantS w k := by
   have hp := pair_phase_nonnegative m (invariantS w k)
   have hd := phase_defect_nonnegative m k w
-  nlinarith only [phase_defect_rationalized m k w h,mul_nonneg hd hp]
+  calc
+    phaseDefect m k w ≤ phaseDefect m k w*(1+pairPhase m (invariantS w k)) := by
+      nlinarith only [mul_nonneg hd hp]
+    _ = _ := phase_defect_rationalized m k w h
 
-theorem phase_defect_inverse_square (m k w : ℝ) (h : k^2+4*m^2<w^2) (hk : 2*k^2≤w^2) :
-    phaseDefect m k w≤8*m^2/w^2 := by
-  have hw : 0<w^2 := by nlinarith [sq_nonneg k,sq_nonneg m]
-  have hs : 0<invariantS w k := by unfold invariantS; nlinarith [sq_nonneg m]
+theorem phase_defect_inverse_square (m k w : ℝ) (h : k^2+4*m^2 < w^2) (hk : 2*k^2 ≤ w^2) :
+    phaseDefect m k w ≤ 8*m^2/w^2 := by
+  have hw : 0 < w^2 := by nlinarith [sq_nonneg k,sq_nonneg m]
+  have hs : 0 < invariantS w k := by unfold invariantS; nlinarith [sq_nonneg m]
   apply (phase_defect_tail_bound m k w h).trans
   apply (div_le_div_iff₀ hs hw).2
   unfold invariantS
@@ -62286,8 +62289,8 @@ theorem scalar_density_defect (m k w : ℝ) : 4*m^4-scalarDensity m k w=4*m^4*ph
   unfold phaseDefect
   ring
 
-theorem scalar_density_tail_error (m k w : ℝ) (h : k^2+4*m^2<w^2) (hk : 2*k^2≤w^2) :
-    4*m^4-scalarDensity m k w≤32*m^6/w^2 := by
+theorem scalar_density_tail_error (m k w : ℝ) (h : k^2+4*m^2 < w^2) (hk : 2*k^2 ≤ w^2) :
+    4*m^4-scalarDensity m k w ≤ 32*m^6/w^2 := by
   rw [scalar_density_defect]
   calc
     _ ≤ 4*m^4*(8*m^2/w^2) := mul_le_mul_of_nonneg_left (phase_defect_inverse_square m k w h hk) (by positivity)
@@ -62304,12 +62307,12 @@ theorem massless_scalar_spectrum_zero (k : ℝ) (f : SchwartzMap ℝ ℂ) : mass
       (fun r => by change (scalarDensity 0 k r:ℂ)*f r=0; rw [scalar_density_massless]; simp)
   rw [H,H,sub_self]
 
-theorem nonconformal_massless_positive (xi k w : ℝ) (hxi : xi≠1/6) (h : k^2<w^2) :
-    0<massiveTraceEnergy xi 0 k w := by
-  have hs : 0<invariantS w k := by unfold invariantS; linarith
+theorem nonconformal_massless_positive (xi k w : ℝ) (hxi : xi ≠ 1/6) (h : k^2 < w^2) :
+    0 < massiveTraceEnergy xi 0 k w := by
+  have hs : 0 < invariantS w k := by unfold invariantS; linarith
   unfold massiveTraceEnergy traceSpectralWeight
   rw [trace_vertex_massless,pair_phase_massless _ hs]
-  have hc : 6*xi-1≠0 := by intro H; apply hxi; linarith
+  have hc : 6*xi-1 ≠ 0 := by intro H; apply hxi; linarith
   simpa only [mul_one] using sq_pos_of_ne_zero (mul_ne_zero hc hs.ne')
 
 end ScalarSpectrum
@@ -62324,11 +62327,11 @@ def scalarAbelPrincipal (m e r : ℝ) : ℝ := -8*m^4*r/(e^2+r^2)
 
 def scalarBoundary (m : ℝ) (D : ℝ → ℝ) (r : ℝ) : ℝ := -8*m^4/r+D r
 
-theorem scalar_abel_principal_zero (m r : ℝ) (hr : r≠0) : scalarAbelPrincipal m 0 r= -8*m^4/r := by
+theorem scalar_abel_principal_zero (m r : ℝ) (hr : r ≠ 0) : scalarAbelPrincipal m 0 r= -8*m^4/r := by
   unfold scalarAbelPrincipal
   field_simp [hr] <;> ring
 
-theorem scalar_abel_principal_limit (m r : ℝ) (hr : r≠0) :
+theorem scalar_abel_principal_limit (m r : ℝ) (hr : r ≠ 0) :
     Tendsto (fun e => scalarAbelPrincipal m e r) (𝓝 (0:ℝ)) (𝓝 (-8*m^4/r)) := by
   have h : Continuous (fun e : ℝ => scalarAbelPrincipal m e r) := by
     unfold scalarAbelPrincipal
@@ -62336,31 +62339,34 @@ theorem scalar_abel_principal_limit (m r : ℝ) (hr : r≠0) :
   rw [← scalar_abel_principal_zero m r hr]
   exact h.continuousAt.tendsto
 
-theorem scalar_boundary_negative (m : ℝ) (D : ℝ → ℝ) (C r : ℝ) (hr : 0<r)
-    (hD : D r≤C) (h : C*r<8*m^4) : scalarBoundary m D r<0 := by
+theorem scalar_boundary_negative (m : ℝ) (D : ℝ → ℝ) (C r : ℝ) (hr : 0 < r)
+    (hD : D r ≤ C) (h : C*r < 8*m^4) : scalarBoundary m D r < 0 := by
   unfold scalarBoundary
-  have hh : D r*r<8*m^4 := (mul_le_mul_of_nonneg_right hD hr.le).trans_lt h
-  have hh' : D r<8*m^4/r := (lt_div_iff₀ hr).2 hh
-  linarith
+  have hh : D r*r < 8*m^4 := (mul_le_mul_of_nonneg_right hD hr.le).trans_lt h
+  have hh' : D r < 8*m^4/r := (lt_div_iff₀ hr).2 hh
+  have he : -8*m^4/r = -(8*m^4/r) := by ring
+  rw [he]
+  linarith only [hh']
 
-theorem scalar_boundary_local_negative (m : ℝ) (hm : m≠0) (D : ℝ → ℝ) (C T : ℝ) (hT : 0<T)
-    (hD : ∀ r∈Ioo 0 T,D r≤C) : ∃ ε : ℝ,0<ε ∧ ε≤T ∧ ∀ r∈Ioo 0 ε,scalarBoundary m D r<0 := by
-  have hp : 0<8*m^4 := by positivity
-  let ε := min T (8*m^4/(|C|+1))
-  have hd : 0<|C|+1 := by positivity
-  have he : 0<ε := lt_min hT (div_pos hp hd)
+theorem scalar_boundary_local_negative (m : ℝ) (hm : m ≠ 0) (D : ℝ → ℝ) (C T : ℝ) (hT : 0 < T)
+    (hD : ∀ r∈Ioo 0 T,D r ≤ C) : ∃ ε : ℝ,0 < ε ∧ ε ≤ T ∧ ∀ r∈Ioo 0 ε,scalarBoundary m D r < 0 := by
+  have hp : 0 < 8*m^4 := by positivity
+  let ε := min T (8*m^4/(|C| + 1))
+  have hd : 0 < |C| + 1 := by positivity
+  have he : 0 < ε := lt_min hT (div_pos hp hd)
   refine ⟨ε,he,min_le_left _ _,?_⟩
   intro r hr
-  have hrT : r<T := hr.2.trans_le (min_le_left _ _)
-  have hrl : r<8*m^4/(|C|+1) := hr.2.trans_le (min_le_right _ _)
+  have hrT : r < T := hr.2.trans_le (min_le_left _ _)
+  have hrl : r < 8*m^4/(|C| + 1) := hr.2.trans_le (min_le_right _ _)
   have hmul := (lt_div_iff₀ hd).1 hrl
   have hh := mul_le_mul_of_nonneg_right (le_abs_self C) hr.1.le
   apply scalar_boundary_negative m D C r hr.1 (hD r ⟨hr.1,hrT⟩)
-  nlinarith only [hmul,hh,hr.1]
+  have hle : |C|*r ≤ (|C|+1)*r := by nlinarith only [hr.1]
+  exact (hh.trans hle).trans_lt hmul
 
 theorem scalar_boundary_massless (D : ℝ → ℝ) (r : ℝ) : scalarBoundary 0 D r=D r := by simp [scalarBoundary]
 
-theorem scalar_boundary_continuous_separated (m : ℝ) (D : ℝ → ℝ) (u v : ℝ) (hu : 0<u)
+theorem scalar_boundary_continuous_separated (m : ℝ) (D : ℝ → ℝ) (u v : ℝ) (hu : 0 < u)
     (hD : ContinuousOn D (Icc u v)) : ContinuousOn (scalarBoundary m D) (Icc u v) := by
   unfold scalarBoundary
   exact (continuousOn_const.div continuousOn_id (fun r hr => ne_of_gt (hu.trans_le hr.1))).add hD
@@ -62375,14 +62381,14 @@ section GeneralCausalRank
 -- The representation condition concerns the actual distribution tested
 -- on a separated positive interval. Contact terms may be arbitrary.
 def scalarRepresents (R : TemperedDistribution ℝ ℂ) (g : ℝ → ℝ) (T : ℝ) : Prop :=
-  ∀ u v : ℝ,0<u → u<v → v<T → awRepresentsOn R (fun r => (g r:ℂ)) u v
+  ∀ u v : ℝ,0 < u → u < v → v < T → awRepresentsOn R (fun r => (g r:ℂ)) u v
 
 theorem scalar_represents_pair (R : TemperedDistribution ℝ ℂ) (g : ℝ → ℝ) (T u v : ℝ)
-    (h : scalarRepresents R g T) (hu : 0<u) (huv : u<v) (hv : v<T) (f : SchwartzMap ℝ ℂ)
+    (h : scalarRepresents R g T) (hu : 0 < u) (huv : u < v) (hv : v < T) (f : SchwartzMap ℝ ℂ)
     (hf : tsupport (f : ℝ → ℂ) ⊆ Ioo u v) : R f=∫ r in u..v,(g r:ℂ)*f r := h u v hu huv hv f hf
 
 theorem scalar_diagonal_integral (R : TemperedDistribution ℝ ℂ) (g : ℝ → ℝ) (T d : ℝ)
-    (hd : 0<d) (hT : 3*d/2<T) (h : scalarRepresents R g T) (i : ℕ) :
+    (hd : 0 < d) (hT : 3*d/2 < T) (h : scalarRepresents R g T) (i : ℕ) :
     (R (historyPulse d hd i i)).re=∫ r in d/2..3*d/2,g r*arBump (3*d/4) (5*d/4) r := by
   rw [scalar_represents_pair R g T (d/2) (3*d/2) h (by linarith) (by linarith) hT _ (history_pulse_diagonal_support d hd i)]
   have hf : (fun r => (g r:ℂ)*historyPulse d hd i i r)=(fun r => ((g r*arBump (3*d/4) (5*d/4) r:ℝ):ℂ)) := by
@@ -62391,84 +62397,84 @@ theorem scalar_diagonal_integral (R : TemperedDistribution ℝ ℂ) (g : ℝ →
   rw [hf,intervalIntegral.integral_ofReal,Complex.ofReal_re]
 
 theorem scalar_diagonal_negative (R : TemperedDistribution ℝ ℂ) (g : ℝ → ℝ) (T d : ℝ)
-    (hd : 0<d) (hT : 3*d/2<T) (h : scalarRepresents R g T)
-    (hc : ContinuousOn g (Icc (d/2) (3*d/2))) (hs : ∀ r∈Icc (d/2) (3*d/2),g r<0) (i : ℕ) :
-    (R (historyPulse d hd i i)).re<0 := by
+    (hd : 0 < d) (hT : 3*d/2 < T) (h : scalarRepresents R g T)
+    (hc : ContinuousOn g (Icc (d/2) (3*d/2))) (hs : ∀ r∈Icc (d/2) (3*d/2),g r < 0) (i : ℕ) :
+    (R (historyPulse d hd i i)).re < 0 := by
   rw [scalar_diagonal_integral R g T d hd hT h i]
   have hcont : ContinuousOn (fun r => -(g r*arBump (3*d/4) (5*d/4) r)) (Icc (d/2) (3*d/2)) :=
     (hc.mul (ar_bump_smooth _ _).continuous.continuousOn).neg
-  have hnon : ∀ r∈Icc (d/2) (3*d/2),0≤ -(g r*arBump (3*d/4) (5*d/4) r) := by
+  have hnon : ∀ r∈Icc (d/2) (3*d/2),0 ≤ -(g r*arBump (3*d/4) (5*d/4) r) := by
     intro r hr
-    have hb : 0≤arBump (3*d/4) (5*d/4) r := by
+    have hb : 0 ≤ arBump (3*d/4) (5*d/4) r := by
       by_cases hh : r∈Ioo (3*d/4) (5*d/4)
       · exact (ar_bump_positive _ _ _ hh).le
       · rw [ar_bump_zero_outside _ _ _ (by linarith) hh]
     exact neg_nonneg.mpr (mul_nonpos_of_nonpos_of_nonneg (hs r hr).le hb)
-  have hp : 0< -(g d*arBump (3*d/4) (5*d/4) d) := by
+  have hp : 0 < -(g d*arBump (3*d/4) (5*d/4) d) := by
     apply neg_pos.mpr
     exact mul_neg_of_neg_of_pos (hs d ⟨by linarith,by linarith⟩) (ar_bump_positive _ _ _ ⟨by linarith,by linarith⟩)
-  have H : 0<∫ r in d/2..3*d/2,-(g r*arBump (3*d/4) (5*d/4) r) :=
+  have H : 0 < ∫ r in d/2..3*d/2,-(g r*arBump (3*d/4) (5*d/4) r) :=
     intervalIntegral.integral_pos (by linarith) hcont (fun r hr => hnon r ⟨hr.1.le,hr.2⟩) ⟨d,⟨by linarith,by linarith⟩,hp⟩
   rw [intervalIntegral.integral_neg] at H
   linarith
 
 theorem scalar_diagonal_nonzero (R : TemperedDistribution ℝ ℂ) (g : ℝ → ℝ) (T d : ℝ)
-    (hd : 0<d) (hT : 3*d/2<T) (h : scalarRepresents R g T)
-    (hc : ContinuousOn g (Icc (d/2) (3*d/2))) (hs : ∀ r∈Icc (d/2) (3*d/2),g r<0) (i : ℕ) :
-    R (historyPulse d hd i i)≠0 := by
+    (hd : 0 < d) (hT : 3*d/2 < T) (h : scalarRepresents R g T)
+    (hc : ContinuousOn g (Icc (d/2) (3*d/2))) (hs : ∀ r∈Icc (d/2) (3*d/2),g r < 0) (i : ℕ) :
+    R (historyPulse d hd i i) ≠ 0 := by
   intro H
   have J := scalar_diagonal_negative R g T d hd hT h hc hs i
   rw [H,Complex.zero_re] at J
   exact (lt_irrefl _ J)
 
-theorem scalar_causal_diagonal_det (d : ℝ) (hd : 0<d) (N : ℕ) (R : Fin N → TemperedDistribution ℝ ℂ)
-    (hc : ∀ i,awCausal (R i)) (hn : ∀ i,R i (historyPulse d hd i.val i.val)≠0) :
-    (physicalHistoryMatrix d hd N R).det≠0 := by
+theorem scalar_causal_diagonal_det (d : ℝ) (hd : 0 < d) (N : ℕ) (R : Fin N → TemperedDistribution ℝ ℂ)
+    (hc : ∀ i,awCausal (R i)) (hn : ∀ i,R i (historyPulse d hd i.val i.val) ≠ 0) :
+    (physicalHistoryMatrix d hd N R).det ≠ 0 := by
   rw [Matrix.det_of_lowerTriangular _ (physical_history_lower_triangular d hd N R hc)]
   apply Finset.prod_ne_zero_iff.mpr
   intro i _
   exact hn i
 
-theorem scalar_causal_diagonal_rank (d : ℝ) (hd : 0<d) (N : ℕ) (R : Fin N → TemperedDistribution ℝ ℂ)
-    (hc : ∀ i,awCausal (R i)) (hn : ∀ i,R i (historyPulse d hd i.val i.val)≠0) :
+theorem scalar_causal_diagonal_rank (d : ℝ) (hd : 0 < d) (N : ℕ) (R : Fin N → TemperedDistribution ℝ ℂ)
+    (hc : ∀ i,awCausal (R i)) (hn : ∀ i,R i (historyPulse d hd i.val i.val) ≠ 0) :
     (physicalHistoryMatrix d hd N R).rank=N := by
   simpa using Matrix.rank_of_isUnit _ ((Matrix.isUnit_iff_isUnit_det _).mpr (isUnit_iff_ne_zero.mpr (scalar_causal_diagonal_det d hd N R hc hn)))
 
-theorem scalar_separated_rank (d T : ℝ) (hd : 0<d) (hT : 3*d/2<T) (N : ℕ)
+theorem scalar_separated_rank (d T : ℝ) (hd : 0 < d) (hT : 3*d/2 < T) (N : ℕ)
     (R : Fin N → TemperedDistribution ℝ ℂ) (g : Fin N → ℝ → ℝ)
     (hc : ∀ i,awCausal (R i)) (hr : ∀ i,scalarRepresents (R i) (g i) T)
     (hg : ∀ i,ContinuousOn (g i) (Icc (d/2) (3*d/2)))
-    (hs : ∀ i,∀ r∈Icc (d/2) (3*d/2),g i r<0) : (physicalHistoryMatrix d hd N R).rank=N :=
+    (hs : ∀ i,∀ r∈Icc (d/2) (3*d/2),g i r < 0) : (physicalHistoryMatrix d hd N R).rank=N :=
   scalar_causal_diagonal_rank d hd N R hc (fun i => scalar_diagonal_nonzero (R i) (g i) T d hd hT (hr i) (hg i) (hs i) i.val)
 
-theorem scalar_contact_diagonal (d : ℝ) (hd : 0<d) (R C : TemperedDistribution ℝ ℂ) (hC : germLocal C) (i : ℕ) :
-    (R+C) (historyPulse d hd i i)=R (historyPulse d hd i i) := by
+theorem scalar_contact_diagonal (d : ℝ) (hd : 0 < d) (R C : TemperedDistribution ℝ ℂ) (hC : EBP.AX97.germLocal C) (i : ℕ) :
+    (R+C : TemperedDistribution ℝ ℂ) (historyPulse d hd i i)=R (historyPulse d hd i i) := by
   change R (historyPulse d hd i i)+C (historyPulse d hd i i)=_
   rw [hC _ (history_pulse_diagonal_germ d hd i),add_zero]
 
-theorem scalar_contact_future (d : ℝ) (hd : 0<d) (R C : TemperedDistribution ℝ ℂ) (hC : germLocal C)
-    (hR : awCausal R) (i j : ℕ) (hij : i<j) : (R+C) (historyPulse d hd i j)=0 := by
+theorem scalar_contact_future (d : ℝ) (hd : 0 < d) (R C : TemperedDistribution ℝ ℂ) (hC : EBP.AX97.germLocal C)
+    (hR : awCausal R) (i j : ℕ) (hij : i < j) : (R+C : TemperedDistribution ℝ ℂ) (historyPulse d hd i j)=0 := by
   change R (historyPulse d hd i j)+C (historyPulse d hd i j)=0
   rw [hR _ (fun r hr => history_pulse_zero_future d hd i j hij r hr),hC _ (history_pulse_future_germ d hd i j hij),add_zero]
 
-theorem scalar_contact_rank (d : ℝ) (hd : 0<d) (N : ℕ) (R C : Fin N → TemperedDistribution ℝ ℂ)
-    (hc : ∀ i,awCausal (R i)) (hC : ∀ i,germLocal (C i)) (hn : ∀ i,R i (historyPulse d hd i.val i.val)≠0) :
+theorem scalar_contact_rank (d : ℝ) (hd : 0 < d) (N : ℕ) (R C : Fin N → TemperedDistribution ℝ ℂ)
+    (hc : ∀ i,awCausal (R i)) (hC : ∀ i,EBP.AX97.germLocal (C i)) (hn : ∀ i,R i (historyPulse d hd i.val i.val) ≠ 0) :
     (physicalHistoryMatrix d hd N (fun i => R i+C i)).rank=N := by
   have htri : Matrix.BlockTriangular (physicalHistoryMatrix d hd N (fun i => R i+C i)) (OrderDual.toDual : Fin N → (Fin N)ᵒᵈ) := by
     intro i j hij
     exact scalar_contact_future d hd (R i) (C i) (hC i) (hc i) i.val j.val hij
-  have hdet : (physicalHistoryMatrix d hd N (fun i => R i+C i)).det≠0 := by
+  have hdet : (physicalHistoryMatrix d hd N (fun i => R i+C i)).det ≠ 0 := by
     rw [Matrix.det_of_lowerTriangular _ htri]
     apply Finset.prod_ne_zero_iff.mpr
     intro i _
-    change (R i+C i) (historyPulse d hd i.val i.val)≠0
+    change (R i+C i) (historyPulse d hd i.val i.val) ≠ 0
     rw [scalar_contact_diagonal d hd (R i) (C i) (hC i)]
     exact hn i
   simpa using Matrix.rank_of_isUnit _ ((Matrix.isUnit_iff_isUnit_det _).mpr (isUnit_iff_ne_zero.mpr hdet))
 
-theorem scalar_causal_no_finite_factor (d : ℝ) (hd : 0<d) (N p : ℕ) (hp : p<N)
+theorem scalar_causal_no_finite_factor (d : ℝ) (hd : 0 < d) (N p : ℕ) (hp : p < N)
     (R : Fin N → TemperedDistribution ℝ ℂ) (hc : ∀ i,awCausal (R i))
-    (hn : ∀ i,R i (historyPulse d hd i.val i.val)≠0) :
+    (hn : ∀ i,R i (historyPulse d hd i.val i.val) ≠ 0) :
     ¬ ∃ F : Matrix (Fin N) (Fin p) ℂ,∃ C : Matrix (Fin p) (Fin N) ℂ,physicalHistoryMatrix d hd N R=F*C :=
   full_rank_no_smaller_factor _ (scalar_causal_diagonal_rank d hd N R hc hn) hp
 
@@ -62479,10 +62485,10 @@ section PhysicalBridge
 -- Explicit interface from distribution pairings to smooth homogeneous
 -- scalar forcing. No assertion that arbitrary distributions give such
 -- profiles; that is a separate field-theoretic regularity obligation.
-theorem scalar_history_observation_rank (x d : ℝ) (hd : 0<d) (N : ℕ)
+theorem scalar_history_observation_rank (x d : ℝ) (hd : 0 < d) (N : ℕ)
     (R : Fin N → TemperedDistribution ℝ ℂ) (F : Fin N → Profile)
     (hF : ∀ i j : Fin N,(F j).val (observationTime x d i.val)=R i (historyPulse d hd i.val j.val))
-    (hc : ∀ i,awCausal (R i)) (hn : ∀ i,R i (historyPulse d hd i.val i.val)≠0) :
+    (hc : ∀ i,awCausal (R i)) (hn : ∀ i,R i (historyPulse d hd i.val i.val) ≠ 0) :
     (observationMatrix (fun i : Fin N => evalProfile (observationTime x d i.val)) F).rank=N := by
   have he : observationMatrix (fun i : Fin N => evalProfile (observationTime x d i.val)) F=physicalHistoryMatrix d hd N R := by
     ext i j
@@ -62490,13 +62496,13 @@ theorem scalar_history_observation_rank (x d : ℝ) (hd : 0<d) (N : ℕ)
   rw [he]
   exact scalar_causal_diagonal_rank d hd N R hc hn
 
-theorem scalar_history_stationary_obstruction (x d : ℝ) (hd : 0<d) (N : ℕ)
+theorem scalar_history_stationary_obstruction (x d : ℝ) (hd : 0 < d) (N : ℕ)
     (R : Fin N → TemperedDistribution ℝ ℂ) (F : Fin N → Profile)
     (hF : ∀ i j : Fin N,(F j).val (observationTime x d i.val)=R i (historyPulse d hd i.val j.val))
-    (hc : ∀ i,awCausal (R i)) (hnR : ∀ i,R i (historyPulse d hd i.val i.val)≠0)
-    (a V : Profile) (ha : ∀ t,a.val t≠0) (K κ : ℂ) (hκ : κ≠0)
-    (B : Fundamental (tracePotential V K) 0) (C : Fundamental V 0) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
-    (hN : (2*n-1)+(n-1)<N) : ∃ j,¬ ∃ b : ℕ → ℂ,∀ t,
+    (hc : ∀ i,awCausal (R i)) (hnR : ∀ i,R i (historyPulse d hd i.val i.val) ≠ 0)
+    (a V : Profile) (ha : ∀ t,a.val t ≠ 0) (K κ : ℂ) (hκ : κ ≠ 0)
+    (B : Fundamental (tracePotential V K) 0) (C : Fundamental V 0) (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ)
+    (hN : (2*n-1)+(n-1) < N) : ∃ j,¬ ∃ b : ℕ → ℂ,∀ t,
       stationarySlope V.val (scalarStressTransfer a V ha K κ B (F j)).val n c t+lowerFlowCorrection V.val n b t=0 :=
   scalar_stress_stationary_tangent_obstruction a V ha K κ hκ B C n hn c
     (fun i => evalProfile (observationTime x d i.val)) F (scalar_history_observation_rank x d hd N R F hF hc hnR) hN
@@ -62505,15 +62511,15 @@ theorem scalar_history_stationary_obstruction (x d : ℝ) (hd : 0<d) (N : ℕ)
 -- remainders is sufficient for arbitrary finite rank. This theorem is
 -- conditional on the actual scalar kernel representation and smooth
 -- forcing compatibility, not on the desired rank conclusion.
-theorem massive_boundary_stationary_obstruction (m : ℝ) (_hm : m≠0) (x d T : ℝ) (hd : 0<d)
-    (hT : 3*d/2<T) (N : ℕ) (R : Fin N → TemperedDistribution ℝ ℂ) (D : Fin N → ℝ → ℝ)
+theorem massive_boundary_stationary_obstruction (m : ℝ) (_hm : m ≠ 0) (x d T : ℝ) (hd : 0 < d)
+    (hT : 3*d/2 < T) (N : ℕ) (R : Fin N → TemperedDistribution ℝ ℂ) (D : Fin N → ℝ → ℝ)
     (F : Fin N → Profile) (hF : ∀ i j : Fin N,(F j).val (observationTime x d i.val)=R i (historyPulse d hd i.val j.val))
     (hc : ∀ i,awCausal (R i)) (hr : ∀ i,scalarRepresents (R i) (scalarBoundary m (D i)) T)
     (hD : ∀ i,ContinuousOn (D i) (Icc (d/2) (3*d/2))) (L : ℝ)
-    (hL : ∀ i,∀ r∈Icc (d/2) (3*d/2),D i r≤L) (hsmall : ∀ r∈Icc (d/2) (3*d/2),L*r<8*m^4)
-    (a V : Profile) (ha : ∀ t,a.val t≠0) (K κ : ℂ) (hκ : κ≠0)
-    (B : Fundamental (tracePotential V K) 0) (C : Fundamental V 0) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
-    (hN : (2*n-1)+(n-1)<N) : ∃ j,¬ ∃ b : ℕ → ℂ,∀ t,
+    (hL : ∀ i,∀ r∈Icc (d/2) (3*d/2),D i r ≤ L) (hsmall : ∀ r∈Icc (d/2) (3*d/2),L*r < 8*m^4)
+    (a V : Profile) (ha : ∀ t,a.val t ≠ 0) (K κ : ℂ) (hκ : κ ≠ 0)
+    (B : Fundamental (tracePotential V K) 0) (C : Fundamental V 0) (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ)
+    (hN : (2*n-1)+(n-1) < N) : ∃ j,¬ ∃ b : ℕ → ℂ,∀ t,
       stationarySlope V.val (scalarStressTransfer a V ha K κ B (F j)).val n c t+lowerFlowCorrection V.val n b t=0 := by
   apply scalar_history_stationary_obstruction x d hd N R F hF hc _ a V ha K κ hκ B C n hn c hN
   intro i
