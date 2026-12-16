@@ -81174,9 +81174,15 @@ theorem log_real_regulator_limit (e : ℕ → ℝ) (he : Tendsto e atTop (𝓝 0
 -- The majorant is locally integrable, including at the logarithmic singularity.
 theorem log_majorant_local (R : ℝ) :
     LocallyIntegrable (fun x : ℝ => 2*Real.pi*(abs (Real.log (abs x))+Real.log (R^2+1)/2)) volume := by
-  have h : LocallyIntegrable (fun x : ℝ => abs (Real.log (abs x))) volume := by
-    simpa only [Real.log_abs, Real.norm_eq_abs] using real_log_locally_integrable.norm
-  exact (h.add (continuous_const : Continuous (fun _ : ℝ => Real.log (R^2+1)/2)).locallyIntegrable).continuous_mul (continuous_const : Continuous (fun _ : ℝ => 2*Real.pi))
+  intro x
+  refine ⟨Ioc (x-1) (x+1), mem_of_superset (Ioo_mem_nhds (show x-1<x by linarith) (show x<x+1 by linarith)) (fun y hy => ⟨hy.1,hy.2.le⟩), ?_⟩
+  have h : IntegrableOn Real.log (Ioc (x-1) (x+1)) volume :=
+    (intervalIntegral.intervalIntegrable_log' (a:=x-1) (b:=x+1)).1
+  have hnorm : Integrable (fun y : ℝ => abs (Real.log (abs y))) (volume.restrict (Ioc (x-1) (x+1))) := by
+    simpa only [Real.log_abs, Real.norm_eq_abs] using h.norm
+  have hc : Integrable (fun _ : ℝ => Real.log (R^2+1)/2) (volume.restrict (Ioc (x-1) (x+1))) :=
+    ((continuous_const : Continuous (fun _ : ℝ => Real.log (R^2+1)/2)).intervalIntegrable (x-1) (x+1)).1
+  exact (hnorm.add hc).const_mul (2*Real.pi)
 
 -- The pointwise branch values away from the light cone.
 def boundaryPrimitive (x : ℝ) : ℝ := if x < 0 then 2*Real.pi*Real.log |x| else 0
@@ -81201,7 +81207,7 @@ theorem primitive_limit_from_angle (e : ℕ → ℝ) (he : Tendsto e atTop (𝓝
 -- A concrete majorization certificate with only a compact support radius and
 -- a bound on the test derivative. The angle limit is a separate obligation.
 theorem primitive_test_bound (e x R M : ℝ) (df : ℝ → ℝ) (he : |e|≤1)
-    (hM : 0≤M) (hdf : |df x|≤M) (hx : |x|≤R) (hn : x≠0) :
+    (_hM : 0≤M) (hdf : |df x|≤M) (hx : |x|≤R) (hn : x≠0) :
     ‖(logSquareJump e x/2)*df x‖ ≤ M*(2*Real.pi*(abs (Real.log (abs x))+Real.log (R^2+1)/2)) := by
   rw [Real.norm_eq_abs,abs_mul]
   have h := log_primitive_abs_bound e x R he hx hn
@@ -81214,10 +81220,11 @@ theorem primitive_test_bound (e x R M : ℝ) (df : ℝ → ℝ) (he : |e|≤1)
 theorem radial_bounded_interior (F : ℝ → ℝ) (r M : ℝ) (hr : 0≤r) (_hM : 0≤M)
     (_hF : IntervalIntegrable F volume 0 r) (hbound : ∀ x∈Icc 0 r, |F x|≤M) :
     abs (∫ x in 0..r, F x) ≤ M*r := by
-  have hh : ∀ x ∈ [[(0:ℝ),r]], ‖F x‖ ≤ M := by
+  have hh : ∀ x ∈ Set.uIoc (0:ℝ) r, ‖F x‖ ≤ M := by
     intro x hx
     rw [Real.norm_eq_abs]
-    exact hbound x (by simpa only [uIcc_of_le hr] using hx)
+    rw [Set.uIoc_of_le hr] at hx
+    exact hbound x ⟨hx.1.le, hx.2⟩
   have h := intervalIntegral.norm_integral_le_of_norm_le_const hh
   simpa only [Real.norm_eq_abs, sub_zero, abs_of_nonneg hr] using h
 
@@ -81464,8 +81471,19 @@ def compactLogBound (R M : ℝ) : ℝ → ℝ :=
 theorem compact_log_bound_integrable (R M : ℝ) : Integrable (compactLogBound R M) volume := by
   unfold compactLogBound
   apply (integrable_indicator_iff measurableSet_Icc).2
-  have H := (log_majorant_local R).continuous_mul (continuous_const : Continuous (fun _ : ℝ => M))
-  exact H.integrableOn_isCompact isCompact_Icc
+  have H : IntegrableOn (fun x : ℝ => 2*Real.pi*(abs (Real.log (abs x))+Real.log (R^2+1)/2)) (Icc (-R) R) volume := by
+    first
+    | exact (log_majorant_local R).integrableOn_isCompact isCompact_Icc
+    | have h : IntegrableOn Real.log (Ioc (-R-1) (R+1)) volume :=
+        (intervalIntegral.intervalIntegrable_log' (a:=-R-1) (b:=R+1)).1
+      have hn : Integrable (fun x : ℝ => abs (Real.log (abs x))) (volume.restrict (Ioc (-R-1) (R+1))) := by
+        simpa only [Real.log_abs, Real.norm_eq_abs] using h.norm
+      have hc : Integrable (fun _ : ℝ => Real.log (R^2+1)/2) (volume.restrict (Ioc (-R-1) (R+1))) :=
+        ((continuous_const : Continuous (fun _ : ℝ => Real.log (R^2+1)/2)).intervalIntegrable (-R-1) (R+1)).1
+      have hi : IntegrableOn (fun x : ℝ => 2*Real.pi*(abs (Real.log (abs x))+Real.log (R^2+1)/2)) (Ioc (-R-1) (R+1)) volume :=
+        (hn.add hc).const_mul (2*Real.pi)
+      exact hi.mono_set (fun x hx => ⟨by linarith [hx.1], by linarith [hx.2]⟩)
+  exact H.const_mul M
 
 theorem compact_log_bound_controls (e R M : ℝ) (df : ℝ → ℝ)
     (he : |e|≤1) (hM : 0≤M) (hb : ∀ x, |df x|≤M)
@@ -81556,11 +81574,11 @@ theorem divisor_p_roots (u v x : ℝ) : (divisorP u v).eval x=0 ↔ x=u ∨ x=v 
 
 theorem divisor_p_coeff_one (u v : ℝ) : (divisorP u v).coeff 1= -(u+v) := by
   rw [divisor_p_expand]
-  simp [Polynomial.coeff_X_pow, Polynomial.coeff_C_mul_X]
+  simp [Polynomial.coeff_X_pow]
 
 theorem divisor_p_coeff_zero (u v : ℝ) : (divisorP u v).coeff 0=u*v := by
   rw [divisor_p_expand]
-  simp [Polynomial.coeff_X_pow,Polynomial.coeff_X, Polynomial.coeff_C_mul_X]
+  simp [Polynomial.coeff_X_pow,Polynomial.coeff_X]
 
 theorem divisor_trace_unique (u v a b : ℝ) (h : divisorP u v=divisorP a b) : u+v=a+b ∧ u*v=a*b := by
   have h1 := congrArg (fun P : Polynomial ℝ => P.coeff 1) h
