@@ -80818,6 +80818,7 @@ theorem qar_a29_shot_time_local (a ap : ℝ → ℝ) (U : AuxState → PathPair)
     ContDiffAt ℝ (⊤ : WithTop ENat) (EBP.AX126.shotT a ap U I) (coincidence x) := by
   exact EBP.AX127.shot_time_local a ap U I x ha hap hU hI h0
 
+end
 end A29GeometricLemmas
 
 section LogarithmicBoundary
@@ -80830,11 +80831,13 @@ def logSquareJump (e x : ℝ) : ℝ := 4*logReal e x*logImag e x
 theorem log_real_derivative (e x : ℝ) (he : 0<e) :
     HasDerivAt (logReal e) (x/(x^2+e^2)) x := by
   have hp : x^2+e^2 ≠ 0 := ne_of_gt (add_pos_of_nonneg_of_pos (sq_nonneg x) (pow_pos he 2))
-  have h := (Real.hasDerivAt_log hp).comp x (((hasDerivAt_id x).pow 2).add_const (e^2))
+  have H : HasDerivAt (fun t : ℝ => t^2+e^2) (2*x) x := by
+    simpa using (((hasDerivAt_id x).pow 2).add_const (e^2))
+  have h := (Real.hasDerivAt_log hp).comp x H
   unfold logReal
   apply (h.div_const 2).congr_deriv
-  field_simp [hp]
-  all_goals ring
+  dsimp only
+  ring
 
 theorem log_imag_derivative (e x : ℝ) (he : 0<e) :
     HasDerivAt (logImag e) (-normalDelta e x) x := by
@@ -80862,8 +80865,9 @@ theorem log_square_jump_derivative (e x : ℝ) (he : 0<e) :
     HasDerivAt (logSquareJump e)
       (4*(x/(x^2+e^2)*logImag e x-logReal e x*normalDelta e x)) x := by
   unfold logSquareJump
-  have h := ((hasDerivAt_const x (4:ℝ)).mul (log_real_derivative e x he)).mul (log_imag_derivative e x he)
+  have h := ((log_real_derivative e x he).const_mul 4).mul (log_imag_derivative e x he)
   apply h.congr_deriv
+  dsimp only
   ring
 
 theorem log_square_jump_continuous (e : ℝ) (he : 0<e) : Continuous (logSquareJump e) :=
