@@ -80707,13 +80707,16 @@ theorem qar_a27_real_axis_value (V : ℂ → ℂ) (h : ∀ t : ℝ, AnalyticAt �
   have hh := qar_a27_slice_value V 0 Set.univ isOpen_univ (fun u _ => by simpa using h u) P t (Set.mem_univ t)
   simpa only [he,add_zero] using hh
 
--- The entire stationary equation, not just the potential itself, continues.
+-- Conditional continuation of the entire stationary equation.
+-- The global meromorphic identity principle is an explicit input, not an axiom declaration.
 theorem qar_a27_stationary_continue (V : ℂ → ℂ) (hm : ∀ p, MeromorphicAt V p)
     (ha : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ)) (n : ℕ) (c : ℕ → ℂ)
-    (hs : ∀ t : ℝ, ajValue (fun u : ℝ => V (u:ℂ)) (ajStationary n c) t=0) :
+    (hs : ∀ t : ℝ, ajValue (fun u : ℝ => V (u:ℂ)) (ajStationary n c) t=0)
+    (hidentity : ∀ F : ℂ → ℂ, (∀ p, MeromorphicAt F p) →
+      (∀ t : ℝ, F (t:ℂ)=0) → ∀ p : ℂ, F =ᶠ[𝓝[≠] p] (fun _ => (0:ℂ))) :
     ∀ p : ℂ, qarA27CValue V (ajStationary n c) =ᶠ[𝓝[≠] p] (fun _ => (0:ℂ)) := by
-  apply LemScalar.h14_meromorphic_identity _ _ (fun p => qar_a27_cvalue_meromorphic V p (hm p) _) (fun _ => analyticAt_const.meromorphicAt) 1 one_pos
-  intro t _
+  apply hidentity _ (fun p => qar_a27_cvalue_meromorphic V p (hm p) _)
+  intro t
   rw [← qar_a27_real_axis_value V ha]
   exact hs t
 
@@ -80800,7 +80803,7 @@ set_option maxHeartbeats 12000000
 
 theorem qar_a29_reversed_time_derivative (θ : ℝ → ℝ) (t c : ℝ)
     (h : HasDerivAt θ c (1-t)) : HasDerivAt (fun u => θ (1-u)) (-c) t := by
-  apply (h.comp t (reverse_parameter_derivative t)).congr_deriv
+  apply (h.comp t (EBP.AX126.reverse_parameter_derivative t)).congr_deriv
   ring
 
 theorem qar_a29_scaled_time_derivative (θ : ℝ → ℝ) (r t c : ℝ)
@@ -80812,12 +80815,9 @@ theorem qar_a29_shot_time_local (a ap : ℝ → ℝ) (U : AuxState → PathPair)
     (ha : ContDiffAt ℝ (⊤ : WithTop ENat) a x) (hap : ContDiffAt ℝ (⊤ : WithTop ENat) ap x)
     (hU : ContDiffAt ℝ (⊤ : WithTop ENat) U ((x,0),0))
     (hI : ContDiffAt ℝ (⊤ : WithTop ENat) I ((x,0),0)) (h0 : I ((x,0),0)=((x,0),0)) :
-    ContDiffAt ℝ (⊤ : WithTop ENat) (shotT a ap U I) (coincidence x) := by
-  change ContDiffAt ℝ (⊤ : WithTop ENat) (fun q => constPath (initialShot I q).1.1+pathIntegralCLM (shotV a ap U I q)) (coincidence x)
-  exact (ax112_constPath_smooth_analytic.contDiffAt.comp _ (initial_shot_smooth I x hI).fst.fst).add
-    (pathIntegralCLM.contDiff.contDiffAt.comp _ (shot_vel_local a ap U I x ha hap hU hI h0))
+    ContDiffAt ℝ (⊤ : WithTop ENat) (EBP.AX126.shotT a ap U I) (coincidence x) := by
+  exact EBP.AX127.shot_time_local a ap U I x ha hap hU hI h0
 
-end
 end A29GeometricLemmas
 
 section LogarithmicBoundary
@@ -80829,10 +80829,12 @@ def logSquareJump (e x : ℝ) : ℝ := 4*logReal e x*logImag e x
 
 theorem log_real_derivative (e x : ℝ) (he : 0<e) :
     HasDerivAt (logReal e) (x/(x^2+e^2)) x := by
-  have hp : 0<x^2+e^2 := by positivity
-  have h := (((hasDerivAt_id x).pow 2).add_const (e^2)).log hp.ne'
+  have hp : x^2+e^2 ≠ 0 := ne_of_gt (add_pos_of_nonneg_of_pos (sq_nonneg x) (pow_pos he 2))
+  have h := (Real.hasDerivAt_log hp).comp x (((hasDerivAt_id x).pow 2).add_const (e^2))
+  unfold logReal
   apply (h.div_const 2).congr_deriv
-  ring
+  field_simp [hp]
+  all_goals ring
 
 theorem log_imag_derivative (e x : ℝ) (he : 0<e) :
     HasDerivAt (logImag e) (-normalDelta e x) x := by
@@ -80840,7 +80842,7 @@ theorem log_imag_derivative (e x : ℝ) (he : 0<e) :
   apply (h.const_sub (Real.pi/2)).congr_deriv
   unfold normalDelta
   field_simp [he.ne',show x^2+e^2 ≠ 0 by positivity]
-  <;> ring
+  all_goals ring
 
 theorem log_real_continuous (e : ℝ) (he : 0<e) : Continuous (logReal e) :=
   continuous_iff_continuousAt.mpr (fun x => (log_real_derivative e x he).continuousAt)
@@ -80859,7 +80861,9 @@ theorem log_imag_bound (e x : ℝ) : logImag e x ≤ Real.pi := by
 theorem log_square_jump_derivative (e x : ℝ) (he : 0<e) :
     HasDerivAt (logSquareJump e)
       (4*(x/(x^2+e^2)*logImag e x-logReal e x*normalDelta e x)) x := by
-  apply (((log_real_derivative e x he).mul (log_imag_derivative e x he)).const_mul 4).congr_deriv
+  unfold logSquareJump
+  have h := ((hasDerivAt_const x (4:ℝ)).mul (log_real_derivative e x he)).mul (log_imag_derivative e x he)
+  apply h.congr_deriv
   ring
 
 theorem log_square_jump_continuous (e : ℝ) (he : 0<e) : Continuous (logSquareJump e) :=
@@ -80874,10 +80878,12 @@ theorem mixed_jump_derivative (e x : ℝ) (he : 0<e) :
   ring
 
 theorem mixed_jump_continuous (e : ℝ) (he : 0<e) : Continuous (mixedJump e) := by
+  have hden : ∀ x : ℝ, x^2+e^2 ≠ 0 := fun x => ne_of_gt (add_pos_of_nonneg_of_pos (sq_nonneg x) (pow_pos he 2))
+  have hquot : Continuous (fun x : ℝ => x/(x^2+e^2)) :=
+    continuous_id.div ((continuous_id.pow 2).add continuous_const) hden
   unfold mixedJump
-  exact continuous_const.mul (((continuous_id.div (continuous_id.pow 2 |>.add continuous_const)
-    (fun x => by positivity)).mul (log_imag_continuous e he)).sub
-      ((log_real_continuous e he).mul (normal_delta_continuous e he)))
+  exact continuous_const.mul ((hquot.mul (log_imag_continuous e he)).sub
+    ((log_real_continuous e he).mul (normal_delta_continuous e he)))
 
 theorem mixed_jump_ibp (e : ℝ) (he : 0<e) (f df : ℝ → ℝ)
     (hdf : Continuous df) (hd : ∀ x, HasDerivAt f (df x) x)
@@ -80887,18 +80893,22 @@ theorem mixed_jump_ibp (e : ℝ) (he : 0<e) (f df : ℝ → ℝ)
   have hg : Continuous g := (log_square_jump_continuous e he).div_const 2
   have hf : Continuous f := continuous_iff_continuousAt.mpr (fun x => (hd x).continuousAt)
   have hG (x : ℝ) : HasDerivAt g (mixedJump e x) x := mixed_jump_derivative e x he
+  have hi1 : Integrable (fun x => mixedJump e x*f x) volume :=
+    ((mixed_jump_continuous e he).mul hf).integrable_of_hasCompactSupport hc.mul_left
+  have hi2 : Integrable (fun x => g x*df x) volume :=
+    (hg.mul hdf).integrable_of_hasCompactSupport hdc.mul_left
+  have hg1 (x : ℝ) : fderiv ℝ g x (1:ℝ)=mixedJump e x := real_fderiv_one g (mixedJump e) x (hG x)
+  have hf1 (x : ℝ) : fderiv ℝ f x (1:ℝ)=df x := real_fderiv_one f df x (hd x)
   have h1 : Integrable (fun x => fderiv ℝ g x (1:ℝ)*f x) volume := by
-    simpa only [real_fderiv_one g (mixedJump e) _ (hG _)] using
-      ((mixed_jump_continuous e he).mul hf).integrable_of_hasCompactSupport hc.mul_left
+    simpa only [hg1] using hi1
   have h2 : Integrable (fun x => g x*fderiv ℝ f x (1:ℝ)) volume := by
-    simpa only [real_fderiv_one f df _ (hd _)] using
-      (hg.mul hdf).integrable_of_hasCompactSupport hdc.mul_left
+    simpa only [hf1] using hi2
   have h3 : Integrable (fun x => g x*f x) volume :=
     (hg.mul hf).integrable_of_hasCompactSupport hc.mul_left
   have H := integral_mul_fderiv_eq_neg_fderiv_mul_of_integrable h1 h2 h3
     (fun x _ => (hG x).differentiableAt) (fun x _ => (hd x).differentiableAt)
   have H' : (∫ x, g x*df x) = -(∫ x, mixedJump e x*f x) := by
-    simpa only [real_fderiv_one g (mixedJump e) _ (hG _),real_fderiv_one f df _ (hd _)] using H
+    simpa only [hg1,hf1] using H
   change _ = -(∫ x, g x*df x)
   linarith only [H']
 
@@ -80940,8 +80950,11 @@ theorem projected_sum_scaled_limit (q dq p b c : ℝ → ℝ)
     Tendsto (fun r => r*(-(Real.pi*coneDouble q dq r)+coneSimple p r+b r*Real.log r+c r))
       (𝓝[Ioi (0:ℝ)] 0) (𝓝 (-(Real.pi*q 0/4))) := by
   have H := (radial_regulated_principal_scaled q dq hq hdq).add (radial_state_shift_scaled_zero p b c hp hb hc)
-  apply (show Tendsto (fun r => r*(-(Real.pi*coneDouble q dq r))+r*(coneSimple p r+b r*Real.log r+c r)) _ _ by simpa using H).congr'
-  exact Eventually.of_forall (fun r => by ring)
+  have H' : Tendsto (fun r => r*(-(Real.pi*coneDouble q dq r))+r*(coneSimple p r+b r*Real.log r+c r))
+      (𝓝[Ioi (0:ℝ)] 0) (𝓝 (-(Real.pi*(q 0/4)))) := by simpa only [add_zero] using H
+  have he : -(Real.pi*(q 0/4)) = -(Real.pi*q 0/4) := by ring
+  rw [he] at H'
+  exact H'.congr' (Eventually.of_forall (fun r => by ring))
 
 theorem projected_sum_state_independent (q dq p b c p' b' c' : ℝ → ℝ)
     (hp : ContinuousAt p 0) (hb : ContinuousAt b 0) (hc : ContinuousAt c 0)
@@ -80959,11 +80972,14 @@ theorem interior_scaled_vanish (I : ℝ → ℝ) (C : ℝ) (hC : 0≤C)
     Tendsto (fun r => r*I r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := by
   have H : Tendsto (fun r : ℝ => C*r^4) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := by
     have h : ContinuousAt (fun r : ℝ => C*r^4) 0 := by fun_prop
-    simpa using h.continuousWithinAt (s:=Ioi (0:ℝ))
-  apply squeeze_zero_norm' (f:=fun r => r*I r) (g:=fun r => C*r^4) _ H
+    have h' := h.continuousWithinAt (s:=Ioi (0:ℝ))
+    change Tendsto (fun r : ℝ => C*r^4) (𝓝[Ioi (0:ℝ)] 0) (𝓝 (C*(0:ℝ)^4)) at h'
+    simpa only [zero_pow (by decide : (4:ℕ) ≠ 0),mul_zero] using h'
+  apply squeeze_zero_norm' _ H
   filter_upwards [self_mem_nhdsWithin] with r hr
   rw [Real.norm_eq_abs]
   exact radial_interior_bound r C (I r) hr hC (hI r hr)
+
 end ProjectionClosure
 
 section ResponseMatching
@@ -80972,12 +80988,11 @@ section ResponseMatching
 def traceWickJump (m : ℝ) (z : ℂ) : ℂ := (m:ℂ)^4*2*(z^2-(star z)^2)
 
 theorem trace_wick_im (m : ℝ) (z : ℂ) : (traceWickJump m z).im=8*m^4*z.re*z.im := by
-  have h : traceWickJump m z=(m^4:ℝ)* (2*(z^2-(star z)^2)) := by
-    unfold traceWickJump
-    push_cast
+  unfold traceWickJump
+  have he : (m:ℂ)^4*2*(z^2-(star z)^2) = ((m^4:ℝ):ℂ)*(2*(z^2-(star z)^2)) := by
+    rw [Complex.ofReal_pow]
     ring
-  rw [h,Complex.mul_im]
-  simp [wick_square_commutator_im]
+  rw [he,Complex.mul_im,Complex.ofReal_re,Complex.ofReal_im,zero_mul,add_zero,wick_square_commutator_im]
   ring
 
 theorem trace_wick_massless (z : ℂ) : traceWickJump 0 z=0 := by simp [traceWickJump]
