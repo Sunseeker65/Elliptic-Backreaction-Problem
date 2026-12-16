@@ -80582,3 +80582,515 @@ set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX139.radial_log_scaled_zero
 set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX139.radial_state_shift_scaled_zero
+
+
+namespace EBP.AX140
+open EBP.AX139
+open EBP.AX138
+open EBP EBP.AX77 EBP.AX93IBP EBP.AX97 EBP.AX102 EBP.AX103 EBP.AX105 EBP.AX106
+open EBP.AX108 EBP.AX111 EBP.AX112 EBP.AX122 EBP.AX123 EBP.AX124 EBP.AX125 EBP.AX127
+open EBP.AX132 EBP.AX133 EBP.AX134 EBP.AX135 EBP.AX136 EBP.AX137
+open EBP.AX79 EBP.AX82 EBP.AX83 EBP.AX84 EBP.AX85 EBP.AX85C EBP.AX87 EBP.AX87B
+open EBP.AX91 EBP.AX93 EBP.AX93C
+open Filter Set MeasureTheory Topology
+open scoped Topology BigOperators NNReal ENNReal InnerProductSpace FourierTransform SchwartzMap
+set_option maxHeartbeats 16000000
+set_option synthInstance.maxHeartbeats 2000000
+set_option maxRecDepth 4096
+noncomputable section
+section A27TwoReference
+open Filter Topology Set
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 8000000
+set_option synthInstance.maxHeartbeats 2000000
+
+noncomputable def qarA27CJet (V : ℂ → ℂ) : ℕ → ℂ → ℂ
+  | 0 => V
+  | j+1 => deriv (qarA27CJet V j)
+
+noncomputable def qarA27CMon (V : ℂ → ℂ) : List ℕ → ℂ → ℂ
+  | [] => fun _ => 1
+  | j::js => fun z => qarA27CJet V j z*qarA27CMon V js z
+
+noncomputable def qarA27CValue (V : ℂ → ℂ) : ajPoly → ℂ → ℂ
+  | [] => fun _ => 0
+  | a::as => fun z => a.1*qarA27CMon V a.2 z+qarA27CValue V as z
+
+def qarA27Slice (V : ℂ → ℂ) (p : ℂ) : ℝ → ℂ := fun t => V ((t:ℂ)+p)
+
+theorem qar_a27_cjet_meromorphic (V : ℂ → ℂ) (p : ℂ) (h : MeromorphicAt V p) (j : ℕ) :
+    MeromorphicAt (qarA27CJet V j) p := by
+  induction j with
+  | zero => exact h
+  | succ j ih => exact ih.deriv
+
+theorem qar_a27_cjet_analytic (V : ℂ → ℂ) (p : ℂ) (h : AnalyticAt ℂ V p) (j : ℕ) :
+    AnalyticAt ℂ (qarA27CJet V j) p := by
+  induction j with
+  | zero => exact h
+  | succ j ih => exact ih.deriv
+
+theorem qar_a27_cmon_meromorphic (V : ℂ → ℂ) (p : ℂ) (h : MeromorphicAt V p) (js : List ℕ) :
+    MeromorphicAt (qarA27CMon V js) p := by
+  induction js with
+  | nil => exact analyticAt_const.meromorphicAt
+  | cons j js ih => exact (qar_a27_cjet_meromorphic V p h j).mul ih
+
+theorem qar_a27_cmon_analytic (V : ℂ → ℂ) (p : ℂ) (h : AnalyticAt ℂ V p) (js : List ℕ) :
+    AnalyticAt ℂ (qarA27CMon V js) p := by
+  induction js with
+  | nil => exact analyticAt_const
+  | cons j js ih => exact (qar_a27_cjet_analytic V p h j).mul ih
+
+theorem qar_a27_cvalue_meromorphic (V : ℂ → ℂ) (p : ℂ) (h : MeromorphicAt V p) (P : ajPoly) :
+    MeromorphicAt (qarA27CValue V P) p := by
+  induction P with
+  | nil => exact analyticAt_const.meromorphicAt
+  | cons a as ih => exact (analyticAt_const.meromorphicAt.mul (qar_a27_cmon_meromorphic V p h a.2)).add ih
+
+theorem qar_a27_cvalue_analytic (V : ℂ → ℂ) (p : ℂ) (h : AnalyticAt ℂ V p) (P : ajPoly) :
+    AnalyticAt ℂ (qarA27CValue V P) p := by
+  induction P with
+  | nil => exact analyticAt_const
+  | cons a as ih => exact (analyticAt_const.mul (qar_a27_cmon_analytic V p h a.2)).add ih
+
+theorem qar_a27_slice_derivative (V : ℂ → ℂ) (p : ℂ) (t : ℝ)
+    (h : AnalyticAt ℂ V ((t:ℂ)+p)) :
+    HasDerivAt (qarA27Slice V p) (deriv V ((t:ℂ)+p)) t := by
+  have hline := ((Complex.ofRealCLM.hasFDerivAt.hasDerivAt : HasDerivAt (fun u : ℝ => (u:ℂ)) 1 t)).add_const p
+  have hd := (h.differentiableAt.hasDerivAt.hasFDerivAt.restrictScalars ℝ).comp_hasDerivAt t hline
+  apply hd.congr_deriv
+  change (1:ℂ) * deriv V ((t:ℂ)+p) = deriv V ((t:ℂ)+p)
+  exact one_mul _
+
+theorem qar_a27_slice_smoothAt (V : ℂ → ℂ) (p : ℂ) (t : ℝ)
+    (h : AnalyticAt ℂ V ((t:ℂ)+p)) : ContDiffAt ℝ smOrder (qarA27Slice V p) t := by
+  have hV : ContDiffAt ℂ smOrder V ((t:ℂ)+p) := h.contDiffAt
+  have ht : ContDiff ℝ smOrder (fun u : ℝ => (u:ℂ)+p) :=
+    Complex.ofRealCLM.contDiff.add contDiff_const
+  exact (hV.restrict_scalars ℝ).comp t ht.contDiffAt
+
+theorem qar_a27_slice_jets (V : ℂ → ℂ) (p : ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (h : ∀ t∈U, AnalyticAt ℂ V ((t:ℂ)+p)) (j : ℕ) :
+    ∀ t∈U, agActual (qarA27Slice V p) j t=qarA27CJet V j ((t:ℂ)+p) := by
+  induction j with
+  | zero => intro t _; rfl
+  | succ j ih =>
+    intro t ht
+    have he : agActual (qarA27Slice V p) j =ᶠ[𝓝 t] qarA27Slice (qarA27CJet V j) p := by
+      filter_upwards [hU.mem_nhds ht] with u hu
+      exact ih u hu
+    have hd := qar_a27_slice_derivative (qarA27CJet V j) p t (qar_a27_cjet_analytic V _ (h t ht) j)
+    exact (hd.congr_of_eventuallyEq he).deriv
+
+theorem qar_a27_slice_monomial (V : ℂ → ℂ) (p : ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (h : ∀ t∈U, AnalyticAt ℂ V ((t:ℂ)+p)) (js : List ℕ) (t : ℝ) (ht : t∈U) :
+    agActualMon (qarA27Slice V p) js t=qarA27CMon V js ((t:ℂ)+p) := by
+  induction js with
+  | nil => rfl
+  | cons j js ih =>
+    change agActual (qarA27Slice V p) j t*agActualMon (qarA27Slice V p) js t=_
+    rw [qar_a27_slice_jets V p U hU h j t ht,ih]; rfl
+
+theorem qar_a27_slice_value (V : ℂ → ℂ) (p : ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (h : ∀ t∈U, AnalyticAt ℂ V ((t:ℂ)+p)) (P : ajPoly) (t : ℝ) (ht : t∈U) :
+    ajValue (qarA27Slice V p) P t=qarA27CValue V P ((t:ℂ)+p) := by
+  induction P with
+  | nil => rfl
+  | cons a as ih =>
+    rw [aj_value_cons,qar_a27_slice_monomial V p U hU h a.2 t ht,ih]; rfl
+
+theorem qar_a27_real_axis_value (V : ℂ → ℂ) (h : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ))
+    (P : ajPoly) (t : ℝ) : ajValue (fun u : ℝ => V (u:ℂ)) P t=qarA27CValue V P (t:ℂ) := by
+  have he : qarA27Slice V 0=(fun u : ℝ => V (u:ℂ)) := by funext u; simp [qarA27Slice]
+  have hh := qar_a27_slice_value V 0 Set.univ isOpen_univ (fun u _ => by simpa using h u) P t (Set.mem_univ t)
+  simpa only [he,add_zero] using hh
+
+-- The entire stationary equation, not just the potential itself, continues.
+theorem qar_a27_stationary_continue (V : ℂ → ℂ) (hm : ∀ p, MeromorphicAt V p)
+    (ha : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ)) (n : ℕ) (c : ℕ → ℂ)
+    (hs : ∀ t : ℝ, ajValue (fun u : ℝ => V (u:ℂ)) (ajStationary n c) t=0) :
+    ∀ p : ℂ, qarA27CValue V (ajStationary n c) =ᶠ[𝓝[≠] p] (fun _ => (0:ℂ)) := by
+  apply LemScalar.h14_meromorphic_identity _ _ (fun p => qar_a27_cvalue_meromorphic V p (hm p) _) (fun _ => analyticAt_const.meromorphicAt) 1 one_pos
+  intro t _
+  rw [← qar_a27_real_axis_value V ha]
+  exact hs t
+
+theorem qar_a27_slice_punctured (p : ℂ) (P : ℂ → Prop)
+    (h : ∀ᶠ z in 𝓝[≠] p, P z) : ∀ᶠ t : ℝ in 𝓝[≠] (0:ℝ), P ((t:ℂ)+p) := by
+  rw [eventually_nhdsWithin_iff] at h
+  have hc : ContinuousAt (fun t : ℝ => (t:ℂ)+p) 0 :=
+    (Complex.ofRealCLM.contDiff.add contDiff_const : ContDiff ℝ smOrder (fun t : ℝ => (t:ℂ)+p)).continuous.continuousAt
+  have ht : Tendsto (fun t : ℝ => (t:ℂ)+p) (𝓝 (0:ℝ)) (𝓝 p) := by simpa using hc.tendsto
+  have hh := ht.eventually h
+  filter_upwards [hh.filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with t ht' hn
+  apply ht'
+  change (t:ℂ)+p≠p
+  intro he
+  have hz : (t:ℂ)=0 := add_right_cancel (he.trans (zero_add p).symm)
+  exact (show t≠0 from hn) (by exact_mod_cast hz)
+
+theorem qar_a27_punctured_open (P : ℝ → Prop) (h : ∀ᶠ t in 𝓝[≠] (0:ℝ), P t) :
+    ∃ U : Set ℝ, IsOpen U ∧ (∀ t∈U,t≠0) ∧ (∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) ∧ ∀ t∈U,P t := by
+  rw [eventually_nhdsWithin_iff] at h
+  obtain ⟨O,hsub,hO,h0⟩ := mem_nhds_iff.mp h
+  refine ⟨O ∩ ({0}:Set ℝ)ᶜ,hO.inter isClosed_singleton.isOpen_compl,?_,?_,?_⟩
+  · intro t ht; exact ht.2
+  · have hOn : ∀ᶠ t in 𝓝 (0:ℝ), t ∈ O := hO.mem_nhds h0
+    filter_upwards [hOn.filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with t ht hn
+    exact ⟨ht,hn⟩
+  · intro t ht; exact hsub ht.1 ht.2
+
+-- Smooth cutoff of a real slice, with no global extension assumption on the
+-- analytic regular part of a Laurent germ.
+theorem qar_a27_smooth_cutoff (F : ℝ → ℂ) (O : Set ℝ) (hO : IsOpen O)
+    (h0 : (0:ℝ)∈O) (hF : ∀ t∈O, ContDiffAt ℝ smOrder F t) :
+    ∃ G : ℝ → ℂ, atSmooth G ∧ G =ᶠ[𝓝 (0:ℝ)] F := by
+  obtain ⟨R,hR,hRU⟩ := Metric.isOpen_iff.mp hO 0 h0
+  let b : ContDiffBump (0:ℝ) := ⟨R/4,R/2,by positivity,by linarith⟩
+  let G := fun t : ℝ => (b t:ℂ)*F t
+  have hs : Function.support (fun t : ℝ => (b t:ℂ))⊆Metric.closedBall (0:ℝ) (R/2) := by
+    intro t ht
+    have ht' : t∈Function.support (b : ℝ → ℝ) := by
+      intro hz
+      exact ht (by change (b t:ℂ)=0; rw [hz]; norm_num)
+    rw [b.support_eq] at ht'
+    exact Metric.ball_subset_closedBall ht'
+  have hts : tsupport (fun t : ℝ => (b t:ℂ))⊆Metric.closedBall (0:ℝ) (R/2) :=
+    closure_minimal hs Metric.isClosed_closedBall
+  refine ⟨G,?_,?_⟩
+  · change ContDiff ℝ smOrder G
+    rw [contDiff_iff_contDiffAt]
+    intro t
+    by_cases ht : t∈tsupport (fun t : ℝ => (b t:ℂ))
+    · have htR : t∈Metric.ball (0:ℝ) R := by
+        have hh := hts ht
+        rw [Metric.mem_closedBall] at hh
+        rw [Metric.mem_ball]
+        linarith
+      exact (Complex.ofRealCLM.contDiff.comp b.contDiff).contDiffAt.mul (hF t (hRU htR))
+    · apply (contDiff_const (c := (0:ℂ))).contDiffAt.congr_of_eventuallyEq
+      filter_upwards [isClosed_closure.isOpen_compl.mem_nhds ht] with y hy
+      have hz : (b y:ℂ)=0 := image_eq_zero_of_notMem_tsupport (f := fun t : ℝ => (b t:ℂ)) hy
+      simp [G,hz]
+  · filter_upwards [Metric.ball_mem_nhds (0:ℝ) (show 0<R/4 by positivity)] with t ht
+    change (b t:ℂ)*F t=F t
+    rw [b.one_of_mem_closedBall (Metric.ball_subset_closedBall ht)]
+    simp
+
+theorem qar_a27_analytic_slice_cutoff (R : ℂ → ℂ) (p : ℂ) (hR : AnalyticAt ℂ R p) :
+    ∃ G : ℝ → ℂ, atSmooth G ∧ G =ᶠ[𝓝 (0:ℝ)] qarA27Slice R p := by
+  have hc : Tendsto (fun t : ℝ => (t:ℂ)+p) (𝓝 (0:ℝ)) (𝓝 p) := by
+    have h : ContinuousAt (fun t : ℝ => (t:ℂ)+p) 0 := by fun_prop
+    simpa using h.tendsto
+  have he : ∀ᶠ t : ℝ in 𝓝 (0:ℝ), AnalyticAt ℂ R ((t:ℂ)+p) := hc.eventually hR.eventually_analyticAt
+  obtain ⟨O,hsub,hO,h0⟩ := mem_nhds_iff.mp he
+  exact qar_a27_smooth_cutoff _ O hO h0 (fun t ht => qar_a27_slice_smoothAt R p t (hsub ht))
+
+
+end
+end A27TwoReference
+
+section A29GeometricLemmas
+open Filter Topology Set MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+theorem qar_a29_reversed_time_derivative (θ : ℝ → ℝ) (t c : ℝ)
+    (h : HasDerivAt θ c (1-t)) : HasDerivAt (fun u => θ (1-u)) (-c) t := by
+  apply (h.comp t (reverse_parameter_derivative t)).congr_deriv
+  ring
+
+theorem qar_a29_scaled_time_derivative (θ : ℝ → ℝ) (r t c : ℝ)
+    (h : HasDerivAt θ c (r*t)) : HasDerivAt (fun u => θ (r*u)) (r*c) t := by
+  apply (h.comp t ((hasDerivAt_id t).const_mul r)).congr_deriv
+  ring
+
+theorem qar_a29_shot_time_local (a ap : ℝ → ℝ) (U : AuxState → PathPair) (I : AuxState → AuxState) (x : ℝ)
+    (ha : ContDiffAt ℝ (⊤ : WithTop ENat) a x) (hap : ContDiffAt ℝ (⊤ : WithTop ENat) ap x)
+    (hU : ContDiffAt ℝ (⊤ : WithTop ENat) U ((x,0),0))
+    (hI : ContDiffAt ℝ (⊤ : WithTop ENat) I ((x,0),0)) (h0 : I ((x,0),0)=((x,0),0)) :
+    ContDiffAt ℝ (⊤ : WithTop ENat) (shotT a ap U I) (coincidence x) := by
+  change ContDiffAt ℝ (⊤ : WithTop ENat) (fun q => constPath (initialShot I q).1.1+pathIntegralCLM (shotV a ap U I q)) (coincidence x)
+  exact (ax112_constPath_smooth_analytic.contDiffAt.comp _ (initial_shot_smooth I x hI).fst.fst).add
+    (pathIntegralCLM.contDiff.contDiffAt.comp _ (shot_vel_local a ap U I x ha hap hU hI h0))
+
+end
+end A29GeometricLemmas
+
+section LogarithmicBoundary
+-- Real and imaginary primitives of the conjugate regularized logarithms.
+-- The imaginary branch is represented by atan, not by a product of distributions.
+def logReal (e x : ℝ) : ℝ := Real.log (x^2+e^2)/2
+def logImag (e x : ℝ) : ℝ := Real.pi/2-Real.arctan (x/e)
+def logSquareJump (e x : ℝ) : ℝ := 4*logReal e x*logImag e x
+
+theorem log_real_derivative (e x : ℝ) (he : 0<e) :
+    HasDerivAt (logReal e) (x/(x^2+e^2)) x := by
+  have hp : 0<x^2+e^2 := by positivity
+  have h := (((hasDerivAt_id x).pow 2).add_const (e^2)).log hp.ne'
+  apply (h.div_const 2).congr_deriv
+  ring
+
+theorem log_imag_derivative (e x : ℝ) (he : 0<e) :
+    HasDerivAt (logImag e) (-normalDelta e x) x := by
+  have h := (Real.hasDerivAt_arctan (x/e)).comp x ((hasDerivAt_id x).div_const e)
+  apply (h.const_sub (Real.pi/2)).congr_deriv
+  unfold normalDelta
+  field_simp [he.ne',show x^2+e^2 ≠ 0 by positivity]
+  <;> ring
+
+theorem log_real_continuous (e : ℝ) (he : 0<e) : Continuous (logReal e) :=
+  continuous_iff_continuousAt.mpr (fun x => (log_real_derivative e x he).continuousAt)
+
+theorem log_imag_continuous (e : ℝ) (he : 0<e) : Continuous (logImag e) :=
+  continuous_iff_continuousAt.mpr (fun x => (log_imag_derivative e x he).continuousAt)
+
+theorem log_imag_nonnegative (e x : ℝ) : 0 ≤ logImag e x := by
+  unfold logImag
+  linarith [Real.arctan_lt_pi_div_two (x/e)]
+
+theorem log_imag_bound (e x : ℝ) : logImag e x ≤ Real.pi := by
+  unfold logImag
+  linarith [Real.neg_pi_div_two_lt_arctan (x/e)]
+
+theorem log_square_jump_derivative (e x : ℝ) (he : 0<e) :
+    HasDerivAt (logSquareJump e)
+      (4*(x/(x^2+e^2)*logImag e x-logReal e x*normalDelta e x)) x := by
+  apply (((log_real_derivative e x he).mul (log_imag_derivative e x he)).const_mul 4).congr_deriv
+  ring
+
+theorem log_square_jump_continuous (e : ℝ) (he : 0<e) : Continuous (logSquareJump e) :=
+  continuous_iff_continuousAt.mpr (fun x => (log_square_jump_derivative e x he).continuousAt)
+
+def mixedJump (e x : ℝ) : ℝ := 2*(x/(x^2+e^2)*logImag e x-logReal e x*normalDelta e x)
+
+theorem mixed_jump_derivative (e x : ℝ) (he : 0<e) :
+    HasDerivAt (fun y => logSquareJump e y/2) (mixedJump e x) x := by
+  apply ((log_square_jump_derivative e x he).div_const 2).congr_deriv
+  unfold mixedJump
+  ring
+
+theorem mixed_jump_continuous (e : ℝ) (he : 0<e) : Continuous (mixedJump e) := by
+  unfold mixedJump
+  exact continuous_const.mul (((continuous_id.div (continuous_id.pow 2 |>.add continuous_const)
+    (fun x => by positivity)).mul (log_imag_continuous e he)).sub
+      ((log_real_continuous e he).mul (normal_delta_continuous e he)))
+
+theorem mixed_jump_ibp (e : ℝ) (he : 0<e) (f df : ℝ → ℝ)
+    (hdf : Continuous df) (hd : ∀ x, HasDerivAt f (df x) x)
+    (hc : HasCompactSupport f) (hdc : HasCompactSupport df) :
+    (∫ x, mixedJump e x*f x) = -(∫ x, (logSquareJump e x/2)*df x) := by
+  let g := fun x => logSquareJump e x/2
+  have hg : Continuous g := (log_square_jump_continuous e he).div_const 2
+  have hf : Continuous f := continuous_iff_continuousAt.mpr (fun x => (hd x).continuousAt)
+  have hG (x : ℝ) : HasDerivAt g (mixedJump e x) x := mixed_jump_derivative e x he
+  have h1 : Integrable (fun x => fderiv ℝ g x (1:ℝ)*f x) volume := by
+    simpa only [real_fderiv_one g (mixedJump e) _ (hG _)] using
+      ((mixed_jump_continuous e he).mul hf).integrable_of_hasCompactSupport hc.mul_left
+  have h2 : Integrable (fun x => g x*fderiv ℝ f x (1:ℝ)) volume := by
+    simpa only [real_fderiv_one f df _ (hd _)] using
+      (hg.mul hdf).integrable_of_hasCompactSupport hdc.mul_left
+  have h3 : Integrable (fun x => g x*f x) volume :=
+    (hg.mul hf).integrable_of_hasCompactSupport hc.mul_left
+  have H := integral_mul_fderiv_eq_neg_fderiv_mul_of_integrable h1 h2 h3
+    (fun x _ => (hG x).differentiableAt) (fun x _ => (hd x).differentiableAt)
+  have H' : (∫ x, g x*df x) = -(∫ x, mixedJump e x*f x) := by
+    simpa only [real_fderiv_one g (mixedJump e) _ (hG _),real_fderiv_one f df _ (hd _)] using H
+  change _ = -(∫ x, g x*df x)
+  linarith only [H']
+
+-- A dominated convergence certificate for the primitive suffices; no
+-- distributional multiplication of log and inverse is assumed.
+theorem mixed_jump_limit (e : ℕ → ℝ) (he : ∀ n, 0<e n)
+    (f df P : ℝ → ℝ) (hdf : Continuous df) (hd : ∀ x, HasDerivAt f (df x) x)
+    (hc : HasCompactSupport f) (hdc : HasCompactSupport df)
+    (B : ℝ → ℝ) (hB : Integrable B volume)
+    (hbound : ∀ n, ∀ᵐ x ∂volume, ‖(logSquareJump (e n) x/2)*df x‖ ≤ B x)
+    (hpoint : ∀ᵐ x ∂volume, Tendsto (fun n => (logSquareJump (e n) x/2)*df x) atTop (𝓝 (P x*df x))) :
+    Tendsto (fun n => ∫ x, mixedJump (e n) x*f x) atTop (𝓝 (-(∫ x, P x*df x))) := by
+  have H : Tendsto (fun n => ∫ x, (logSquareJump (e n) x/2)*df x) atTop (𝓝 (∫ x, P x*df x)) := by
+    apply tendsto_integral_of_dominated_convergence B
+    · intro n
+      exact (((log_square_jump_continuous (e n) (he n)).div_const 2).mul hdf).aestronglyMeasurable
+    · exact hB
+    · exact hbound
+    · exact hpoint
+  exact H.neg.congr' (Eventually.of_forall (fun n => (mixed_jump_ibp (e n) (he n) f df hdf hd hc hdc).symm))
+
+-- Weighted test functions include the derivative of the smooth coefficient.
+theorem mixed_jump_weighted_ibp (e : ℝ) (he : 0<e) (w dw f df : ℝ → ℝ)
+    (hw : Continuous w) (hdw : Continuous dw) (hf : Continuous f) (hdf : Continuous df)
+    (hwD : ∀ x, HasDerivAt w (dw x) x) (hfD : ∀ x, HasDerivAt f (df x) x)
+    (hc : HasCompactSupport f) (hdc : HasCompactSupport df) :
+    (∫ x, mixedJump e x*(w x*f x)) =
+      -(∫ x, (logSquareJump e x/2)*(dw x*f x+w x*df x)) := by
+  exact mixed_jump_ibp e he _ _ ((hdw.mul hf).add (hw.mul hdf))
+    (fun x => (hwD x).mul (hfD x)) hc.mul_left (hc.mul_left.add hdc.mul_left)
+end LogarithmicBoundary
+
+section ProjectionClosure
+-- The sum of the exact radial double pole, simple pole and a lower-order
+-- remainder. The latter is controlled separately from the singular poles.
+theorem projected_sum_scaled_limit (q dq p b c : ℝ → ℝ)
+    (hq : ContinuousAt q 0) (hdq : ContinuousAt dq 0) (hp : ContinuousAt p 0)
+    (hb : ContinuousAt b 0) (hc : ContinuousAt c 0) :
+    Tendsto (fun r => r*(-(Real.pi*coneDouble q dq r)+coneSimple p r+b r*Real.log r+c r))
+      (𝓝[Ioi (0:ℝ)] 0) (𝓝 (-(Real.pi*q 0/4))) := by
+  have H := (radial_regulated_principal_scaled q dq hq hdq).add (radial_state_shift_scaled_zero p b c hp hb hc)
+  apply (show Tendsto (fun r => r*(-(Real.pi*coneDouble q dq r))+r*(coneSimple p r+b r*Real.log r+c r)) _ _ by simpa using H).congr'
+  exact Eventually.of_forall (fun r => by ring)
+
+theorem projected_sum_state_independent (q dq p b c p' b' c' : ℝ → ℝ)
+    (hp : ContinuousAt p 0) (hb : ContinuousAt b 0) (hc : ContinuousAt c 0)
+    (hp' : ContinuousAt p' 0) (hb' : ContinuousAt b' 0) (hc' : ContinuousAt c' 0) :
+    Tendsto (fun r => r*((-(Real.pi*coneDouble q dq r)+coneSimple p r+b r*Real.log r+c r)-
+      (-(Real.pi*coneDouble q dq r)+coneSimple p' r+b' r*Real.log r+c' r)))
+      (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := by
+  have H := (radial_state_shift_scaled_zero p b c hp hb hc).sub (radial_state_shift_scaled_zero p' b' c' hp' hb' hc')
+  apply (show Tendsto (fun r => r*(coneSimple p r+b r*Real.log r+c r)-r*(coneSimple p' r+b' r*Real.log r+c' r)) _ (𝓝 0) by simpa using H).congr'
+  exact Eventually.of_forall (fun r => by ring)
+
+-- A quantitative sufficient condition for an interior radial contribution.
+theorem interior_scaled_vanish (I : ℝ → ℝ) (C : ℝ) (hC : 0≤C)
+    (hI : ∀ r>0, |I r|≤C*r^3) :
+    Tendsto (fun r => r*I r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := by
+  have H : Tendsto (fun r : ℝ => C*r^4) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := by
+    have h : ContinuousAt (fun r : ℝ => C*r^4) 0 := by fun_prop
+    simpa using h.continuousWithinAt (s:=Ioi (0:ℝ))
+  apply squeeze_zero_norm' (f:=fun r => r*I r) (g:=fun r => C*r^4) _ H
+  filter_upwards [self_mem_nhdsWithin] with r hr
+  rw [Real.norm_eq_abs]
+  exact radial_interior_bound r C (I r) hr hC (hI r hr)
+end ProjectionClosure
+
+section ResponseMatching
+-- Algebraic Kubo interface for a real scalar trace coupling. These are
+-- identities of supplied boundary values, not an assertion of QFT existence.
+def traceWickJump (m : ℝ) (z : ℂ) : ℂ := (m:ℂ)^4*2*(z^2-(star z)^2)
+
+theorem trace_wick_im (m : ℝ) (z : ℂ) : (traceWickJump m z).im=8*m^4*z.re*z.im := by
+  have h : traceWickJump m z=(m^4:ℝ)* (2*(z^2-(star z)^2)) := by
+    unfold traceWickJump
+    push_cast
+    ring
+  rw [h,Complex.mul_im]
+  simp [wick_square_commutator_im]
+  ring
+
+theorem trace_wick_massless (z : ℂ) : traceWickJump 0 z=0 := by simp [traceWickJump]
+
+theorem trace_wick_real_shift (m s : ℝ) (z : ℂ) :
+    (traceWickJump m (z+(s:ℂ))).im-(traceWickJump m z).im=8*m^4*s*z.im := by
+  rw [trace_wick_im,trace_wick_im]
+  simp
+  ring
+
+theorem trace_wick_antisymm (m : ℝ) (z : ℂ) : traceWickJump m (star z)=-traceWickJump m z := by
+  unfold traceWickJump
+  rw [star_star]
+  ring
+
+
+-- Noncommutative version: central counterterms commute and hence cancel.
+theorem central_commutator_invariant {R : Type*} [Ring R] (A B C : R)
+    (h : C*B=B*C) : (A+C)*B-B*(A+C)=A*B-B*A := by
+  rw [add_mul,mul_add,h]
+  abel
+
+theorem central_both_commutator_invariant {R : Type*} [Ring R] (A B C D : R)
+    (hC : C*B=B*C) (hD : D*A=A*D) (hCD : C*D=D*C) :
+    (A+C)*(B+D)-(B+D)*(A+C)=A*B-B*A := by
+  simp only [add_mul,mul_add]
+  rw [hC,hD,hCD]
+  abel
+end ResponseMatching
+
+end
+end EBP.AX140
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a27_cjet_meromorphic
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a27_cjet_analytic
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a27_cmon_meromorphic
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a27_cmon_analytic
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a27_cvalue_meromorphic
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a27_cvalue_analytic
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a27_slice_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a27_slice_smoothAt
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a27_slice_jets
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a27_slice_monomial
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a27_slice_value
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a27_real_axis_value
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a27_stationary_continue
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a27_slice_punctured
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a27_punctured_open
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a27_smooth_cutoff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a27_analytic_slice_cutoff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a29_reversed_time_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a29_scaled_time_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.qar_a29_shot_time_local
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.log_real_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.log_imag_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.log_real_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.log_imag_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.log_imag_nonnegative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.log_imag_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.log_square_jump_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.log_square_jump_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.mixed_jump_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.mixed_jump_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.mixed_jump_ibp
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.mixed_jump_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.mixed_jump_weighted_ibp
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.projected_sum_scaled_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.projected_sum_state_independent
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.interior_scaled_vanish
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.trace_wick_im
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.trace_wick_massless
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.trace_wick_real_shift
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.trace_wick_antisymm
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.central_commutator_invariant
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX140.central_both_commutator_invariant
