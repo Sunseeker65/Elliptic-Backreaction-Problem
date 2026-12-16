@@ -64029,12 +64029,9 @@ theorem cone_density_derivative (q dq : ℝ → ℝ) (r : ℝ) (hr : 0 < r)
     simpa only [id_eq,hroot] using hs
   have hq' : HasDerivAt q (dq r) (Real.sqrt (r^2)) := by rw [hroot]; exact hq
   have H := (hs'.mul (hq'.comp (r^2) hs')).div_const 2
-  have H' : HasDerivAt (coneDensity q)
-      ((1 / (2*r) * q (Real.sqrt (r^2)) + Real.sqrt (r^2) * (dq r * (1 / (2*r)))) / 2) (r^2) := by
-    convert H using 1 <;> try ring
+  have H' : HasDerivAt (coneDensity q) _ (r^2) := H
   apply H'.congr_deriv
-  unfold coneDouble
-  rw [hroot]
+  simp only [Function.comp_apply, hroot, coneDouble]
   field_simp [hr.ne'] <;> ring
 
 theorem cone_density_deriv_value (q dq : ℝ → ℝ) (r : ℝ) (hr : 0 < r)
@@ -64223,8 +64220,11 @@ def projectionBudget (L M B C r : ℝ) : ℝ := L*r+M*r^2+B*|r*Real.log r|+C*r
 theorem projection_budget_limit (L M B C : ℝ) :
     Tendsto (projectionBudget L M B C) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := by
   have hid : Tendsto (fun r : ℝ => r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := tendsto_id.mono_left nhdsWithin_le_nhds
-  have H := (((hid.const_mul L).add ((hid.pow 2).const_mul M)).add (lag_log_abs_limit.const_mul B)).add (hid.const_mul C)
-  simpa [projectionBudget, id_eq] using H
+  have H : Tendsto (projectionBudget L M B C) (𝓝[Ioi (0:ℝ)] 0)
+      (𝓝 (L*0+M*(0:ℝ)^2+B*0+C*0)) :=
+    (((hid.const_mul L).add ((hid.pow 2).const_mul M)).add
+      (lag_log_abs_limit.const_mul B)).add (hid.const_mul C)
+  convert H using 1 <;> norm_num
 
 theorem projection_budget_nonnegative (L M B C r : ℝ) (hL : 0 ≤ L) (hM : 0 ≤ M)
     (hB : 0 ≤ B) (hC : 0 ≤ C) (hr : 0 ≤ r) : 0 ≤ projectionBudget L M B C r := by
@@ -64303,7 +64303,9 @@ theorem projected_kernel_scaled_bound (m : ℝ) (q dq p b c : ℝ → ℝ) (L M 
   calc
     |(-32*m^4)*(r*coneDouble q dq r-q 0/4)+r*coneSimple p r+r*projectedError b c r| ≤
         |(-32*m^4)*(r*coneDouble q dq r-q 0/4)|+|r*coneSimple p r|+|r*projectedError b c r| := by
-      exact (abs_add_le _ _).trans (add_le_add_right (abs_add_le _ _) _)
+      calc
+        _ ≤ |(-32*m^4)*(r*coneDouble q dq r-q 0/4)+r*coneSimple p r|+|r*projectedError b c r| := abs_add_le _ _
+        _ ≤ _ := add_le_add_right (abs_add_le ((-32*m^4)*(r*coneDouble q dq r-q 0/4)) (r*coneSimple p r)) _
     _ ≤ (32*m^4)*((L+M)*r/4)+r^2*P/2+(B*|r*Real.log r|+C*r) := by
       have he : |(-32*m^4)|=32*m^4 := by
         rw [show -32*m^4= -(32*m^4) by ring,abs_neg,abs_of_nonneg (by positivity)]
@@ -64366,8 +64368,6 @@ theorem projected_kernel_state_scaled_limit (m : ℝ) (q dq p b c P B C : ℝ �
   simp only [add_zero] at H
   apply H.congr'
   filter_upwards [] with r
-  change r * coneSimple (fun s => P s-p s) r + r * projectedError (fun s => B s-b s) (fun s => C s-c s) r =
-    r * (projectedKernel m q dq P B C r - projectedKernel m q dq p b c r)
   rw [projected_kernel_state_difference]
   ring
 
@@ -64941,7 +64941,9 @@ theorem uv_free_real_parts (k t : ℝ) : (uvFree k t).re=Real.cos (k*t) ∧ (uvF
   have hs : Complex.sin ((k:ℂ)*(t:ℂ)) = (Real.sin (k*t):ℂ) := by
     rw [← Complex.ofReal_mul, Complex.ofReal_sin]
   rw [hc,hs]
-  constructor <;> simp [Complex.sub_re,Complex.sub_im,Complex.mul_re,Complex.mul_im]
+  constructor <;> simp only [Complex.sub_re,Complex.sub_im,Complex.mul_re,Complex.mul_im,
+    Complex.I_re,Complex.I_im,Complex.ofReal_re,Complex.ofReal_im,
+    zero_mul,mul_zero,one_mul,mul_one,zero_add,add_zero,sub_zero,zero_sub] <;> ring
 
 theorem uv_free_norm (k t : ℝ) : ‖uvFree k t‖=1 := by
   obtain ⟨hr,hi⟩ := uv_free_real_parts k t
