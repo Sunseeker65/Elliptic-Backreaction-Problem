@@ -63987,3 +63987,1328 @@ set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX133.flat_forced_rank_every_window
 set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX133.homogeneous_flat_stationary_obstruction
+
+/-! AX134. Local radial light-cone projection, control of subordinate
+Hadamard terms, and a uniform finite-window curved-response criterion.
+The radial pushforward model is in conformal time and three flat spatial
+coordinates. The identification of a curved QFT response with this model
+is a separate distributional assumption, NOT an axiom or a theorem of
+microlocal QFT. The coefficients of the model need not be constant. -/
+namespace EBP.AX134
+open EBP EBP.AX129 EBP.AX130 EBP.AX131 EBP.AX132 EBP.AX133
+open Filter Set MeasureTheory Matrix
+open scoped Topology SchwartzMap BigOperators NNReal
+noncomputable section
+set_option maxHeartbeats 40000000
+set_option linter.unusedSimpArgs false
+set_option linter.unusedSectionVars false
+set_option linter.unnecessarySeqFocus false
+
+section LightConeProjection
+
+-- Radial density after s ↦ s², with the common angular normalization
+-- omitted. Its derivative models the delta-prime light-cone term.
+def coneDensity (q : ℝ → ℝ) (z : ℝ) : ℝ := Real.sqrt z * q (Real.sqrt z) / 2
+
+def coneSimple (q : ℝ → ℝ) (r : ℝ) : ℝ := r*q r/2
+
+def coneDouble (q dq : ℝ → ℝ) (r : ℝ) : ℝ := (q r+r*dq r)/(4*r)
+
+theorem cone_density_square (q : ℝ → ℝ) (r : ℝ) (hr : 0 ≤ r) :
+    coneDensity q (r^2)=coneSimple q r := by
+  unfold coneDensity coneSimple
+  rw [Real.sqrt_sq hr]
+
+theorem cone_density_derivative (q dq : ℝ → ℝ) (r : ℝ) (hr : 0 < r)
+    (hq : HasDerivAt q (dq r) r) :
+    HasDerivAt (coneDensity q) (coneDouble q dq r) (r^2) := by
+  have hp : 0 < r^2 := by positivity
+  have hs := (hasDerivAt_id (r^2)).sqrt hp.ne'
+  have hroot : Real.sqrt (r^2)=r := Real.sqrt_sq hr.le
+  have hs' : HasDerivAt Real.sqrt (1/(2*r)) (r^2) := by
+    simpa only [id_eq,hroot] using hs
+  have hq' : HasDerivAt q (dq r) (Real.sqrt (r^2)) := by rw [hroot]; exact hq
+  have H := (hs'.mul (hq'.comp (r^2) hs')).div_const 2
+  unfold coneDensity coneDouble
+  apply H.congr_deriv
+  rw [hroot]
+  field_simp [hr.ne'] <;> ring
+
+theorem cone_density_deriv_value (q dq : ℝ → ℝ) (r : ℝ) (hr : 0 < r)
+    (hq : HasDerivAt q (dq r) r) : deriv (coneDensity q) (r^2)=coneDouble q dq r :=
+  (cone_density_derivative q dq r hr hq).deriv
+
+theorem cone_simple_scaled (q : ℝ → ℝ) (r : ℝ) : r*coneSimple q r=r^2*q r/2 := by
+  unfold coneSimple
+  ring
+
+theorem cone_double_scaled (q dq : ℝ → ℝ) (r : ℝ) (hr : r ≠ 0) :
+    r*coneDouble q dq r=(q r+r*dq r)/4 := by
+  unfold coneDouble
+  field_simp [hr] <;> ring
+
+theorem cone_double_constant (c r : ℝ) : coneDouble (fun _ => c) (fun _ => 0) r=c/(4*r) := by
+  simp [coneDouble]
+
+theorem cone_double_add (q p dq dp : ℝ → ℝ) (r : ℝ) :
+    coneDouble (fun s => q s+p s) (fun s => dq s+dp s) r=coneDouble q dq r+coneDouble p dp r := by
+  simp only [coneDouble,add_mul,mul_add,add_div] <;> ring
+
+theorem cone_double_sub (q p dq dp : ℝ → ℝ) (r : ℝ) :
+    coneDouble (fun s => q s-p s) (fun s => dq s-dp s) r=coneDouble q dq r-coneDouble p dp r := by
+  unfold coneDouble
+  ring
+
+theorem cone_double_smul (c : ℝ) (q dq : ℝ → ℝ) (r : ℝ) :
+    coneDouble (fun s => c*q s) (fun s => c*dq s) r=c*coneDouble q dq r := by
+  unfold coneDouble
+  ring
+
+theorem cone_simple_add (q p : ℝ → ℝ) (r : ℝ) :
+    coneSimple (fun s => q s+p s) r=coneSimple q r+coneSimple p r := by
+  unfold coneSimple
+  ring
+
+theorem cone_simple_smul (c : ℝ) (q : ℝ → ℝ) (r : ℝ) :
+    coneSimple (fun s => c*q s) r=c*coneSimple q r := by
+  unfold coneSimple
+  ring
+
+theorem cone_double_continuous (q dq : ℝ → ℝ) (u v : ℝ) (hu : 0 < u)
+    (hq : ContinuousOn q (Icc u v)) (hdq : ContinuousOn dq (Icc u v)) :
+    ContinuousOn (coneDouble q dq) (Icc u v) := by
+  unfold coneDouble
+  exact (hq.add (continuousOn_id.mul hdq)).div (continuousOn_const.mul continuousOn_id)
+    (fun r hr => mul_ne_zero (by norm_num) (ne_of_gt (hu.trans_le hr.1)))
+
+theorem cone_simple_continuous (q : ℝ → ℝ) (s : Set ℝ) (hq : ContinuousOn q s) :
+    ContinuousOn (coneSimple q) s := by
+  unfold coneSimple
+  exact (continuousOn_id.mul hq).div_const 2
+
+theorem cone_double_error_identity (q dq : ℝ → ℝ) (r : ℝ) (hr : r ≠ 0) :
+    r*coneDouble q dq r-q 0/4=(q r-q 0+r*dq r)/4 := by
+  rw [cone_double_scaled q dq r hr]
+  ring
+
+theorem cone_double_error_bound (q dq : ℝ → ℝ) (L M r : ℝ) (hr : 0 < r)
+    (hq : |q r-q 0| ≤ L*r) (hdq : |dq r| ≤ M) :
+    |r*coneDouble q dq r-q 0/4| ≤ (L+M)*r/4 := by
+  rw [cone_double_error_identity q dq r hr.ne',abs_div,abs_of_nonneg (show (0:ℝ) ≤ 4 by norm_num)]
+  apply div_le_div_of_nonneg_right _ (show (0:ℝ) ≤ 4 by norm_num)
+  calc
+    |q r-q 0+r*dq r| ≤ |q r-q 0|+|r*dq r| := abs_add_le _ _
+    _ ≤ L*r+r*M := by
+      rw [abs_mul,abs_of_pos hr]
+      exact add_le_add hq (mul_le_mul_of_nonneg_left hdq hr.le)
+    _ = (L+M)*r := by ring
+
+theorem cone_simple_error_bound (q : ℝ → ℝ) (M r : ℝ) (hq : |q r| ≤ M) :
+    |r*coneSimple q r| ≤ r^2*M/2 := by
+  rw [cone_simple_scaled,abs_div,abs_mul,abs_of_nonneg (sq_nonneg r),abs_of_nonneg (show (0:ℝ) ≤ 2 by norm_num)]
+  exact div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left hq (sq_nonneg r)) (by norm_num)
+
+theorem cone_double_scaled_limit (q dq : ℝ → ℝ) (hq : ContinuousAt q 0) (hdq : ContinuousAt dq 0) :
+    Tendsto (fun r => r*coneDouble q dq r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 (q 0/4)) := by
+  have H : Tendsto (fun r : ℝ => (q r+r*dq r)/4) (𝓝 0) (𝓝 ((q 0+0*dq 0)/4)) :=
+    (hq.tendsto.add (tendsto_id.mul hdq.tendsto)).div_const 4
+  simp only [zero_mul,add_zero] at H
+  apply (H.mono_left nhdsWithin_le_nhds).congr'
+  filter_upwards [self_mem_nhdsWithin] with r hr
+  exact (cone_double_scaled q dq r (ne_of_gt hr)).symm
+
+theorem cone_simple_scaled_limit (q : ℝ → ℝ) (hq : ContinuousAt q 0) :
+    Tendsto (fun r => r*coneSimple q r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := by
+  have H : Tendsto (fun r : ℝ => r^2*q r/2) (𝓝 0) (𝓝 (0^2*q 0/2)) :=
+    ((tendsto_id.pow 2).mul hq.tendsto).div_const 2
+  norm_num at H
+  exact (H.mono_left nhdsWithin_le_nhds).congr' (Eventually.of_forall (fun r => (cone_simple_scaled q r).symm))
+
+-- In the model the geometric radial average and the volume weight enter
+-- in the same coefficient. Product differentiation is explicit.
+theorem cone_double_product (q p dq dp : ℝ → ℝ) (r : ℝ) :
+    coneDouble (fun s => q s*p s) (fun s => dq s*p s+q s*dp s) r =
+      p r*coneDouble q dq r+q r*dp r*r/(4*r) := by
+  unfold coneDouble
+  ring
+
+theorem cone_density_product_derivative (q p dq dp : ℝ → ℝ) (r : ℝ) (hr : 0 < r)
+    (hq : HasDerivAt q (dq r) r) (hp : HasDerivAt p (dp r) r) :
+    deriv (coneDensity (fun s => q s*p s)) (r^2)=
+      p r*coneDouble q dq r+q r*dp r*r/(4*r) := by
+  rw [cone_density_deriv_value _ (fun s => dq s*p s+q s*dp s) r hr (hq.mul hp)]
+  exact cone_double_product q p dq dp r
+
+-- A smooth state difference cannot contribute a double pole in the
+-- algebraic square of a Hadamard expansion. This identity is at nonzero
+-- regulator, prior to taking products of distributional boundary values.
+theorem regulated_square_state_difference (P L H S : ℂ) :
+    (P+L+H+S)^2-(P+L+H)^2=2*P*S+2*L*S+2*H*S+S^2 := by ring
+
+theorem regulated_square_jump (P Q L M H S : ℂ) :
+    (P+L+H)^2-(Q+M+S)^2=(P^2-Q^2)+2*(P*L-Q*M)+2*(P*H-Q*S)+
+      (L^2-M^2)+2*(L*H-M*S)+(H^2-S^2) := by ring
+
+theorem regulated_common_state_jump (P Q L M H S Z : ℂ) :
+    ((P+L+H+Z)^2-(Q+M+S+Z)^2)-((P+L+H)^2-(Q+M+S)^2)=
+      2*Z*(P-Q+L-M+H-S) := by ring
+
+theorem regulated_pole_factor (U z w : ℂ) (hz : z ≠ 0) (hw : w ≠ 0) :
+    (U/z)^2-(U/w)^2=U^2*(w-z)*(w+z)/(z^2*w^2) := by
+  field_simp [hz,hw] <;> ring
+
+theorem regulated_simple_factor (U z w : ℂ) (hz : z ≠ 0) (hw : w ≠ 0) :
+    U/z-U/w=U*(w-z)/(z*w) := by
+  field_simp [hz,hw] <;> ring
+
+theorem regulated_state_pole_order (U z H S : ℂ) (hz : z ≠ 0) :
+    z*((U/z+H+S)^2-(U/z+H)^2)=2*U*S+z*(2*H*S+S^2) := by
+  field_simp [hz] <;> ring
+
+theorem regulated_leading_coefficient (U z H : ℂ) (hz : z ≠ 0) :
+    z^2*(U/z+H)^2=U^2+2*U*H*z+H^2*z^2 := by
+  field_simp [hz] <;> ring
+
+end LightConeProjection
+
+section LogRemainder
+
+-- A log term is allowed in the separated representative; a bounded
+-- remainder alone would be too restrictive for a general parametrix.
+def projectedError (b c : ℝ → ℝ) (r : ℝ) : ℝ := b r*Real.log r+c r
+
+theorem projected_error_continuous (b c : ℝ → ℝ) (u v : ℝ) (hu : 0 < u)
+    (hb : ContinuousOn b (Icc u v)) (hc : ContinuousOn c (Icc u v)) :
+    ContinuousOn (projectedError b c) (Icc u v) := by
+  unfold projectedError
+  exact (hb.mul (continuousOn_id.log (fun r hr => ne_of_gt (hu.trans_le hr.1)))).add hc
+
+theorem projected_error_scaled_bound (b c : ℝ → ℝ) (B C r : ℝ) (hr : 0 < r)
+    (hb : |b r| ≤ B) (hc : |c r| ≤ C) :
+    |r*projectedError b c r| ≤ B*|r*Real.log r|+C*r := by
+  have he : r*projectedError b c r=b r*(r*Real.log r)+c r*r := by unfold projectedError; ring
+  rw [he]
+  calc
+    |b r*(r*Real.log r)+c r*r| ≤ |b r*(r*Real.log r)|+|c r*r| := abs_add_le _ _
+    _ ≤ B*|r*Real.log r|+C*r := by
+      rw [abs_mul (b r) (r*Real.log r),abs_mul (c r) r,abs_of_pos hr]
+      exact add_le_add (mul_le_mul_of_nonneg_right hb (abs_nonneg _)) (mul_le_mul_of_nonneg_right hc hr.le)
+
+theorem lag_log_limit : Tendsto (fun r : ℝ => r*Real.log r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := by
+  have H := tendsto_log_mul_rpow_nhdsGT_zero (show (0:ℝ)<1 by norm_num)
+  simpa only [Real.rpow_one,mul_comm] using H
+
+theorem lag_log_abs_limit : Tendsto (fun r : ℝ => |r*Real.log r|) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := by
+  simpa only [abs_zero] using lag_log_limit.abs
+
+theorem projected_error_scaled_limit (b c : ℝ → ℝ) (hb : ContinuousAt b 0) (hc : ContinuousAt c 0) :
+    Tendsto (fun r => r*projectedError b c r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := by
+  have hb' := hb.tendsto.mono_left (show 𝓝[Ioi (0:ℝ)] 0 ≤ 𝓝 0 from nhdsWithin_le_nhds)
+  have hc' := hc.tendsto.mono_left (show 𝓝[Ioi (0:ℝ)] 0 ≤ 𝓝 0 from nhdsWithin_le_nhds)
+  have H := (hb'.mul lag_log_limit).add (hc'.mul (tendsto_id.mono_left (show 𝓝[Ioi (0:ℝ)] 0 ≤ 𝓝 0 from nhdsWithin_le_nhds)))
+  simp only [mul_zero,add_zero] at H
+  apply H.congr'
+  exact Eventually.of_forall (fun r => by unfold projectedError; ring)
+
+-- Uniform scalar majorant for the radial and log contributions.
+def projectionBudget (L M B C r : ℝ) : ℝ := L*r+M*r^2+B*|r*Real.log r|+C*r
+
+theorem projection_budget_limit (L M B C : ℝ) :
+    Tendsto (projectionBudget L M B C) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := by
+  have hid : Tendsto (fun r : ℝ => r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := tendsto_id.mono_left nhdsWithin_le_nhds
+  have H := (((hid.const_mul L).add ((hid.pow 2).const_mul M)).add (lag_log_abs_limit.const_mul B)).add (hid.const_mul C)
+  simpa only [projectionBudget,mul_zero,zero_pow (by decide : (2:ℕ) ≠ 0),add_zero] using H
+
+theorem projection_budget_nonnegative (L M B C r : ℝ) (hL : 0 ≤ L) (hM : 0 ≤ M)
+    (hB : 0 ≤ B) (hC : 0 ≤ C) (hr : 0 ≤ r) : 0 ≤ projectionBudget L M B C r := by
+  unfold projectionBudget
+  positivity
+
+theorem projection_budget_small (L M B C α : ℝ) (hα : 0 < α) :
+    ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, projectionBudget L M B C r < α :=
+  (projection_budget_limit L M B C) (Iio_mem_nhds hα)
+
+-- An eventual right-neighborhood estimate is converted into a uniform
+-- punctured interval without requiring any compactness of the time set.
+theorem eventually_positive_interval {p : ℝ → Prop} (h : ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0,p r) :
+    ∃ ε : ℝ,0 < ε ∧ ∀ r ∈ Ioo (0:ℝ) ε,p r := by
+  have H : {r : ℝ | p r} ∈ 𝓝[Ioi (0:ℝ)] 0 := h
+  rw [mem_nhdsWithin_iff_exists_mem_nhds_inter] at H
+  obtain ⟨s,hs,hh⟩ := H
+  obtain ⟨ε,hε,hball⟩ := Metric.mem_nhds_iff.mp hs
+  refine ⟨ε,hε,?_⟩
+  intro r hr
+  apply hh
+  refine ⟨hball ?_,hr.1⟩
+  rw [Metric.mem_ball,Real.dist_eq,sub_zero,abs_of_pos hr.1]
+  exact hr.2
+
+theorem projection_budget_uniform_small (L M B C α T : ℝ) (hα : 0 < α) (hT : 0 < T) :
+    ∃ ε : ℝ,0 < ε ∧ ε ≤ T ∧ ∀ r ∈ Ioo (0:ℝ) ε,projectionBudget L M B C r < α := by
+  obtain ⟨e,he,h⟩ := eventually_positive_interval (projection_budget_small L M B C α hα)
+  exact ⟨min e T,lt_min he hT,min_le_right _ _,fun r hr => h r ⟨hr.1,hr.2.trans_le (min_le_left _ _)⟩⟩
+
+end LogRemainder
+
+section ProjectedResponse
+
+-- Normalized coefficient -32 m^4 is chosen to match the AX133 flat
+-- spectral convention; a physical derivation must verify this choice.
+-- q is the double-pole radial weight; p is the simple-pole weight.
+-- b,c describe the remaining projected logarithmic/regular terms.
+def projectedKernel (m : ℝ) (q dq p b c : ℝ → ℝ) (r : ℝ) : ℝ :=
+  -32*m^4*coneDouble q dq r+coneSimple p r+projectedError b c r
+
+def leadingCoefficient (m q0 : ℝ) : ℝ := 8*m^4*q0
+
+theorem leading_coefficient_positive (m q0 : ℝ) (hm : m ≠ 0) (hq : 0 < q0) :
+    0 < leadingCoefficient m q0 := by unfold leadingCoefficient; positivity
+
+theorem leading_coefficient_massless (q0 : ℝ) : leadingCoefficient 0 q0=0 := by simp [leadingCoefficient]
+
+theorem leading_coefficient_even (m q0 : ℝ) : leadingCoefficient (-m) q0=leadingCoefficient m q0 := by
+  unfold leadingCoefficient
+  ring
+
+theorem leading_coefficient_mono (m x y : ℝ) (h : x ≤ y) : leadingCoefficient m x ≤ leadingCoefficient m y := by
+  unfold leadingCoefficient
+  exact mul_le_mul_of_nonneg_left h (by positivity)
+
+theorem projected_kernel_flat_leading (m r : ℝ) :
+    projectedKernel m (fun _ => 1) (fun _ => 0) (fun _ => 0) (fun _ => 0) (fun _ => 0) r=-8*m^4/r := by
+  simp only [projectedKernel,cone_double_constant,coneSimple,projectedError,mul_zero,zero_div,zero_mul,add_zero]
+  by_cases hr : r=0
+  · simp [hr]
+  · field_simp [hr] <;> ring
+
+theorem projected_kernel_scaled_identity (m : ℝ) (q dq p b c : ℝ → ℝ) (r : ℝ) (_hr : r ≠ 0) :
+    r*projectedKernel m q dq p b c r+leadingCoefficient m (q 0)=
+      -32*m^4*(r*coneDouble q dq r-q 0/4)+r*coneSimple p r+r*projectedError b c r := by
+  unfold projectedKernel leadingCoefficient
+  ring
+
+theorem projected_kernel_scaled_bound (m : ℝ) (q dq p b c : ℝ → ℝ) (L M P B C r : ℝ) (hr : 0 < r)
+    (hq : |q r-q 0| ≤ L*r) (hdq : |dq r| ≤ M) (hp : |p r| ≤ P)
+    (hb : |b r| ≤ B) (hc : |c r| ≤ C) :
+    |r*projectedKernel m q dq p b c r+leadingCoefficient m (q 0)| ≤
+      projectionBudget (8*m^4*(L+M)) (P/2) B C r := by
+  rw [projected_kernel_scaled_identity m q dq p b c r hr.ne']
+  calc
+    | -32*m^4*(r*coneDouble q dq r-q 0/4)+r*coneSimple p r+r*projectedError b c r| ≤
+        | -32*m^4*(r*coneDouble q dq r-q 0/4)|+|r*coneSimple p r|+|r*projectedError b c r| := by
+      exact (abs_add_le _ _).trans (add_le_add_right (abs_add_le _ _) _)
+    _ ≤ (32*m^4)*((L+M)*r/4)+r^2*P/2+(B*|r*Real.log r|+C*r) := by
+      have he : | -32*m^4|=32*m^4 := by
+        rw [show -32*m^4= -(32*m^4) by ring,abs_neg,abs_of_nonneg (by positivity)]
+      rw [abs_mul,he]
+      exact add_le_add (add_le_add (mul_le_mul_of_nonneg_left (cone_double_error_bound q dq L M r hr hq hdq) (by positivity))
+        (cone_simple_error_bound p P r hp)) (projected_error_scaled_bound b c B C r hr hb hc)
+    _ = projectionBudget (8*m^4*(L+M)) (P/2) B C r := by unfold projectionBudget; ring
+
+theorem projected_kernel_scaled_limit (m : ℝ) (q dq p b c : ℝ → ℝ)
+    (hq : ContinuousAt q 0) (hdq : ContinuousAt dq 0) (hp : ContinuousAt p 0)
+    (hb : ContinuousAt b 0) (hc : ContinuousAt c 0) :
+    Tendsto (fun r => r*projectedKernel m q dq p b c r) (𝓝[Ioi (0:ℝ)] 0)
+      (𝓝 (-leadingCoefficient m (q 0))) := by
+  have H := (((cone_double_scaled_limit q dq hq hdq).const_mul (-32*m^4)).add
+    (cone_simple_scaled_limit p hp)).add (projected_error_scaled_limit b c hb hc)
+  simp only [add_zero] at H
+  have he : -32*m^4*(q 0/4)= -leadingCoefficient m (q 0) := by unfold leadingCoefficient; ring
+  rw [he] at H
+  apply H.congr'
+  exact Eventually.of_forall (fun r => by unfold projectedKernel; ring)
+
+theorem projected_kernel_continuous (m : ℝ) (q dq p b c : ℝ → ℝ) (u v : ℝ) (hu : 0 < u)
+    (hq : ContinuousOn q (Icc u v)) (hdq : ContinuousOn dq (Icc u v)) (hp : ContinuousOn p (Icc u v))
+    (hb : ContinuousOn b (Icc u v)) (hc : ContinuousOn c (Icc u v)) :
+    ContinuousOn (projectedKernel m q dq p b c) (Icc u v) := by
+  unfold projectedKernel
+  exact ((continuousOn_const.mul (cone_double_continuous q dq u v hu hq hdq)).add
+    (cone_simple_continuous p _ hp)).add (projected_error_continuous b c u v hu hb hc)
+
+theorem projected_kernel_negative (m : ℝ) (q dq p b c : ℝ → ℝ) (α r : ℝ)
+    (hα : 0 < α) (hr : 0 < r) (hA : α ≤ leadingCoefficient m (q 0))
+    (hE : |r*projectedKernel m q dq p b c r+leadingCoefficient m (q 0)| ≤ α/2) :
+    projectedKernel m q dq p b c r < 0 := by
+  have H := (le_abs_self _).trans hE
+  by_contra! hn
+  have hp := mul_nonneg hr.le hn
+  linarith
+
+theorem projected_kernel_quantitative_negative (m : ℝ) (q dq p b c : ℝ → ℝ) (α r : ℝ)
+    (hr : 0 < r) (hA : α ≤ leadingCoefficient m (q 0))
+    (hE : |r*projectedKernel m q dq p b c r+leadingCoefficient m (q 0)| ≤ α/2) :
+    projectedKernel m q dq p b c r ≤ -α/(2*r) := by
+  have H := (le_abs_self _).trans hE
+  apply (le_div_iff₀ (show 0 < 2*r by positivity)).2
+  nlinarith only [H,hA]
+
+theorem projected_kernel_state_difference (m : ℝ) (q dq p b c P B C : ℝ → ℝ) (r : ℝ) :
+    projectedKernel m q dq P B C r-projectedKernel m q dq p b c r=
+      coneSimple (fun s => P s-p s) r+projectedError (fun s => B s-b s) (fun s => C s-c s) r := by
+  unfold projectedKernel coneSimple projectedError
+  ring
+
+theorem projected_kernel_state_scaled_limit (m : ℝ) (q dq p b c P B C : ℝ → ℝ)
+    (hp : ContinuousAt p 0) (hb : ContinuousAt b 0) (hc : ContinuousAt c 0)
+    (hP : ContinuousAt P 0) (hB : ContinuousAt B 0) (hC : ContinuousAt C 0) :
+    Tendsto (fun r => r*(projectedKernel m q dq P B C r-projectedKernel m q dq p b c r))
+      (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := by
+  have H := (cone_simple_scaled_limit (fun s => P s-p s) (hP.sub hp)).add
+    (projected_error_scaled_limit (fun s => B s-b s) (fun s => C s-c s) (hB.sub hb) (hC.sub hc))
+  simp only [add_zero] at H
+  apply H.congr'
+  exact Eventually.of_forall (fun r => by rw [projected_kernel_state_difference]; ring)
+
+end ProjectedResponse
+
+section DistributionRealization
+
+-- Three actual causal tempered distributions realize the three separated
+-- singularity classes in AX134. The step distribution is constructed
+-- through the positive/negative density decomposition in AX133.
+def projectedStep : TemperedDistribution ℝ ℂ :=
+  boundedRetarded (fun _ => 1) continuous_const 1 (by norm_num) (by intro r; norm_num)
+
+theorem projected_step_causal : awCausal projectedStep :=
+  bounded_retarded_causal _ _ _ _ _
+
+theorem projected_step_representation (u v : ℝ) (hu : 0 < u) (huv : u < v) :
+    awRepresentsOn projectedStep (fun _ => (1:ℂ)) u v := by
+  exact bounded_retarded_represents _ _ _ _ _ u v hu huv
+
+theorem projected_step_full_eval (f : SchwartzMap ℝ ℂ) :
+    projectedStep f=∫ r, (Ioi (0:ℝ)).indicator (fun _ => (1:ℂ)) r*f r := by
+  exact bounded_retarded_full_eval _ _ _ _ _ f
+
+theorem zero_bare_kernel (r : ℝ) : xBareKernel 0 r= -2/r := by
+  simp [xBareKernel]
+
+theorem zero_bare_kernel_continuous (u v : ℝ) (hu : 0 < u) :
+    ContinuousOn (xBareKernel 0) (Icc u v) := by
+  have he : xBareKernel 0=(fun r => (-2:ℝ)/r) := funext zero_bare_kernel
+  rw [he]
+  exact continuousOn_const.div continuousOn_id (fun r hr => ne_of_gt (hu.trans_le hr.1))
+
+-- Arbitrary smooth temperate lag weights are allowed. The projected
+-- response is constructed, rather than postulated, in this model.
+def poleWeight (m : ℝ) (q dq : ℝ → ℝ) (r : ℝ) : ℂ :=
+  (4*m^4*(q r+r*dq r):ℝ)
+
+def stepWeight (p c : ℝ → ℝ) (r : ℝ) : ℂ := (coneSimple p r+c r:ℝ)
+
+def logWeight (b : ℝ → ℝ) (r : ℝ) : ℂ := (b r:ℝ)
+
+def projectedDistribution (m : ℝ) (q dq p b c : ℝ → ℝ) : TemperedDistribution ℝ ℂ :=
+  TemperedDistribution.smulLeftCLM ℂ (poleWeight m q dq) (awRetardedBare 0)+
+  TemperedDistribution.smulLeftCLM ℂ (stepWeight p c) projectedStep+
+  TemperedDistribution.smulLeftCLM ℂ (logWeight b) awLogPrimitive
+
+theorem projected_distribution_causal (m : ℝ) (q dq p b c : ℝ → ℝ)
+    (hq : Function.HasTemperateGrowth (poleWeight m q dq))
+    (hp : Function.HasTemperateGrowth (stepWeight p c))
+    (hb : Function.HasTemperateGrowth (logWeight b)) : awCausal (projectedDistribution m q dq p b c) := by
+  unfold projectedDistribution
+  exact aw_causal_add _ _ (aw_causal_add _ _ (aw_causal_multiplier _ hq _ (aw_retarded_bare_causal 0))
+    (aw_causal_multiplier _ hp _ projected_step_causal)) (aw_causal_multiplier _ hb _ aw_log_primitive_causal)
+
+theorem projected_pole_algebra (m : ℝ) (q dq : ℝ → ℝ) (r : ℝ) :
+    poleWeight m q dq r*(xBareKernel 0 r:ℂ)=((-32*m^4*coneDouble q dq r:ℝ):ℂ) := by
+  rw [zero_bare_kernel]
+  unfold poleWeight coneDouble
+  push_cast
+  by_cases hr : (r:ℂ)=0
+  · simp [hr]
+  · field_simp [hr] <;> ring
+
+theorem projected_step_algebra (p c : ℝ → ℝ) (r : ℝ) :
+    stepWeight p c r*(1:ℂ)=((coneSimple p r+c r:ℝ):ℂ) := by
+  simp [stepWeight]
+
+theorem projected_log_algebra (b : ℝ → ℝ) (r : ℝ) :
+    logWeight b r*(Real.log r:ℂ)=((b r*Real.log r:ℝ):ℂ) := by
+  simp only [logWeight,Complex.ofReal_mul]
+
+theorem projected_combined_algebra (m : ℝ) (q dq p b c : ℝ → ℝ) (r : ℝ) :
+    poleWeight m q dq r*(xBareKernel 0 r:ℂ)+stepWeight p c r*1+logWeight b r*(Real.log r:ℂ)=
+      (projectedKernel m q dq p b c r:ℂ) := by
+  rw [projected_pole_algebra,projected_step_algebra,projected_log_algebra]
+  unfold projectedKernel projectedError
+  push_cast
+  ring
+
+theorem projected_distribution_represents (m : ℝ) (q dq p b c : ℝ → ℝ)
+    (hQ : Function.HasTemperateGrowth (poleWeight m q dq))
+    (hP : Function.HasTemperateGrowth (stepWeight p c))
+    (hB : Function.HasTemperateGrowth (logWeight b))
+    (hq : Continuous q) (hdq : Continuous dq) (hp : Continuous p) (hb : Continuous b) (hc : Continuous c)
+    (u v : ℝ) (hu : 0 < u) (huv : u < v) :
+    awRepresentsOn (projectedDistribution m q dq p b c) (fun r => (projectedKernel m q dq p b c r:ℂ)) u v := by
+  have h1 := aw_represents_multiplier _ _ (poleWeight m q dq) u v hQ (aw_retarded_bare_represents 0 u v hu huv)
+  have h2 := aw_represents_multiplier _ _ (stepWeight p c) u v hP (projected_step_representation u v hu huv)
+  have h3 := aw_represents_multiplier _ _ (logWeight b) u v hB (aw_log_primitive_represents u v hu huv)
+  have h1c : ContinuousOn (fun r => poleWeight m q dq r*(xBareKernel 0 r:ℂ)) (uIcc u v) := by
+    rw [Set.uIcc_of_le huv.le]
+    have hw : Continuous (poleWeight m q dq) := Complex.continuous_ofReal.comp (continuous_const.mul (hq.add (continuous_id.mul hdq)))
+    exact hw.continuousOn.mul (Complex.continuous_ofReal.comp_continuousOn (zero_bare_kernel_continuous u v hu))
+  have h2c : ContinuousOn (fun r => stepWeight p c r*(1:ℂ)) (uIcc u v) := by
+    have hw : Continuous (stepWeight p c) := Complex.continuous_ofReal.comp (((continuous_id.mul hp).div_const 2).add hc)
+    exact (hw.mul continuous_const).continuousOn
+  have h3c : ContinuousOn (fun r => logWeight b r*(Real.log r:ℂ)) (uIcc u v) := by
+    rw [Set.uIcc_of_le huv.le]
+    exact (Complex.continuous_ofReal.comp hb).continuousOn.mul
+      (Complex.continuous_ofReal.comp_continuousOn (continuousOn_id.log (fun r hr => ne_of_gt (hu.trans_le hr.1))))
+  have H := aw_represents_add _ _ _ _ u v (aw_represents_add _ _ _ _ u v h1 h2 h1c h2c) h3 (h1c.add h2c) h3c
+  intro f hf
+  unfold projectedDistribution
+  rw [H f hf]
+  apply intervalIntegral.integral_congr
+  intro r _
+  exact congrArg (fun z : ℂ => z*f r) (projected_combined_algebra m q dq p b c r)
+
+theorem projected_distribution_scalar_represents (m : ℝ) (q dq p b c : ℝ → ℝ)
+    (hQ : Function.HasTemperateGrowth (poleWeight m q dq))
+    (hP : Function.HasTemperateGrowth (stepWeight p c))
+    (hB : Function.HasTemperateGrowth (logWeight b))
+    (hq : Continuous q) (hdq : Continuous dq) (hp : Continuous p) (hb : Continuous b) (hc : Continuous c) (T : ℝ) :
+    scalarRepresents (projectedDistribution m q dq p b c) (projectedKernel m q dq p b c) T :=
+  fun u v hu huv _ => projected_distribution_represents m q dq p b c hQ hP hB hq hdq hp hb hc u v hu huv
+
+-- The source-independent contact ambiguity is handled at the level of
+-- test functions, never by evaluating a distribution at coincidence.
+theorem scalar_represents_contact_add (R C : TemperedDistribution ℝ ℂ) (g : ℝ → ℝ) (T : ℝ)
+    (hR : scalarRepresents R g T) (hC : EBP.AX97.germLocal C) : scalarRepresents (R+C) g T :=
+  fun u v hu huv hv => EBP.AX99.ax99_contact_representation R C _ u v hu (hR u v hu huv hv) hC
+
+theorem scalar_represents_contact_sub (R C : TemperedDistribution ℝ ℂ) (g : ℝ → ℝ) (T : ℝ)
+    (hR : scalarRepresents R g T) (hC : EBP.AX97.germLocal C) : scalarRepresents (R-C) g T :=
+  fun u v hu huv hv => EBP.AX99.ax99_contact_representation_sub R C _ u v hu (hR u v hu huv hv) hC
+
+theorem scalar_represents_restrict (R : TemperedDistribution ℝ ℂ) (g : ℝ → ℝ) (T S : ℝ)
+    (h : scalarRepresents R g T) (hs : S ≤ T) : scalarRepresents R g S :=
+  fun u v hu huv hv => h u v hu huv (hv.trans_le hs)
+
+theorem scalar_represents_congr (R : TemperedDistribution ℝ ℂ) (g h : ℝ → ℝ) (T : ℝ)
+    (hR : scalarRepresents R g T) (hh : ∀ r∈Ioo (0:ℝ) T,g r=h r) : scalarRepresents R h T := by
+  intro u v hu huv hv f hf
+  rw [hR u v hu huv hv f hf]
+  apply intervalIntegral.integral_congr
+  intro r hr
+  rw [Set.uIcc_of_le huv.le] at hr
+  rw [hh r ⟨hu.trans_le hr.1,hr.2.trans_lt hv⟩]
+
+theorem scalar_represents_real_smul (R : TemperedDistribution ℝ ℂ) (g : ℝ → ℝ) (c T : ℝ)
+    (h : scalarRepresents R g T) : scalarRepresents ((c:ℂ) • R) (fun r => c*g r) T := by
+  intro u v hu huv hv f hf
+  have H := aw_represents_smul R _ (c:ℂ) u v (h u v hu huv hv)
+  simpa only [Complex.ofReal_mul] using H f hf
+
+theorem scalar_represents_real_add (R S : TemperedDistribution ℝ ℂ) (g h : ℝ → ℝ) (T : ℝ)
+    (hR : scalarRepresents R g T) (hS : scalarRepresents S h T)
+    (hg : ContinuousOn g (Ioo (0:ℝ) T)) (hh : ContinuousOn h (Ioo (0:ℝ) T)) :
+    scalarRepresents (R+S) (fun r => g r+h r) T := by
+  intro u v hu huv hv f hf
+  have hs : uIcc u v ⊆ Ioo (0:ℝ) T := by
+    rw [Set.uIcc_of_le huv.le]
+    intro r hr
+    exact ⟨hu.trans_le hr.1,hr.2.trans_lt hv⟩
+  have H := aw_represents_add R S _ _ u v (hR u v hu huv hv) (hS u v hu huv hv)
+    (Complex.continuous_ofReal.comp_continuousOn (hg.mono hs))
+    (Complex.continuous_ofReal.comp_continuousOn (hh.mono hs))
+  simpa only [Complex.ofReal_add] using H f hf
+
+end DistributionRealization
+
+section UniformPhysicalBridge
+
+-- Uniform bounds on the actual projected Hadamard coefficients over a
+-- specified time window. The field-theoretic derivation of those
+-- coefficients and of the representation is deliberately separate.
+structure LocalProjection (m L U T : ℝ) where
+  q : ℝ → ℝ → ℝ
+  dq : ℝ → ℝ → ℝ
+  p : ℝ → ℝ → ℝ
+  b : ℝ → ℝ → ℝ
+  c : ℝ → ℝ → ℝ
+  R : ℝ → TemperedDistribution ℝ ℂ
+  qmin : ℝ
+  lip : ℝ
+  derivBound : ℝ
+  simpleBound : ℝ
+  logBound : ℝ
+  regularBound : ℝ
+  positive : 0 < qmin
+  causal : ∀ t∈Ioo L U,awCausal (R t)
+  represents : ∀ t∈Ioo L U,scalarRepresents (R t) (projectedKernel m (q t) (dq t) (p t) (b t) (c t)) T
+  cq : ∀ t∈Ioo L U,ContinuousOn (q t) (Ioo (0:ℝ) T)
+  cdq : ∀ t∈Ioo L U,ContinuousOn (dq t) (Ioo (0:ℝ) T)
+  cp : ∀ t∈Ioo L U,ContinuousOn (p t) (Ioo (0:ℝ) T)
+  cb : ∀ t∈Ioo L U,ContinuousOn (b t) (Ioo (0:ℝ) T)
+  cc : ∀ t∈Ioo L U,ContinuousOn (c t) (Ioo (0:ℝ) T)
+  diagonal : ∀ t∈Ioo L U,qmin ≤ q t 0
+  qbound : ∀ t∈Ioo L U,∀ r∈Ioo (0:ℝ) T,|q t r-q t 0| ≤ lip*r
+  dbound : ∀ t∈Ioo L U,∀ r∈Ioo (0:ℝ) T,|dq t r| ≤ derivBound
+  pbound : ∀ t∈Ioo L U,∀ r∈Ioo (0:ℝ) T,|p t r| ≤ simpleBound
+  bbound : ∀ t∈Ioo L U,∀ r∈Ioo (0:ℝ) T,|b t r| ≤ logBound
+  cbound : ∀ t∈Ioo L U,∀ r∈Ioo (0:ℝ) T,|c t r| ≤ regularBound
+
+variable {m L U T : ℝ}
+
+def LocalProjection.kernel (P : LocalProjection m L U T) (t : ℝ) : ℝ → ℝ :=
+  projectedKernel m (P.q t) (P.dq t) (P.p t) (P.b t) (P.c t)
+
+def LocalProjection.alpha (P : LocalProjection m L U T) : ℝ := leadingCoefficient m P.qmin
+
+def LocalProjection.budget (P : LocalProjection m L U T) : ℝ → ℝ :=
+  projectionBudget (8*m^4*(P.lip+P.derivBound)) (P.simpleBound/2) P.logBound P.regularBound
+
+theorem local_projection_alpha_positive (P : LocalProjection m L U T) (hm : m ≠ 0) : 0 < P.alpha :=
+  leading_coefficient_positive m P.qmin hm P.positive
+
+theorem local_projection_leading_lower (P : LocalProjection m L U T) (t : ℝ) (ht : t∈Ioo L U) :
+    P.alpha ≤ leadingCoefficient m (P.q t 0) := leading_coefficient_mono m _ _ (P.diagonal t ht)
+
+theorem local_projection_scaled_bound (P : LocalProjection m L U T) (t r : ℝ)
+    (ht : t∈Ioo L U) (hr : r∈Ioo (0:ℝ) T) :
+    |r*P.kernel t r+leadingCoefficient m (P.q t 0)| ≤ P.budget r :=
+  projected_kernel_scaled_bound m _ _ _ _ _ _ _ _ _ _ r hr.1 (P.qbound t ht r hr)
+    (P.dbound t ht r hr) (P.pbound t ht r hr) (P.bbound t ht r hr) (P.cbound t ht r hr)
+
+theorem local_projection_budget_limit (P : LocalProjection m L U T) :
+    Tendsto P.budget (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := projection_budget_limit _ _ _ _
+
+theorem local_projection_continuous (P : LocalProjection m L U T) (t u v : ℝ)
+    (ht : t∈Ioo L U) (hu : 0 < u) (hv : v < T) : ContinuousOn (P.kernel t) (Icc u v) := by
+  have hs : Icc u v ⊆ Ioo (0:ℝ) T := fun r hr => ⟨hu.trans_le hr.1,hr.2.trans_lt hv⟩
+  exact projected_kernel_continuous m _ _ _ _ _ u v hu ((P.cq t ht).mono hs)
+    ((P.cdq t ht).mono hs) ((P.cp t ht).mono hs) ((P.cb t ht).mono hs) ((P.cc t ht).mono hs)
+
+theorem local_projection_uniform_negative (P : LocalProjection m L U T) (hm : m ≠ 0) (hT : 0 < T) :
+    ∃ ε : ℝ,0 < ε ∧ ε ≤ T ∧ ∀ t∈Ioo L U,∀ r∈Ioo (0:ℝ) ε,P.kernel t r ≤ -P.alpha/(2*r) := by
+  obtain ⟨ε,hε,hεT,he⟩ := projection_budget_uniform_small (8*m^4*(P.lip+P.derivBound))
+    (P.simpleBound/2) P.logBound P.regularBound (P.alpha/2) (by linarith [local_projection_alpha_positive P hm]) hT
+  refine ⟨ε,hε,hεT,?_⟩
+  intro t ht r hr
+  apply projected_kernel_quantitative_negative m _ _ _ _ _ P.alpha r hr.1 (local_projection_leading_lower P t ht)
+  exact (local_projection_scaled_bound P t r ht ⟨hr.1,hr.2.trans_le hεT⟩).trans (le_of_lt (he r hr))
+
+theorem local_projection_uniform_strict (P : LocalProjection m L U T) (hm : m ≠ 0) (hT : 0 < T) :
+    ∃ ε : ℝ,0 < ε ∧ ε ≤ T ∧ ∀ t∈Ioo L U,∀ r∈Ioo (0:ℝ) ε,P.kernel t r < 0 := by
+  obtain ⟨ε,hε,hεT,h⟩ := local_projection_uniform_negative P hm hT
+  refine ⟨ε,hε,hεT,?_⟩
+  intro t ht r hr
+  exact (h t ht r hr).trans_lt (div_neg_of_neg_of_pos (neg_neg_of_pos (local_projection_alpha_positive P hm)) (by positivity))
+
+theorem local_projection_nonlocal (P : LocalProjection m L U T) (hm : m ≠ 0) (hT : 0 < T)
+    (t : ℝ) (ht : t∈Ioo L U) : ¬ EBP.AX97.germLocal (P.R t) := by
+  obtain ⟨ε,hε,hεT,hneg⟩ := local_projection_uniform_strict P hm hT
+  obtain ⟨d,hd,hsmall⟩ := small_separated_lags ε hε
+  have hs : 3*d/2 < T := hsmall.trans_le hεT
+  have H := scalar_diagonal_nonzero (P.R t) (P.kernel t) T d hd hs (P.represents t ht)
+    (local_projection_continuous P t _ _ ht (by positivity) hs)
+    (fun r hr => hneg t ht r ⟨lt_of_lt_of_le (by positivity : 0 < d/2) hr.1,hr.2.trans_lt hsmall⟩) 0
+  intro h
+  exact H (h _ (history_pulse_diagonal_germ d hd 0))
+
+theorem local_projection_nonzero (P : LocalProjection m L U T) (hm : m ≠ 0) (hT : 0 < T)
+    (t : ℝ) (ht : t∈Ioo L U) : P.R t ≠ 0 := by
+  intro h
+  apply local_projection_nonlocal P hm hT t ht
+  rw [h]
+  exact EBP.AX99.ax99_germ_zero
+
+-- The same small lag works uniformly for all rows; the spacing is then
+-- reduced as N grows so every source and observation remains in the
+-- chosen curved-space time interval.
+theorem local_projection_rank_every_window (P : LocalProjection m L U T) (hm : m ≠ 0)
+    (hT : 0 < T) (hLU : L < U) (N : ℕ) :
+    ∃ d : ℝ,∃ hd : 0 < d,
+      (∀ i : Fin N,observationTime (L+d) d i.val∈Ioo L U) ∧
+      (∀ j : Fin N,tsupport (sourcePulse (L+d) d hd j.val : ℝ → ℂ) ⊆ Ioo L U) ∧
+      (physicalHistoryMatrix d hd N (fun i => P.R (observationTime (L+d) d i.val))).rank=N := by
+  obtain ⟨ε,hε,hεT,hneg⟩ := local_projection_uniform_strict P hm hT
+  obtain ⟨d,hd,hsmall,hwindow⟩ := finite_window_spacing L U ε hLU hε N
+  have hs : 3*d/2 < T := hsmall.trans_le hεT
+  have hi := finite_window_observation L U d hd N hwindow
+  refine ⟨d,hd,hi,finite_window_source_support L U d hd N hwindow,?_⟩
+  apply scalar_separated_rank d T hd hs N _ (fun i => P.kernel (observationTime (L+d) d i.val))
+  · exact fun i => P.causal _ (hi i)
+  · exact fun i => P.represents _ (hi i)
+  · exact fun i => local_projection_continuous P _ _ _ (hi i) (by positivity) hs
+  · intro i r hr
+    exact hneg _ (hi i) r ⟨lt_of_lt_of_le (by positivity : 0 < d/2) hr.1,hr.2.trans_lt hsmall⟩
+
+theorem local_projection_no_finite_factor (P : LocalProjection m L U T) (hm : m ≠ 0)
+    (hT : 0 < T) (hLU : L < U) (N p : ℕ) (hp : p < N) :
+    ∃ d : ℝ,∃ hd : 0 < d,¬ ∃ A : Matrix (Fin N) (Fin p) ℂ,∃ B : Matrix (Fin p) (Fin N) ℂ,
+      physicalHistoryMatrix d hd N (fun i => P.R (observationTime (L+d) d i.val))=A*B := by
+  obtain ⟨d,hd,_,_,hr⟩ := local_projection_rank_every_window P hm hT hLU N
+  exact ⟨d,hd,full_rank_no_smaller_factor _ hr hp⟩
+
+-- Smooth forcing is a separate physical obligation for a general QFT;
+-- this theorem gives the complete consequence once the compatibility
+-- with the actual source map is supplied.
+theorem local_projection_observation_rank (P : LocalProjection m L U T) (hm : m ≠ 0)
+    (hT : 0 < T) (hLU : L < U) (N : ℕ)
+    (F : (d : ℝ) → 0 < d → Fin N → Profile)
+    (hF : ∀ d hd (i j : Fin N),(F d hd j).val (observationTime (L+d) d i.val)=
+      P.R (observationTime (L+d) d i.val) (historyPulse d hd i.val j.val)) :
+    ∃ d : ℝ,∃ hd : 0 < d,
+      (∀ j : Fin N,tsupport (sourcePulse (L+d) d hd j.val : ℝ → ℂ) ⊆ Ioo L U) ∧
+      (observationMatrix (fun i : Fin N => evalProfile (observationTime (L+d) d i.val)) (F d hd)).rank=N := by
+  obtain ⟨d,hd,_,hj,hr⟩ := local_projection_rank_every_window P hm hT hLU N
+  refine ⟨d,hd,hj,?_⟩
+  have he : observationMatrix (fun i : Fin N => evalProfile (observationTime (L+d) d i.val)) (F d hd)=
+      physicalHistoryMatrix d hd N (fun i => P.R (observationTime (L+d) d i.val)) := by
+    ext i j
+    exact hF d hd i j
+  rw [he]
+  exact hr
+
+theorem curved_projection_stationary_obstruction (P : LocalProjection m L U T) (hm : m ≠ 0)
+    (hT : 0 < T) (hLU : L < U) (a V : Profile) (ha : ∀ t,a.val t ≠ 0)
+    (K κ : ℂ) (hκ : κ ≠ 0) (B : Fundamental (tracePotential V K) 0) (C : Fundamental V 0)
+    (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) (N : ℕ) (hN : (2*n-1)+(n-1) < N)
+    (F : (d : ℝ) → 0 < d → Fin N → Profile)
+    (hF : ∀ d hd (i j : Fin N),(F d hd j).val (observationTime (L+d) d i.val)=
+      P.R (observationTime (L+d) d i.val) (historyPulse d hd i.val j.val)) :
+    ∃ d : ℝ,∃ hd : 0 < d,∃ j : Fin N,
+      tsupport (sourcePulse (L+d) d hd j.val : ℝ → ℂ) ⊆ Ioo L U ∧
+      ¬ ∃ b : ℕ → ℂ,∀ t,stationarySlope V.val (scalarStressTransfer a V ha K κ B (F d hd j)).val n c t+
+        lowerFlowCorrection V.val n b t=0 := by
+  obtain ⟨d,hd,hs,hr⟩ := local_projection_observation_rank P hm hT hLU N F hF
+  obtain ⟨j,hj⟩ := scalar_stress_stationary_tangent_obstruction a V ha K κ hκ B C n hn c
+    (fun i : Fin N => evalProfile (observationTime (L+d) d i.val)) (F d hd) hr hN
+  exact ⟨d,hd,j,hs j,hj⟩
+
+end UniformPhysicalBridge
+
+section SmoothNonstationaryModel
+
+-- Time-varying coefficients multiply two fixed causal distributions. The
+-- regular term is an actual bounded continuous lag kernel. This is a
+-- nonstationary model with a genuine smooth forcing map, not a claim
+-- that the exact curved QFT admits this separable representation.
+def lagKernel (A B : ℝ) (D : ℝ → ℝ) (r : ℝ) : ℝ := -A/r+B*Real.log r+D r
+
+def lagResponse (A B : ℝ) (D : ℝ → ℝ) (hD : Continuous D) (M : ℝ)
+    (hM : 0 ≤ M) (hbound : ∀ r,|D r| ≤ M) : TemperedDistribution ℝ ℂ :=
+  ((A:ℂ)/2) • awRetardedBare 0+(B:ℂ) • awLogPrimitive+boundedRetarded D hD M hM hbound
+
+theorem lag_response_causal (A B : ℝ) (D : ℝ → ℝ) (hD : Continuous D) (M : ℝ)
+    (hM : 0 ≤ M) (hbound : ∀ r,|D r| ≤ M) : awCausal (lagResponse A B D hD M hM hbound) := by
+  unfold lagResponse
+  exact aw_causal_add _ _ (aw_causal_add _ _ (aw_causal_smul _ _ (aw_retarded_bare_causal 0))
+    (aw_causal_smul _ _ aw_log_primitive_causal)) (bounded_retarded_causal _ _ _ _ _)
+
+theorem lag_kernel_continuous (A B : ℝ) (D : ℝ → ℝ) (hD : Continuous D) (T : ℝ) :
+    ContinuousOn (lagKernel A B D) (Ioo (0:ℝ) T) := by
+  unfold lagKernel
+  exact ((continuousOn_const.div continuousOn_id (fun r hr => ne_of_gt hr.1)).add
+    (continuousOn_const.mul (continuousOn_id.log (fun r hr => ne_of_gt hr.1)))).add hD.continuousOn
+
+theorem lag_response_represents (A B : ℝ) (D : ℝ → ℝ) (hD : Continuous D) (M : ℝ)
+    (hM : 0 ≤ M) (hbound : ∀ r,|D r| ≤ M) (T : ℝ) :
+    scalarRepresents (lagResponse A B D hD M hM hbound) (lagKernel A B D) T := by
+  have h1 : scalarRepresents (awRetardedBare 0) (fun r => -2/r) T := by
+    intro u v hu huv _
+    have H := aw_retarded_bare_represents 0 u v hu huv
+    simpa only [zero_bare_kernel] using H
+  have h2 : scalarRepresents awLogPrimitive Real.log T :=
+    fun u v hu huv _ => aw_log_primitive_represents u v hu huv
+  have h3 : scalarRepresents (boundedRetarded D hD M hM hbound) D T :=
+    fun u v hu huv _ => bounded_retarded_represents D hD M hM hbound u v hu huv
+  have h1' := scalar_represents_real_smul _ _ (A/2) T h1
+  have h2' := scalar_represents_real_smul _ _ B T h2
+  have hc1 : ContinuousOn (fun r : ℝ => A/2*(-2/r)) (Ioo (0:ℝ) T) :=
+    continuousOn_const.mul (continuousOn_const.div continuousOn_id (fun r hr => ne_of_gt hr.1))
+  have hc2 : ContinuousOn (fun r : ℝ => B*Real.log r) (Ioo (0:ℝ) T) :=
+    continuousOn_const.mul (continuousOn_id.log (fun r hr => ne_of_gt hr.1))
+  have H := scalar_represents_real_add _ _ _ _ T (scalar_represents_real_add _ _ _ _ T h1' h2' hc1 hc2)
+    h3 (hc1.add hc2) hD.continuousOn
+  have H' := scalar_represents_congr _ _ (lagKernel A B D) T H (fun r _ => by unfold lagKernel; ring)
+  simpa [lagResponse,Complex.ofReal_div] using H'
+
+theorem lag_kernel_scaled (A B : ℝ) (D : ℝ → ℝ) (r : ℝ) (hr : r ≠ 0) :
+    r*lagKernel A B D r+A=B*(r*Real.log r)+r*D r := by
+  unfold lagKernel
+  field_simp [hr] <;> ring
+
+theorem lag_kernel_scaled_bound (A B M N : ℝ) (D : ℝ → ℝ) (r : ℝ) (hr : 0 < r)
+    (hB : |B| ≤ N) (hD : |D r| ≤ M) :
+    |r*lagKernel A B D r+A| ≤ N*|r*Real.log r|+M*r := by
+  rw [lag_kernel_scaled A B D r hr.ne']
+  calc
+    |B*(r*Real.log r)+r*D r| ≤ |B*(r*Real.log r)|+|r*D r| := abs_add_le _ _
+    _ ≤ N*|r*Real.log r|+M*r := by
+      rw [abs_mul B (r*Real.log r),abs_mul r (D r),abs_of_pos hr,mul_comm M r]
+      exact add_le_add (mul_le_mul_of_nonneg_right hB (abs_nonneg _)) (mul_le_mul_of_nonneg_left hD hr.le)
+
+theorem lag_kernel_scaled_limit (A B : ℝ) (D : ℝ → ℝ) (hD : ContinuousAt D 0) :
+    Tendsto (fun r => r*lagKernel A B D r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 (-A)) := by
+  have hD' := hD.tendsto.mono_left (show 𝓝[Ioi (0:ℝ)] 0 ≤ 𝓝 0 from nhdsWithin_le_nhds)
+  have hid : Tendsto (fun r : ℝ => r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := tendsto_id.mono_left nhdsWithin_le_nhds
+  have H := (((lag_log_limit.const_mul B).add (hid.mul hD')).const_add (-A))
+  simp only [mul_zero,zero_mul,add_zero] at H
+  apply H.congr'
+  filter_upwards [self_mem_nhdsWithin] with r hr
+  have he := lag_kernel_scaled A B D r (ne_of_gt hr)
+  linarith
+
+def lagRegularFunction (D : ℝ → ℝ) : ℝ → ℂ := (Ioi (0:ℝ)).indicator (fun r => (D r:ℂ))
+
+theorem lag_regular_locally_integrable (D : ℝ → ℝ) (hD : Continuous D) :
+    LocallyIntegrable (lagRegularFunction D) (volume : Measure ℝ) :=
+  ((Complex.continuous_ofReal.comp hD).locallyIntegrable).indicator measurableSet_Ioi
+
+theorem lag_response_full_eval (A B : ℝ) (D : ℝ → ℝ) (hD : Continuous D) (M : ℝ)
+    (hM : 0 ≤ M) (hbound : ∀ r,|D r| ≤ M) (f : SchwartzMap ℝ ℂ) :
+    lagResponse A B D hD M hM hbound f=
+      (A:ℂ)*(∫ r,logRetardedFunction r*deriv (f : ℝ → ℂ) r)+
+      (B:ℂ)*(∫ r,logRetardedFunction r*f r)+∫ r,lagRegularFunction D r*f r := by
+  unfold lagResponse
+  change (A:ℂ)/2*awRetardedBare 0 f+(B:ℂ)*awLogPrimitive f+boundedRetarded D hD M hM hbound f= _
+  rw [bare_zero_full_eval,log_primitive_global_eval,bounded_retarded_full_eval]
+  unfold lagRegularFunction
+  ring
+
+def lagForcedFunction (A B : ℝ → ℝ) (D : ℝ → ℝ) (f : ℝ → ℂ) (t : ℝ) : ℂ :=
+  -(A t:ℂ)*complexConvolution logRetardedFunction (deriv f) t+
+  (B t:ℂ)*complexConvolution logRetardedFunction f t+
+  complexConvolution (lagRegularFunction D) f t
+
+theorem lag_forced_smooth (A B : ℝ → ℝ) (D : ℝ → ℝ) (hA : atSmooth (fun t => (A t:ℂ)))
+    (hB : atSmooth (fun t => (B t:ℂ))) (hD : Continuous D) (x d : ℝ) (hd : 0 < d) (j : ℕ) :
+    atSmooth (lagForcedFunction A B D (sourcePulse x d hd j)) := by
+  unfold lagForcedFunction
+  exact ((hA.neg.mul (complex_convolution_smooth _ _ log_retarded_locally_integrable
+    (source_pulse_derivative_smooth x d hd j) (source_pulse_derivative_compact x d hd j))).add
+    (hB.mul (complex_convolution_smooth _ _ log_retarded_locally_integrable
+      (source_pulse_smooth x d hd j) (source_pulse_compact x d hd j)))).add
+    (complex_convolution_smooth _ _ (lag_regular_locally_integrable D hD)
+      (source_pulse_smooth x d hd j) (source_pulse_compact x d hd j))
+
+def lagForcedProfile (A B : ℝ → ℝ) (D : ℝ → ℝ) (hA : atSmooth (fun t => (A t:ℂ)))
+    (hB : atSmooth (fun t => (B t:ℂ))) (hD : Continuous D) (x d : ℝ) (hd : 0 < d) (j : ℕ) : Profile :=
+  profile (lagForcedFunction A B D (sourcePulse x d hd j)) (lag_forced_smooth A B D hA hB hD x d hd j)
+
+theorem reflected_history_integral (K : ℝ → ℂ) (x d : ℝ) (hd : 0 < d) (i j : ℕ) :
+    (∫ r,K r*historyPulse d hd i j r)=complexConvolution K (sourcePulse x d hd j) (observationTime x d i) := by
+  rw [complex_convolution_eval]
+  apply integral_congr_ae
+  exact Eventually.of_forall (fun r => congrArg (fun z : ℂ => K r*z) (history_pulse_reflect x d hd i j r))
+
+theorem reflected_history_derivative_integral (K : ℝ → ℂ) (x d : ℝ) (hd : 0 < d) (i j : ℕ) :
+    (∫ r,K r*deriv (historyPulse d hd i j : ℝ → ℂ) r)=
+      -complexConvolution K (deriv (sourcePulse x d hd j : ℝ → ℂ)) (observationTime x d i) := by
+  rw [complex_convolution_eval,← integral_neg]
+  apply integral_congr_ae
+  exact Eventually.of_forall (fun r => by rw [history_pulse_reflect_derivative x d hd i j r,mul_neg])
+
+theorem lag_forced_observation (A B : ℝ → ℝ) (D : ℝ → ℝ) (hA : atSmooth (fun t => (A t:ℂ)))
+    (hB : atSmooth (fun t => (B t:ℂ))) (hD : Continuous D) (M : ℝ) (hM : 0 ≤ M)
+    (hbound : ∀ r,|D r| ≤ M) (x d : ℝ) (hd : 0 < d) (i j : ℕ) :
+    (lagForcedProfile A B D hA hB hD x d hd j).val (observationTime x d i)=
+      lagResponse (A (observationTime x d i)) (B (observationTime x d i)) D hD M hM hbound (historyPulse d hd i j) := by
+  change lagForcedFunction A B D (sourcePulse x d hd j) (observationTime x d i)=_
+  unfold lagForcedFunction
+  rw [lag_response_full_eval,reflected_history_derivative_integral logRetardedFunction x d hd i j,
+    reflected_history_integral logRetardedFunction x d hd i j,reflected_history_integral (lagRegularFunction D) x d hd i j]
+  ring
+
+-- Uniform rank for an explicit nonstationary smooth-source model. There
+-- is no assumed compatibility between a distribution and a profile here.
+theorem lag_model_uniform_negative (A B : ℝ → ℝ) (D : ℝ → ℝ) (L U α M N T : ℝ)
+    (hα : 0 < α) (hT : 0 < T) (hA : ∀ t∈Ioo L U,α ≤ A t) (hB : ∀ t∈Ioo L U,|B t| ≤ N)
+    (hD : ∀ r,|D r| ≤ M) : ∃ ε : ℝ,0 < ε ∧ ε ≤ T ∧
+      ∀ t∈Ioo L U,∀ r∈Ioo (0:ℝ) ε,lagKernel (A t) (B t) D r < 0 := by
+  obtain ⟨ε,hε,hεT,h⟩ := projection_budget_uniform_small 0 0 N M (α/2) (by positivity) hT
+  refine ⟨ε,hε,hεT,?_⟩
+  intro t ht r hr
+  have H := lag_kernel_scaled_bound (A t) (B t) M N D r hr.1 (hB t ht) (hD r)
+  have hb := h r hr
+  simp only [projectionBudget,zero_mul,zero_add] at hb
+  have he := (le_abs_self _).trans H
+  by_contra! hn
+  have hp := mul_nonneg hr.1.le hn
+  linarith [hA t ht]
+
+theorem lag_model_rank_every_window (A B : ℝ → ℝ) (D : ℝ → ℝ) (hD : Continuous D)
+    (L U α M N T : ℝ) (hα : 0 < α) (hT : 0 < T) (hLU : L < U) (hM : 0 ≤ M)
+    (hA : ∀ t∈Ioo L U,α ≤ A t) (hB : ∀ t∈Ioo L U,|B t| ≤ N) (hbound : ∀ r,|D r| ≤ M) (J : ℕ) :
+    ∃ d : ℝ,∃ hd : 0 < d,
+      (∀ i : Fin J,observationTime (L+d) d i.val∈Ioo L U) ∧
+      (∀ j : Fin J,tsupport (sourcePulse (L+d) d hd j.val : ℝ → ℂ) ⊆ Ioo L U) ∧
+      (physicalHistoryMatrix d hd J (fun i => lagResponse (A (observationTime (L+d) d i.val))
+        (B (observationTime (L+d) d i.val)) D hD M hM hbound)).rank=J := by
+  obtain ⟨ε,hε,hεT,hneg⟩ := lag_model_uniform_negative A B D L U α M N T hα hT hA hB hbound
+  obtain ⟨d,hd,hsmall,hwindow⟩ := finite_window_spacing L U ε hLU hε J
+  have hs : 3*d/2 < T := hsmall.trans_le hεT
+  have hi := finite_window_observation L U d hd J hwindow
+  refine ⟨d,hd,hi,finite_window_source_support L U d hd J hwindow,?_⟩
+  apply scalar_separated_rank d T hd hs J _ (fun i => lagKernel (A (observationTime (L+d) d i.val))
+    (B (observationTime (L+d) d i.val)) D)
+  · exact fun _ => lag_response_causal _ _ _ _ _ _ _
+  · exact fun _ => lag_response_represents _ _ _ _ _ _ _ _
+  · intro i
+    apply (lag_kernel_continuous _ _ D hD T).mono
+    intro r hr
+    exact ⟨lt_of_lt_of_le (by positivity : 0 < d/2) hr.1,hr.2.trans_lt hs⟩
+  · intro i r hr
+    exact hneg _ (hi i) r ⟨lt_of_lt_of_le (by positivity : 0 < d/2) hr.1,hr.2.trans_lt hsmall⟩
+
+theorem lag_model_forced_rank (A B : ℝ → ℝ) (D : ℝ → ℝ) (hA' : atSmooth (fun t => (A t:ℂ)))
+    (hB' : atSmooth (fun t => (B t:ℂ))) (hD : Continuous D) (L U α M N T : ℝ)
+    (hα : 0 < α) (hT : 0 < T) (hLU : L < U) (hM : 0 ≤ M)
+    (hA : ∀ t∈Ioo L U,α ≤ A t) (hB : ∀ t∈Ioo L U,|B t| ≤ N) (hbound : ∀ r,|D r| ≤ M) (J : ℕ) :
+    ∃ d : ℝ,∃ hd : 0 < d,
+      (∀ j : Fin J,tsupport (sourcePulse (L+d) d hd j.val : ℝ → ℂ) ⊆ Ioo L U) ∧
+      (observationMatrix (fun i : Fin J => evalProfile (observationTime (L+d) d i.val))
+        (fun j : Fin J => lagForcedProfile A B D hA' hB' hD (L+d) d hd j.val)).rank=J := by
+  obtain ⟨d,hd,_,hj,hr⟩ := lag_model_rank_every_window A B D hD L U α M N T hα hT hLU hM hA hB hbound J
+  refine ⟨d,hd,hj,?_⟩
+  have he : observationMatrix (fun i : Fin J => evalProfile (observationTime (L+d) d i.val))
+      (fun j : Fin J => lagForcedProfile A B D hA' hB' hD (L+d) d hd j.val)=
+      physicalHistoryMatrix d hd J (fun i => lagResponse (A (observationTime (L+d) d i.val))
+        (B (observationTime (L+d) d i.val)) D hD M hM hbound) := by
+    ext i j
+    exact lag_forced_observation A B D hA' hB' hD M hM hbound (L+d) d hd i.val j.val
+  rw [he]
+  exact hr
+
+theorem nonstationary_model_stationary_obstruction (A B : ℝ → ℝ) (D : ℝ → ℝ)
+    (hA' : atSmooth (fun t => (A t:ℂ))) (hB' : atSmooth (fun t => (B t:ℂ))) (hD : Continuous D)
+    (L U α M N T : ℝ) (hα : 0 < α) (hT : 0 < T) (hLU : L < U) (hM : 0 ≤ M)
+    (hA : ∀ t∈Ioo L U,α ≤ A t) (hB : ∀ t∈Ioo L U,|B t| ≤ N) (hbound : ∀ r,|D r| ≤ M)
+    (a V : Profile) (ha : ∀ t,a.val t ≠ 0) (K κ : ℂ) (hκ : κ ≠ 0)
+    (G : Fundamental (tracePotential V K) 0) (C : Fundamental V 0) (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) :
+    ∃ d : ℝ,∃ hd : 0 < d,∃ j : Fin ((2*n-1)+(n-1)+1),
+      tsupport (sourcePulse (L+d) d hd j.val : ℝ → ℂ) ⊆ Ioo L U ∧
+      ¬ ∃ b : ℕ → ℂ,∀ t,stationarySlope V.val
+        (scalarStressTransfer a V ha K κ G (lagForcedProfile A B D hA' hB' hD (L+d) d hd j.val)).val n c t+
+        lowerFlowCorrection V.val n b t=0 := by
+  let J := (2*n-1)+(n-1)+1
+  obtain ⟨d,hd,hs,hr⟩ := lag_model_forced_rank A B D hA' hB' hD L U α M N T hα hT hLU hM hA hB hbound J
+  obtain ⟨j,hj⟩ := scalar_stress_stationary_tangent_obstruction a V ha K κ hκ G C n hn c
+    (fun i : Fin J => evalProfile (observationTime (L+d) d i.val))
+    (fun j : Fin J => lagForcedProfile A B D hA' hB' hD (L+d) d hd j.val) hr (by dsimp [J]; omega)
+  exact ⟨d,hd,j,hs j,hj⟩
+
+end SmoothNonstationaryModel
+
+section IndependentModeRoute
+open EBP.AX77 EBP.AX76
+
+-- Positive-frequency mode normalized to unit initial amplitude. The
+-- exact oscillator equation and its Volterra identity are inherited
+-- from AX77. A second Born remainder is estimated on a compact interval.
+def uvFree (k t : ℝ) : ℂ := Complex.cos ((k:ℂ)*(t:ℂ))-Complex.I*Complex.sin ((k:ℂ)*(t:ℂ))
+
+def uvVolterra (q : ℝ → ℝ) (k : ℝ) (y : ℝ → ℂ) (t : ℝ) : ℂ :=
+  ∫ s in (0:ℝ)..t,(q s:ℂ)*(Complex.sin ((k:ℂ)*((t-s:ℝ):ℂ))/(k:ℂ))*y s
+
+def uvFirstBorn (q : ℝ → ℝ) (k t : ℝ) : ℂ := uvFree k t-uvVolterra q k (uvFree k) t
+
+theorem uv_free_zero (k : ℝ) : uvFree k 0=1 := by simp [uvFree]
+
+theorem uv_free_continuous (k : ℝ) : Continuous (uvFree k) := by
+  unfold uvFree
+  exact (Complex.continuous_cos.comp (continuous_const.mul Complex.continuous_ofReal)).sub
+    (continuous_const.mul (Complex.continuous_sin.comp (continuous_const.mul Complex.continuous_ofReal)))
+
+theorem uv_free_real_parts (k t : ℝ) : (uvFree k t).re=Real.cos (k*t) ∧ (uvFree k t).im= -Real.sin (k*t) := by
+  unfold uvFree
+  rw [← Complex.ofReal_mul,← Complex.ofReal_cos,← Complex.ofReal_sin]
+  constructor <;> simp [Complex.sub_re,Complex.sub_im,Complex.mul_re,Complex.mul_im]
+
+theorem uv_free_norm (k t : ℝ) : ‖uvFree k t‖=1 := by
+  obtain ⟨hr,hi⟩ := uv_free_real_parts k t
+  have H := ax76_complex_norm_square (uvFree k t)
+  rw [hr,hi] at H
+  nlinarith [Real.sin_sq_add_cos_sq (k*t),norm_nonneg (uvFree k t)]
+
+theorem uv_sine_bound (k t : ℝ) (hk : k ≠ 0) : ‖Complex.sin ((k:ℂ)*(t:ℂ))‖ ≤ 1 := by
+  have hkc : (k:ℂ) ≠ 0 := by exact_mod_cast hk
+  have H := (ax77_high_free_trig (k:ℂ) hkc t).1
+  simpa only [Complex.ofReal_im,abs_zero,zero_mul,Real.exp_zero] using H
+
+theorem uv_integrand_continuous (q : ℝ → ℝ) (k t : ℝ) (y : ℝ → ℂ) (hq : Continuous q) (hy : Continuous y) :
+    Continuous (fun s : ℝ => (q s:ℂ)*(Complex.sin ((k:ℂ)*((t-s:ℝ):ℂ))/(k:ℂ))*y s) := by
+  exact ((Complex.continuous_ofReal.comp hq).mul
+    ((Complex.continuous_sin.comp (continuous_const.mul (Complex.continuous_ofReal.comp (continuous_const.sub continuous_id)))).div_const _)).mul hy
+
+theorem uv_volterra_sub (q : ℝ → ℝ) (k t : ℝ) (y z : ℝ → ℂ)
+    (hq : Continuous q) (hy : Continuous y) (hz : Continuous z) :
+    uvVolterra q k y t-uvVolterra q k z t=uvVolterra q k (fun s => y s-z s) t := by
+  unfold uvVolterra
+  rw [← intervalIntegral.integral_sub ((uv_integrand_continuous q k t y hq hy).intervalIntegrable _ _)
+    ((uv_integrand_continuous q k t z hq hz).intervalIntegrable _ _)]
+  apply intervalIntegral.integral_congr
+  intro s _
+  ring
+
+theorem uv_volterra_add (q : ℝ → ℝ) (k t : ℝ) (y z : ℝ → ℂ)
+    (hq : Continuous q) (hy : Continuous y) (hz : Continuous z) :
+    uvVolterra q k (fun s => y s+z s) t=uvVolterra q k y t+uvVolterra q k z t := by
+  unfold uvVolterra
+  rw [← intervalIntegral.integral_add ((uv_integrand_continuous q k t y hq hy).intervalIntegrable _ _)
+    ((uv_integrand_continuous q k t z hq hz).intervalIntegrable _ _)]
+  apply intervalIntegral.integral_congr
+  intro s _
+  ring
+
+theorem uv_volterra_scale (q : ℝ → ℝ) (k t : ℝ) (y : ℝ → ℂ) (a : ℂ) :
+    uvVolterra q k (fun s => a*y s) t=a*uvVolterra q k y t := by
+  unfold uvVolterra
+  rw [← intervalIntegral.integral_const_mul]
+  apply intervalIntegral.integral_congr
+  intro s _
+  ring
+
+theorem uv_volterra_zero (q : ℝ → ℝ) (k : ℝ) (y : ℝ → ℂ) : uvVolterra q k y 0=0 := by
+  simp [uvVolterra]
+
+theorem uv_exact_volterra (q : ℝ → ℝ) (k : ℝ) (y p : ℝ → ℂ)
+    (hk : k ≠ 0) (hq : Continuous q) (h : AX77ComplexODESolution q ((k:ℂ)^2) y p)
+    (hy : y 0=1) (hp : p 0= -Complex.I*(k:ℂ)) (t : ℝ) : y t=uvFree k t-uvVolterra q k y t := by
+  have hkc : (k:ℂ) ≠ 0 := by exact_mod_cast hk
+  rw [ax77_high_volterra_position h hkc hq t,hy,hp]
+  unfold uvFree uvVolterra
+  have he : (-Complex.I*(k:ℂ))*(Complex.sin ((k:ℂ)*(t:ℂ))/(k:ℂ)) =
+      -Complex.I*Complex.sin ((k:ℂ)*(t:ℂ)) := by field_simp [hkc]
+  rw [one_mul,he] <;> ring
+
+theorem uv_solution_continuous (q : ℝ → ℝ) (k : ℝ) (y p : ℝ → ℂ)
+    (h : AX77ComplexODESolution q ((k:ℂ)^2) y p) : Continuous y :=
+  continuous_iff_continuousAt.mpr (fun t => (h.1 t).continuousAt)
+
+theorem uv_volterra_bound (q : ℝ → ℝ) (k t Q M : ℝ) (y : ℝ → ℂ)
+    (hk : 0 < k) (ht : 0 ≤ t) (hQ : 0 ≤ Q)
+    (hq : ∀ s∈Icc (0:ℝ) t, |q s| ≤ Q) (hy : ∀ s∈Icc (0:ℝ) t,‖y s‖ ≤ M) :
+    ‖uvVolterra q k y t‖ ≤ Q*M*t/k := by
+  unfold uvVolterra
+  have hh (s : ℝ) (hs : s∈uIoc (0:ℝ) t) :
+      ‖(q s:ℂ)*(Complex.sin ((k:ℂ)*((t-s:ℝ):ℂ))/(k:ℂ))*y s‖ ≤ Q*M/k := by
+    rw [Set.uIoc_of_le ht] at hs
+    have hsi : s∈Icc (0:ℝ) t := ⟨hs.1.le,hs.2⟩
+    have hq' : ‖(q s:ℂ)‖ ≤ Q := by simpa only [Complex.norm_real,Real.norm_eq_abs] using hq s hsi
+    have hn : ‖(k:ℂ)‖=k := by simp [Complex.norm_real,Real.norm_eq_abs,abs_of_pos hk]
+    rw [norm_mul,norm_mul,norm_div,hn]
+    have hsin : ‖Complex.sin ((k:ℂ)*((t-s:ℝ):ℂ))‖ ≤ 1 := uv_sine_bound k (t-s) hk.ne'
+    calc
+      _ = (‖(q s:ℂ)‖*‖Complex.sin ((k:ℂ)*((t-s:ℝ):ℂ))‖*‖y s‖)/k := by ring
+      _ ≤ (Q*1*M)/k := div_le_div_of_nonneg_right
+        (mul_le_mul (mul_le_mul hq' hsin (norm_nonneg _) hQ) (hy s hsi) (norm_nonneg _) (by simpa using hQ)) hk.le
+      _ = Q*M/k := by ring
+  calc
+    _ ≤ (Q*M/k)*|t-0| := intervalIntegral.norm_integral_le_of_norm_le_const hh
+    _ = Q*M*t/k := by rw [sub_zero,abs_of_nonneg ht]; ring
+
+theorem uv_first_born_bound (q : ℝ → ℝ) (k t Q : ℝ) (hk : 0 < k) (ht : 0 ≤ t) (hQ : 0 ≤ Q)
+    (hq : ∀ s∈Icc (0:ℝ) t,|q s| ≤ Q) : ‖uvFirstBorn q k t-uvFree k t‖ ≤ Q*t/k := by
+  rw [uvFirstBorn,sub_sub_cancel_left,norm_neg]
+  simpa only [mul_one] using uv_volterra_bound q k t Q 1 (uvFree k) hk ht hQ hq
+    (fun s _ => (uv_free_norm k s).le)
+
+theorem uv_mode_first_bound (q : ℝ → ℝ) (k t Q M : ℝ) (y p : ℝ → ℂ)
+    (hk : 0 < k) (ht : 0 ≤ t) (hQ : 0 ≤ Q) (hq : Continuous q)
+    (h : AX77ComplexODESolution q ((k:ℂ)^2) y p) (hy0 : y 0=1) (hp0 : p 0= -Complex.I*(k:ℂ))
+    (hbq : ∀ s∈Icc (0:ℝ) t,|q s| ≤ Q) (hby : ∀ s∈Icc (0:ℝ) t,‖y s‖ ≤ M) :
+    ‖y t-uvFree k t‖ ≤ Q*M*t/k := by
+  rw [uv_exact_volterra q k y p hk.ne' hq h hy0 hp0 t,sub_sub_cancel_left,norm_neg]
+  exact uv_volterra_bound q k t Q M y hk ht hQ hbq hby
+
+theorem uv_second_born_identity (q : ℝ → ℝ) (k : ℝ) (y p : ℝ → ℂ)
+    (hk : k ≠ 0) (hq : Continuous q) (h : AX77ComplexODESolution q ((k:ℂ)^2) y p)
+    (hy0 : y 0=1) (hp0 : p 0= -Complex.I*(k:ℂ)) (t : ℝ) :
+    y t-uvFirstBorn q k t= -uvVolterra q k (fun s => y s-uvFree k s) t := by
+  rw [uvFirstBorn,uv_exact_volterra q k y p hk hq h hy0 hp0 t,
+    ← uv_volterra_sub q k t y (uvFree k) hq (uv_solution_continuous q k y p h) (uv_free_continuous k)]
+  ring
+
+theorem uv_second_born_bound (q : ℝ → ℝ) (k t Q M : ℝ) (y p : ℝ → ℂ)
+    (hk : 0 < k) (ht : 0 ≤ t) (hQ : 0 ≤ Q) (hM : 0 ≤ M) (hq : Continuous q)
+    (h : AX77ComplexODESolution q ((k:ℂ)^2) y p) (hy0 : y 0=1) (hp0 : p 0= -Complex.I*(k:ℂ))
+    (hbq : ∀ s∈Icc (0:ℝ) t,|q s| ≤ Q) (hby : ∀ s∈Icc (0:ℝ) t,‖y s‖ ≤ M) :
+    ‖y t-uvFirstBorn q k t‖ ≤ Q^2*M*t^2/k^2 := by
+  have hb (s : ℝ) (hs : s∈Icc (0:ℝ) t) : ‖y s-uvFree k s‖ ≤ Q*M*t/k := by
+    apply (uv_mode_first_bound q k s Q M y p hk hs.1 hQ hq h hy0 hp0
+      (fun u hu => hbq u ⟨hu.1,hu.2.trans hs.2⟩) (fun u hu => hby u ⟨hu.1,hu.2.trans hs.2⟩)).trans
+    exact div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left hs.2 (mul_nonneg hQ hM)) hk.le
+  rw [uv_second_born_identity q k y p hk.ne' hq h hy0 hp0 t,norm_neg]
+  apply (uv_volterra_bound q k t Q (Q*M*t/k) (fun s => y s-uvFree k s) hk ht hQ hbq hb).trans
+  apply le_of_eq
+  field_simp [hk.ne'] <;> ring
+
+-- Product stability is needed because the physical susceptibility uses
+-- the square of the two-point mode. These bounds are algebraic and apply
+-- to any approximation, including higher adiabatic approximants.
+theorem uv_product_difference (a b c d : ℂ) : a*b-c*d=(a-c)*b+c*(b-d) := by ring
+
+theorem uv_product_error (a b c d : ℂ) (A B E F : ℝ)
+    (ha : ‖a-c‖ ≤ E) (hb : ‖b‖ ≤ B) (hc : ‖c‖ ≤ A) (hd : ‖b-d‖ ≤ F) :
+    ‖a*b-c*d‖ ≤ E*B+A*F := by
+  rw [uv_product_difference]
+  calc
+    _ ≤ ‖(a-c)*b‖+‖c*(b-d)‖ := norm_add_le _ _
+    _ ≤ _ := by
+      rw [norm_mul,norm_mul]
+      exact add_le_add (mul_le_mul ha hb (norm_nonneg _) ((norm_nonneg _).trans ha))
+        (mul_le_mul hc hd (norm_nonneg _) ((norm_nonneg _).trans hc))
+
+theorem uv_square_error (a b : ℂ) (M E : ℝ) (ha : ‖a‖ ≤ M) (hb : ‖b‖ ≤ M) (he : ‖a-b‖ ≤ E) :
+    ‖a^2-b^2‖ ≤ 2*M*E := by
+  rw [pow_two,pow_two]
+  exact (uv_product_error a a b b M M E E he ha hb he).trans_eq (by ring)
+
+theorem uv_wick_square_pair_error (a b c d : ℂ) (M E : ℝ)
+    (ha : ‖a‖ ≤ M) (hb : ‖b‖ ≤ M) (hc : ‖c‖ ≤ M) (hd : ‖d‖ ≤ M)
+    (h1 : ‖a-c‖ ≤ E) (h2 : ‖b-d‖ ≤ E) :
+    ‖(a*b)^2-(c*d)^2‖ ≤ 4*M^3*E := by
+  have hm : 0 ≤ M := (norm_nonneg _).trans ha
+  have hp : ‖a*b‖ ≤ M^2 := by rw [norm_mul,pow_two]; exact mul_le_mul ha hb (norm_nonneg _) hm
+  have hq : ‖c*d‖ ≤ M^2 := by rw [norm_mul,pow_two]; exact mul_le_mul hc hd (norm_nonneg _) hm
+  have he : ‖a*b-c*d‖ ≤ 2*M*E := (uv_product_error a b c d M M E E h1 hb hc h2).trans_eq (by ring)
+  exact (uv_square_error (a*b) (c*d) (M^2) (2*M*E) hp hq he).trans_eq (by ring)
+
+end IndependentModeRoute
+
+end
+end EBP.AX134
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_density_square
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_density_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_density_deriv_value
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_simple_scaled
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_double_scaled
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_double_constant
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_double_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_double_sub
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_double_smul
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_simple_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_simple_smul
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_double_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_simple_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_double_error_identity
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_double_error_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_simple_error_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_double_scaled_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_simple_scaled_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_double_product
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.cone_density_product_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.regulated_square_state_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.regulated_square_jump
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.regulated_common_state_jump
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.regulated_pole_factor
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.regulated_simple_factor
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.regulated_state_pole_order
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.regulated_leading_coefficient
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_error_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_error_scaled_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.lag_log_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.lag_log_abs_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_error_scaled_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projection_budget_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projection_budget_nonnegative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projection_budget_small
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.eventually_positive_interval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projection_budget_uniform_small
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.leading_coefficient_positive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.leading_coefficient_massless
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.leading_coefficient_even
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.leading_coefficient_mono
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_kernel_flat_leading
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_kernel_scaled_identity
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_kernel_scaled_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_kernel_scaled_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_kernel_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_kernel_negative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_kernel_quantitative_negative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_kernel_state_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_kernel_state_scaled_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_step_causal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_step_representation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_step_full_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.zero_bare_kernel
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.zero_bare_kernel_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_distribution_causal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_pole_algebra
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_step_algebra
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_log_algebra
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_combined_algebra
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_distribution_represents
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.projected_distribution_scalar_represents
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.scalar_represents_contact_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.scalar_represents_contact_sub
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.scalar_represents_restrict
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.scalar_represents_congr
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.scalar_represents_real_smul
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.scalar_represents_real_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.local_projection_alpha_positive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.local_projection_leading_lower
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.local_projection_scaled_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.local_projection_budget_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.local_projection_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.local_projection_uniform_negative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.local_projection_uniform_strict
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.local_projection_nonlocal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.local_projection_nonzero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.local_projection_rank_every_window
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.local_projection_no_finite_factor
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.local_projection_observation_rank
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.curved_projection_stationary_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.lag_response_causal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.lag_kernel_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.lag_response_represents
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.lag_kernel_scaled
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.lag_kernel_scaled_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.lag_kernel_scaled_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.lag_regular_locally_integrable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.lag_response_full_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.lag_forced_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.reflected_history_integral
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.reflected_history_derivative_integral
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.lag_forced_observation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.lag_model_uniform_negative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.lag_model_rank_every_window
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.lag_model_forced_rank
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.nonstationary_model_stationary_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_free_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_free_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_free_real_parts
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_free_norm
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_sine_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_integrand_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_volterra_sub
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_volterra_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_volterra_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_volterra_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_exact_volterra
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_solution_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_volterra_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_first_born_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_mode_first_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_second_born_identity
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_second_born_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_product_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_product_error
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_square_error
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX134.uv_wick_square_pair_error
