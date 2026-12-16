@@ -81472,17 +81472,7 @@ theorem compact_log_bound_integrable (R M : ℝ) : Integrable (compactLogBound R
   unfold compactLogBound
   apply (integrable_indicator_iff measurableSet_Icc).2
   have H : IntegrableOn (fun x : ℝ => 2*Real.pi*(abs (Real.log (abs x))+Real.log (R^2+1)/2)) (Icc (-R) R) volume := by
-    first
-    | exact (log_majorant_local R).integrableOn_isCompact isCompact_Icc
-    | have h : IntegrableOn Real.log (Ioc (-R-1) (R+1)) volume :=
-        (intervalIntegral.intervalIntegrable_log' (a:=-R-1) (b:=R+1)).1
-      have hn : Integrable (fun x : ℝ => abs (Real.log (abs x))) (volume.restrict (Ioc (-R-1) (R+1))) := by
-        simpa only [Real.log_abs, Real.norm_eq_abs] using h.norm
-      have hc : Integrable (fun _ : ℝ => Real.log (R^2+1)/2) (volume.restrict (Ioc (-R-1) (R+1))) :=
-        ((continuous_const : Continuous (fun _ : ℝ => Real.log (R^2+1)/2)).intervalIntegrable (-R-1) (R+1)).1
-      have hi : IntegrableOn (fun x : ℝ => 2*Real.pi*(abs (Real.log (abs x))+Real.log (R^2+1)/2)) (Ioc (-R-1) (R+1)) volume :=
-        (hn.add hc).const_mul (2*Real.pi)
-      exact hi.mono_set (fun x hx => ⟨by linarith [hx.1], by linarith [hx.2]⟩)
+    exact (log_majorant_local R).integrableOn_isCompact isCompact_Icc
   exact H.const_mul M
 
 theorem compact_log_bound_controls (e R M : ℝ) (df : ℝ → ℝ)
@@ -81678,3 +81668,5527 @@ set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX142.divisor_velocity_reconstruct
 set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX142.divisor_velocity_unique
+
+
+/-! AX143. Independent meromorphic continuation, Laurent classification,
+quantized poles, theta reconstruction, covariance and renormalization estimates.
+Transferred QAR proof bodies use only Mathlib and the EBP environment. The
+physical identification and global pushforward remain separate obligations. -/
+namespace EBP.AX143
+open EBP.AX139 EBP.AX138 EBP.AX140 EBP.AX141 EBP.AX142
+open EBP EBP.AX77 EBP.AX93IBP EBP.AX97 EBP.AX102 EBP.AX103 EBP.AX105 EBP.AX106
+open EBP.AX108 EBP.AX111 EBP.AX112 EBP.AX122 EBP.AX123 EBP.AX124 EBP.AX125 EBP.AX126 EBP.AX127
+open EBP.AX132 EBP.AX133 EBP.AX134 EBP.AX135 EBP.AX136 EBP.AX137
+open EBP.AX79 EBP.AX82 EBP.AX83 EBP.AX84 EBP.AX85 EBP.AX85C EBP.AX87 EBP.AX87B EBP.AX88
+open EBP.AX91 EBP.AX93 EBP.AX93C
+open Filter Set MeasureTheory Topology Metric Polynomial
+open scoped Topology BigOperators NNReal ENNReal InnerProductSpace FourierTransform SchwartzMap Polynomial Pointwise Matrix.Norms.L2Operator Asymptotics
+noncomputable section
+set_option maxHeartbeats 16000000
+set_option synthInstance.maxHeartbeats 2000000
+set_option maxRecDepth 4096
+
+/-- Integer-valued local pole coefficients. -/
+def Integral (x : ℝ) : Prop := ∃ n : ℤ, x = (n : ℝ)
+
+def NoIntRatio (r : ℝ) : Prop := ∀ a b : ℤ, b ≠ 0 → r*(b:ℝ) ≠ (a:ℝ)
+
+/-- The real axis supplies accumulating zeros in the complex plane. -/
+theorem real_axis_frequently_zero (F : ℂ → ℂ) (h : ∀ t : ℝ, F (t:ℂ)=0) :
+    ∃ᶠ z in 𝓝[≠] (0:ℂ), F z=0 := by
+  intro hn
+  change {z : ℂ | F z ≠ 0} ∈ 𝓝[≠] (0:ℂ) at hn
+  obtain ⟨δ,hδ,hsub⟩ := Metric.mem_nhdsWithin_iff.mp hn
+  have hpos : 0 < δ/2 := by linarith
+  have hne : ((δ/2:ℝ):ℂ) ≠ 0 := by exact_mod_cast ne_of_gt hpos
+  have hd : dist ((δ/2:ℝ):ℂ) 0 < δ := by
+    rw [dist_zero_right, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hpos]
+    linarith
+  have hz : ((δ/2:ℝ):ℂ) ∈ Metric.ball 0 δ ∩ ({0}:Set ℂ)ᶜ :=
+    ⟨hd,by simpa using hne⟩
+  exact (hsub hz) (h (δ/2))
+
+/-- Global meromorphic uniqueness, using the connected-domain order theorem
+in Mathlib rather than the SAP/LemScalar identity premise. -/
+theorem meromorphic_real_axis_identity (F : ℂ → ℂ) (hm : ∀ p, MeromorphicAt F p)
+    (hz : ∀ t : ℝ, F (t:ℂ)=0) (p : ℂ) : F =ᶠ[𝓝[≠] p] (fun _ => (0:ℂ)) := by
+  have h0 := (hm 0).frequently_zero_iff_eventuallyEq_zero.mp (real_axis_frequently_zero F hz)
+  have ho : meromorphicOrderAt F 0=⊤ := meromorphicOrderAt_eq_top_iff.mpr h0
+  have hall : MeromorphicOn F Set.univ := fun x _ => hm x
+  apply meromorphicOrderAt_eq_top_iff.mp
+  exact hall.meromorphicOrderAt_eq_top_of_isPreconnected isPreconnected_univ
+    (Set.mem_univ (0:ℂ)) (Set.mem_univ p) ho
+
+/-- Removal of AX140's explicit external identity assumption. -/
+theorem stationary_continue_independent (V : ℂ → ℂ) (hm : ∀ p, MeromorphicAt V p)
+    (ha : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ)) (n : ℕ) (c : ℕ → ℂ)
+    (hs : ∀ t : ℝ, ajValue (fun u : ℝ => V (u:ℂ)) (ajStationary n c) t=0)
+    (p : ℂ) : qarA27CValue V (ajStationary n c) =ᶠ[𝓝[≠] p] (fun _ => (0:ℂ)) := by
+  exact EBP.AX140.qar_a27_stationary_continue V hm ha n c hs meromorphic_real_axis_identity p
+
+noncomputable def qarA8Det (C : ℝ × ℝ × ℝ) : ℝ := C.1*C.2.2-C.2.1^2
+
+
+noncomputable def qarA9GroundCovariance (b E : ℝ) : ℝ × ℝ × ℝ :=
+  let u := 1/(2*Real.sqrt E)
+  (u,b*u,b^2*u+Real.sqrt E/2)
+
+
+noncomputable def qarA10OptimalCovariance (K : ℝ × ℝ × ℝ) : ℝ × ℝ × ℝ :=
+  qarA9GroundCovariance (-K.2.1/K.2.2) (qarA8Det K/K.2.2^2)
+
+
+noncomputable def qarA15Floor (K : ℝ → ℝ × ℝ × ℝ) (E : ℝ) : ℝ := Real.sqrt (qarA8Det (K E))
+
+
+noncomputable def qarA9Pair (K C : ℝ × ℝ × ℝ) : ℝ :=
+  K.1*C.1+2*K.2.1*C.2.1+K.2.2*C.2.2
+
+
+theorem qar_a16_pair_difference (K C D : ℝ × ℝ × ℝ) :
+    qarA9Pair K C-qarA9Pair K D=qarA9Pair K (C.1-D.1,C.2.1-D.2.1,C.2.2-D.2.2) := by
+  unfold qarA9Pair
+  dsimp only
+  ring
+
+
+noncomputable def qarA8Step (a b c d : ℝ) (C : ℝ × ℝ × ℝ) : ℝ × ℝ × ℝ :=
+  (a^2*C.1+2*a*b*C.2.1+b^2*C.2.2,
+   a*c*C.1+(a*d+b*c)*C.2.1+b*d*C.2.2,
+   c^2*C.1+2*c*d*C.2.1+d^2*C.2.2)
+
+
+theorem qar_a16_step_difference (a b c d : ℝ) (C D : ℝ × ℝ × ℝ) :
+    qarA8Step a b c d (C.1-D.1,C.2.1-D.2.1,C.2.2-D.2.2)=
+      ((qarA8Step a b c d C).1-(qarA8Step a b c d D).1,
+       (qarA8Step a b c d C).2.1-(qarA8Step a b c d D).2.1,
+       (qarA8Step a b c d C).2.2-(qarA8Step a b c d D).2.2) := by
+  unfold qarA8Step
+  apply Prod.ext
+  · dsimp only; ring
+  · apply Prod.ext <;> dsimp only <;> ring
+
+
+noncomputable def qarA8Orbit (a b c d : ℝ) (C : ℝ × ℝ × ℝ) : ℕ → ℝ × ℝ × ℝ
+  | 0 => C
+  | n+1 => qarA8Step a b c d (qarA8Orbit a b c d C n)
+
+
+theorem qar_a16_orbit_difference (a b c d : ℝ) (C D : ℝ × ℝ × ℝ) (n : ℕ) :
+    qarA8Orbit a b c d (C.1-D.1,C.2.1-D.2.1,C.2.2-D.2.2) n=
+      ((qarA8Orbit a b c d C n).1-(qarA8Orbit a b c d D n).1,
+       (qarA8Orbit a b c d C n).2.1-(qarA8Orbit a b c d D n).2.1,
+       (qarA8Orbit a b c d C n).2.2-(qarA8Orbit a b c d D n).2.2) := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp only [qarA8Orbit,ih,qar_a16_step_difference]
+
+-- In the fixed initial-data frame the minimizer has finite smeared
+-- energy after the SAME state-independent subtraction as the state.
+-- No divergent individual uncut integrals are subtracted here.
+
+
+theorem qar_a16_shared_subtraction {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (S : ℕ → Set X) (T J : X → ℝ) (H : ℕ → ℝ) (R V : ℝ)
+    (ht : ∀ k,IntegrableOn T (S k) μ) (hj : ∀ k,IntegrableOn J (S k) μ)
+    (hr : Tendsto (fun k => (∫ x in S k,T x ∂μ)-H k) atTop (𝓝 R))
+    (hv : Tendsto (fun k => (∫ x in S k,J x ∂μ)-H k) atTop (𝓝 V)) :
+    Tendsto (fun k => ∫ x in S k,T x-J x ∂μ) atTop (𝓝 (R-V)) := by
+  have hh := hr.sub hv
+  have he : (fun k => ∫ x in S k,T x-J x ∂μ)=
+      (fun k => ((∫ x in S k,T x ∂μ)-H k)-((∫ x in S k,J x ∂μ)-H k)) := by
+    funext k
+    rw [MeasureTheory.integral_sub (ht k) (hj k)]
+    ring
+  rw [he]
+  exact hh
+
+
+theorem qar_a16_shared_subtraction_nonnegative {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (S : ℕ → Set X) (T J : X → ℝ) (H : ℕ → ℝ) (R V : ℝ)
+    (ht : ∀ k,IntegrableOn T (S k) μ) (hj : ∀ k,IntegrableOn J (S k) μ)
+    (hS : ∀ k,MeasurableSet (S k)) (hp : ∀ k x,x∈S k → J x≤T x)
+    (hr : Tendsto (fun k => (∫ x in S k,T x ∂μ)-H k) atTop (𝓝 R))
+    (hv : Tendsto (fun k => (∫ x in S k,J x ∂μ)-H k) atTop (𝓝 V)) : V≤R := by
+  have hh := qar_a16_shared_subtraction μ S T J H R V ht hj hr hv
+  have hz : 0≤R-V := by
+    apply ge_of_tendsto hh
+    apply Eventually.of_forall
+    intro k
+    have h0 : IntegrableOn (fun _ : X => (0:ℝ)) (S k) μ := integrable_zero X ℝ (μ.restrict (S k))
+    have hdiff : IntegrableOn (fun x => T x-J x) (S k) μ := (ht k).sub (hj k)
+    have h := setIntegral_mono_on h0 hdiff (hS k) (fun x hx => sub_nonneg.mpr (hp k x hx))
+    simpa only [MeasureTheory.integral_zero] using h
+  linarith
+
+-- A finite difference relative to any fixed reference, plus one finite
+-- excess of that reference over the minimum, is sufficient. The
+-- minimizer itself need not be separately used as a distribution here.
+
+
+theorem qar_a16_reference_rebase {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (S : Set X) (T J F : X → ℝ)
+    (h1 : IntegrableOn (fun x => T x-F x) S μ) (h2 : IntegrableOn (fun x => F x-J x) S μ) :
+    IntegrableOn (fun x => T x-J x) S μ ∧
+      (∫ x in S,T x-J x ∂μ)=(∫ x in S,T x-F x ∂μ)+(∫ x in S,F x-J x ∂μ) := by
+  have he : (fun x => T x-J x)=(fun x => (T x-F x)+(F x-J x)) := by funext x; ring
+  rw [he]
+  exact ⟨h1.add h2,MeasureTheory.integral_add h1 h2⟩
+
+
+def qarA16Bilinear (C : ℝ × ℝ × ℝ) (x y u v : ℝ) : ℝ :=
+  C.1*x*u+C.2.1*(x*v+y*u)+C.2.2*y*v
+
+
+theorem qar_a16_bilinear_symm (C : ℝ × ℝ × ℝ) (x y u v : ℝ) :
+    qarA16Bilinear C x y u v=qarA16Bilinear C u v x y := by
+  unfold qarA16Bilinear
+  ring
+
+
+theorem qar_a16_bilinear_difference (C D : ℝ × ℝ × ℝ) (x y u v : ℝ) :
+    qarA16Bilinear C x y u v-qarA16Bilinear D x y u v=
+    qarA16Bilinear (C.1-D.1,C.2.1-D.2.1,C.2.2-D.2.2) x y u v := by
+  unfold qarA16Bilinear
+  dsimp only
+  ring
+
+
+theorem qar_a16_bilinear_scale (C : ℝ × ℝ × ℝ) (x y u v a b : ℝ) :
+    qarA16Bilinear C (a*x) (a*y) (b*u) (b*v)=a*b*qarA16Bilinear C x y u v := by
+  unfold qarA16Bilinear
+  ring
+
+
+theorem qar_a16_bilinear_deriv_left (C : ℝ × ℝ × ℝ) (f g : ℝ → ℝ) (df dg u v t : ℝ)
+    (hf : HasDerivAt f df t) (hg : HasDerivAt g dg t) :
+    HasDerivAt (fun s => qarA16Bilinear C (f s) (g s) u v) (qarA16Bilinear C df dg u v) t := by
+  have h := (((hf.mul_const u).const_mul C.1).add
+    (((hf.mul_const v).add (hg.mul_const u)).const_mul C.2.1)).add ((hg.mul_const v).const_mul C.2.2)
+  have he : (fun s => C.1*(f s*u)+C.2.1*(f s*v+g s*u)+C.2.2*(g s*v)) =
+      (fun s => qarA16Bilinear C (f s) (g s) u v) := by
+    funext s
+    unfold qarA16Bilinear
+    ring
+  change HasDerivAt (fun s => C.1*(f s*u)+C.2.1*(f s*v+g s*u)+C.2.2*(g s*v))
+    (C.1*(df*u)+C.2.1*(df*v+dg*u)+C.2.2*(dg*v)) t at h
+  rw [he] at h
+  exact h.congr_deriv (by unfold qarA16Bilinear; ring)
+
+
+theorem qar_a16_bilinear_deriv_right (C : ℝ × ℝ × ℝ) (f g : ℝ → ℝ) (df dg u v t : ℝ)
+    (hf : HasDerivAt f df t) (hg : HasDerivAt g dg t) :
+    HasDerivAt (fun s => qarA16Bilinear C u v (f s) (g s)) (qarA16Bilinear C u v df dg) t := by
+  have h := qar_a16_bilinear_deriv_left C f g df dg u v t hf hg
+  rw [qar_a16_bilinear_symm C df dg u v] at h
+  have he : (fun s => qarA16Bilinear C (f s) (g s) u v)=(fun s => qarA16Bilinear C u v (f s) (g s)) :=
+    funext (fun s => qar_a16_bilinear_symm C (f s) (g s) u v)
+  rwa [he] at h
+
+
+def qarA16PhysicalMode (f a : ℝ → ℝ) (t : ℝ) : ℝ := f t/a t
+
+
+def qarA16PhysicalVelocity (f df a da : ℝ → ℝ) (t : ℝ) : ℝ :=
+  (df t-da t/a t*f t)/a t
+
+
+theorem qar_a16_physical_mode_derivative (f df a da : ℝ → ℝ) (t : ℝ)
+    (hf : HasDerivAt f (df t) t) (ha : HasDerivAt a (da t) t) (hp : a t≠0) :
+    HasDerivAt (qarA16PhysicalMode f a) (qarA16PhysicalVelocity f df a da t) t := by
+  apply (hf.div ha hp).congr_deriv
+  unfold qarA16PhysicalVelocity
+  field_simp [hp]
+
+
+def qarA16TimeKernel (C : ℝ × ℝ × ℝ) (f g a : ℝ → ℝ) (s t : ℝ) : ℝ :=
+  qarA16Bilinear C (qarA16PhysicalMode f a s) (qarA16PhysicalMode g a s)
+    (qarA16PhysicalMode f a t) (qarA16PhysicalMode g a t)
+
+
+theorem qar_a16_time_left (C : ℝ × ℝ × ℝ) (f df g dg a da : ℝ → ℝ) (s t : ℝ)
+    (hf : HasDerivAt f (df s) s) (hg : HasDerivAt g (dg s) s) (ha : HasDerivAt a (da s) s) (hp : a s≠0) :
+    HasDerivAt (fun u => qarA16TimeKernel C f g a u t)
+      (qarA16Bilinear C (qarA16PhysicalVelocity f df a da s) (qarA16PhysicalVelocity g dg a da s)
+        (qarA16PhysicalMode f a t) (qarA16PhysicalMode g a t)) s :=
+  qar_a16_bilinear_deriv_left C _ _ _ _ _ _ _
+    (qar_a16_physical_mode_derivative f df a da s hf ha hp)
+    (qar_a16_physical_mode_derivative g dg a da s hg ha hp)
+
+
+theorem qar_a16_time_mixed (C : ℝ × ℝ × ℝ) (f df g dg a da : ℝ → ℝ) (s t : ℝ)
+    (hf : ∀ u, HasDerivAt f (df u) u) (hg : ∀ u, HasDerivAt g (dg u) u)
+    (ha : ∀ u, HasDerivAt a (da u) u) (hp : ∀ u,a u≠0) :
+    HasDerivAt (fun v => deriv (fun u => qarA16TimeKernel C f g a u v) s)
+      (qarA16Bilinear C (qarA16PhysicalVelocity f df a da s) (qarA16PhysicalVelocity g dg a da s)
+        (qarA16PhysicalVelocity f df a da t) (qarA16PhysicalVelocity g dg a da t)) t := by
+  have he : (fun v => deriv (fun u => qarA16TimeKernel C f g a u v) s)=
+      (fun v => qarA16Bilinear C (qarA16PhysicalVelocity f df a da s) (qarA16PhysicalVelocity g dg a da s)
+        (qarA16PhysicalMode f a v) (qarA16PhysicalMode g a v)) :=
+    funext (fun v => (qar_a16_time_left C f df g dg a da s v (hf s) (hg s) (ha s) (hp s)).deriv)
+  rw [he]
+  exact qar_a16_bilinear_deriv_right C _ _ _ _ _ _ _
+    (qar_a16_physical_mode_derivative f df a da t (hf t) (ha t) (hp t))
+    (qar_a16_physical_mode_derivative g dg a da t (hg t) (ha t) (hp t))
+
+-- A single spatial Fourier component. Summing its mixed derivatives
+-- gives the spatial momentum squared in the energy density.
+
+
+theorem qar_a16_spatial_left (k x y : ℝ) :
+    HasDerivAt (fun u => Real.cos (k*(u-y))) (-k*Real.sin (k*(x-y))) x := by
+  have h := (Real.hasDerivAt_cos (k*(x-y))).comp x (((hasDerivAt_id x).sub_const y).const_mul k)
+  exact h.congr_deriv (by simp; ring)
+
+
+theorem qar_a16_spatial_mixed (k x y : ℝ) :
+    HasDerivAt (fun v => deriv (fun u => Real.cos (k*(u-v))) x)
+      (k^2*Real.cos (k*(x-y))) y := by
+  have he : (fun v => deriv (fun u => Real.cos (k*(u-v))) x)=(fun v => -k*Real.sin (k*(x-v))) :=
+    funext (fun v => (qar_a16_spatial_left k x v).deriv)
+  rw [he]
+  have h := ((Real.hasDerivAt_sin (k*(x-y))).comp y (((hasDerivAt_const y x).sub (hasDerivAt_id y)).const_mul k)).const_mul (-k)
+  exact h.congr_deriv (by simp; ring)
+
+
+theorem qar_a16_spatial_coincidence (k x : ℝ) :
+    deriv (fun v => deriv (fun u => Real.cos (k*(u-v))) x) x=k^2 := by
+  rw [(qar_a16_spatial_mixed k x x).deriv]
+  simp
+
+
+def qarA17Covariance (u v : ℂ) : ℝ × ℝ × ℝ :=
+  (u.re^2+u.im^2,u.re*v.re+u.im*v.im,v.re^2+v.im^2)
+
+
+theorem qar_a17_covariance_det (u v : ℂ) : qarA8Det (qarA17Covariance u v)=(qarA13Wronskian u v)^2 := by
+  unfold qarA8Det qarA17Covariance qarA13Wronskian
+  dsimp only
+  ring
+
+
+noncomputable def qarA8Trace (C : ℝ × ℝ × ℝ) : ℝ := C.1+C.2.2
+
+
+noncomputable def qarA11HalfTrace (K : ℝ × ℝ × ℝ) : ℝ := qarA8Trace K/2
+
+
+noncomputable def qarA13ModeMatrix (b E : ℝ) (z dz : ℂ) : ℝ × ℝ × ℝ :=
+  (E*z.re^2+(dz.re-b*z.re)^2,
+    E*z.re*z.im+(dz.re-b*z.re)*(dz.im-b*z.im),
+    E*z.im^2+(dz.im-b*z.im)^2)
+
+
+theorem qar_a17_modeH_lower (k b : ℝ) (u v : ℂ) (_hk : 0<k) (h : qarA13Wronskian u v=1/2) :
+    k/2≤qarA11HalfTrace (qarA13ModeMatrix b (k^2) u v) := by
+  unfold qarA11HalfTrace qarA8Trace qarA13ModeMatrix
+  dsimp only
+  unfold qarA13Wronskian at h
+  have he : k*(u.re*v.im-u.im*v.re)=k/2 := by rw [h]; ring
+  nlinarith only [he,sq_nonneg (k*u.re-(v.im-b*u.im)),sq_nonneg (k*u.im+(v.re-b*u.re))]
+
+
+theorem qar_a17_modeH_continuous (b : ℝ → ℝ) (E : ℝ) (u v : ℝ → ℂ)
+    (hb : Continuous b) (hu : Continuous u) (hv : Continuous v) :
+    Continuous (fun t => qarA11HalfTrace (qarA13ModeMatrix (b t) E (u t) (v t))) := by
+  have h1 := Complex.reCLM.continuous.comp hu
+  have h2 := Complex.imCLM.continuous.comp hu
+  have h3 := Complex.reCLM.continuous.comp hv
+  have h4 := Complex.imCLM.continuous.comp hv
+  unfold qarA11HalfTrace qarA8Trace qarA13ModeMatrix
+  dsimp only
+  exact ((((h1.pow 2).const_mul E).add ((h3.sub (hb.mul h1)).pow 2)).add
+    (((h2.pow 2).const_mul E).add ((h4.sub (hb.mul h2)).pow 2))).div_const 2
+
+
+theorem qar_a17_sampleH_lower (b w : ℝ → ℝ) (u v : ℝ → ℂ) (k : ℝ)
+    (hk : 0<k) (hb : Continuous b) (hw : Continuous w) (hc : HasCompactSupport w)
+    (hn : ∀ t,0≤w t) (hu : Continuous u) (hv : Continuous v) (h : ∀ t,qarA13Wronskian (u t) (v t)=1/2) :
+    (k/2)*(∫ t,w t)≤∫ t,w t*qarA11HalfTrace (qarA13ModeMatrix (b t) (k^2) (u t) (v t)) := by
+  have hI : Integrable (fun t => w t*qarA11HalfTrace (qarA13ModeMatrix (b t) (k^2) (u t) (v t))) volume :=
+    (hw.mul (qar_a17_modeH_continuous b _ u v hb hu hv)).integrable_of_hasCompactSupport hc.mul_right
+  have hi : Integrable (fun t => (k/2)*w t) volume :=
+    (hw.integrable_of_hasCompactSupport hc).const_mul (k/2)
+  rw [← integral_const_mul]
+  apply integral_mono hi hI
+  intro t
+  change (k/2)*w t ≤ w t*qarA11HalfTrace (qarA13ModeMatrix (b t) (k^2) (u t) (v t))
+  rw [mul_comm (k/2)]
+  exact mul_le_mul_of_nonneg_left (qar_a17_modeH_lower k (b t) (u t) (v t) hk (h t)) (hn t)
+
+
+def qarA17SampleH (q b w : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L) (k : ℝ) : ℝ :=
+  ∫ t,w t*qarA11HalfTrace (qarA13ModeMatrix (b t) (k^2) (qarA17RefY q L hL hq hp k t) (qarA17RefP q L hL hq hp k t))
+
+
+def qarA17SampleZ (q b w : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L) (k : ℝ) : ℂ :=
+  ∫ t,(w t:ℂ)*qarA13ModeZ (b t) (k^2) (qarA17RefY q L hL hq hp k t) (qarA17RefP q L hL hq hp k t)
+
+
+theorem qar_a17_reference_sampleH_lower (q b w : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L)
+    (hb : Continuous b) (hw : Continuous w) (hc : HasCompactSupport w) (hn : ∀ t,0≤w t) (k : ℝ) (hk : 0<k) :
+    k/2*(∫ t,w t)≤qarA17SampleH q b w L hL hq hp k := by
+  have h := qar_a17_reference_solution q L hL hq hp k
+  exact qar_a17_sampleH_lower b w _ _ k hk hb hw hc hn
+    (continuous_iff_continuousAt.mpr (fun t => (h.1 t).continuousAt))
+    (continuous_iff_continuousAt.mpr (fun t => (h.2 t).continuousAt))
+    (fun t => qar_a17_reference_wronskian q L hL hq hp k t hk)
+
+
+theorem qar_a17_sampled_sqrt_lower (H : ℝ) (Z : ℂ) (hH : 0<H) (hZ : ‖Z‖≤H/2) :
+    H/2≤Real.sqrt (H^2-‖Z‖^2) := by
+  have hz := (sq_le_sq₀ (norm_nonneg Z) (by positivity : 0≤H/2)).mpr hZ
+  have hD : 0≤H^2-‖Z‖^2 := by nlinarith only [hz,sq_nonneg H]
+  have hs := Real.sq_sqrt hD
+  apply (sq_le_sq₀ (by positivity : 0≤H/2) (Real.sqrt_nonneg _)).mp
+  nlinarith
+
+-- In the canonical reference coordinates the identity covariance is
+-- (1/2,0,1/2). The exact SLE covariance is close to this isotropic value.
+
+
+noncomputable def qarA13Matrix (H : ℝ) (Z : ℂ) : ℝ × ℝ × ℝ :=
+  (H+Z.re,Z.im,H-Z.re)
+
+
+theorem qar_a13_matrix_det (H : ℝ) (Z : ℂ) :
+    qarA8Det (qarA13Matrix H Z)=H^2-‖Z‖^2 := by
+  rw [← qar_a13_complex_norm_square]
+  unfold qarA8Det qarA13Matrix
+  dsimp only
+  ring
+
+
+def qarA17Delta (C : ℝ×ℝ×ℝ) : ℝ×ℝ×ℝ := (C.1-1/2,C.2.1,C.2.2-1/2)
+
+
+def qarA17RelativeJet (C : ℝ×ℝ×ℝ) (y : ℝ → ℂ) (i j : ℕ) (s t : ℝ) : ℝ :=
+  2*qarA16Bilinear (qarA17Delta C) (agActual y i s).re (agActual y i s).im (agActual y j t).re (agActual y j t).im
+
+
+theorem qar_a17_bilinear_abs_bound (C : ℝ×ℝ×ℝ) (x y u v D A B : ℝ)
+    (hD : 0≤D) (hA : 0≤A) (_hB : 0≤B) (h1 : |C.1|≤D) (h2 : |C.2.1|≤D) (h3 : |C.2.2|≤D)
+    (hx : |x|≤A) (hy : |y|≤A) (hu : |u|≤B) (hv : |v|≤B) : |qarA16Bilinear C x y u v|≤4*D*A*B := by
+  have hp (a b c : ℝ) (ha : |a|≤D) (hb : |b|≤A) (hc : |c|≤B) : |a*b*c|≤D*A*B := by
+    rw [abs_mul,abs_mul]
+    exact mul_le_mul (mul_le_mul ha hb (abs_nonneg _) hD) hc (abs_nonneg _) (mul_nonneg hD hA)
+  unfold qarA16Bilinear
+  rw [show C.1*x*u+C.2.1*(x*v+y*u)+C.2.2*y*v=C.1*x*u+C.2.1*x*v+C.2.1*y*u+C.2.2*y*v by ring]
+  apply (abs_add_le _ _).trans
+  have ha := abs_add_le (C.1*x*u+C.2.1*x*v) (C.2.1*y*u)
+  have hb := abs_add_le (C.1*x*u) (C.2.1*x*v)
+  linarith only [ha,hb,hp C.1 x u h1 hx hu,hp C.2.1 x v h2 hx hv,hp C.2.1 y u h2 hy hu,hp C.2.2 y v h3 hy hv]
+
+
+theorem qar_a17_relative_jet_bound (C : ℝ×ℝ×ℝ) (y : ℝ → ℂ) (i j : ℕ) (s t D A B : ℝ)
+    (hD : 0≤D) (hA : 0≤A) (hB : 0≤B)
+    (h1 : |C.1-1/2|≤D) (h2 : |C.2.1|≤D) (h3 : |C.2.2-1/2|≤D)
+    (hs : ‖agActual y i s‖≤A) (ht : ‖agActual y j t‖≤B) : |qarA17RelativeJet C y i j s t|≤8*D*A*B := by
+  unfold qarA17RelativeJet
+  rw [abs_mul,abs_of_nonneg (by norm_num : (0:ℝ)≤2)]
+  have h := qar_a17_bilinear_abs_bound (qarA17Delta C) _ _ _ _ D A B hD hA hB h1 h2 h3
+    ((Complex.abs_re_le_norm _).trans hs) ((Complex.abs_im_le_norm _).trans hs)
+    ((Complex.abs_re_le_norm _).trans ht) ((Complex.abs_im_le_norm _).trans ht)
+  linarith only [h,show 2*(4*D*A*B)=8*D*A*B by ring]
+
+
+def qarA17Minimizer (q b w : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L) (k : ℝ) : ℝ×ℝ×ℝ :=
+  qarA10OptimalCovariance (qarA13Matrix (qarA17SampleH q b w L hL hq hp k) (qarA17SampleZ q b w L hL hq hp k))
+
+-- For each derivative order and each compact time rectangle the
+-- actual difference mode has faster-than-any-power ultraviolet decay.
+
+
+theorem qar_a13_matrix_reconstruction (K : ℝ × ℝ × ℝ) :
+    qarA13Matrix (qarA11HalfTrace K) ⟨(K.1-K.2.2)/2,K.2.1⟩=K := by
+  rcases K with ⟨u,v,w⟩
+  unfold qarA13Matrix qarA11HalfTrace qarA8Trace
+  apply Prod.ext
+  · dsimp only
+    ring
+  · apply Prod.ext
+    · rfl
+    · dsimp only
+      ring
+
+-- The two real columns of a normalized complex mode give the exact
+-- energy quadratic form in initial-data coordinates.
+
+
+theorem qar_a13_mode_z_im (b E : ℝ) (z dz : ℂ) :
+    (qarA13ModeZ b E z dz).im=(qarA13ModeMatrix b E z dz).2.1 := by
+  unfold qarA13ModeZ qarA13ModeMatrix
+  rw [div_eq_mul_inv]
+  norm_num [pow_two,Complex.mul_re,Complex.mul_im,Complex.sub_re,Complex.sub_im]
+  ring
+
+
+theorem qar_a13_mode_z_re (b E : ℝ) (z dz : ℂ) :
+    (qarA13ModeZ b E z dz).re =
+      ((qarA13ModeMatrix b E z dz).1-(qarA13ModeMatrix b E z dz).2.2)/2 := by
+  unfold qarA13ModeZ qarA13ModeMatrix
+  rw [div_eq_mul_inv]
+  norm_num [pow_two,Complex.mul_re,Complex.mul_im,Complex.sub_re,Complex.sub_im]
+  ring
+
+
+theorem qar_a17_mode_matrix_exact (b E : ℝ) (u v : ℂ) :
+    qarA13Matrix (qarA11HalfTrace (qarA13ModeMatrix b E u v)) (qarA13ModeZ b E u v)=qarA13ModeMatrix b E u v := by
+  have h : qarA13ModeZ b E u v=⟨((qarA13ModeMatrix b E u v).1-(qarA13ModeMatrix b E u v).2.2)/2,(qarA13ModeMatrix b E u v).2.1⟩ := by
+    apply Complex.ext
+    · exact qar_a13_mode_z_re b E u v
+    · exact qar_a13_mode_z_im b E u v
+  rw [h]
+  exact qar_a13_matrix_reconstruction _
+
+
+theorem qar_a13_mode_det (b E : ℝ) (z dz : ℂ) :
+    qarA8Det (qarA13ModeMatrix b E z dz)=E*(qarA13Wronskian z dz)^2 := by
+  unfold qarA8Det qarA13ModeMatrix qarA13Wronskian
+  dsimp only
+  ring
+
+
+theorem qar_a17_mode_gap_positive (k b : ℝ) (u v : ℂ) (hk : 0<k) (hW : qarA13Wronskian u v=1/2) :
+    ‖qarA13ModeZ b (k^2) u v‖<qarA11HalfTrace (qarA13ModeMatrix b (k^2) u v) := by
+  have h := qar_a13_matrix_det (qarA11HalfTrace (qarA13ModeMatrix b (k^2) u v)) (qarA13ModeZ b (k^2) u v)
+  rw [qar_a17_mode_matrix_exact,qar_a13_mode_det,hW] at h
+  have hH := qar_a17_modeH_lower k b u v hk hW
+  have hD : 0<k^2*(1/2:ℝ)^2 := by positivity
+  apply (sq_lt_sq₀ (norm_nonneg _) (by linarith : 0≤qarA11HalfTrace (qarA13ModeMatrix b (k^2) u v))).mp
+  linarith only [h,hD]
+
+
+noncomputable def qarA10IntegratedObservable {X : Type*} [MeasurableSpace X]
+    (μ : Measure X) (S : Set X) (K : X → ℝ × ℝ × ℝ) : ℝ × ℝ × ℝ :=
+  (∫ x in S, (K x).1 ∂μ, ∫ x in S, (K x).2.1 ∂μ, ∫ x in S, (K x).2.2 ∂μ)
+
+
+noncomputable def qarA15Scale (w : ℝ) (K : ℝ × ℝ × ℝ) : ℝ × ℝ × ℝ :=
+  (w*K.1,w*K.2.1,w*K.2.2)
+
+
+noncomputable def qarA15Sample {X : Type*} [MeasurableSpace X] (μ : Measure X) (S : Set X)
+    (w : X → ℝ) (K : X → ℝ × ℝ × ℝ) : ℝ × ℝ × ℝ :=
+  qarA10IntegratedObservable μ S (fun x => qarA15Scale (w x) (K x))
+
+
+theorem qar_a17_sample_matrix_identity (b w : ℝ → ℝ) (E : ℝ) (u v : ℝ → ℂ)
+    (hb : Continuous b) (hw : Continuous w) (hc : HasCompactSupport w) (hu : Continuous u) (hv : Continuous v) :
+    qarA13Matrix (∫ t,w t*qarA11HalfTrace (qarA13ModeMatrix (b t) E (u t) (v t)))
+      (∫ t,(w t:ℂ)*qarA13ModeZ (b t) E (u t) (v t))=
+    qarA15Sample volume Set.univ w (fun t => qarA13ModeMatrix (b t) E (u t) (v t)) := by
+  let H := fun t => qarA11HalfTrace (qarA13ModeMatrix (b t) E (u t) (v t))
+  let Z := fun t => qarA13ModeZ (b t) E (u t) (v t)
+  have hH := qar_a17_modeH_continuous b E u v hb hu hv
+  have hZ := qar_a17_modeZ_continuous b E u v hb hu hv
+  have hi : Integrable (fun t => w t*H t) volume := (hw.mul hH).integrable_of_hasCompactSupport hc.mul_right
+  have hj : Integrable (fun t => (w t:ℂ)*Z t) volume := qar_a17_weighted_integrable w Z hw hc hZ
+  have hre : (∫ t,(w t:ℂ)*Z t).re=∫ t,w t*(Z t).re := by
+    have hh := (Complex.reCLM.integral_comp_comm hj).symm
+    change (∫ t,(w t:ℂ)*Z t).re=∫ t,((w t:ℂ)*Z t).re at hh
+    simpa only [Complex.mul_re,Complex.ofReal_re,Complex.ofReal_im,zero_mul,sub_zero] using hh
+  have him : (∫ t,(w t:ℂ)*Z t).im=∫ t,w t*(Z t).im := by
+    have hh := (Complex.imCLM.integral_comp_comm hj).symm
+    change (∫ t,(w t:ℂ)*Z t).im=∫ t,((w t:ℂ)*Z t).im at hh
+    simpa only [Complex.mul_im,Complex.ofReal_re,Complex.ofReal_im,zero_mul,add_zero] using hh
+  have hri : Integrable (fun t => w t*(Z t).re) volume := (hw.mul (Complex.reCLM.continuous.comp hZ)).integrable_of_hasCompactSupport hc.mul_right
+  change qarA13Matrix (∫ t,w t*H t) (∫ t,(w t:ℂ)*Z t)=_
+  unfold qarA13Matrix qarA15Sample qarA10IntegratedObservable qarA15Scale
+  simp only [setIntegral_univ]
+  apply Prod.ext
+  · dsimp only
+    rw [hre,← MeasureTheory.integral_add hi hri]
+    apply integral_congr_ae
+    apply Eventually.of_forall
+    intro t
+    have he := congrArg Prod.fst (qar_a17_mode_matrix_exact (b t) E (u t) (v t))
+    change H t+(Z t).re=(qarA13ModeMatrix (b t) E (u t) (v t)).1 at he
+    change w t*H t+w t*(Z t).re = w t*(qarA13ModeMatrix (b t) E (u t) (v t)).1
+    rw [← he]
+    ring
+  · apply Prod.ext
+    · dsimp only
+      rw [him]
+      apply integral_congr_ae
+      apply Eventually.of_forall
+      intro t
+      change w t*(Z t).im = w t*(qarA13ModeMatrix (b t) E (u t) (v t)).2.1
+      rw [show (Z t).im=(qarA13ModeMatrix (b t) E (u t) (v t)).2.1 from qar_a13_mode_z_im _ _ _ _]
+    · dsimp only
+      rw [hre,← MeasureTheory.integral_sub hi hri]
+      apply integral_congr_ae
+      apply Eventually.of_forall
+      intro t
+      have he := congrArg (fun K : ℝ×ℝ×ℝ => K.2.2) (qar_a17_mode_matrix_exact (b t) E (u t) (v t))
+      change H t-(Z t).re=(qarA13ModeMatrix (b t) E (u t) (v t)).2.2 at he
+      change w t*H t-w t*(Z t).re = w t*(qarA13ModeMatrix (b t) E (u t) (v t)).2.2
+      rw [← he]
+      ring
+
+
+theorem qar_a17_reference_sample_matrix (q b w : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L)
+    (hb : Continuous b) (hw : Continuous w) (hc : HasCompactSupport w) (k : ℝ) :
+    qarA13Matrix (qarA17SampleH q b w L hL hq hp k) (qarA17SampleZ q b w L hL hq hp k)=
+      qarA15Sample volume Set.univ w (fun t => qarA13ModeMatrix (b t) (k^2) (qarA17RefY q L hL hq hp k t) (qarA17RefP q L hL hq hp k t)) := by
+  have h := qar_a17_reference_solution q L hL hq hp k
+  exact qar_a17_sample_matrix_identity b w _ _ _ hb hw hc
+    (continuous_iff_continuousAt.mpr (fun t => (h.1 t).continuousAt))
+    (continuous_iff_continuousAt.mpr (fun t => (h.2 t).continuousAt))
+
+-- A strict gap between the sampled diagonal and off-diagonal parts,
+-- for every positive momentum, not just asymptotically.
+
+
+theorem qar_a17_sample_gap_positive (b w : ℝ → ℝ) (u v : ℝ → ℂ) (k T : ℝ)
+    (hk : 0<k) (hT : 0≤T) (hb : Continuous b) (hw : Continuous w) (hc : HasCompactSupport w)
+    (hS : tsupport w⊆Icc (-T) T) (hn : ∀ t,0≤w t) (hJ : 0<∫ t,w t)
+    (hu : Continuous u) (hv : Continuous v) (hW : ∀ t,qarA13Wronskian (u t) (v t)=1/2) :
+    ‖∫ t,(w t:ℂ)*qarA13ModeZ (b t) (k^2) (u t) (v t)‖<∫ t,w t*qarA11HalfTrace (qarA13ModeMatrix (b t) (k^2) (u t) (v t)) := by
+  let H := fun t => qarA11HalfTrace (qarA13ModeMatrix (b t) (k^2) (u t) (v t))
+  let Z := fun t => qarA13ModeZ (b t) (k^2) (u t) (v t)
+  have hH := qar_a17_modeH_continuous b (k^2) u v hb hu hv
+  have hZ := qar_a17_modeZ_continuous b (k^2) u v hb hu hv
+  have hgap (t : ℝ) : 0<H t-‖Z t‖ := sub_pos.mpr (qar_a17_mode_gap_positive k (b t) (u t) (v t) hk (hW t))
+  obtain ⟨t,_ht,hmin⟩ := isCompact_Icc.exists_isMinOn (show (Icc (-T) T).Nonempty from ⟨0,by constructor <;> linarith⟩)
+    (hH.sub hZ.norm).continuousOn
+  let e := H t-‖Z t‖
+  have he : 0<e := hgap t
+  have hI : Integrable (fun s => w s*H s) volume := (hw.mul hH).integrable_of_hasCompactSupport hc.mul_right
+  have hN : Integrable (fun s => w s*‖Z s‖) volume := (hw.mul hZ.norm).integrable_of_hasCompactSupport hc.mul_right
+  have hi : Integrable (fun s => e*w s) volume := (hw.integrable_of_hasCompactSupport hc).const_mul e
+  have hP : ∀ s, e*w s≤w s*H s-w s*‖Z s‖ := by
+    intro s
+    by_cases hs : s∈tsupport w
+    · have h := mul_le_mul_of_nonneg_right (hmin (hS hs)) (hn s)
+      dsimp [e] at h ⊢
+      linarith only [h,show (H s-‖Z s‖)*w s=w s*H s-w s*‖Z s‖ by ring]
+    · have hz : w s=0 := by
+        by_contra h
+        exact hs (subset_closure h)
+      simp [hz]
+  have hh := integral_mono hi (hI.sub hN) hP
+  change (∫ s, e*w s) ≤ ∫ s, w s*H s-w s*‖Z s‖ at hh
+  rw [integral_const_mul,MeasureTheory.integral_sub hI hN] at hh
+  have hz : ‖∫ s : ℝ, (w s:ℂ)*Z s‖ ≤ ∫ s : ℝ, ‖(w s:ℂ)*Z s‖ :=
+    norm_integral_le_integral_norm _
+  have hz' : (∫ s,‖(w s:ℂ)*Z s‖)=∫ s,w s*‖Z s‖ := by
+    apply integral_congr_ae
+    exact Eventually.of_forall (fun s => by
+      change ‖(w s : ℂ) * Z s‖ = w s * ‖Z s‖
+      rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (hn s)])
+  rw [hz'] at hz
+  exact hz.trans_lt (by linarith [mul_pos he hJ])
+
+
+def qarA18Adj (K : ℝ×ℝ×ℝ) : ℝ×ℝ×ℝ := (K.2.2,-K.2.1,K.1)
+
+
+theorem qar_a18_adj_det (K : ℝ×ℝ×ℝ) : qarA8Det (qarA18Adj K)=qarA8Det K := by
+  unfold qarA18Adj qarA8Det; dsimp only; ring
+
+
+theorem qar_a18_step_scale (a b c d r : ℝ) (C : ℝ×ℝ×ℝ) :
+    qarA8Step a b c d (qarA15Scale r C)=qarA15Scale r (qarA8Step a b c d C) := by
+  unfold qarA8Step qarA15Scale; dsimp only
+  apply Prod.ext
+  · ring
+  · apply Prod.ext <;> ring
+
+
+theorem qar_a18_adjugate_congruence (a b c d : ℝ) (K : ℝ×ℝ×ℝ) :
+    qarA18Adj (qarA8Step a c b d K)=qarA8Step d (-b) (-c) a (qarA18Adj K) := by
+  unfold qarA18Adj qarA8Step; dsimp only
+  apply Prod.ext
+  · ring
+  · apply Prod.ext <;> ring
+
+
+theorem qar_a8_step_det (a b c d : ℝ) (C : ℝ × ℝ × ℝ) :
+    qarA8Det (qarA8Step a b c d C)=(a*d-b*c)^2*qarA8Det C := by
+  unfold qarA8Det qarA8Step
+  dsimp only
+  ring
+
+
+theorem qar_a18_congruence_det (a b c d : ℝ) (K : ℝ×ℝ×ℝ) (hd : a*d-b*c=1) :
+    qarA8Det (qarA8Step a c b d K)=qarA8Det K := by
+  rw [qar_a8_step_det,show a*d-c*b=1 by linarith only [hd,show c*b=b*c by ring],one_pow,one_mul]
+
+
+theorem qar_a18_optimal_measurable {X : Type*} [MeasurableSpace X] (K : X → ℝ×ℝ×ℝ) (hK : Measurable K) :
+    Measurable (fun x => qarA10OptimalCovariance (K x)) := by
+  unfold qarA10OptimalCovariance qarA9GroundCovariance
+  unfold qarA8Det
+  fun_prop
+
+-- Integration commutes with a fixed congruence. Use the three coordinate
+-- integrals, so no differentiability or positivity is required here.
+
+
+theorem qar_a18_integrated_congruence {X : Type*} [MeasurableSpace X] (μ : Measure X) (S : Set X)
+    (K : X → ℝ×ℝ×ℝ) (a b c d : ℝ)
+    (h1 : IntegrableOn (fun t => (K t).1) S μ) (h2 : IntegrableOn (fun t => (K t).2.1) S μ)
+    (h3 : IntegrableOn (fun t => (K t).2.2) S μ) :
+    qarA10IntegratedObservable μ S (fun t => qarA8Step a b c d (K t))=
+      qarA8Step a b c d (qarA10IntegratedObservable μ S K) := by
+  have hlin (r s u : ℝ) :
+      (∫ x in S, r*(K x).1+s*(K x).2.1+u*(K x).2.2 ∂μ) =
+        r*(∫ x in S,(K x).1 ∂μ)+s*(∫ x in S,(K x).2.1 ∂μ)+u*(∫ x in S,(K x).2.2 ∂μ) := by
+    have h12 : Integrable (fun x => r*(K x).1+s*(K x).2.1) (μ.restrict S) :=
+      (h1.const_mul r).add (h2.const_mul s)
+    calc
+      _ = (∫ x in S, r*(K x).1+s*(K x).2.1 ∂μ)+(∫ x in S,u*(K x).2.2 ∂μ) :=
+        MeasureTheory.integral_add h12 (h3.const_mul u)
+      _ = _ := by
+        rw [show (∫ x in S,r*(K x).1+s*(K x).2.1 ∂μ) =
+          (∫ x in S,r*(K x).1 ∂μ)+(∫ x in S,s*(K x).2.1 ∂μ) from
+            MeasureTheory.integral_add (h1.const_mul r) (h2.const_mul s)]
+        simp only [integral_const_mul]
+  unfold qarA10IntegratedObservable qarA8Step
+  exact Prod.ext (hlin (a^2) (2*a*b) (b^2))
+    (Prod.ext (hlin (a*c) (a*d+b*c) (b*d)) (hlin (c^2) (2*c*d) (d^2)))
+
+
+theorem qar_a18_sample_congruence {X : Type*} [MeasurableSpace X] (μ : Measure X) (S : Set X)
+    (w : X → ℝ) (K : X → ℝ×ℝ×ℝ) (a b c d : ℝ)
+    (h1 : IntegrableOn (fun t => w t*(K t).1) S μ) (h2 : IntegrableOn (fun t => w t*(K t).2.1) S μ)
+    (h3 : IntegrableOn (fun t => w t*(K t).2.2) S μ) :
+    qarA15Sample μ S w (fun t => qarA8Step a b c d (K t))=qarA8Step a b c d (qarA15Sample μ S w K) := by
+  unfold qarA15Sample
+  rw [show (fun t => qarA15Scale (w t) (qarA8Step a b c d (K t))) =
+    (fun t => qarA8Step a b c d (qarA15Scale (w t) (K t))) from funext (fun t => (qar_a18_step_scale a b c d (w t) (K t)).symm)]
+  exact qar_a18_integrated_congruence μ S _ a b c d h1 h2 h3
+
+-- A universal integrated determinant lower bound follows from the
+-- uncertainty inequality and attainment, not a pointwise eigenvalue bound.
+
+
+noncomputable def qarA15Instant (a b E : ℝ) : ℝ × ℝ × ℝ :=
+  qarA15Scale (1/(2*a^4)) (b^2+E,-b,1)
+
+
+theorem qar_a15_scale_det (w : ℝ) (K : ℝ × ℝ × ℝ) :
+    qarA8Det (qarA15Scale w K)=w^2*qarA8Det K := by
+  unfold qarA15Scale qarA8Det
+  dsimp only
+  ring
+
+
+theorem qar_a18_instant_det (a b E : ℝ) :
+    qarA8Det (qarA15Instant a b E)=(1/(2*a^4))^2*E := by
+  rw [qarA15Instant,qar_a15_scale_det]
+  unfold qarA8Det; dsimp only; ring
+
+
+def qarA18SLE (M : QARModelA18) := qarA17Minimizer M.q M.b M.w M.L M.hL M.hq M.hp
+
+-- No unproved equality of integrals over different domains.
+
+
+theorem qar_a18_weighted_restrict (M : QARModelA18) (f : ℝ → ℝ) :
+    (∫ t in Icc (-M.T) M.T,M.w t*f t)=∫ t,M.w t*f t := by
+  rw [← integral_indicator measurableSet_Icc]
+  apply integral_congr_ae
+  apply Eventually.of_forall
+  intro t
+  by_cases ht : t∈Icc (-M.T) M.T
+  · rw [Set.indicator_of_mem ht]
+  · rw [Set.indicator_of_notMem ht]
+    have h : M.w t=0 := image_eq_zero_of_notMem_tsupport (fun hs => ht (M.hS hs))
+    simp [h]
+
+
+theorem qar_a18_sample_mass (M : QARModelA18) : 0<∫ t in Icc (-M.T) M.T,M.w t := by
+  have h := qar_a18_weighted_restrict M (fun _ => 1)
+  simp only [mul_one] at h
+  rw [h]
+  exact M.hJ
+
+
+theorem qar_a18_sample_restrict (M : QARModelA18) (K : ℝ → ℝ×ℝ×ℝ) :
+    qarA15Sample volume Set.univ M.w K=qarA15Sample volume (Icc (-M.T) M.T) M.w K := by
+  unfold qarA15Sample qarA10IntegratedObservable qarA15Scale
+  simp only [setIntegral_univ]
+  rw [qar_a18_weighted_restrict M (fun t => (K t).1),qar_a18_weighted_restrict M (fun t => (K t).2.1),qar_a18_weighted_restrict M (fun t => (K t).2.2)]
+
+
+def qarA18Basis (M : QARModelA18) (k : ℝ) : ℝ×ℝ×ℝ×ℝ :=
+  (Real.sqrt 2*(qarA18U M k 0).re,Real.sqrt 2*(qarA18U M k 0).im,
+   Real.sqrt 2*(qarA18V M k 0).re,Real.sqrt 2*(qarA18V M k 0).im)
+
+
+theorem qar_a18_basis_det (M : QARModelA18) (k : ℝ) (hk : 0<k) :
+    let B := qarA18Basis M k
+    B.1*B.2.2.2-B.2.1*B.2.2.1=1 := by
+  have h := qar_a17_reference_wronskian M.q M.L M.hL M.hq M.hp k 0 hk
+  change qarA13Wronskian (qarA18U M k 0) (qarA18V M k 0)=1/2 at h
+  unfold qarA13Wronskian at h
+  dsimp [qarA18Basis]
+  calc
+    _ = (Real.sqrt 2)^2*((qarA18U M k 0).re*(qarA18V M k 0).im-(qarA18U M k 0).im*(qarA18V M k 0).re) := by ring
+    _ = 1 := by rw [Real.sq_sqrt (by norm_num : (0:ℝ)≤2),h]; norm_num
+
+
+def qarA18ReferenceC (M : QARModelA18) (k : ℝ) : ℝ×ℝ×ℝ := qarA17Covariance (qarA18U M k 0) (qarA18V M k 0)
+
+
+theorem qar_a18_referenceC_basis (M : QARModelA18) (k : ℝ) :
+    let B := qarA18Basis M k
+    qarA8Step B.1 B.2.1 B.2.2.1 B.2.2.2 (1/2,0,1/2)=qarA18ReferenceC M k := by
+  unfold qarA18Basis qarA18ReferenceC qarA17Covariance qarA8Step
+  dsimp only
+  have hs : (Real.sqrt 2)^2=2 := Real.sq_sqrt (by norm_num)
+  apply Prod.ext
+  · ring_nf; rw [hs]; ring
+  · apply Prod.ext
+    · ring_nf; rw [hs]; ring
+    · ring_nf; rw [hs]; ring
+
+
+theorem qar_a18_referenceC_measurable (M : QARModelA18) : Measurable (qarA18ReferenceC M) := by
+  have h := qar_a18_UV_measurable M
+  have hu := h.1.comp (measurable_id.prodMk measurable_const : Measurable (fun k : ℝ => (k,(0:ℝ))))
+  have hv := h.2.comp (measurable_id.prodMk measurable_const : Measurable (fun k : ℝ => (k,(0:ℝ))))
+  change Measurable (fun k => qarA18U M k 0) at hu
+  change Measurable (fun k => qarA18V M k 0) at hv
+  unfold qarA18ReferenceC qarA17Covariance
+  fun_prop
+
+
+theorem qar_a18_referenceC_initial (M : QARModelA18) (k : ℝ) :
+    qarA18ReferenceC M k=qarA15Scale ((qarA17Scale M.q k)^2) (1,(qarA17Initial M.q k).re,‖qarA17Initial M.q k‖^2) := by
+  have h := qar_a17_exact_initial M.q M.L M.hL M.hq M.hp k
+  unfold qarA18ReferenceC qarA18U qarA18V qarA17RefY qarA17RefP
+  rw [h.1,h.2,mul_one]
+  unfold qarA17Covariance qarA15Scale
+  simp only [Complex.ofReal_re,Complex.ofReal_im,Complex.mul_re,Complex.mul_im,zero_mul,sub_zero,add_zero]
+  rw [← qar_a13_complex_norm_square]
+  apply Prod.ext
+  · dsimp only; ring
+  · apply Prod.ext <;> dsimp only <;> ring
+
+
+theorem qar_a18_referenceC_trace_ir (M : QARModelA18) (R k : ℝ) (hk : 0<k) (hR : k≤R) :
+    qarA8Trace (qarA18ReferenceC M k)≤(1+(R+1)^2)/k := by
+  rw [qar_a18_referenceC_initial]
+  unfold qarA8Trace qarA15Scale
+  dsimp only
+  have h := qar_a18_initial_norm M.q k hk.le
+  have hsq := (sq_le_sq₀ (norm_nonneg _) (show 0≤R+1 by linarith)).2 (h.trans (by linarith))
+  calc
+    _ = qarA17Scale M.q k^2*(1+‖qarA17Initial M.q k‖^2) := by ring
+    _ ≤ k⁻¹*(1+(R+1)^2) := mul_le_mul (qar_a18_scale_ir _ _ hk) (by linarith only [hsq]) (by positivity) (by positivity)
+    _ = _ := by ring
+
+
+def qarA18TimeD (A : ℝ×ℝ → ℝ) := qarA16IBP_D ((0:ℝ),(1:ℝ)) A
+
+
+def qarA18JetCoeffs (q : ℝ → ℝ) : ℕ → (ℝ×ℝ → ℝ) × (ℝ×ℝ → ℝ)
+  | 0 => (fun _ => 1,fun _ => 0)
+  | n+1 => (fun z => qarA18TimeD (qarA18JetCoeffs q n).1 z-(z.1^2+q z.2)*(qarA18JetCoeffs q n).2 z,
+            fun z => (qarA18JetCoeffs q n).1 z+qarA18TimeD (qarA18JetCoeffs q n).2 z)
+
+
+theorem qar_a18_jet_coeff_smooth (q : ℝ → ℝ) (hq : SmoothR q) (n : ℕ) :
+    qarA16IBP_SmoothFn (qarA18JetCoeffs q n).1 ∧ qarA16IBP_SmoothFn (qarA18JetCoeffs q n).2 := by
+  induction n with
+  | zero => exact ⟨contDiff_const,contDiff_const⟩
+  | succ n ih =>
+    have h : qarA16IBP_SmoothFn (fun z : ℝ×ℝ => z.1^2+q z.2) := (contDiff_fst.pow 2).add (hq.comp contDiff_snd)
+    exact ⟨(qar_a16_ibp_D_smooth ((0:ℝ),(1:ℝ)) _ ih.1).sub (h.mul ih.2),
+      ih.1.add (qar_a16_ibp_D_smooth ((0:ℝ),(1:ℝ)) _ ih.2)⟩
+
+
+theorem qar_a18_slice_derivative (A : ℝ×ℝ → ℝ) (hA : qarA16IBP_SmoothFn A) (k t : ℝ) :
+    HasDerivAt (fun s => A (k,s)) (qarA18TimeD A (k,t)) t := by
+  let g : ℝ → ℝ×ℝ := fun s => (k,s)
+  have hg : HasFDerivAt g ((0 : ℝ →L[ℝ] ℝ).prod (ContinuousLinearMap.id ℝ ℝ)) t :=
+    (hasFDerivAt_const k t).prodMk (hasFDerivAt_id t)
+  have ha := (hA.differentiable (by simp) (k,t)).hasFDerivAt
+  exact (ha.comp t hg).hasDerivAt
+
+
+def qarA18Jet (q : ℝ → ℝ) (k : ℝ) (y p : ℝ → ℝ) (n : ℕ) (t : ℝ) : ℝ :=
+  (qarA18JetCoeffs q n).1 (k,t)*y t+(qarA18JetCoeffs q n).2 (k,t)*p t
+
+
+theorem qar_a18_jet_zero (q : ℝ → ℝ) (k : ℝ) (y p : ℝ → ℝ) : qarA18Jet q k y p 0=y := by
+  funext t; simp [qarA18Jet,qarA18JetCoeffs]
+
+
+theorem qar_a18_jet_linear (q : ℝ → ℝ) (k a b : ℝ) (y p z r : ℝ → ℝ) (n : ℕ) (t : ℝ) :
+    qarA18Jet q k (fun t => a*y t+b*z t) (fun t => a*p t+b*r t) n t=
+    a*qarA18Jet q k y p n t+b*qarA18Jet q k z r n t := by
+  unfold qarA18Jet; ring
+
+
+def qarA18FirstJet (M : QARModelA18) (k : ℝ) (n : ℕ) := qarA18Jet M.q k (qarA18F M k).y (qarA18F M k).p n
+
+
+def qarA18SecondJet (M : QARModelA18) (k : ℝ) (n : ℕ) := qarA18Jet M.q k (qarA18F M k).z (qarA18F M k).r n
+
+
+theorem qar_a18_first_jet_zero (M : QARModelA18) (k : ℝ) : qarA18FirstJet M k 0=(qarA18F M k).y :=
+  qar_a18_jet_zero _ _ _ _
+
+
+theorem qar_a18_second_jet_zero (M : QARModelA18) (k : ℝ) : qarA18SecondJet M k 0=(qarA18F M k).z :=
+  qar_a18_jet_zero _ _ _ _
+
+
+def qarA18Sub (C D : ℝ×ℝ×ℝ) : ℝ×ℝ×ℝ := (C.1-D.1,C.2.1-D.2.1,C.2.2-D.2.2)
+
+
+theorem qar_a18_step_sub (a b c d : ℝ) (C D : ℝ×ℝ×ℝ) :
+    qarA8Step a b c d (qarA18Sub C D)=qarA18Sub (qarA8Step a b c d C) (qarA8Step a b c d D) := by
+  unfold qarA8Step qarA18Sub; dsimp only
+  apply Prod.ext
+  · ring
+  · apply Prod.ext <;> ring
+
+
+theorem qar_a18_bilinear_congruence (a b c d : ℝ) (C : ℝ×ℝ×ℝ) (x y u v : ℝ) :
+    qarA16Bilinear (qarA8Step a b c d C) x y u v=
+      qarA16Bilinear C (a*x+c*y) (b*x+d*y) (a*u+c*v) (b*u+d*v) := by
+  unfold qarA8Step qarA16Bilinear; dsimp only; ring
+
+
+theorem qar_a18_bilinear_sub (C D : ℝ×ℝ×ℝ) (x y u v : ℝ) :
+    qarA16Bilinear (qarA18Sub C D) x y u v=qarA16Bilinear C x y u v-qarA16Bilinear D x y u v := by
+  unfold qarA16Bilinear qarA18Sub; dsimp only; ring
+
+
+theorem qar_a18_jet_one (q : ℝ→ℝ) (k : ℝ) (y p : ℝ→ℝ) : qarA18Jet q k y p 1=p := by
+  funext t
+  simp [qarA18Jet,qarA18JetCoeffs,qarA18TimeD,qarA16IBP_D]
+
+
+theorem qar_a18_first_jet_one (M : QARModelA18) (k : ℝ) : qarA18FirstJet M k 1=(qarA18F M k).p := qar_a18_jet_one _ _ _ _
+
+
+theorem qar_a18_second_jet_one (M : QARModelA18) (k : ℝ) : qarA18SecondJet M k 1=(qarA18F M k).r := qar_a18_jet_one _ _ _ _
+
+
+private theorem qar_a19_bilinear_fderiv_aux {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+    (L R : X →L[ℝ] ℝ) (C : ℝ×ℝ×ℝ) (u v U V : ℝ→ℝ) (du dv dU dV : ℝ) (x : X)
+    (hu : HasDerivAt u du (L x)) (hv : HasDerivAt v dv (L x))
+    (hU : HasDerivAt U dU (R x)) (hV : HasDerivAt V dV (R x)) :
+    HasFDerivAt (fun y => qarA16Bilinear C (u (L y)) (v (L y)) (U (R y)) (V (R y)))
+      (L.smulRight (qarA16Bilinear C du dv (U (R x)) (V (R x)))+
+       R.smulRight (qarA16Bilinear C (u (L x)) (v (L x)) dU dV)) x := by
+  have a := hu.hasFDerivAt.comp x L.hasFDerivAt
+  have b := hv.hasFDerivAt.comp x L.hasFDerivAt
+  have c := hU.hasFDerivAt.comp x R.hasFDerivAt
+  have d := hV.hasFDerivAt.comp x R.hasFDerivAt
+  have h := (((a.const_mul C.1).mul c).add (((a.mul d).add (b.mul c)).const_mul C.2.1)).add ((b.const_mul C.2.2).mul d)
+  apply h.congr_fderiv
+  apply ContinuousLinearMap.ext
+  intro z
+  simp [qarA16Bilinear,ContinuousLinearMap.comp_apply,ContinuousLinearMap.smulRight_apply,smul_eq_mul]
+  ring
+
+
+private theorem qar_a19_density_fderiv_aux {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+    (L R D : X →L[ℝ] ℝ) (C : ℝ×ℝ×ℝ) (u v U V : ℝ→ℝ) (du dv dU dV : ℝ) (P : ℂ) (x : X)
+    (hu : HasDerivAt u du (L x)) (hv : HasDerivAt v dv (L x))
+    (hU : HasDerivAt U dU (R x)) (hV : HasDerivAt V dV (R x)) :
+    let A := fun y => qarA16Bilinear C (u (L y)) (v (L y)) (U (R y)) (V (R y))
+    let phase := fun y => Complex.exp (-Complex.I*(D y:ℂ))
+    HasFDerivAt (fun y => P*(A y:ℂ)*phase y)
+      (qarA19Lift L (P*(qarA16Bilinear C du dv (U (R x)) (V (R x)):ℂ)*phase x)+
+       qarA19Lift R (P*(qarA16Bilinear C (u (L x)) (v (L x)) dU dV:ℂ)*phase x)+
+       qarA19Lift D ((-Complex.I)*P*(A x:ℂ)*phase x)) x := by
+  dsimp only
+  have h := (((Complex.ofRealCLM.hasFDerivAt.comp x (qar_a19_bilinear_fderiv_aux L R C u v U V du dv dU dV x hu hv hU hV)).const_mul P).mul (qar_a19_phase_fderiv_aux D x))
+  apply h.congr_fderiv
+  apply ContinuousLinearMap.ext
+  intro z
+  simp [qar_a19_lift_apply,ContinuousLinearMap.comp_apply,ContinuousLinearMap.smulRight_apply,smul_eq_mul]
+  ring
+
+
+def qarA21MultiplyPair (g : avSpaceTime→ℂ) (W : SchwartzMap avPairSpace ℂ→ℂ)
+    (f : SchwartzMap avPairSpace ℂ) : ℂ := W (SchwartzMap.smulLeftCLM ℂ (avPairWeight g) f)
+
+
+theorem qar_a21_multiply_pair_compact (g : avSpaceTime→ℂ) (hg : Function.HasTemperateGrowth g)
+    (f : SchwartzMap avPairSpace ℂ) (hf : HasCompactSupport (f : avPairSpace→ℂ)) :
+    HasCompactSupport (SchwartzMap.smulLeftCLM ℂ (avPairWeight g) f : avPairSpace→ℂ) := by
+  have he : (SchwartzMap.smulLeftCLM ℂ (avPairWeight g) f : avPairSpace→ℂ)=avPairWeight g*(f : avPairSpace→ℂ) := by
+    funext x
+    exact SchwartzMap.smulLeftCLM_apply_apply (av_pair_weight_temperate g hg) f x
+  rw [he]
+  exact hf.mul_left
+
+
+theorem qar_a21_multiply_pair_inverse (g h : avSpaceTime→ℂ)
+    (hg : Function.HasTemperateGrowth g) (hh : Function.HasTemperateGrowth h)
+    (hi : ∀ x, g x*h x=1) (W : SchwartzMap avPairSpace ℂ→ℂ) :
+    qarA21MultiplyPair h (qarA21MultiplyPair g W)=W := by
+  funext f
+  unfold qarA21MultiplyPair
+  apply congrArg W
+  ext x
+  rw [SchwartzMap.smulLeftCLM_apply_apply (av_pair_weight_temperate g hg),
+    SchwartzMap.smulLeftCLM_apply_apply (av_pair_weight_temperate h hh)]
+  change avPairWeight g x * (avPairWeight h x * f x) = f x
+  rw [← mul_assoc, av_pair_weight_inverse g h hi, one_mul]
+
+
+theorem qar_a21_multiply_regular_forward (g : avSpaceTime→ℂ) (hg : Function.HasTemperateGrowth g)
+    (W : SchwartzMap avPairSpace ℂ→ℂ) (x k : avPairSpace) (hx : avPairWeight g x≠0)
+    (h : qarA20LocalRegular (qarA21MultiplyPair g W) x k) : qarA20LocalRegular W x k := by
+  obtain ⟨f,hf,hfx,S,ho,hk,hz,hs,hR⟩ := h
+  let F := SchwartzMap.smulLeftCLM ℂ (avPairWeight g) f
+  have hF := qar_a21_multiply_pair_compact g hg f hf
+  refine ⟨F,hF,?_,S,ho,hk,hz,hs,?_⟩
+  · dsimp only [F]
+    rw [SchwartzMap.smulLeftCLM_apply_apply (av_pair_weight_temperate g hg)]
+    exact mul_ne_zero hx hfx
+  · intro N
+    obtain ⟨C,hC,hb⟩ := hR N
+    refine ⟨C,hC,fun q hq=>?_⟩
+    have he := hb q hq
+    change ‖W (SchwartzMap.smulLeftCLM ℂ (avPairWeight g) (avLocalizedTest q f))‖≤_ at he
+    rw [ax29_conformal_localized_commute g hg] at he
+    exact he
+
+
+theorem qar_a21_multiply_regular_iff (g h : avSpaceTime→ℂ)
+    (hg : Function.HasTemperateGrowth g) (hh : Function.HasTemperateGrowth h)
+    (hi : ∀ x, g x*h x=1) (W : SchwartzMap avPairSpace ℂ→ℂ) (x k : avPairSpace) :
+    qarA20LocalRegular (qarA21MultiplyPair g W) x k↔qarA20LocalRegular W x k := by
+  have he := av_pair_weight_inverse g h hi x
+  have hx : avPairWeight g x≠0 := by intro hz; rw [hz,zero_mul] at he; exact zero_ne_one he
+  have hy : avPairWeight h x≠0 := by intro hz; rw [hz,mul_zero] at he; exact zero_ne_one he
+  constructor
+  · exact qar_a21_multiply_regular_forward g hg W x k hx
+  · intro hr
+    apply qar_a21_multiply_regular_forward h hh (qarA21MultiplyPair g W) x k hy
+    rw [qar_a21_multiply_pair_inverse g h hg hh hi]
+    exact hr
+
+
+theorem qar_a21_multiply_wavefront (g h : avSpaceTime→ℂ)
+    (hg : Function.HasTemperateGrowth g) (hh : Function.HasTemperateGrowth h)
+    (hi : ∀ x, g x*h x=1) (W : SchwartzMap avPairSpace ℂ→ℂ) :
+    qarA20LocalWavefront (qarA21MultiplyPair g W)=qarA20LocalWavefront W := by
+  ext p
+  change (p.2≠0 ∧ ¬qarA20LocalRegular (qarA21MultiplyPair g W) p.1 p.2)↔(p.2≠0 ∧ ¬qarA20LocalRegular W p.1 p.2)
+  rw [qar_a21_multiply_regular_iff g h hg hh hi W]
+
+
+noncomputable def qarA7ScaleWeight (a : ℝ → ℝ) (x : avSpaceTime) : ℂ :=
+  (((a (timeProjection x))⁻¹ : ℝ):ℂ)
+
+
+def qarA21PhysicalPair (a : ℝ→ℝ) (W : SchwartzMap avPairSpace ℂ→ℂ)
+    (f : SchwartzMap avPairSpace ℂ) : ℂ := qarA21Norm⁻¹*qarA21MultiplyPair (qarA7ScaleWeight a) W f
+
+
+theorem qar_a21_physical_reference_zero (a : ℝ→ℝ) (M : QARModelA18) (hq : ∀ t,M.q t=0)
+    (f : SchwartzMap avPairSpace ℂ) :
+    qarA21PhysicalPair a (qarA20ReferencePair M) f=avPairConformal (qarA7ScaleWeight a) (avPairVacuum 0) f := by
+  unfold qarA21PhysicalPair qarA21MultiplyPair
+  rw [qar_a21_zero_reference_pair M hq,av_pair_conformal_eval,← mul_assoc,inv_mul_cancel₀ qar_a21_norm_ne,one_mul]
+
+
+theorem qar_a21_test_kernel_integrable (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (K : avPairSpace→ℂ) (hK : qarA16IBP_SmoothFn K) :
+    Integrable (fun x=>f x*K x) volume :=
+  (f.smooth'.mul hK).continuous.integrable_of_hasCompactSupport hf.mul_right
+
+
+theorem qar_a21_smooth_pair_trans (W V H : SchwartzMap avPairSpace ℂ→ℂ) (K J : avPairSpace→ℂ)
+    (hK : qarA16IBP_SmoothFn K) (hJ : qarA16IBP_SmoothFn J)
+    (hWV : qarA21SmoothPairDifference W V K) (hVH : qarA21SmoothPairDifference V H J) :
+    qarA21SmoothPairDifference W H (fun x=>K x+J x) := by
+  intro f hf
+  calc
+    W f-H f=(W f-V f)+(V f-H f) := by ring
+    _ = (∫ x,f x*K x)+(∫ x,f x*J x) := by rw [hWV f hf,hVH f hf]
+    _ = ∫ x,f x*K x+f x*J x := (MeasureTheory.integral_add (qar_a21_test_kernel_integrable f hf K hK) (qar_a21_test_kernel_integrable f hf J hJ)).symm
+    _ = _ := by apply integral_congr_ae; exact Eventually.of_forall (fun x=>by ring)
+
+
+theorem qar_a21_smooth_pair_symm (W V : SchwartzMap avPairSpace ℂ→ℂ) (K : avPairSpace→ℂ)
+    (h : qarA21SmoothPairDifference W V K) : qarA21SmoothPairDifference V W (fun x=>-K x) := by
+  intro f hf
+  calc
+    _ = -(W f-V f) := by ring
+    _ = -(∫ x,f x*K x) := by rw [h f hf]
+    _ = ∫ x,-(f x*K x) := by
+      simpa only [Pi.neg_apply] using (MeasureTheory.integral_neg (fun x : avPairSpace => f x*K x)).symm
+    _ = _ := by apply integral_congr_ae; exact Eventually.of_forall (fun x=>by ring)
+
+
+theorem qar_a21_smooth_pair_unique (W V : SchwartzMap avPairSpace ℂ→ℂ) (K J : avPairSpace→ℂ)
+    (hK : qarA16IBP_SmoothFn K) (hJ : qarA16IBP_SmoothFn J)
+    (h1 : qarA21SmoothPairDifference W V K) (h2 : qarA21SmoothPairDifference W V J) : K=J := by
+  have hz : ∀ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace→ℂ) →
+      (∫ x,f x*(K x-J x))=0 := by
+    intro f hf
+    have he : (fun x=>f x*(K x-J x))=(fun x=>f x*K x-f x*J x) := by funext x; ring
+    rw [he,MeasureTheory.integral_sub (qar_a21_test_kernel_integrable f hf K hK) (qar_a21_test_kernel_integrable f hf J hJ),← h1 f hf,← h2 f hf,sub_self]
+  have h := ax88_continuous_test_unique (fun x=>K x-J x) (hK.continuous.sub hJ.continuous) (by
+    intro g hg hc
+    have hk : HasCompactSupport (fun x=> (g x:ℂ)) := by
+      apply HasCompactSupport.of_support_subset_isCompact hc
+      intro x hx
+      apply subset_closure
+      intro hz'
+      exact hx (by simp [hz'])
+    let G := hk.toSchwartzMap (Complex.ofRealCLM.contDiff.comp hg)
+    have hG : HasCompactSupport (G : avPairSpace→ℂ) := hk
+    have he := hz G hG
+    change (∫ x, (g x:ℂ)*(K x-J x))=0 at he
+    simpa only [Complex.real_smul] using he)
+  funext x
+  have he := congrFun h x
+  change K x-J x=0 at he
+  exact sub_eq_zero.mp he
+
+
+theorem qar_a21_jet_add (vs : List avPairSpace) (K J : avPairSpace→ℂ)
+    (hK : qarA16IBP_SmoothFn K) (hJ : qarA16IBP_SmoothFn J) :
+    ax79SmoothJet vs (fun x=>K x+J x)=fun x=>ax79SmoothJet vs K x+ax79SmoothJet vs J x := by
+  induction vs with
+  | nil => rfl
+  | cons v vs ih =>
+    change qarA16IBP_D v (ax79SmoothJet vs (fun x=>K x+J x)) =
+      (fun x => qarA16IBP_D v (ax79SmoothJet vs K) x + qarA16IBP_D v (ax79SmoothJet vs J) x)
+    rw [ih,qar_a20_D_add v _ _ (ax79_smooth_jet vs K hK) (ax79_smooth_jet vs J hJ)]
+
+
+theorem qar_a21_jet_const_mul (vs : List avPairSpace) (c : ℂ) (K : avPairSpace→ℂ)
+    (hK : qarA16IBP_SmoothFn K) : ax79SmoothJet vs (fun x=>c*K x)=fun x=>c*ax79SmoothJet vs K x := by
+  induction vs with
+  | nil => rfl
+  | cons v vs ih =>
+    change qarA16IBP_D v (ax79SmoothJet vs (fun x=>c*K x)) =
+      (fun x => c * qarA16IBP_D v (ax79SmoothJet vs K) x)
+    rw [ih,qar_a20_D_const_mul v c _ (ax79_smooth_jet vs K hK)]
+
+
+theorem qar_a21_split_add (N : ℕ) (c : ℕ→avSpaceTime→ℂ) (vs : ℕ→List avPairSpace)
+    (K J : avPairSpace→ℂ) (hK : qarA16IBP_SmoothFn K) (hJ : qarA16IBP_SmoothFn J) (x : avSpaceTime) :
+    ax79LocalSplit N c vs (fun y=>K y+J y) x=ax79LocalSplit N c vs K x+ax79LocalSplit N c vs J x := by
+  unfold ax79LocalSplit
+  simp only [qar_a21_jet_add _ K J hK hJ,mul_add,Finset.sum_add_distrib]
+
+
+theorem qar_a21_split_const_mul (N : ℕ) (c : ℕ→avSpaceTime→ℂ) (vs : ℕ→List avPairSpace)
+    (d : ℂ) (K : avPairSpace→ℂ) (hK : qarA16IBP_SmoothFn K) (x : avSpaceTime) :
+    ax79LocalSplit N c vs (fun y=>d*K y) x=d*ax79LocalSplit N c vs K x := by
+  unfold ax79LocalSplit
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro i hi
+  rw [qar_a21_jet_const_mul _ d K hK]
+  ring
+
+
+theorem qar_a21_absolute_split_limit (N : ℕ) (c : ℕ→avSpaceTime→ℂ) (vs : ℕ→List avPairSpace)
+    (K J : avPairSpace→ℂ) (hK : qarA16IBP_SmoothFn K) (hJ : qarA16IBP_SmoothFn J) (x : avSpaceTime) :
+    Tendsto (fun q : avPairSpace=>∑ i ∈ Finset.range N,c i x*ax79SmoothJet (vs i) (fun y=>K y+J y) q)
+      (𝓝 (ax46Diagonal x)) (𝓝 (ax79LocalSplit N c vs K x+ax79LocalSplit N c vs J x)) := by
+  rw [← qar_a21_split_add N c vs K J hK hJ x]
+  exact ax79_local_split_limit N c vs _ (hK.add hJ) x
+
+-- Actual A20 SLE with the previously constructed geometric chart pole.
+-- The geometric chart realization and cone identity are still premises.
+
+
+theorem qar_a23_smooth_kernel_order (K : Set avPairSpace) (hK : IsCompact K)
+    (J : avPairSpace→ℂ) (hJ : qarA16IBP_SmoothFn J) :
+    ∃ C : ℝ,0≤C ∧ ∀ (f : SchwartzMap avPairSpace ℂ),tsupport (f : avPairSpace→ℂ)⊆K→
+      ∀ A≥0,(∀ x∈K,‖f x‖≤A)→‖∫ x,f x*J x‖≤C*A := by
+  obtain ⟨B,hB⟩ := hK.exists_bound_of_continuousOn hJ.continuous.continuousOn
+  refine ⟨|B| * (volume : Measure avPairSpace).real K,mul_nonneg (abs_nonneg B) ENNReal.toReal_nonneg,?_⟩
+  intro f hs A hA hb
+  have hf : HasCompactSupport (f : avPairSpace→ℂ) := HasCompactSupport.of_support_subset_isCompact hK (subset_closure.trans hs)
+  calc
+    _ ≤ ∫ x,‖f x*J x‖ := norm_integral_le_integral_norm _
+    _ ≤ (A * |B|) * (volume : Measure avPairSpace).real K := ax93_compact_integral_bound volume K hK _
+      (qar_a21_test_kernel_integrable f hf J hJ) _ (by positivity)
+      (fun x=>by
+        rw [norm_mul]
+        by_cases hx : x∈K
+        · exact mul_le_mul (hb x hx) ((hB x hx).trans (le_abs_self B)) (norm_nonneg _) hA
+        · have hz : f x=0 := image_eq_zero_of_notMem_tsupport (fun he=>hx (hs he))
+          rw [hz,norm_zero,zero_mul]; exact mul_nonneg hA (abs_nonneg B))
+      (fun x hx=>by have hz : f x=0 := image_eq_zero_of_notMem_tsupport (fun he=>hx (hs he)); simp [hz])
+    _ = _ := by ring
+
+
+theorem qar_a23_smooth_difference_order (W V : SchwartzMap avPairSpace ℂ→ℂ)
+    (J : avPairSpace→ℂ) (hJ : qarA16IBP_SmoothFn J) (hDiff : qarA21SmoothPairDifference W V J)
+    (hV : qarA22DistributionOrder V) : qarA22DistributionOrder W := by
+  classical
+  intro K hK
+  obtain ⟨n,s,C,hC,hb⟩ := hV K hK
+  obtain ⟨D,hD,hd⟩ := qar_a23_smooth_kernel_order K hK J hJ
+  refine ⟨n,insert 0 s,C+D,add_nonneg hC hD,?_⟩
+  intro f hs A hA hj
+  have hf : HasCompactSupport (f : avPairSpace→ℂ) := HasCompactSupport.of_support_subset_isCompact hK (subset_closure.trans hs)
+  have h0 : ∀ x∈K,‖f x‖≤A := by
+    intro x hx
+    exact hj 0 (Finset.mem_insert_self _ _) 0 (Nat.zero_le _) x hx
+  have hr := hb f hs A hA (fun v hv=>hj v (Finset.mem_insert_of_mem hv))
+  have he : W f=V f+∫ x,f x*J x := by
+    have hh := hDiff f hf
+    linear_combination hh
+  rw [he]
+  calc
+    _ ≤ ‖V f‖+‖∫ x,f x*J x‖ := norm_add_le _ _
+    _ ≤ C*A+D*A := add_le_add hr (hd f hs A hA h0)
+    _ = _ := by ring
+
+
+theorem qar_a23_smooth_difference_KG (W V : SchwartzMap avPairSpace ℂ→ℂ) (J : avPairSpace→ℂ)
+    (hJ : qarA16IBP_SmoothFn J) (hDiff : qarA21SmoothPairDifference W V J)
+    (q : ℝ→ℝ) (hq : SmoothR q) (L : avPairSpace→L[ℝ] ℝ) (T : avPairSpace) (S : Fin 3→avPairSpace)
+    (f : SchwartzMap avPairSpace ℂ) (hf : HasCompactSupport (f : avPairSpace→ℂ)) :
+    W (qarA22KGTest q hq L T S f hf)-V (qarA22KGTest q hq L T S f hf)=∫ x,f x*qarA22KG q L T S J x := by
+  rw [hDiff _ (qar_a22_KG_test_compact q hq L T S f hf)]
+  change (∫ x,qarA22KG q L T S f x*J x)=_
+  exact qar_a22_KG_adjoint q hq L T S f J f.smooth' hJ hf
+
+
+theorem qar_a24_first_wkb_transport (q : ℝ→ℝ) (hq : SmoothR q) (s r : ℝ) :
+    qarA14ScalarCoeff q 1 s-qarA14ScalarCoeff q 1 (s+r)=Complex.I*((r*qarA24V q 0 (s,r):ℝ):ℂ) := by
+  have hd (u : ℝ) : HasDerivAt (fun v=>qarA14ScalarCoeff q 1 s-qarA14ScalarCoeff q 1 (s+v)-Complex.I*((v*qarA24V q 0 (s,v):ℝ):ℂ)) 0 u := by
+    have hshift : HasDerivAt (fun v : ℝ => s+v) 1 u := by
+      simpa only [id_eq] using (hasDerivAt_id u).const_add s
+    have h1 : HasDerivAt (fun v : ℝ => qarA14ScalarCoeff q 1 (s+v)) (Complex.I*(q (s+u):ℂ)/2) u := by
+      have hh := (qar_a23_first_coefficient_derivative q hq (s+u)).scomp u hshift
+      simpa only [Function.comp_def, one_smul] using hh
+    have h2 : HasDerivAt (fun v : ℝ => Complex.I*((v*qarA24V q 0 (s,v):ℝ):ℂ)) (Complex.I*((-q (s+u)/2:ℝ):ℂ)) u :=
+      (Complex.ofRealCLM.hasFDerivAt.comp_hasDerivAt u (qar_a24_V0_primitive_derivative q hq s u)).const_mul Complex.I
+    have h := ((hasDerivAt_const u (qarA14ScalarCoeff q 1 s)).sub h1).sub h2
+    have hz : 0-(Complex.I*(q (s+u):ℂ)/2)-Complex.I*((-q (s+u)/2:ℝ):ℂ)=0 := by
+      push_cast
+      ring
+    apply (h.congr_deriv hz).congr_of_eventuallyEq
+    exact Eventually.of_forall (fun _ => rfl)
+  have h := is_const_of_deriv_eq_zero (fun u=>(hd u).differentiableAt) (fun u=>(hd u).deriv) r 0
+  change qarA14ScalarCoeff q 1 s-qarA14ScalarCoeff q 1 (s+r)-Complex.I*((r*qarA24V q 0 (s,r):ℝ):ℂ)=_ at h
+  simp only [add_zero,sub_self,zero_mul,Complex.ofReal_zero,mul_zero] at h
+  exact sub_eq_zero.mp h
+
+
+theorem qar_a24_first_pair_coefficient (q : ℝ→ℝ) (hq : SmoothR q) (t s : ℝ) :
+    star (qarA14ScalarCoeff q 1 t)+qarA14ScalarCoeff q 1 s=Complex.I*(((t-s)*qarA24V q 0 (s,t-s):ℝ):ℂ) := by
+  rw [qar_a23_first_coefficient_star q hq t]
+  have h := qar_a24_first_wkb_transport q hq s (t-s)
+  rw [show s+(t-s)=t by ring] at h
+  linear_combination h
+
+
+theorem qar_a24_first_pair_diagonal (q : ℝ→ℝ) (hq : SmoothR q) (t : ℝ) :
+    star (qarA14ScalarCoeff q 1 t)+qarA14ScalarCoeff q 1 t=0 := by
+  rw [qar_a24_first_pair_coefficient q hq t t,sub_self,zero_mul,Complex.ofReal_zero,mul_zero]
+
+-- Actual polynomial identity for the finite logarithmic hierarchy.
+
+
+def qarA25GoodApprox (W : SchwartzMap avPairSpace ℂ→ℂ) (M : QARModelA18)
+    (f : SchwartzMap avPairSpace ℂ) (N m : ℕ) (R : ℝ) : Prop :=
+  4≤R ∧ ∃ C : ℝ,0≤C ∧ ∀ ξ : avPairSpace,
+    Integrable (qarA25UVApproxIntegrand M m R f ξ) volume ∧
+    ‖W (avLocalizedTest ξ f)-qarA25UVApproxAmp M m R f ξ‖≤C*avDecay N ξ
+
+
+def qarA25ApproxDecay (M : QARModelA18) (f : SchwartzMap avPairSpace ℂ)
+    (S : Set avPairSpace) (N m : ℕ) (R : ℝ) : Prop :=
+  ∃ B : ℝ,0≤B ∧ ∀ ξ∈S,‖qarA25UVApproxAmp M m R f ξ‖≤B*avDecay N ξ
+
+
+theorem qar_a25_good_reference (M : QARModelA18) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (N : ℕ) :
+    ∃ m : ℕ,∃ R : ℝ,qarA25GoodApprox (qarA20ReferencePair M) M f N m R := by
+  obtain ⟨m,R,C,hR,hC,h⟩ := qar_a25_localized_approximation M f hf N
+  exact ⟨m,R,hR,C,hC,h⟩
+
+
+theorem qar_a25_good_order_decay (W : SchwartzMap avPairSpace ℂ→ℂ) (M : QARModelA18)
+    (f : SchwartzMap avPairSpace ℂ) (S : Set avPairSpace) (N m : ℕ) (R : ℝ)
+    (h : qarA25GoodApprox W M f N m R) :
+    (∃ B : ℝ,0≤B ∧ ∀ ξ∈S,‖W (avLocalizedTest ξ f)‖≤B*avDecay N ξ) ↔
+    qarA25ApproxDecay M f S N m R := by
+  obtain ⟨_,C,hC,h⟩ := h
+  exact qar_a25_transfer_finite_decay (fun ξ=>W (avLocalizedTest ξ f)) _ S N C hC (fun ξ _=>(h ξ).2)
+
+
+theorem qar_a25_approx_choice_independent (W : SchwartzMap avPairSpace ℂ→ℂ) (M : QARModelA18)
+    (f : SchwartzMap avPairSpace ℂ) (S : Set avPairSpace) (N m n : ℕ) (R T : ℝ)
+    (hm : qarA25GoodApprox W M f N m R) (hn : qarA25GoodApprox W M f N n T) :
+    qarA25ApproxDecay M f S N m R↔qarA25ApproxDecay M f S N n T :=
+  (qar_a25_good_order_decay W M f S N m R hm).symm.trans (qar_a25_good_order_decay W M f S N n T hn)
+
+
+def qarA25ApproxRapid (W : SchwartzMap avPairSpace ℂ→ℂ) (M : QARModelA18)
+    (f : SchwartzMap avPairSpace ℂ) (S : Set avPairSpace) : Prop :=
+  ∀ N : ℕ,∃ m : ℕ,∃ R : ℝ,qarA25GoodApprox W M f N m R ∧ qarA25ApproxDecay M f S N m R
+
+
+theorem qar_a25_rapid_iff (W : SchwartzMap avPairSpace ℂ→ℂ) (M : QARModelA18)
+    (f : SchwartzMap avPairSpace ℂ) (S : Set avPairSpace)
+    (hex : ∀ N : ℕ,∃ m : ℕ,∃ R : ℝ,qarA25GoodApprox W M f N m R) :
+    qarA20LocalRapid W f S↔qarA25ApproxRapid W M f S := by
+  constructor
+  · intro h N
+    obtain ⟨m,R,ha⟩ := hex N
+    exact ⟨m,R,ha,(qar_a25_good_order_decay W M f S N m R ha).mp (h N)⟩
+  · intro h N
+    obtain ⟨m,R,ha,hb⟩ := h N
+    exact (qar_a25_good_order_decay W M f S N m R ha).mpr hb
+
+
+theorem qar_a25_reference_rapid_iff (M : QARModelA18) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (S : Set avPairSpace) :
+    qarA20LocalRapid (qarA20ReferencePair M) f S↔qarA25ApproxRapid (qarA20ReferencePair M) M f S :=
+  qar_a25_rapid_iff _ M f S (qar_a25_good_reference M f hf)
+
+
+theorem qar_a25_reference_escape_iff (M : QARModelA18) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (S : Set avPairSpace) :
+    qarA23Escape (qarA20ReferencePair M) f S↔¬qarA25ApproxRapid (qarA20ReferencePair M) M f S := by
+  rw [qar_a23_escape_iff,qar_a25_reference_rapid_iff M f hf S]
+
+
+noncomputable def qarA7RegJet (m : ℕ) (H : ℝ → ℂ) : ℕ → ℝ → ℂ
+  | 0 => H
+  | j+1 => fun t => (t:ℂ)*deriv (qarA7RegJet m H j) t-((m+j:ℕ):ℂ)*qarA7RegJet m H j t
+
+
+noncomputable def qarA7RegMon (m : ℕ) (H : ℝ → ℂ) : List ℕ → ℝ → ℂ
+  | [] => fun _ => 1
+  | j::js => fun t => qarA7RegJet m H j t*qarA7RegMon m H js t
+
+
+noncomputable def qarA7RegValue (m : ℕ) (H : ℝ → ℂ) (p : ajPoly) (t : ℝ) : ℂ :=
+  (p.map (fun a => a.1*qarA7RegMon m H a.2 t)).sum
+
+
+noncomputable def qarA7Flow (H : ℝ → ℂ) (j n : ℕ) (t : ℝ) : ℂ :=
+  qarA7RegValue 2 H (aoIter j (ajGD n)) t
+
+-- Local analytic computations use only ordinary derivatives on the real
+-- slice of a complex-valued germ, with nonzero denominators.
+
+
+def qarA7Weight (m : ℕ) (js : List ℕ) : ℕ := m*js.length+js.sum
+
+
+noncomputable def qarA7Clear (m : ℕ) (H : ℝ → ℂ) (p : ajPoly) (N : ℕ) (t : ℝ) : ℂ :=
+  (p.map (fun a => a.1*qarA7RegMon m H a.2 t*(t:ℂ)^(N-qarA7Weight m a.2))).sum
+
+
+theorem qar_a7_clear_zero_homogeneous (m : ℕ) (H : ℝ → ℂ) (p : ajPoly) (N : ℕ)
+    (h : ∀ a∈p, qarA7Weight m a.2=N) :
+    qarA7Clear m H p N 0=qarA7RegValue m H p 0 := by
+  induction p with
+  | nil => rfl
+  | cons a p ih =>
+    change a.1*qarA7RegMon m H a.2 0*(↑(0:ℝ):ℂ)^(N-qarA7Weight m a.2)+qarA7Clear m H p N 0=
+      a.1*qarA7RegMon m H a.2 0+qarA7RegValue m H p 0
+    rw [h a List.mem_cons_self,Nat.sub_self,pow_zero,mul_one,ih (fun b hb => h b (List.mem_cons_of_mem _ hb))]
+
+
+theorem qar_a7_flow_weight_two (j n : ℕ) (a : ℂ × List ℕ) (ha : a∈aoIter j (ajGD n)) :
+    qarA7Weight 2 a.2=2*n+j := (qar_a4_iter_grade j n a ha).2
+
+
+theorem qar_a7_weight_cons (m j : ℕ) (js : List ℕ) :
+    qarA7Weight m (j::js)=m+j+qarA7Weight m js := by
+  simp only [qarA7Weight,List.length_cons,List.sum_cons,Nat.mul_succ]
+  omega
+
+
+theorem qar_a7_regmon_scaled (V H : ℝ → ℂ) (m : ℕ) (t : ℝ)
+    (h : ∀ j, qarA7RegJet m H j t=(t:ℂ)^(m+j)*agActual V j t) (js : List ℕ) :
+    qarA7RegMon m H js t=(t:ℂ)^(qarA7Weight m js)*agActualMon V js t := by
+  induction js with
+  | nil => simp [qarA7RegMon,qarA7Weight,agActualMon]
+  | cons j js ih =>
+    change qarA7RegJet m H j t * qarA7RegMon m H js t =
+      (t:ℂ)^(qarA7Weight m (j::js)) * (agActual V j t * agActualMon V js t)
+    rw [h j,ih,qar_a7_weight_cons,pow_add]
+    ring
+
+
+theorem qar_a7_clear_actual (V H : ℝ → ℂ) (m : ℕ) (p : ajPoly) (N : ℕ) (t : ℝ)
+    (hj : ∀ j, qarA7RegJet m H j t=(t:ℂ)^(m+j)*agActual V j t)
+    (hp : ∀ a∈p, qarA7Weight m a.2≤N) :
+    qarA7Clear m H p N t=(t:ℂ)^N*ajValue V p t := by
+  induction p with
+  | nil => simp [qarA7Clear,ajValue]
+  | cons a p ih =>
+    have ha := hp a List.mem_cons_self
+    have hpow : (t:ℂ)^(qarA7Weight m a.2)*(t:ℂ)^(N-qarA7Weight m a.2)=(t:ℂ)^N := by
+      rw [← pow_add,show qarA7Weight m a.2+(N-qarA7Weight m a.2)=N by omega]
+    have he : a.1*((t:ℂ)^(qarA7Weight m a.2)*agActualMon V a.2 t)*(t:ℂ)^(N-qarA7Weight m a.2)=
+        (t:ℂ)^N*(a.1*agActualMon V a.2 t) := by rw [← hpow]; ring
+    change a.1*qarA7RegMon m H a.2 t*(t:ℂ)^(N-qarA7Weight m a.2)+qarA7Clear m H p N t=_
+    rw [qar_a7_regmon_scaled V H m t hj a.2,he,ih (fun b hb => hp b (List.mem_cons_of_mem _ hb)),aj_value_cons]
+    ring
+
+
+theorem qar_a7_realcast_smooth : atSmooth (fun r : ℝ => (r:ℂ)) :=
+  Complex.ofRealCLM.contDiff
+
+
+theorem qar_a7_regjet_smooth (m : ℕ) (H : ℝ → ℂ) (hH : atSmooth H) (j : ℕ) :
+    atSmooth (qarA7RegJet m H j) := by
+  induction j with
+  | zero => exact hH
+  | succ j ih =>
+    exact (qar_a7_realcast_smooth.mul (at_smooth_deriv _ ih)).sub (contDiff_const.mul ih)
+
+
+theorem qar_a7_regmon_smooth (m : ℕ) (H : ℝ → ℂ) (hH : atSmooth H) (js : List ℕ) :
+    atSmooth (qarA7RegMon m H js) := by
+  induction js with
+  | nil => exact contDiff_const
+  | cons j js ih => exact (qar_a7_regjet_smooth m H hH j).mul ih
+
+
+theorem qar_a7_clear_continuous (m : ℕ) (H : ℝ → ℂ) (hH : atSmooth H) (p : ajPoly) (N : ℕ) :
+    Continuous (qarA7Clear m H p N) := by
+  induction p with
+  | nil => exact continuous_const
+  | cons a p ih =>
+    exact ((continuous_const.mul (qar_a7_regmon_smooth m H hH a.2).continuous).mul
+      (qar_a7_realcast_smooth.continuous.pow _)).add ih
+
+
+theorem qar_a7_clear_zero_strict (m : ℕ) (H : ℝ → ℂ) (p : ajPoly) (N : ℕ)
+    (h : ∀ a∈p, qarA7Weight m a.2 < N) : qarA7Clear m H p N 0=0 := by
+  induction p with
+  | nil => rfl
+  | cons a p ih =>
+    have hp := h a List.mem_cons_self
+    have he : N-qarA7Weight m a.2≠0 := by omega
+    change a.1*qarA7RegMon m H a.2 0*(↑(0:ℝ):ℂ)^(N-qarA7Weight m a.2)+qarA7Clear m H p N 0=0
+    rw [Complex.ofReal_zero,zero_pow he,mul_zero,zero_add,ih (fun b hb => h b (List.mem_cons_of_mem _ hb))]
+
+
+theorem qar_a7_punctured_eq_zero (f g : ℝ → ℂ) (hf : ContinuousAt f 0) (hg : ContinuousAt g 0)
+    (he : f =ᶠ[𝓝[≠] (0:ℝ)] g) : f 0=g 0 := by
+  exact tendsto_nhds_unique (hf.mono_left nhdsWithin_le_nhds)
+    ((hg.mono_left nhdsWithin_le_nhds).congr' he.symm)
+
+
+theorem qar_a7_realcast_derivative (t : ℝ) :
+    HasDerivAt (fun r : ℝ => (r:ℂ)) 1 t := by
+  simpa using (hasDerivAt_id t).ofReal_comp
+
+
+theorem qar_a7_quotient_derivative (F : ℝ → ℂ) (t : ℝ) (d : ℂ) (k : ℕ)
+    (ht : t≠0) (hd : HasDerivAt F d t) :
+    HasDerivAt (fun r : ℝ => F r/(r:ℂ)^(k+1))
+      (((t:ℂ)*d-((k+1:ℕ):ℂ)*F t)/(t:ℂ)^(k+2)) t := by
+  have hz : (t:ℂ)≠0 := by exact_mod_cast ht
+  have hh := hd.div ((qar_a7_realcast_derivative t).pow (k+1)) (pow_ne_zero (k+1) hz)
+  apply hh.congr_deriv
+  simp only [Pi.pow_apply, Nat.add_sub_cancel, mul_one]
+  rw [show k+2=(k+1)+1 by omega, pow_succ (t:ℂ) (k+1), pow_succ (t:ℂ) k]
+  field_simp [hz, pow_ne_zero k hz]
+
+
+theorem qar_a7_actual_regjet (V H : ℝ → ℂ) (m : ℕ) (hm : 0 < m) (hH : atSmooth H)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
+    (hV : ∀ t∈U, V t=H t/(t:ℂ)^m) (j : ℕ) :
+    ∀ t∈U, agActual V j t=qarA7RegJet m H j t/(t:ℂ)^(m+j) := by
+  induction j with
+  | zero => simpa [agActual,qarA7RegJet] using hV
+  | succ j ih =>
+    intro t ht
+    have hdiff : DifferentiableAt ℝ (qarA7RegJet m H j) t :=
+      (contDiff_infty_iff_deriv.mp (qar_a7_regjet_smooth m H hH j)).1 t
+    have hk : m+j-1+1=m+j := by omega
+    have h := qar_a7_quotient_derivative (qarA7RegJet m H j) t
+      (deriv (qarA7RegJet m H j) t) (m+j-1) (hU0 t ht) hdiff.hasDerivAt
+    rw [hk,show m+j-1+2=m+(j+1) by omega] at h
+    have he : agActual V j =ᶠ[𝓝 t] (fun r => qarA7RegJet m H j r/(r:ℂ)^(m+j)) := by
+      filter_upwards [hU.mem_nhds ht] with r hr
+      exact ih r hr
+    exact (h.congr_of_eventuallyEq he).deriv
+
+
+theorem qar_a7_regjet_scaled (V H : ℝ → ℂ) (m : ℕ) (hm : 0 < m) (hH : atSmooth H)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
+    (hV : ∀ t∈U, V t=H t/(t:ℂ)^m) (j : ℕ) (t : ℝ) (ht : t∈U) :
+    qarA7RegJet m H j t=(t:ℂ)^(m+j)*agActual V j t := by
+  have hz : (t:ℂ)≠0 := by exact_mod_cast hU0 t ht
+  have h := (eq_div_iff (pow_ne_zero (m+j) hz)).mp
+    (qar_a7_actual_regjet V H m hm hH U hU hU0 hV j t ht)
+  exact h.symm.trans (mul_comm _ _)
+
+
+theorem qar_a7_stationary_dominant_zero (V H : ℝ → ℂ) (m : ℕ) (hm : 0 < m) (hH : atSmooth H)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
+    (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hV : ∀ t∈U, V t=H t/(t:ℂ)^m)
+    (n N : ℕ) (hn : 0 < n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0)
+    (hb : ∀ i, 0 < i → i≤n → ∀ a∈aoIter 1 (ajGD i), qarA7Weight m a.2≤N)
+    (hl : ∀ i, 0 < i → i < n → ∀ a∈aoIter 1 (ajGD i), qarA7Weight m a.2 < N) :
+    qarA7Clear m H (aoIter 1 (ajGD n)) N 0=0 := by
+  let F := fun i t => qarA7Clear m H (aoIter 1 (ajGD i)) N t
+  let L := fun t => F n t+∑ i ∈ Finset.range (n-1), c (i+1)*F (i+1) t
+  have hF (i : ℕ) : Continuous (F i) := qar_a7_clear_continuous m H hH _ N
+  have hL : Continuous L := (hF n).add
+    (continuous_finsetSum _ (fun i _ => continuous_const.mul (hF (i+1))))
+  have hz : L 0=0 := by
+    apply qar_a7_punctured_eq_zero L (fun _ => 0) hL.continuousAt continuous_const.continuousAt
+    filter_upwards [hnear] with t ht
+    have hj := fun j => qar_a7_regjet_scaled V H m hm hH U hU hU0 hV j t ht
+    have hscale (i : ℕ) (hi : 0 < i) (hin : i≤n) : F i t=(t:ℂ)^N*aoF V 1 i t :=
+      qar_a7_clear_actual V H m _ N t hj (hb i hi hin)
+    have hsum : (∑ i ∈ Finset.range (n-1), c (i+1)*F (i+1) t)=
+        (t:ℂ)^N*(∑ i ∈ Finset.range (n-1), c (i+1)*aoF V 1 (i+1) t) := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro i hi
+      have hh := Finset.mem_range.mp hi
+      rw [hscale (i+1) (by omega) (by omega)]
+      ring
+    change F n t+(∑ i ∈ Finset.range (n-1), c (i+1)*F (i+1) t)=0
+    rw [hscale n hn le_rfl,hsum,← mul_add,← ax30_stationary_sum,hs t ht,mul_zero]
+  have hsum : (∑ i ∈ Finset.range (n-1), c (i+1)*F (i+1) 0)=0 := by
+    apply Finset.sum_eq_zero
+    intro i hi
+    have hh := Finset.mem_range.mp hi
+    rw [show F (i+1) 0=0 from qar_a7_clear_zero_strict m H _ N (hl (i+1) (by omega) (by omega)),mul_zero]
+  change F n 0+(∑ i ∈ Finset.range (n-1), c (i+1)*F (i+1) 0)=0 at hz
+  rw [hsum,add_zero] at hz
+  exact hz
+
+
+theorem qar_a7_double_pole_stationary_flow_zero (V H : ℝ → ℂ) (hH : atSmooth H)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
+    (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hV : ∀ t∈U, V t=H t/(t:ℂ)^2)
+    (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) :
+    qarA7Flow H 1 n 0=0 := by
+  have h := qar_a7_stationary_dominant_zero V H 2 (by omega) hH U hU hU0 hnear hV n (2*n+1) hn c hs
+    (fun i _ hi a ha => by rw [qar_a7_flow_weight_two 1 i a ha]; omega)
+    (fun i _ hi a ha => by rw [qar_a7_flow_weight_two 1 i a ha]; omega)
+  rw [qar_a7_clear_zero_homogeneous 2 H _ _ (qar_a7_flow_weight_two 1 n)] at h
+  exact h
+
+
+theorem qar_a7_flow_initial (H : ℝ → ℂ) : qarA7Flow H 0 0 0=1 := by
+  simp [qarA7Flow,qarA7RegValue,aoIter,ajGD,qarA7RegMon]
+
+-- Multiply the actual Lenard equation by the common Laurent denominator
+-- before taking its continuous extension through the singularity.
+
+
+theorem qar_a7_regjet_zero_succ (m : ℕ) (H : ℝ → ℂ) (j : ℕ) :
+    qarA7RegJet m H (j+1) 0 = -((m+j:ℕ):ℂ)*qarA7RegJet m H j 0 := by
+  simp [qarA7RegJet]; ring
+
+
+theorem qar_a7_regmon_diff_zero (m : ℕ) (H : ℝ → ℂ) (js : List ℕ) :
+    ((ajDMon js).map (fun ks => qarA7RegMon m H ks 0)).sum=
+      -((qarA7Weight m js:ℕ):ℂ)*qarA7RegMon m H js 0 := by
+  induction js with
+  | nil => simp [ajDMon,qarA7Weight,qarA7RegMon]
+  | cons j js ih =>
+    simp only [ajDMon,List.map_cons,List.sum_cons,List.map_map,qarA7RegMon]
+    change qarA7RegJet m H (j+1) 0 * qarA7RegMon m H js 0 +
+      ((ajDMon js).map (fun ks => qarA7RegJet m H j 0 * qarA7RegMon m H ks 0)).sum = _
+    rw [aj_list_sum_mul,ih,qar_a7_regjet_zero_succ,qar_a7_weight_cons]
+    push_cast
+    ring
+
+
+theorem qar_a7_regvalue_append (m : ℕ) (H : ℝ → ℂ) (p q : ajPoly) (t : ℝ) :
+    qarA7RegValue m H (p++q) t=qarA7RegValue m H p t+qarA7RegValue m H q t := by
+  simp [qarA7RegValue,List.map_append,List.sum_append]
+
+
+theorem qar_a7_regvalue_diff_zero (m : ℕ) (H : ℝ → ℂ) (p : ajPoly) (N : ℕ)
+    (h : ∀ a∈p, qarA7Weight m a.2=N) :
+    qarA7RegValue m H (ajDiff p) 0=-(N:ℂ)*qarA7RegValue m H p 0 := by
+  induction p with
+  | nil => simp [qarA7RegValue,ajDiff]
+  | cons a p ih =>
+    have he : ajDiff (a::p)=(ajDMon a.2).map (fun js => (a.1,js))++ajDiff p := rfl
+    rw [he,qar_a7_regvalue_append,ih (fun b hb => h b (List.mem_cons_of_mem _ hb))]
+    have hm : qarA7RegValue m H ((ajDMon a.2).map (fun js => (a.1,js))) 0 =
+        a.1*((ajDMon a.2).map (fun js => qarA7RegMon m H js 0)).sum := by
+      unfold qarA7RegValue
+      rw [List.map_map]
+      exact aj_list_sum_mul _ _ _
+    rw [hm,qar_a7_regmon_diff_zero,h a List.mem_cons_self]
+    change a.1*(-(N:ℂ)*qarA7RegMon m H a.2 0)+(-(N:ℂ))*qarA7RegValue m H p 0=
+      -(N:ℂ)*(a.1*qarA7RegMon m H a.2 0+qarA7RegValue m H p 0)
+    ring
+
+
+theorem qar_a7_flow_zero_step (H : ℝ → ℂ) (j n : ℕ) :
+    qarA7Flow H (j+1) n 0=-((2*n+j:ℕ):ℂ)*qarA7Flow H j n 0 :=
+  qar_a7_regvalue_diff_zero 2 H _ _ (qar_a7_flow_weight_two j n)
+
+
+theorem qar_a7_regvalue_smooth (m : ℕ) (H : ℝ → ℂ) (hH : atSmooth H) (p : ajPoly) :
+    atSmooth (qarA7RegValue m H p) := by
+  induction p with
+  | nil => exact contDiff_const
+  | cons a p ih => exact (contDiff_const.mul (qar_a7_regmon_smooth m H hH a.2)).add ih
+
+
+theorem qar_a7_flow_smooth (H : ℝ → ℂ) (hH : atSmooth H) (j n : ℕ) :
+    atSmooth (qarA7Flow H j n) := qar_a7_regvalue_smooth 2 H hH _
+
+
+theorem qar_a7_actual_differentiable (V H : ℝ → ℂ) (m : ℕ) (hm : 0 < m) (hH : atSmooth H)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
+    (hV : ∀ t∈U, V t=H t/(t:ℂ)^m) (j : ℕ) (t : ℝ) (ht : t∈U) :
+    DifferentiableAt ℝ (agActual V j) t := by
+  have hdiff : DifferentiableAt ℝ (qarA7RegJet m H j) t :=
+    (contDiff_infty_iff_deriv.mp (qar_a7_regjet_smooth m H hH j)).1 t
+  have hz : (t:ℂ)≠0 := by exact_mod_cast hU0 t ht
+  have h := hdiff.hasDerivAt.div ((qar_a7_realcast_derivative t).pow (m+j)) (pow_ne_zero _ hz)
+  have he : agActual V j =ᶠ[𝓝 t] (fun r => qarA7RegJet m H j r/(r:ℂ)^(m+j)) := by
+    filter_upwards [hU.mem_nhds ht] with r hr
+    exact qar_a7_actual_regjet V H m hm hH U hU hU0 hV j r hr
+  exact (h.congr_of_eventuallyEq he).differentiableAt
+
+
+theorem qar_a7_regvalue_homogeneous (V H : ℝ → ℂ) (m : ℕ) (p : ajPoly) (N : ℕ) (t : ℝ)
+    (hj : ∀ j, qarA7RegJet m H j t=(t:ℂ)^(m+j)*agActual V j t)
+    (hp : ∀ a∈p, qarA7Weight m a.2=N) :
+    qarA7RegValue m H p t=(t:ℂ)^N*ajValue V p t := by
+  induction p with
+  | nil => simp [qarA7RegValue,ajValue]
+  | cons a p ih =>
+    change a.1*qarA7RegMon m H a.2 t+qarA7RegValue m H p t=_
+    rw [qar_a7_regmon_scaled V H m t hj a.2,hp a List.mem_cons_self,
+      ih (fun b hb => hp b (List.mem_cons_of_mem _ hb)),aj_value_cons]
+    ring
+
+
+theorem qar_a7_flow_scaled (V H : ℝ → ℂ) (t : ℝ)
+    (hj : ∀ j, qarA7RegJet 2 H j t=(t:ℂ)^(2+j)*agActual V j t) (j n : ℕ) :
+    qarA7Flow H j n t=(t:ℂ)^(2*n+j)*aoF V j n t :=
+  qar_a7_regvalue_homogeneous V H 2 _ _ t hj (qar_a7_flow_weight_two j n)
+
+
+theorem qar_a7_lenard_regularized (V H : ℝ → ℂ) (hH : atSmooth H)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
+    (hV : ∀ t∈U, V t=H t/(t:ℂ)^2) (n : ℕ) (t : ℝ) (ht : t∈U) :
+    qarA7Flow H 1 (n+1) t=qarA7Flow H 3 n t-4*H t*qarA7Flow H 1 n t-
+      2*qarA7RegJet 2 H 1 t*qarA7Flow H 0 n t := by
+  have hj := fun j => qar_a7_regjet_scaled V H 2 (by omega) hH U hU hU0 hV j t ht
+  have hF := qar_a7_flow_scaled V H t hj
+  have h0 : H t=(t:ℂ)^2*V t := by simpa [qarA7RegJet,agActual] using hj 0
+  have h1 : qarA7RegJet 2 H 1 t=(t:ℂ)^3*agActual V 1 t := by simpa using hj 1
+  have hp1 : (t:ℂ)^2*(t:ℂ)^(2*n+1)=(t:ℂ)^(2*n+3) := by rw [← pow_add] ; congr 1 ; omega
+  have hp2 : (t:ℂ)^3*(t:ℂ)^(2*n+0)=(t:ℂ)^(2*n+3) := by rw [← pow_add] ; congr 1 ; omega
+  have hm1 : 4*((t:ℂ)^2*V t)*((t:ℂ)^(2*n+1)*aoF V 1 n t)=
+      (t:ℂ)^(2*n+3)*(4*V t*aoF V 1 n t) := by rw [← hp1]; ring
+  have hm2 : 2*((t:ℂ)^3*agActual V 1 t)*((t:ℂ)^(2*n+0)*aoF V 0 n t)=
+      (t:ℂ)^(2*n+3)*(2*agActual V 1 t*aoF V 0 n t) := by rw [← hp2]; ring
+  rw [hF 1 (n+1),hF 3 n,hF 1 n,hF 0 n,h0,h1,hm1,hm2,
+    show 2*(n+1)+1=2*n+3 by omega,
+    ao_lenard_all_orders V t (fun j => qar_a7_actual_differentiable V H 2 (by omega) hH U hU hU0 hV j t ht) n]
+  ring
+
+
+theorem qar_a7_lenard_at_pole (V H : ℝ → ℂ) (hH : atSmooth H)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
+    (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hV : ∀ t∈U, V t=H t/(t:ℂ)^2) (n : ℕ) :
+    qarA7Flow H 1 (n+1) 0=qarA7Flow H 3 n 0-4*H 0*qarA7Flow H 1 n 0-
+      2*qarA7RegJet 2 H 1 0*qarA7Flow H 0 n 0 := by
+  apply qar_a7_punctured_eq_zero (qarA7Flow H 1 (n+1))
+    (fun t => qarA7Flow H 3 n t-4*H t*qarA7Flow H 1 n t-2*qarA7RegJet 2 H 1 t*qarA7Flow H 0 n t)
+    (qar_a7_flow_smooth H hH 1 (n+1)).continuous.continuousAt
+  · exact (((qar_a7_flow_smooth H hH 3 n).continuous.sub
+      ((continuous_const.mul hH.continuous).mul (qar_a7_flow_smooth H hH 1 n).continuous)).sub
+      ((continuous_const.mul (qar_a7_regjet_smooth 2 H hH 1).continuous).mul
+        (qar_a7_flow_smooth H hH 0 n).continuous)).continuousAt
+  · filter_upwards [hnear] with t ht
+    exact qar_a7_lenard_regularized V H hH U hU hU0 hV n t ht
+
+
+theorem qar_a7_pole_coefficient_recurrence (V H : ℝ → ℂ) (hH : atSmooth H)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
+    (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hV : ∀ t∈U, V t=H t/(t:ℂ)^2) (n : ℕ) :
+    ((n:ℂ)+1)*qarA7Flow H 0 (n+1) 0 =
+      2*(2*(n:ℂ)+1)*((n:ℂ)*((n:ℂ)+1)-H 0)*qarA7Flow H 0 n 0 := by
+  have h := qar_a7_lenard_at_pole V H hH U hU hU0 hnear hV n
+  have h3 : qarA7Flow H 3 n 0 = -((2*n+2:ℕ):ℂ)*qarA7Flow H 2 n 0 := qar_a7_flow_zero_step H 2 n
+  have h2 : qarA7Flow H 2 n 0 = -((2*n+1:ℕ):ℂ)*qarA7Flow H 1 n 0 := qar_a7_flow_zero_step H 1 n
+  rw [h3,h2,qar_a7_flow_zero_step H 0 (n+1),qar_a7_flow_zero_step H 0 n,
+    qar_a7_regjet_zero_succ 2 H 0] at h
+  simp only [qarA7RegJet, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one, add_zero] at h
+  linear_combination -(1/2:ℂ)*h
+
+-- A general dominance lemma. The highest order contribution is isolated
+-- before taking the limit, so no division or evaluation at the pole occurs.
+
+
+theorem qar_a7_recurrence_root (A : ℕ → ℂ) (p : ℂ) (hA : A 0=1)
+    (hrec : ∀ n : ℕ, ((n:ℂ)+1)*A (n+1)=2*(2*(n:ℂ)+1)*((n:ℂ)*((n:ℂ)+1)-p)*A n)
+    (n : ℕ) (hz : A n=0) : ∃ k < n, p=(k:ℂ)*((k:ℂ)+1) := by
+  induction n with
+  | zero => rw [hA] at hz; exact (one_ne_zero hz).elim
+  | succ n ih =>
+    have he := hrec n
+    rw [hz,mul_zero] at he
+    rcases mul_eq_zero.mp he.symm with h|h
+    · rcases mul_eq_zero.mp h with hh|hh
+      · rcases mul_eq_zero.mp hh with h2|hn
+        · norm_num at h2
+        · have hn' : (2*(n:ℂ)+1)≠0 := by exact_mod_cast (show 2*n+1≠0 by omega)
+          exact (hn' hn).elim
+      · exact ⟨n,by omega,(sub_eq_zero.mp hh).symm⟩
+    · obtain ⟨k,hk,he⟩ := ih h
+      exact ⟨k,by omega,he⟩
+
+
+theorem qar_a7_double_pole_quantized (V H : ℝ → ℂ) (hH : atSmooth H)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
+    (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hV : ∀ t∈U, V t=H t/(t:ℂ)^2)
+    (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) :
+    ∃ k < n, H 0=(k:ℂ)*((k:ℂ)+1) := by
+  have h := qar_a7_double_pole_stationary_flow_zero V H hH U hU hU0 hnear hV n hn c hs
+  rw [qar_a7_flow_zero_step H 0 n] at h
+  have hN : ((2*n+0:ℕ):ℂ)≠0 := by exact_mod_cast (show 2*n+0≠0 by omega)
+  have hz := (mul_eq_zero.mp h).resolve_left (neg_ne_zero.mpr hN)
+  exact qar_a7_recurrence_root (fun k => qarA7Flow H 0 k 0) (H 0) (qar_a7_flow_initial H)
+    (qar_a7_pole_coefficient_recurrence V H hH U hU hU0 hnear hV) n hz
+
+
+theorem qar_a27_continued_double_quantization (V R : ℂ → ℂ) (p A : ℂ)
+    (hm : ∀ z, MeromorphicAt V z) (ha : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ))
+    (hR : AnalyticAt ℂ R p)
+    (hform : V =ᶠ[𝓝[≠] p] (fun z => A/(z-p)^2+R z))
+    (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (hs : ∀ t : ℝ, ajValue (fun u : ℝ => V (u:ℂ)) (ajStationary n c) t=0) :
+    ∃ k<n, A=(k:ℂ)*((k:ℂ)+1) := by
+  obtain ⟨G,hG,hGerm⟩ := qar_a27_analytic_slice_cutoff R p hR
+  let H : ℝ → ℂ := fun t => A+(t:ℂ)^2*G t
+  have hH : atSmooth H := contDiff_const.add ((qar_a7_realcast_smooth.pow 2).mul hG)
+  have hH0 : H 0=A := by simp [H]
+  have hE := qar_a27_slice_punctured p _ hform
+  have hA := qar_a27_slice_punctured p _ (hm p).eventually_analyticAt
+  have hZ := qar_a27_slice_punctured p _ (stationary_continue_independent V hm ha n c hs p)
+  have hCombined : ∀ᶠ t : ℝ in 𝓝[≠] (0:ℝ),
+      AnalyticAt ℂ V ((t:ℂ)+p) ∧ qarA27CValue V (ajStationary n c) ((t:ℂ)+p)=0 ∧
+      qarA27Slice V p t=H t/(t:ℂ)^2 := by
+    filter_upwards [hA,hZ,hE,hGerm.filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with t h1 h2 h3 h4 ht
+    refine ⟨h1,h2,?_⟩
+    have htn : (t:ℂ)≠0 := by exact_mod_cast (show t≠0 from ht)
+    change V ((t:ℂ)+p)=_
+    rw [h3]
+    simp only [add_sub_cancel_right]
+    change A/(t:ℂ)^2+R ((t:ℂ)+p)=(A+(t:ℂ)^2*G t)/(t:ℂ)^2
+    change G t=R ((t:ℂ)+p) at h4
+    rw [h4]
+    field_simp [htn]
+  obtain ⟨U,hU,hU0,hnear,hall⟩ := qar_a27_punctured_open _ hCombined
+  have hstation : ∀ t∈U, ajValue (qarA27Slice V p) (ajStationary n c) t=0 := by
+    intro t ht
+    rw [qar_a27_slice_value V p U hU (fun u hu => (hall u hu).1) _ t ht]
+    exact (hall t ht).2.1
+  obtain ⟨k,hk,hval⟩ := qar_a7_double_pole_quantized (qarA27Slice V p) H hH U hU hU0 hnear
+    (fun t ht => (hall t ht).2.2) n hn c hstation
+  rw [hH0] at hval
+  exact ⟨k,hk,hval⟩
+
+
+structure qarA27Tau where
+  F : ℂ → ℂ
+  C : ℂ
+  entire : ∀ z, AnalyticAt ℂ F z
+  growth : QuadraticEntireGrowth F
+  realNonzero : ∀ t : ℝ, F (t:ℂ)≠0
+
+
+noncomputable def logJet (u du ddu : ℂ) : ℂ := ddu/u - (du/u)^2
+
+
+noncomputable def actualLogJet (f : ℂ → ℂ) (z : ℂ) : ℂ :=
+  logJet (f z) (deriv f z) (deriv (deriv f) z)
+
+
+noncomputable def thetaPotential (f : ℂ → ℂ) (C : ℂ) (z : ℂ) : ℂ :=
+  -2 * actualLogJet f z + C
+
+
+noncomputable def qarA27Tau.potential (T : qarA27Tau) : ℂ → ℂ := thetaPotential T.F T.C
+
+
+def qarA27Tau.rep (T : qarA27Tau) (q : ℝ → ℝ) : Prop := ∀ t : ℝ, T.potential (t:ℂ)=-(q t:ℂ)
+
+
+def qarA27Tau.order (T : qarA27Tau) (p : ℂ) : ℕ := analyticOrderNatAt T.F p
+
+
+def ThetaRealizable (q : ℝ → ℝ) : Prop :=
+  ∃ (f : ℂ → ℂ) (C : ℂ), (∀ z, AnalyticAt ℂ f z) ∧ QuadraticEntireGrowth f ∧
+    (∀ t : ℝ, f (t:ℂ) ≠ 0) ∧ (∀ t : ℝ, thetaPotential f C (t:ℂ)=-(q t:ℂ))
+
+
+theorem qar_a27_tau_exists (q : ℝ → ℝ) (h : ThetaRealizable q) : ∃ T : qarA27Tau, T.rep q := by
+  obtain ⟨F,C,hF,hg,hn,he⟩ := h
+  exact ⟨⟨F,C,hF,hg,hn⟩,he⟩
+
+
+theorem qar_a27_tau_realizable (q : ℝ → ℝ) (T : qarA27Tau) (h : T.rep q) : ThetaRealizable q :=
+  ⟨T.F,T.C,T.entire,T.growth,T.realNonzero,h⟩
+
+
+theorem qar_a27_tau_zero_nonzero (T : qarA27Tau) : T.F 0≠0 := by simpa using T.realNonzero 0
+
+
+theorem qar_theta_actual_meromorphic (f : ℂ → ℂ) (C : ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (p : ℂ) : MeromorphicAt (thetaPotential f C) p := by
+  unfold thetaPotential actualLogJet logJet
+  exact ((analyticAt_const.meromorphicAt.mul
+    (((hf p).deriv.deriv.meromorphicAt.div (hf p).meromorphicAt).sub
+      (((hf p).deriv.meromorphicAt.div (hf p).meromorphicAt).pow 2))).add
+      analyticAt_const.meromorphicAt)
+
+
+theorem qar_a27_tau_meromorphic (T : qarA27Tau) (p : ℂ) : MeromorphicAt T.potential p :=
+  qar_theta_actual_meromorphic T.F T.C T.entire p
+
+
+theorem qar_actual_logJet_analytic (f : ℂ → ℂ) (p : ℂ)
+    (hf : AnalyticAt ℂ f p) (hn : f p ≠ 0) :
+    AnalyticAt ℂ (actualLogJet f) p := by
+  unfold actualLogJet logJet
+  exact (hf.deriv.deriv.div hf hn).sub ((hf.deriv.div hf hn).pow 2)
+
+
+theorem qar_a27_tau_real_analytic (T : qarA27Tau) (t : ℝ) : AnalyticAt ℂ T.potential (t:ℂ) := by
+  unfold qarA27Tau.potential thetaPotential
+  exact (analyticAt_const.mul (qar_actual_logJet_analytic T.F _ (T.entire _) (T.realNonzero t))).add analyticAt_const
+
+
+theorem qar_actual_logJet_congr {f g : ℂ → ℂ} {p : ℂ}
+    (he : f =ᶠ[𝓝 p] g) : actualLogJet f =ᶠ[𝓝 p] actualLogJet g := by
+  filter_upwards [he,he.deriv,he.deriv.deriv] with z h0 h1 h2
+  simp only [actualLogJet,h0,h1,h2]
+
+
+theorem logJet_product (u du ddu v dv ddv : ℂ) (hu : u ≠ 0) (hv : v ≠ 0) :
+    logJet (u*v) (du*v+u*dv) (ddu*v+2*du*dv+u*ddv) =
+      logJet u du ddu + logJet v dv ddv := by
+  unfold logJet
+  field_simp [hu,hv]
+  ring
+
+
+theorem qar_actual_logJet_product (f g : ℂ → ℂ) (p : ℂ)
+    (hf : AnalyticAt ℂ f p) (hg : AnalyticAt ℂ g p)
+    (hnf : f p ≠ 0) (hng : g p ≠ 0) :
+    actualLogJet (fun z => f z*g z) p = actualLogJet f p + actualLogJet g p := by
+  have h1 : deriv (fun z => f z*g z) p = deriv f p*g p+f p*deriv g p :=
+    (hf.differentiableAt.hasDerivAt.mul hg.differentiableAt.hasDerivAt).deriv
+  have he : deriv (fun z => f z*g z) =ᶠ[𝓝 p]
+      (fun z => deriv f z*g z+f z*deriv g z) := by
+    filter_upwards [(Complex.analyticAt_iff_eventually_differentiableAt).1 hf,
+      (Complex.analyticAt_iff_eventually_differentiableAt).1 hg] with z hz hw
+    exact (hz.hasDerivAt.mul hw.hasDerivAt).deriv
+  have h2 := ((hf.deriv.differentiableAt.hasDerivAt.mul hg.differentiableAt.hasDerivAt).add
+      (hf.differentiableAt.hasDerivAt.mul hg.deriv.differentiableAt.hasDerivAt)).deriv
+  have h2' : deriv (deriv (fun z => f z*g z)) p =
+      deriv (deriv f) p*g p+2*deriv f p*deriv g p+f p*deriv (deriv g) p := by
+    rw [he.deriv_eq]
+    change deriv (deriv f * g + f * deriv g) p = _
+    rw [h2]
+    ring
+  unfold actualLogJet
+  rw [h1,h2']
+  exact logJet_product _ _ _ _ _ _ hnf hng
+
+
+noncomputable def qarA27Line (q0 q1 : ℝ → ℝ) (r : ℝ) : ℝ → ℝ := fun t => (1-r)*q0 t+r*q1 t
+
+
+noncomputable def qarA27ComplexLine (T0 T1 : qarA27Tau) (r b : ℝ) : ℂ → ℂ :=
+  fun z => (1-(r:ℂ))*T0.potential z+(r:ℂ)*T1.potential z-(b:ℂ)
+
+
+noncomputable def qarA27Multiplicity (T0 T1 : qarA27Tau) (p : ℂ) (r : ℝ) : ℝ :=
+  (1-r)*(T0.order p:ℝ)+r*(T1.order p:ℝ)
+
+
+noncomputable def qarA27Slope (T0 T1 : qarA27Tau) (p : ℂ) : ℝ := (T1.order p:ℝ)-(T0.order p:ℝ)
+
+
+noncomputable def qarA27Tri (k : ℕ) : ℝ := (k:ℝ)*((k:ℝ)+1)/2
+
+
+theorem qar_a27_complex_line_meromorphic (T0 T1 : qarA27Tau) (r b : ℝ) (p : ℂ) :
+    MeromorphicAt (qarA27ComplexLine T0 T1 r b) p := by
+  exact ((analyticAt_const.meromorphicAt.mul (qar_a27_tau_meromorphic T0 p)).add
+    (analyticAt_const.meromorphicAt.mul (qar_a27_tau_meromorphic T1 p))).sub analyticAt_const.meromorphicAt
+
+
+theorem qar_a27_complex_line_real_analytic (T0 T1 : qarA27Tau) (r b t : ℝ) :
+    AnalyticAt ℂ (qarA27ComplexLine T0 T1 r b) (t:ℂ) := by
+  exact ((analyticAt_const.mul (qar_a27_tau_real_analytic T0 t)).add
+    (analyticAt_const.mul (qar_a27_tau_real_analytic T1 t))).sub analyticAt_const
+
+
+theorem qar_a27_complex_line_real (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (r b : ℝ) (t : ℝ) :
+    qarA27ComplexLine T0 T1 r b (t:ℂ)= -((qarA27Line q0 q1 r t+b:ℝ):ℂ) := by
+  unfold qarA27ComplexLine qarA27Line
+  rw [h0 t,h1 t]
+  push_cast
+  ring
+
+
+def PrincipalPart (v : ℂ → ℂ) (p : ℂ) (c : ℂ) : Prop :=
+  Tendsto (fun z => (z-p)^2 * v z) (𝓝[≠] p) (𝓝 c)
+
+
+theorem principalPart_add {v w : ℂ → ℂ} {p a b : ℂ}
+    (ha : PrincipalPart v p a) (hb : PrincipalPart w p b) :
+    PrincipalPart (fun z => v z + w z) p (a+b) := by
+  unfold PrincipalPart at *
+  apply (ha.add hb).congr'
+  filter_upwards with z
+  ring
+
+
+theorem principalPart_congr {v w : ℂ → ℂ} {p c : ℂ}
+    (h : v =ᶠ[𝓝[≠] p] w) (hv : PrincipalPart v p c) : PrincipalPart w p c := by
+  unfold PrincipalPart at *
+  apply hv.congr'
+  filter_upwards [h] with z hz
+  rw [hz]
+
+
+theorem principalPart_inverse_square (p c : ℂ) :
+    PrincipalPart (fun z => c/(z-p)^2) p c := by
+  unfold PrincipalPart
+  apply (tendsto_const_nhds (x := c)).congr'
+  filter_upwards [self_mem_nhdsWithin] with z hz
+  have hn : z ≠ p := by simpa using hz
+  field_simp [sub_ne_zero.mpr hn]
+
+
+theorem principalPart_regular {v : ℂ → ℂ} {p : ℂ}
+    (h : ContinuousAt v p) : PrincipalPart v p 0 := by
+  have ht : Tendsto (fun z : ℂ => z) (𝓝[≠] p) (𝓝 p) := nhdsWithin_le_nhds
+  have hz := (ht.sub (tendsto_const_nhds (x := p))).pow 2
+  have hv : Tendsto v (𝓝[≠] p) (𝓝 (v p)) := h.mono_left nhdsWithin_le_nhds
+  unfold PrincipalPart
+  simpa using hz.mul hv
+
+
+theorem principalPart_local_form {v R : ℂ → ℂ} {p c : ℂ}
+    (hR : ContinuousAt R p)
+    (h : v =ᶠ[𝓝[≠] p] (fun z => c/(z-p)^2 + R z)) :
+    PrincipalPart v p c := by
+  apply principalPart_congr h.symm
+  simpa using principalPart_add (principalPart_inverse_square p c) (principalPart_regular hR)
+
+
+theorem qar_a27_multiplicity_affine (T0 T1 : qarA27Tau) (p : ℂ) (r : ℝ) :
+    qarA27Multiplicity T0 T1 p r=(T0.order p:ℝ)+r*qarA27Slope T0 T1 p := by
+  unfold qarA27Multiplicity qarA27Slope
+  ring
+
+
+theorem qar_a27_multiplicity_zero (T0 T1 : qarA27Tau) (p : ℂ) :
+    qarA27Multiplicity T0 T1 p 0=(T0.order p:ℝ) := by simp [qarA27Multiplicity]
+
+
+theorem qar_a27_multiplicity_one (T0 T1 : qarA27Tau) (p : ℂ) :
+    qarA27Multiplicity T0 T1 p 1=(T1.order p:ℝ) := by simp [qarA27Multiplicity]
+
+
+theorem integral_sub {x y : ℝ} (hx : Integral x) (hy : Integral y) :
+    Integral (x - y) := by
+  obtain ⟨a, ha⟩ := hx
+  obtain ⟨b, hb⟩ := hy
+  refine ⟨a - b, ?_⟩
+  rw [ha, hb, Int.cast_sub]
+
+
+theorem qar_a27_slope_integral (T0 T1 : qarA27Tau) (p : ℂ) : Integral (qarA27Slope T0 T1 p) := by
+  apply integral_sub
+  · exact ⟨(T1.order p:ℤ),by norm_cast⟩
+  · exact ⟨(T0.order p:ℤ),by norm_cast⟩
+
+
+theorem qar_a27_tri_nonnegative (k : ℕ) : 0≤qarA27Tri k := by unfold qarA27Tri; positivity
+
+
+theorem qar_a27_tri_zero : qarA27Tri 0=0 := by norm_num [qarA27Tri]
+
+
+theorem qar_a27_tri_succ (k : ℕ) : qarA27Tri (k+1)=qarA27Tri k+(k:ℝ)+1 := by
+  unfold qarA27Tri
+  push_cast
+  ring
+
+
+theorem integral_add {x y : ℝ} (hx : Integral x) (hy : Integral y) :
+    Integral (x + y) := by
+  obtain ⟨a, ha⟩ := hx
+  obtain ⟨b, hb⟩ := hy
+  refine ⟨a + b, ?_⟩
+  rw [ha, hb, Int.cast_add]
+
+
+theorem integral_zero : Integral 0 := ⟨0, by norm_num⟩
+
+
+theorem qar_a27_tri_integral (k : ℕ) : Integral (qarA27Tri k) := by
+  induction k with
+  | zero => rw [qar_a27_tri_zero]; exact integral_zero
+  | succ k ih =>
+    rw [qar_a27_tri_succ]
+    exact integral_add (integral_add ih ⟨(k:ℤ),by norm_cast⟩) ⟨1,by norm_num⟩
+
+
+theorem qar_a27_tri_strictMono : StrictMono qarA27Tri := by
+  apply strictMono_nat_of_lt_succ
+  intro k
+  rw [qar_a27_tri_succ]
+  have h : (0:ℝ)≤(k:ℝ) := by positivity
+  linarith
+
+
+theorem qar_a27_tri_injective : Function.Injective qarA27Tri := qar_a27_tri_strictMono.injective
+
+
+theorem qar_a27_tri_ge_nat (k : ℕ) : (k:ℝ)≤qarA27Tri k := by
+  induction k with
+  | zero => simp [qar_a27_tri_zero]
+  | succ k ih =>
+    rw [qar_a27_tri_succ]
+    push_cast
+    have h : (0:ℝ)≤(k:ℝ) := by positivity
+    linarith
+
+
+theorem qar_a27_tri_bound (k n : ℕ) (h : k<n) : qarA27Tri k≤qarA27Tri (n-1) :=
+  qar_a27_tri_strictMono.monotone (by omega)
+
+-- The spectral input is used only for a real stationary equation. All
+-- complex continuation and Laurent quantization are internal theorems.
+
+
+theorem integral_irrational_product_zero {r x : ℝ}
+    (hr : NoIntRatio r) (hx : Integral x) (hp : Integral (r * x)) :
+    x = 0 := by
+  obtain ⟨b, hb⟩ := hx
+  obtain ⟨a, ha⟩ := hp
+  by_contra hn
+  have hbne : b ≠ 0 := by
+    intro h
+    apply hn
+    rw [hb, h]
+    norm_num
+  apply hr a b hbne
+  calc
+    r * (b : ℝ) = r * x := by rw [← hb]
+    _ = (a : ℝ) := ha
+
+
+theorem affine_observation_sub (u s x y : ℝ) :
+    (u + x * s) - (u + y * s) = (x - y) * s := by ring
+
+
+theorem affine_integral_difference {u s x y : ℝ}
+    (hx : Integral (u + x * s)) (hy : Integral (u + y * s)) :
+    Integral ((x - y) * s) := by
+  rw [← affine_observation_sub u s x y]
+  exact integral_sub hx hy
+
+
+theorem integral_abs_ge_one {x : ℝ} (hx : Integral x) (hn : x ≠ 0) :
+    1 ≤ |x| := by
+  obtain ⟨a, ha⟩ := hx
+  have hna : a ≠ 0 := by
+    intro h
+    apply hn
+    rw [ha, h]
+    norm_num
+  rcases lt_or_gt_of_ne hna with hneg | hpos
+  · have hz : a ≤ -1 := by omega
+    have hr : (a : ℝ) ≤ -1 := by exact_mod_cast hz
+    rw [ha, abs_of_nonpos (by linarith : (a : ℝ) ≤ 0)]
+    linarith
+  · have hz : 1 ≤ a := by omega
+    have hr : (1 : ℝ) ≤ (a : ℝ) := by exact_mod_cast hz
+    rw [ha, abs_of_nonneg (by linarith : 0 ≤ (a : ℝ))]
+    exact hr
+
+
+theorem affine_integral_separation {u s x y : ℝ}
+    (hs : s ≠ 0) (hxy : x ≠ y)
+    (hx : Integral (u + x * s)) (hy : Integral (u + y * s)) :
+    1 / |s| ≤ |x - y| := by
+  have h := integral_abs_ge_one (affine_integral_difference hx hy)
+    (mul_ne_zero (sub_ne_zero.mpr hxy) hs)
+  rw [abs_mul] at h
+  exact (div_le_iff₀ (abs_pos.mpr hs)).2 h
+
+
+def qarA27BoundedLine (q0 q1 : ℝ → ℝ) (N : ℕ) (r : ℝ) : Prop :=
+  ∃ b : ℝ, ∃ n≤N, 0<n ∧ ∃ c : ℕ → ℂ,
+    ∀ t, ajValue (fun u => -((qarA27Line q0 q1 r u+b:ℝ):ℂ)) (ajStationary n c) t=0
+
+
+noncomputable def qarA27Parameter (x0 x1 x : ℝ) : ℝ := (x-x0)/(x1-x0)
+
+
+theorem qar_a27_parameter_mul (x0 x1 x : ℝ) (hne : x1≠x0) :
+    qarA27Parameter x0 x1 x*(x1-x0)=x-x0 :=
+  div_mul_cancel₀ _ (sub_ne_zero.mpr hne)
+
+
+theorem qar_a27_line_reparam (f g : ℝ → ℝ) (x0 x1 x : ℝ) (hne : x1≠x0) :
+    qarA27Line (fun t => f t+x0*g t) (fun t => f t+x1*g t) (qarA27Parameter x0 x1 x)=
+      (fun t => f t+x*g t) := by
+  funext t
+  have hr := qar_a27_parameter_mul x0 x1 x hne
+  unfold qarA27Line
+  linear_combination g t*hr
+
+
+theorem qar_a27_affine_endpoint_difference (f g : ℝ → ℝ) (x0 x1 t : ℝ) :
+    (f t+x1*g t)-(f t+x0*g t)=(x1-x0)*g t := by ring
+
+
+theorem qar_a27_affine_endpoint_rigidity (f g : ℝ → ℝ) (x0 x1 : ℝ) (hne : x1≠x0)
+    (h : ∀ t, (f t+x1*g t)-(f t+x0*g t)=(f 0+x1*g 0)-(f 0+x0*g 0)) :
+    ∀ t, g t=g 0 := by
+  intro t
+  have he := h t
+  rw [qar_a27_affine_endpoint_difference,qar_a27_affine_endpoint_difference] at he
+  have hz : (x1-x0)*(g t-g 0)=0 := by linear_combination he
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left (sub_ne_zero.mpr hne))
+
+
+theorem positive_square_constant {X : Type*} (a : X → ℝ)
+    (ha : ∀ x, 0 < a x) {c : ℝ} (hc : ∀ x, a x ^ 2 = c) :
+    ∀ x y, a x = a y := by
+  intro x y
+  have hprod : (a x - a y) * (a x + a y) = 0 := by
+    nlinarith [hc x, hc y]
+  rcases mul_eq_zero.mp hprod with h | h
+  · linarith
+  · linarith [ha x, ha y]
+
+
+theorem qar_a27_line_zero (q0 q1 : ℝ → ℝ) : qarA27Line q0 q1 0=q0 := by
+  funext t; simp [qarA27Line]
+
+
+theorem qar_a27_line_one (q0 q1 : ℝ → ℝ) : qarA27Line q0 q1 1=q1 := by
+  funext t; simp [qarA27Line]
+
+
+theorem qar_a27_tri_le_iff (k l : ℕ) : qarA27Tri k≤qarA27Tri l ↔ k≤l := by
+  constructor
+  · intro h
+    by_contra! h'
+    exact (not_lt_of_ge h) (qar_a27_tri_strictMono h')
+  · intro h
+    exact qar_a27_tri_strictMono.monotone h
+
+
+theorem qar_a27_multiplicity_between (T0 T1 : qarA27Tau) (p : ℂ) (r : ℝ)
+    (h0 : 0≤r) (h1 : r≤1) :
+    min (T0.order p:ℝ) (T1.order p:ℝ)≤qarA27Multiplicity T0 T1 p r ∧
+    qarA27Multiplicity T0 T1 p r ≤ max (T0.order p:ℝ) (T1.order p:ℝ) := by
+  unfold qarA27Multiplicity
+  constructor
+  · have hl := mul_le_mul_of_nonneg_left (min_le_left (T0.order p:ℝ) (T1.order p:ℝ)) (sub_nonneg.mpr h1)
+    have hr := mul_le_mul_of_nonneg_left (min_le_right (T0.order p:ℝ) (T1.order p:ℝ)) h0
+    linarith
+  · have hl := mul_le_mul_of_nonneg_left (le_max_left (T0.order p:ℝ) (T1.order p:ℝ)) (sub_nonneg.mpr h1)
+    have hr := mul_le_mul_of_nonneg_left (le_max_right (T0.order p:ℝ) (T1.order p:ℝ)) h0
+    linarith
+
+
+theorem qar_a28_compact_zero_uniform {X E : Type*} [TopologicalSpace X] [NormedAddCommGroup E]
+    (F : ℝ×X → E) (hF : Continuous F) (S : Set X) (hS : IsCompact S)
+    (v : E) (h0 : ∀ x∈S, F (0,x)=v) (ε : ℝ) (hε : 0<ε) :
+    ∃ δ : ℝ, 0<δ ∧ ∀ z : ℝ, |z|<δ → ∀ x∈S, ‖F (z,x)-v‖<ε := by
+  let W : Set (ℝ×X) := {p | ‖F p-v‖<ε}
+  have hW : IsOpen W := isOpen_lt (hF.sub continuous_const).norm continuous_const
+  have hsub : ({0}:Set ℝ) ×ˢ S ⊆ W := by
+    intro p hp
+    have hz : p.1=0 := hp.1
+    change ‖F p-v‖<ε
+    rw [show p=(0,p.2) from Prod.ext hz rfl,h0 p.2 hp.2,sub_self,norm_zero]
+    exact hε
+  obtain ⟨U,V,hU,hV,h0U,hSV,hUV⟩ := generalized_tube_lemma isCompact_singleton hS hW hsub
+  have hU0 : U∈𝓝 (0:ℝ) := hU.mem_nhds (h0U (by simp))
+  obtain ⟨δ,hδ,hd⟩ := Metric.mem_nhds_iff.mp hU0
+  refine ⟨δ,hδ,?_⟩
+  intro z hz x hx
+  exact hUV ⟨hd (by simpa [Metric.mem_ball,Real.dist_eq] using hz),hSV hx⟩
+
+
+theorem qar_a28_projected_separation_abstract {U V : Type*}
+    [NormedAddCommGroup U] [NormedSpace ℝ U]
+    [NormedAddCommGroup V] [NormedSpace ℝ V]
+    (R : U →L[ℝ] V) (q u : U) (k v : V) (r a δ : ℝ)
+    (hr : 0 < r) (hδ0 : 0 ≤ δ) (hδ : (1 + ‖R‖) * δ = a / 2)
+    (hRv : R u = v) (hq : ‖q - r • u‖ ≤ δ * r)
+    (hf : a ≤ ‖r⁻¹ • k - v‖) : (a / 2) * r ≤ ‖R q - k‖ := by
+  have he : r • (r⁻¹ • k - v) = k - r • v := by
+    rw [smul_sub, smul_smul, mul_inv_cancel₀ hr.ne', one_smul]
+  have hlo : r * a ≤ ‖k - r • v‖ := by
+    rw [← he, norm_smul, Real.norm_eq_abs, abs_of_pos hr]
+    exact mul_le_mul_of_nonneg_left hf hr.le
+  have hread : R (q - r • u) = R q - r • v := by
+    rw [map_sub, map_smul, hRv]
+  have hh : k - r • v = -(R q - k) + R (q - r • u) := by
+    rw [hread]
+    abel
+  have hhi : ‖k - r • v‖ ≤ ‖R q - k‖ + ‖R‖ * ‖q - r • u‖ := by
+    calc
+      ‖k - r • v‖ = ‖-(R q - k) + R (q - r • u)‖ := congrArg norm hh
+      _ ≤ ‖-(R q - k)‖ + ‖R (q - r • u)‖ := norm_add_le _ _
+      _ = ‖R q - k‖ + ‖R (q - r • u)‖ := by rw [norm_neg]
+      _ ≤ _ := add_le_add (le_refl _) (R.le_opNorm (q - r • u))
+  have h₁ := mul_le_mul_of_nonneg_left hq (norm_nonneg R)
+  have h₂ := mul_nonneg hδ0 hr.le
+  have h₃ := congrArg (fun x : ℝ => x * r) hδ
+  nlinarith only [hlo.trans hhi, h₁, h₂, h₃]
+
+
+theorem qar_a28_integral_order_bound {Y : Type*} [MeasurableSpace Y] (μ : Measure Y) (f : Y → ℂ) (w : Y → ℝ)
+    (hf : Integrable f μ) (hw : Integrable w μ) (s B : ℝ) (hs : 0 ≤ s) (h : ∀ k, s*‖f k‖≤B*w k) :
+    s*‖∫ k, f k ∂μ‖≤B*(∫ k, w k ∂μ) := by
+  have hh := integral_mono (hf.norm.const_mul s) (hw.const_mul B) h
+  rw [integral_const_mul,integral_const_mul] at hh
+  exact (mul_le_mul_of_nonneg_left (norm_integral_le_integral_norm _) hs).trans hh
+
+
+theorem qar_a28_series_order_bound {Y : Type*} (f : Y → ℂ) (w : Y → ℝ)
+    (hf : Summable (fun k => ‖f k‖)) (hw : Summable w) (s B : ℝ) (hs : 0 ≤ s) (h : ∀ k, s*‖f k‖≤B*w k) :
+    s*‖∑' k, f k‖≤B*(∑' k, w k) := by
+  have hh := Summable.tsum_le_tsum h (hf.mul_left s) (hw.mul_left B)
+  rw [tsum_mul_left,tsum_mul_left] at hh
+  exact (mul_le_mul_of_nonneg_left (norm_tsum_le_tsum_norm hf) hs).trans hh
+
+
+theorem qar_a28_three_term_bound (x y z : ℂ) (s A B D : ℝ) (hs : 0 ≤ s)
+    (hx : s*‖x‖≤A) (hy : s*‖y‖≤B) (hz : s*‖z‖≤D) : s*‖x+(y+z)‖≤A+B+D := by
+  calc
+    _ ≤ s*(‖x‖+(‖y‖+‖z‖)) := by
+      apply mul_le_mul_of_nonneg_left _ hs
+      exact (norm_add_le x (y+z)).trans (add_le_add (le_refl ‖x‖) (norm_add_le y z))
+    _ = s*‖x‖+s*‖y‖+s*‖z‖ := by ring
+    _ ≤ _ := add_le_add (add_le_add hx hy) hz
+
+
+theorem qar_a28_shift_inverse_weight {K : Type*} [NormedAddCommGroup K] (v w : K) (N : ℕ) :
+    ((1+‖w-v‖)⁻¹)^N≤(1+‖w‖)^N*((1+‖v‖)⁻¹)^N := by
+  have h : ‖v‖≤‖w‖+‖w-v‖ := by
+    have he : v=w-(w-v) := by abel
+    calc
+      ‖v‖ = ‖w-(w-v)‖ := congrArg norm he
+      _ ≤ _ := norm_sub_le _ _
+  have h₁ : 1+‖v‖≤(1+‖w‖)*(1+‖w-v‖) := by nlinarith only [h,mul_nonneg (norm_nonneg w) (norm_nonneg (w-v))]
+  have h₂ : (1+‖w-v‖)⁻¹≤(1+‖w‖)*(1+‖v‖)⁻¹ := by
+    rw [inv_eq_one_div,← div_eq_mul_inv]
+    exact (div_le_div_iff₀ (by positivity) (by positivity)).2 (by simpa using h₁)
+  rw [← mul_pow]
+  exact pow_le_pow_left₀ (by positivity) h₂ N
+
+
+theorem qar_a28_moving_integral_zero (A : ℕ → avSpatial → ℂ)
+    (b : ℕ → avSpatial) (g : avSpatial → ℝ) (hg : Integrable g volume)
+    (hm : ∀ n, AEStronglyMeasurable (fun v => A n (b n+v)) volume)
+    (hbound : ∀ n, ∀ᵐ v ∂(volume : Measure avSpatial), ‖A n (b n+v)‖≤g v)
+    (hlim : ∀ᵐ v ∂(volume : Measure avSpatial), Tendsto (fun n => A n (b n+v)) atTop (𝓝 0)) :
+    Tendsto (fun n => ∫ v : avSpatial, A n v) atTop (𝓝 0) := by
+  have ht : Tendsto (fun n => ∫ v : avSpatial, A n (b n+v)) atTop (𝓝 (∫ _ : avSpatial, (0:ℂ))) := by
+    exact tendsto_integral_of_dominated_convergence g hm hg hbound hlim
+  have ht0 : Tendsto (fun n => ∫ v : avSpatial, A n (b n+v)) atTop (𝓝 (0:ℂ)) := by
+    simpa using ht
+  apply ht0.congr'
+  exact Eventually.of_forall (fun n => integral_add_left_eq_self (μ:=volume) (A n) (b n))
+
+-- The scalar kernel has a different leading momentum order from the
+-- Dirac projector. Require a nonzero *normalized* shifted-ray response.
+
+
+theorem qar_a28_scalar_ray_nonregular (W : SchwartzMap avPairSpace ℂ → ℂ)
+    (x k : avPairSpace) (hk : k ≠ 0)
+    (h : ∀ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace → ℂ) →
+      f x ≠ 0 → ∃ (η : avPairSpace) (c R : ℝ), 0 < c ∧ 0 < R ∧
+        ∀ r : ℝ, R ≤ r → c ≤ r*‖W (avLocalizedTest (r • k+η) f)‖) :
+    (x,k) ∈ qarA20LocalWavefront W := by
+  refine ⟨hk, ?_⟩
+  rintro ⟨f,hf,hfx,S,ho,hks,hz,hs,hrapid⟩
+  obtain ⟨η,c,R,hc,hR,hl⟩ := h f hf hfx
+  obtain ⟨δ,hδ,hball⟩ := Metric.isOpen_iff.mp ho k hks
+  obtain ⟨B,hB,hb⟩ := hrapid 2
+  have hkpos : 0 < ‖k‖ := norm_pos_iff.mpr hk
+  let r : ℝ := R + ‖η‖/δ + 2*‖η‖/‖k‖ + 4*B/(c*‖k‖^2) + 1
+  have hr : 0 < r := by dsimp [r]; positivity
+  have hrR : R ≤ r := by
+    dsimp [r]
+    linarith [div_nonneg (norm_nonneg η) hδ.le,
+      div_nonneg (mul_nonneg (by norm_num : (0:ℝ)≤2) (norm_nonneg η)) hkpos.le,
+      div_nonneg (mul_nonneg (by norm_num : (0:ℝ)≤4) hB) (show 0≤c*‖k‖^2 by positivity)]
+  have hrδ : ‖η‖ < r*δ := by
+    have he : ‖η‖/δ < r := by
+      dsimp [r]
+      linarith [div_nonneg (mul_nonneg (by norm_num : (0:ℝ)≤2) (norm_nonneg η)) hkpos.le,
+        div_nonneg (mul_nonneg (by norm_num : (0:ℝ)≤4) hB) (show 0≤c*‖k‖^2 by positivity)]
+    exact (div_lt_iff₀ hδ).mp he
+  have hrk : 2*‖η‖ ≤ r*‖k‖ := by
+    apply (div_le_iff₀ hkpos).mp
+    dsimp [r]
+    linarith [div_nonneg (norm_nonneg η) hδ.le,
+      div_nonneg (mul_nonneg (by norm_num : (0:ℝ)≤4) hB) (show 0≤c*‖k‖^2 by positivity)]
+  have hrc : 4*B < r*(c*‖k‖^2) := by
+    apply (div_lt_iff₀ (show 0<c*‖k‖^2 by positivity)).mp
+    dsimp [r]
+    linarith [div_nonneg (norm_nonneg η) hδ.le,
+      div_nonneg (mul_nonneg (by norm_num : (0:ℝ)≤2) (norm_nonneg η)) hkpos.le]
+  let ξ : avPairSpace := r • k+η
+  have hξ : ξ∈S := qar_a23_shift_in_cone S k η r δ ‖η‖ hball hs hr hδ le_rfl hrδ
+  have hn : r*‖k‖/2 ≤ ‖ξ‖ := by
+    have H := qar_a28_shifted_ray_norm_lower k η r hr
+    change r*‖k‖-‖η‖ ≤ ‖ξ‖ at H
+    linarith
+  have hsq : (r*‖k‖/2)^2 ≤ (1+‖ξ‖)^2 :=
+    pow_le_pow_left₀ (by positivity) (by linarith) 2
+  have hh := hb ξ hξ
+  unfold avDecay at hh
+  have hB' : ‖W (avLocalizedTest ξ f)‖ * (1+‖ξ‖)^2 ≤ B := by
+    exact (le_div_iff₀ (show 0<(1+‖ξ‖)^2 by positivity)).mp (by simpa only [div_eq_mul_inv] using hh)
+  have hA := hl r hrR
+  change c ≤ r*‖W (avLocalizedTest ξ f)‖ at hA
+  have ha := mul_le_mul_of_nonneg_right hA (show 0≤(r*‖k‖/2)^2 by positivity)
+  have hb' := mul_le_mul_of_nonneg_left hsq (norm_nonneg (W (avLocalizedTest ξ f)))
+  have hfinal : c*(r*‖k‖/2)^2 ≤ r*B := by
+    calc
+      _ ≤ (r*‖W (avLocalizedTest ξ f)‖)*(r*‖k‖/2)^2 := ha
+      _ = r*(‖W (avLocalizedTest ξ f)‖*(r*‖k‖/2)^2) := by ring
+      _ ≤ r*B := mul_le_mul_of_nonneg_left (hb'.trans hB') hr.le
+  have hcontra := mul_lt_mul_of_pos_left hrc hr
+  nlinarith only [hfinal,hcontra]
+
+-- The common direct lower route avoids a propagation axiom, but only when
+-- the actual scalar shifted-ray estimate and upper inclusion are proved.
+
+
+def qarA28GaussianTau (q : ℝ → ℝ) : Prop :=
+  ∃ (c u : ℕ → ℂ) (A : ℕ → ℝ) (a : ℝ) (C : ℂ),
+    0<a ∧ Summable A ∧ (∀ i, ‖c i‖*Real.exp (a*‖u i‖^2)≤A i) ∧
+    let F : ℂ → ℂ := fun z => ∑' i, c i*Complex.exp (u i*z)
+    (∀ z, AnalyticAt ℂ F z) ∧ (∀ t : ℝ, F (t:ℂ)≠0) ∧
+      (∀ t : ℝ, thetaPotential F C (t:ℂ)=-(q t:ℂ))
+
+
+theorem qar_a28_gaussian_tau_theta (q : ℝ → ℝ) (h : qarA28GaussianTau q) : ThetaRealizable q := by
+  obtain ⟨c,u,A,a,C,ha,hs,hA,hF,hN,hQ⟩ := h
+  exact ⟨fun z => ∑' i, c i*Complex.exp (u i*z),C,hF,
+    qar_a28_gaussian_quadratic_growth c u A a ha hA hs,hN,hQ⟩
+
+
+theorem qar_a28_ray_error_scaled (W A : avPairSpace → ℂ) (k η : avPairSpace)
+    (hk : k≠0) (C r : ℝ) (hC : 0≤C) (hr : 0<r) (hη : 2*‖η‖≤r*‖k‖)
+    (he : ‖W (r • k+η)-A (r • k+η)‖≤C*avDecay 2 (r • k+η)) :
+    r*‖W (r • k+η)-A (r • k+η)‖≤4*C/(r*‖k‖^2) := by
+  have hk' : 0<‖k‖ := norm_pos_iff.mpr hk
+  have hn : r*‖k‖/2 ≤ ‖r • k+η‖ := by
+    linarith [qar_a28_shifted_ray_norm_lower k η r hr]
+  have hh : (r*‖k‖/2)^2 ≤ (1+‖r • k+η‖)^2 :=
+    pow_le_pow_left₀ (by positivity) (by linarith) 2
+  have hd : 0<(r*‖k‖/2)^2 := by positivity
+  have hi : avDecay 2 (r • k+η) ≤ ((r*‖k‖/2)^2)⁻¹ := by
+    unfold avDecay
+    exact (inv_le_inv₀ (lt_of_lt_of_le hd hh) hd).2 hh
+  calc
+    _ ≤ r*(C*avDecay 2 (r • k+η)) := mul_le_mul_of_nonneg_left he hr.le
+    _ ≤ r*(C*((r*‖k‖/2)^2)⁻¹) := mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hi hC) hr.le
+    _ = _ := by field_simp [hr.ne',hk'.ne']; ring
+
+
+theorem qar_a28_ray_approx_lower (W A : avPairSpace → ℂ) (k η : avPairSpace)
+    (hk : k≠0) (C c R : ℝ) (hC : 0≤C) (hc : 0<c) (hR : 0<R)
+    (he : ∀ ξ,‖W ξ-A ξ‖≤C*avDecay 2 ξ)
+    (ha : ∀ r : ℝ,R≤r → 2*c≤r*‖A (r • k+η)‖) :
+    ∃ S : ℝ,0<S ∧ ∀ r : ℝ,S≤r → c≤r*‖W (r • k+η)‖ := by
+  have hk' : 0<‖k‖ := norm_pos_iff.mpr hk
+  let S : ℝ := R+2*‖η‖/‖k‖+4*C/(c*‖k‖^2)+1
+  have hs1 : 0≤2*‖η‖/‖k‖ := by positivity
+  have hs2 : 0≤4*C/(c*‖k‖^2) := by positivity
+  refine ⟨S,by dsimp [S]; linarith,?_⟩
+  intro r hrS
+  have hr : 0<r := by dsimp [S] at hrS; linarith
+  have hrR : R≤r := by dsimp [S] at hrS; linarith
+  have hη : 2*‖η‖≤r*‖k‖ := by
+    apply (div_le_iff₀ hk').mp
+    dsimp [S] at hrS
+    linarith
+  have hc' : 4*C≤r*(c*‖k‖^2) := by
+    apply (div_le_iff₀ (show 0<c*‖k‖^2 by positivity)).mp
+    dsimp [S] at hrS
+    linarith
+  have hb : 4*C/(r*‖k‖^2)≤c := (div_le_iff₀ (by positivity)).2 (by linarith only [hc'])
+  have herr := (qar_a28_ray_error_scaled W A k η hk C r hC hr hη (he _)).trans hb
+  have htri := norm_sub_le (W (r • k+η)) (W (r • k+η)-A (r • k+η))
+  rw [sub_sub_cancel] at htri
+  have ht := mul_le_mul_of_nonneg_left htri hr.le
+  nlinarith only [ha r hrR,herr,ht]
+
+
+theorem qar_a28_actual_approx_ray_lower (M : QARModelA18) (f : SchwartzMap avPairSpace ℂ)
+    (k η : avPairSpace) (hk : k≠0) (m : ℕ) (R C c T : ℝ)
+    (hC : 0≤C) (hc : 0<c) (hT : 0<T)
+    (he : ∀ ξ,‖qarA20ReferencePair M (avLocalizedTest ξ f)-qarA25UVApproxAmp M m R f ξ‖≤C*avDecay 2 ξ)
+    (ha : ∀ r : ℝ,T≤r → 2*c≤r*‖qarA25UVApproxAmp M m R f (r • k+η)‖) :
+    ∃ S : ℝ,0<S ∧ ∀ r : ℝ,S≤r → c≤r*‖qarA20ReferencePair M (avLocalizedTest (r • k+η) f)‖ :=
+  qar_a28_ray_approx_lower _ _ k η hk C c T hC hc hT he ha
+
+
+structure qarA29MeromorphicRef (q : ℝ → ℝ) where
+  V : ℂ → ℂ
+  meromorphic : ∀ p, MeromorphicAt V p
+  realAnalytic : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ)
+  realValue : ∀ t : ℝ, V (t:ℂ)=-(q t:ℂ)
+
+
+def qarA29Cleared (V : ℂ → ℂ) (p : ℂ) (m : ℕ) (F : ℂ → ℂ) : Prop :=
+  AnalyticAt ℂ F p ∧ V =ᶠ[𝓝[≠] p] (fun z => F z/(z-p)^m)
+
+
+theorem qar_a29_theta_meromorphic_ref (q : ℝ → ℝ) (h : ThetaRealizable q) :
+    Nonempty (qarA29MeromorphicRef q) := by
+  obtain ⟨T,hT⟩ := qar_a27_tau_exists q h
+  exact ⟨⟨T.potential,qar_a27_tau_meromorphic T,qar_a27_tau_real_analytic T,hT⟩⟩
+
+
+theorem qar_a29_ref_shift (q : ℝ → ℝ) (T : qarA29MeromorphicRef q) (b : ℝ) :
+    Nonempty (qarA29MeromorphicRef (fun t => q t+b)) := by
+  refine ⟨⟨fun z => T.V z-(b:ℂ),fun p => (T.meromorphic p).sub analyticAt_const.meromorphicAt,
+    fun t => (T.realAnalytic t).sub analyticAt_const,?_⟩⟩
+  intro t
+  rw [T.realValue]
+  push_cast
+  ring
+
+
+noncomputable def qarA29LineRef (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (r : ℝ) : qarA29MeromorphicRef (qarA27Line q0 q1 r) := by
+  refine ⟨fun z => (1-(r:ℂ))*T0.V z+(r:ℂ)*T1.V z,?_,?_,?_⟩
+  · intro p
+    exact (analyticAt_const.meromorphicAt.mul (T0.meromorphic p)).add
+      (analyticAt_const.meromorphicAt.mul (T1.meromorphic p))
+  · intro t
+    exact (analyticAt_const.mul (T0.realAnalytic t)).add (analyticAt_const.mul (T1.realAnalytic t))
+  · intro t
+    rw [T0.realValue,T1.realValue]
+    unfold qarA27Line
+    push_cast
+    ring
+
+
+theorem qar_a29_ref_line (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (r : ℝ) : Nonempty (qarA29MeromorphicRef (qarA27Line q0 q1 r)) :=
+  ⟨qarA29LineRef q0 q1 T0 T1 r⟩
+
+
+theorem qar_a7_double_pole_nonzero_quantized (V H : ℝ → ℂ) (hH : atSmooth H) (h0 : H 0≠0)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
+    (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hV : ∀ t∈U, V t=H t/(t:ℂ)^2)
+    (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) :
+    ∃ k, 0 < k ∧ k < n ∧ H 0=(k:ℂ)*((k:ℂ)+1) := by
+  obtain ⟨k,hk,he⟩ := qar_a7_double_pole_quantized V H hH U hU hU0 hnear hV n hn c hs
+  refine ⟨k,?_,hk,he⟩
+  by_contra hh
+  have hk0 : k=0 := by omega
+  exact h0 (by simpa [hk0] using he)
+
+
+theorem qar_a7_clear_cons (m : ℕ) (H : ℝ → ℂ) (a : ℂ × List ℕ) (p : ajPoly) (N : ℕ) (t : ℝ) :
+    qarA7Clear m H (a::p) N t=a.1*qarA7RegMon m H a.2 t*(t:ℂ)^(N-qarA7Weight m a.2)+qarA7Clear m H p N t := rfl
+
+
+theorem qar_a7_clear_zero_top_sum (m : ℕ) (H : ℝ → ℂ) (p : ajPoly) (N n : ℕ) (M : ℂ)
+    (hb : ∀ a∈p, qarA7Weight m a.2≤N)
+    (he : ∀ a∈p, qarA7Weight m a.2=N ↔ a.2.length=n)
+    (hm : ∀ a∈p, a.2.length=n → qarA7RegMon m H a.2 0=M) :
+    qarA7Clear m H p N 0=qarA4TopSum p n*M := by
+  induction p with
+  | nil => simp [qarA7Clear,qarA4TopSum]
+  | cons a p ih =>
+    have hh := ih (fun b hb' => hb b (List.mem_cons_of_mem _ hb'))
+      (fun b hb' => he b (List.mem_cons_of_mem _ hb'))
+      (fun b hb' => hm b (List.mem_cons_of_mem _ hb'))
+    rw [qar_a7_clear_cons,hh]
+    change a.1*qarA7RegMon m H a.2 0*(↑(0:ℝ):ℂ)^(N-qarA7Weight m a.2)+qarA4TopSum p n*M=
+      ((if a.2.length=n then a.1 else 0)+qarA4TopSum p n)*M
+    by_cases hl : a.2.length=n
+    · rw [(he a List.mem_cons_self).mpr hl,Nat.sub_self,pow_zero,mul_one,hm a List.mem_cons_self hl,ite_eq_left hl]
+      ring
+    · have hn : qarA7Weight m a.2≠N := fun h => hl ((he a List.mem_cons_self).mp h)
+      have hlt : qarA7Weight m a.2 < N := lt_of_le_of_ne (hb a List.mem_cons_self) hn
+      have hsub : N-qarA7Weight m a.2≠0 := by omega
+      rw [Complex.ofReal_zero,zero_pow hsub,mul_zero,ite_eq_right hl]
+      ring
+
+
+theorem qar_a7_high_weight_formula (k i : ℕ) (a : ℂ × List ℕ) (ha : a∈aoIter 1 (ajGD i)) :
+    qarA7Weight (2+k) a.2=2*i+1+k*a.2.length := by
+  have hg := (qar_a4_iter_grade 1 i a ha).2
+  unfold qarA7Weight
+  rw [Nat.add_mul]
+  omega
+
+
+theorem qar_a7_high_weight_bound (k i : ℕ) (a : ℂ × List ℕ) (ha : a∈aoIter 1 (ajGD i)) :
+    qarA7Weight (2+k) a.2≤(2+k)*i+1 := by
+  have hl := Nat.mul_le_mul_left k (qar_a4_iter_length_bound 1 i a ha)
+  rw [qar_a7_high_weight_formula k i a ha,Nat.add_mul]
+  omega
+
+
+theorem qar_a7_high_weight_top_iff (k i : ℕ) (hk : 0 < k) (a : ℂ × List ℕ)
+    (ha : a∈aoIter 1 (ajGD i)) :
+    qarA7Weight (2+k) a.2=(2+k)*i+1 ↔ a.2.length=i := by
+  rw [qar_a7_high_weight_formula k i a ha,Nat.add_mul]
+  constructor
+  · intro h
+    by_contra hn
+    have hl : a.2.length < i := lt_of_le_of_ne (qar_a4_iter_length_bound 1 i a ha) hn
+    have hh := Nat.mul_lt_mul_of_pos_left hl hk
+    omega
+  · intro h
+    rw [h]
+    omega
+
+
+theorem qar_a7_regmon_zero_sum (m : ℕ) (H : ℝ → ℂ) (js : List ℕ) (h : js.sum=0) :
+    qarA7RegMon m H js 0=(H 0)^js.length := by
+  induction js with
+  | nil => simp [qarA7RegMon]
+  | cons j js ih =>
+    simp only [List.sum_cons] at h
+    have hj : j=0 := by omega
+    have hs : js.sum=0 := by omega
+    subst j
+    simp only [qarA7RegMon,qarA7RegJet,List.length_cons,ih hs,pow_succ']
+
+
+theorem qar_a7_regmon_one_sum (m : ℕ) (H : ℝ → ℂ) (js : List ℕ) (h : js.sum=1) :
+    qarA7RegMon m H js 0=(H 0)^(js.length-1)*qarA7RegJet m H 1 0 := by
+  induction js with
+  | nil => simp at h
+  | cons j js ih =>
+    simp only [List.sum_cons] at h
+    by_cases hj : j=0
+    · subst j
+      have hs : js.sum=1 := by omega
+      have hl : 0 < js.length := by cases js with | nil => simp at hs | cons a l => simp
+      change H 0 * qarA7RegMon m H js 0=(H 0)^js.length*qarA7RegJet m H 1 0
+      rw [ih hs]
+      have he : (H 0)^js.length=(H 0)^(js.length-1)*H 0 := by
+        conv_lhs => rw [show js.length=js.length-1+1 by omega]
+        rw [pow_succ]
+      rw [he]
+      ring
+    · have hj' : j=1 := by omega
+      have hs : js.sum=0 := by omega
+      subst j
+      simp only [qarA7RegMon,List.length_cons,Nat.add_sub_cancel,qar_a7_regmon_zero_sum m H js hs]
+      ring
+
+
+theorem qar_a7_high_pole_top_value (H : ℝ → ℂ) (k n : ℕ) (hk : 0 < k) :
+    qarA7Clear (2+k) H (aoIter 1 (ajGD n)) ((2+k)*n+1) 0 =
+      ((n:ℂ)*qarA4PureCoefficient n)*((H 0)^(n-1)*qarA7RegJet (2+k) H 1 0) := by
+  have h := qar_a7_clear_zero_top_sum (2+k) H (aoIter 1 (ajGD n)) ((2+k)*n+1) n
+    ((H 0)^(n-1)*qarA7RegJet (2+k) H 1 0)
+    (qar_a7_high_weight_bound k n) (qar_a7_high_weight_top_iff k n hk)
+    (by
+      intro a ha he
+      have hg := (qar_a4_iter_grade 1 n a ha).2
+      have hs : a.2.sum=1 := by omega
+      rw [qar_a7_regmon_one_sum _ _ _ hs,he])
+  change qarA7Clear (2+k) H (ajDiff (ajGD n)) ((2+k)*n+1) 0=_
+  change qarA7Clear (2+k) H (ajDiff (ajGD n)) ((2+k)*n+1) 0=_ at h
+  rw [h]
+  change qarA4TopSum (ajDiff (ajGD n)) n * _ = _
+  rw [qar_a4_top_sum_diff]
+  rfl
+
+
+theorem qar_a7_regjet_zero_nonzero (m : ℕ) (hm : 0 < m) (H : ℝ → ℂ) (h0 : H 0≠0) (j : ℕ) :
+    qarA7RegJet m H j 0≠0 := by
+  induction j with
+  | zero => exact h0
+  | succ j ih =>
+    rw [qar_a7_regjet_zero_succ]
+    have h : ((m+j:ℕ):ℂ)≠0 := by exact_mod_cast (show m+j≠0 by omega)
+    exact mul_ne_zero (neg_ne_zero.mpr h) ih
+
+
+theorem qar_a7_high_pole_impossible (V H : ℝ → ℂ) (hH : atSmooth H) (h0 : H 0≠0)
+    (k : ℕ) (hk : 0 < k) (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
+    (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hV : ∀ t∈U, V t=H t/(t:ℂ)^(2+k))
+    (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) : False := by
+  have hz := qar_a7_stationary_dominant_zero V H (2+k) (by omega) hH U hU hU0 hnear hV n ((2+k)*n+1) hn c hs
+    (fun i _ hi a ha => (qar_a7_high_weight_bound k i a ha).trans
+      (Nat.add_le_add_right (Nat.mul_le_mul_left (2+k) hi) 1))
+    (fun i _ hi a ha => lt_of_le_of_lt (qar_a7_high_weight_bound k i a ha)
+      (Nat.add_lt_add_right (Nat.mul_lt_mul_of_pos_left hi (by omega : 0 < 2+k)) 1))
+  rw [qar_a7_high_pole_top_value H k n hk] at hz
+  have hn' : (n:ℂ)≠0 := by exact_mod_cast (ne_of_gt hn)
+  exact (mul_ne_zero (mul_ne_zero hn' (qar_a4_pure_coefficient_nonzero n))
+    (mul_ne_zero (pow_ne_zero _ h0) (qar_a7_regjet_zero_nonzero (2+k) (by omega) H h0 1))) hz
+
+
+theorem qar_a7_flow_nonempty (i : ℕ) (a : ℂ × List ℕ) (ha : a∈aoIter 1 (ajGD i)) :
+    0 < a.2.length := by
+  have hg := qar_a4_iter_grade 1 i a ha
+  rcases a with ⟨c,js⟩
+  cases js with
+  | nil => simp at hg
+  | cons j js => simp
+
+
+theorem qar_a7_simple_weight_bound (i : ℕ) (a : ℂ × List ℕ) (ha : a∈aoIter 1 (ajGD i)) :
+    qarA7Weight 1 a.2≤2*i := by
+  have hg := (qar_a4_iter_grade 1 i a ha).2
+  have hl := qar_a7_flow_nonempty i a ha
+  unfold qarA7Weight
+  omega
+
+
+theorem qar_a7_simple_pole_impossible (V H : ℝ → ℂ) (hH : atSmooth H) (h0 : H 0≠0)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
+    (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hV : ∀ t∈U, V t=H t/(t:ℂ)^1)
+    (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) : False := by
+  have hz := qar_a7_stationary_dominant_zero V H 1 (by omega) hH U hU hU0 hnear hV n (2*n) hn c hs
+    (fun i _ hi a ha => (qar_a7_simple_weight_bound i a ha).trans (by omega))
+    (fun i _ hi a ha => lt_of_le_of_lt (qar_a7_simple_weight_bound i a ha) (by omega))
+  obtain ⟨p,hp,hg⟩ := aj_gd_flow_normal n hn
+  change qarA7Clear 1 H (ajDiff (ajGD n)) (2*n) 0=0 at hz
+  rw [hp,qar_a7_clear_cons] at hz
+  have hl : ∀ a∈p, qarA7Weight 1 a.2 < 2*n := by
+    intro a ha
+    obtain ⟨h1,h2⟩ := hg a ha
+    unfold qarA7Weight
+    omega
+  have hw : qarA7Weight 1 [2*n-1]=2*n := by simp [qarA7Weight]; omega
+  rw [qar_a7_clear_zero_strict 1 H p (2*n) hl,hw,Nat.sub_self,pow_zero,mul_one,add_zero] at hz
+  change (-2:ℂ)*(qarA7RegJet 1 H (2*n-1) 0*1)=0 at hz
+  exact (mul_ne_zero (by norm_num) (mul_ne_zero (qar_a7_regjet_zero_nonzero 1 (by omega) H h0 _) one_ne_zero)) hz
+
+
+theorem qar_a7_finite_pole_order_two (V H : ℝ → ℂ) (m : ℕ) (hm : 0 < m) (hH : atSmooth H) (h0 : H 0≠0)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
+    (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hV : ∀ t∈U, V t=H t/(t:ℂ)^m)
+    (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) : m=2 := by
+  by_contra hne
+  by_cases h1 : m=1
+  · subst m
+    exact qar_a7_simple_pole_impossible V H hH h0 U hU hU0 hnear hV n hn c hs
+  · obtain ⟨k,hk,hkm⟩ : ∃ k : ℕ, 0 < k ∧ m=2+k := ⟨m-2,by omega,by omega⟩
+    subst m
+    exact qar_a7_high_pole_impossible V H hH h0 k hk U hU hU0 hnear hV n hn c hs
+
+
+theorem qar_a7_finite_pole_quantization (V H : ℝ → ℂ) (m : ℕ) (hm : 0 < m) (hH : atSmooth H) (h0 : H 0≠0)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
+    (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hV : ∀ t∈U, V t=H t/(t:ℂ)^m)
+    (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) :
+    m=2 ∧ ∃ k, 0 < k ∧ k < n ∧ H 0=(k:ℂ)*((k:ℂ)+1) := by
+  have he := qar_a7_finite_pole_order_two V H m hm hH h0 U hU hU0 hnear hV n hn c hs
+  subst m
+  exact ⟨rfl,qar_a7_double_pole_nonzero_quantized V H hH h0 U hU hU0 hnear hV n hn c hs⟩
+
+
+theorem qar_a29_finite_pole (V F : ℂ → ℂ) (p : ℂ) (m : ℕ) (hm : 0 < m)
+    (hV : ∀ z, MeromorphicAt V z) (hreal : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ))
+    (hF : qarA29Cleared V p m F) (hF0 : F p≠0)
+    (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (hs : ∀ t : ℝ, ajValue (fun u : ℝ => V (u:ℂ)) (ajStationary n c) t=0) :
+    m=2 ∧ ∃ k, 0<k ∧ k<n ∧ F p=(k:ℂ)*((k:ℂ)+1) := by
+  obtain ⟨H,hH,hGerm⟩ := qar_a27_analytic_slice_cutoff F p hF.1
+  have hH0 : H 0=F p := by
+    have hh := hGerm.eq_of_nhds
+    simpa [qarA27Slice] using hh
+  have hE := qar_a27_slice_punctured p _ hF.2
+  have hA := qar_a27_slice_punctured p _ (hV p).eventually_analyticAt
+  have hZ := qar_a27_slice_punctured p _ (stationary_continue_independent V hV hreal n c hs p)
+  have hCombined : ∀ᶠ t : ℝ in 𝓝[≠] (0:ℝ),
+      AnalyticAt ℂ V ((t:ℂ)+p) ∧ qarA27CValue V (ajStationary n c) ((t:ℂ)+p)=0 ∧
+      qarA27Slice V p t=H t/(t:ℂ)^m := by
+    filter_upwards [hA,hZ,hE,hGerm.filter_mono nhdsWithin_le_nhds] with t h1 h2 h3 h4
+    refine ⟨h1,h2,?_⟩
+    change V ((t:ℂ)+p)=_
+    rw [h3]
+    change H t=F ((t:ℂ)+p) at h4
+    rw [h4,add_sub_cancel_right]
+  obtain ⟨U,hU,hU0,hnear,hall⟩ := qar_a27_punctured_open _ hCombined
+  have hstation : ∀ t∈U, ajValue (qarA27Slice V p) (ajStationary n c) t=0 := by
+    intro t ht
+    rw [qar_a27_slice_value V p U hU (fun u hu => (hall u hu).1) _ t ht]
+    exact (hall t ht).2.1
+  obtain ⟨he,k,hk,hkn,hval⟩ := qar_a7_finite_pole_quantization (qarA27Slice V p) H m hm hH
+    (by rwa [hH0]) U hU hU0 hnear (fun t ht => (hall t ht).2.2) n hn c hstation
+  rw [hH0] at hval
+  exact ⟨he,k,hk,hkn,hval⟩
+
+
+theorem qar_a29_negative_order_factor (V : ℂ → ℂ) (p : ℂ) (hm : MeromorphicAt V p)
+    (ho : meromorphicOrderAt V p < 0) :
+    ∃ (m : ℕ) (F : ℂ → ℂ), 0 < m ∧ F p≠0 ∧ qarA29Cleared V p m F := by
+  have hfinite : meromorphicOrderAt V p≠⊤ := by
+    intro he
+    rw [he] at ho
+    exact (not_lt_of_ge le_top) ho
+  obtain ⟨i,hi⟩ := WithTop.ne_top_iff_exists.mp hfinite
+  have hi0 : i<0 := by
+    rw [← hi] at ho
+    exact_mod_cast ho
+  let m := (-i).toNat
+  have hmi : (m:ℤ)=-i := Int.toNat_of_nonneg (by omega)
+  have hm0 : 0 < m := by omega
+  obtain ⟨F,hF,hF0,hform⟩ := (meromorphicOrderAt_eq_int_iff (n := i) hm).mp hi.symm
+  refine ⟨m,F,hm0,hF0,hF,?_⟩
+  filter_upwards [hform] with z hz
+  rw [hz,show i=-(m:ℤ) by omega,zpow_neg,zpow_natCast,smul_eq_mul,div_eq_mul_inv]
+  ring
+
+
+theorem qar_a29_all_cleared (V : ℂ → ℂ) (hV : ∀ z, MeromorphicAt V z)
+    (hreal : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ)) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (hs : ∀ t : ℝ, ajValue (fun u : ℝ => V (u:ℂ)) (ajStationary n c) t=0) (p : ℂ) :
+    ∃ (F : ℂ → ℂ) (k : ℕ), k<n ∧ qarA29Cleared V p 2 F ∧ F p=(k:ℂ)*((k:ℂ)+1) := by
+  by_cases ho : meromorphicOrderAt V p<0
+  · obtain ⟨m,F,hm,hF0,hF⟩ := qar_a29_negative_order_factor V p (hV p) ho
+    obtain ⟨he,k,_,hk,hval⟩ := qar_a29_finite_pole V F p m hm hV hreal hF hF0 n hn c hs
+    subst m
+    exact ⟨F,k,hk,hF,hval⟩
+  · obtain ⟨G,hG,he⟩ := ((hV p).meromorphicOrderAt_nonneg_iff).mp (le_of_not_gt ho)
+    let F := fun z : ℂ => (z-p)^2*G z
+    refine ⟨F,0,hn,⟨((analyticAt_id.sub analyticAt_const).pow 2).mul hG,?_⟩,by simp [F]⟩
+    filter_upwards [he,self_mem_nhdsWithin] with z hz hnz
+    have hne : z≠p := by simpa using hnz
+    rw [hz]
+    dsimp [F]
+    field_simp [sub_ne_zero.mpr hne]
+
+
+theorem qar_a29_cleared_principal (V F : ℂ → ℂ) (p : ℂ) (h : qarA29Cleared V p 2 F) :
+    PrincipalPart V p (F p) := by
+  unfold PrincipalPart
+  apply (h.1.continuousAt.mono_left nhdsWithin_le_nhds).congr'
+  filter_upwards [h.2,self_mem_nhdsWithin] with z hz hnz
+  have hne : z≠p := by simpa using hnz
+  rw [hz]
+  field_simp [sub_ne_zero.mpr hne]
+
+
+noncomputable def qarA29Obs (V : ℂ → ℂ) (p : ℂ) : ℝ := by
+  classical
+  exact if h : ∃ a : ℂ, PrincipalPart V p a then (Classical.choose h).re/2 else 0
+
+
+theorem principalPart_unique {v : ℂ → ℂ} {p a b : ℂ}
+    (ha : PrincipalPart v p a) (hb : PrincipalPart v p b) : a = b := by
+  exact tendsto_nhds_unique ha hb
+
+
+theorem qar_a29_obs_of_principal (V : ℂ → ℂ) (p a : ℂ) (h : PrincipalPart V p a) :
+    qarA29Obs V p=a.re/2 := by
+  classical
+  unfold qarA29Obs
+  have he : ∃ b : ℂ, PrincipalPart V p b := ⟨a,h⟩
+  rw [dite_eq_left he,principalPart_unique (Classical.choose_spec he) h]
+
+
+theorem qar_a29_constant_principal (b p : ℂ) : PrincipalPart (fun _ => b) p 0 :=
+  principalPart_regular continuousAt_const
+
+
+theorem qar_a29_principal_tri (V : ℂ → ℂ) (p : ℂ) (k : ℕ)
+    (h : PrincipalPart V p ((k:ℂ)*((k:ℂ)+1))) : qarA29Obs V p=qarA27Tri k := by
+  rw [qar_a29_obs_of_principal V p _ h]
+  unfold qarA27Tri
+  simp [Complex.mul_re,Complex.add_re,Complex.add_im]
+
+
+theorem qar_a29_punctured_eq_nhds (f g : ℝ → ℂ) (hf : ContinuousAt f 0)
+    (hg : ContinuousAt g 0) (he : f =ᶠ[𝓝[≠] (0:ℝ)] g) : f =ᶠ[𝓝 (0:ℝ)] g := by
+  have h0 := qar_a7_punctured_eq_zero f g hf hg he
+  change ∀ᶠ t : ℝ in 𝓝[≠] (0:ℝ), f t = g t at he
+  rw [eventually_nhdsWithin_iff] at he
+  filter_upwards [he] with t ht
+  by_cases hz : t=0
+  · simpa [hz] using h0
+  · exact ht hz
+
+
+theorem qar_a29_punctured_deriv_eq (f g : ℝ → ℂ) (hf : ContinuousAt f 0)
+    (hg : ContinuousAt g 0) (he : f =ᶠ[𝓝[≠] (0:ℝ)] g) : deriv f 0=deriv g 0 :=
+  (qar_a29_punctured_eq_nhds f g hf hg he).deriv_eq
+
+
+theorem qar_a29_smooth_hasDeriv (F : ℝ → ℂ) (hF : atSmooth F) (t : ℝ) :
+    HasDerivAt F (deriv F t) t := (at_smooth_all_jets F hF 0 t).hasDerivAt
+
+
+theorem qar_a29_regjet_first_derivative (H : ℝ → ℂ) (hH : atSmooth H) :
+    deriv (qarA7RegJet 2 H 1) 0= -deriv H 0 := by
+  have hd := qar_a29_smooth_hasDeriv H hH 0
+  have he := qar_a29_smooth_hasDeriv (deriv H) (at_smooth_deriv H hH) 0
+  have h := ((qar_a7_realcast_derivative 0).mul he).sub (hd.const_mul (2:ℂ))
+  have h' : HasDerivAt (qarA7RegJet 2 H 1) (-deriv H 0) 0 := by
+    have hfun : qarA7RegJet 2 H 1 = (fun r : ℝ => (r:ℂ)) * deriv H - (fun y : ℝ => 2 * H y) := by
+      funext t
+      change (t:ℂ)*deriv H t-((2+0:ℕ):ℂ)*H t = (t:ℂ)*deriv H t-2*H t
+      norm_num
+    rw [hfun]
+    convert h using 1
+    simp
+    ring
+  exact h'.deriv
+
+
+theorem qar_a29_flow_euler (V H : ℝ → ℂ) (hH : atSmooth H)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0)
+    (hV : ∀ t∈U,V t=H t/(t:ℂ)^2) (j n : ℕ) (t : ℝ) (ht : t∈U) :
+    qarA7Flow H (j+1) n t=(t:ℂ)*deriv (qarA7Flow H j n) t-((2*n+j:ℕ):ℂ)*qarA7Flow H j n t := by
+  let N : ℕ := 2*n+j
+  let F := qarA7Flow H j n
+  have hF : atSmooth F := qar_a7_flow_smooth H hH j n
+  by_cases hN : N=0
+  · have hn : n=0 := by dsimp [N] at hN; omega
+    have hj : j=0 := by dsimp [N] at hN; omega
+    subst n; subst j
+    have h0 : qarA7Flow H 0 0=(fun _ => (1:ℂ)) := by funext x; simp [qarA7Flow,qarA7RegValue,aoIter,ajGD,qarA7RegMon]
+    have h1 : qarA7Flow H 1 0 t=0 := by simp [qarA7Flow,qarA7RegValue,aoIter,ajGD,ajDiff,ajDMon]
+    rw [h0,h1]
+    simp
+  · have hN' : N-1+1=N := by omega
+    have hN'' : N-1+2=N+1 := by omega
+    have hz : (t:ℂ)≠0 := by exact_mod_cast hU0 t ht
+    have hq := qar_a7_quotient_derivative F t (deriv F t) (N-1) (hU0 t ht) (qar_a29_smooth_hasDeriv F hF t)
+    rw [hN',hN''] at hq
+    have he : aoF V j n =ᶠ[𝓝 t] (fun s => F s/(s:ℂ)^N) := by
+      filter_upwards [hU.mem_nhds ht] with s hs
+      have hzs : (s:ℂ)≠0 := by exact_mod_cast hU0 s hs
+      have hh := qar_a7_flow_scaled V H s (fun i => qar_a7_regjet_scaled V H 2 (by omega) hH U hU hU0 hV i s hs) j n
+      apply (eq_div_iff (pow_ne_zero N hzs)).2
+      exact (mul_comm _ _).trans hh.symm
+    have hd := (hq.congr_of_eventuallyEq he).deriv
+    rw [(ao_f_derivative V j n t (fun i => qar_a7_actual_differentiable V H 2 (by omega) hH U hU hU0 hV i t ht)).deriv] at hd
+    have hs := qar_a7_flow_scaled V H t (fun i => qar_a7_regjet_scaled V H 2 (by omega) hH U hU hU0 hV i t ht) (j+1) n
+    change qarA7Flow H (j+1) n t=(t:ℂ)^(N+1)*aoF V (j+1) n t at hs
+    rw [hs]
+    have hh := (eq_div_iff (pow_ne_zero (N+1) hz)).mp hd
+    change (t:ℂ)^(N+1)*aoF V (j+1) n t=(t:ℂ)*deriv F t-(N:ℂ)*F t
+    exact (mul_comm _ _).trans hh
+
+
+theorem qar_a29_flow_first_step (V H : ℝ → ℂ) (hH : atSmooth H)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0)
+    (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ),t∈U) (hV : ∀ t∈U,V t=H t/(t:ℂ)^2)
+    (j n : ℕ) :
+    deriv (qarA7Flow H (j+1) n) 0=(1-((2*n+j:ℕ):ℂ))*deriv (qarA7Flow H j n) 0 := by
+  let F := qarA7Flow H j n
+  let G := fun t : ℝ => (t:ℂ)*deriv F t-((2*n+j:ℕ):ℂ)*F t
+  have hF := qar_a7_flow_smooth H hH j n
+  have hG : atSmooth G := (qar_a7_realcast_smooth.mul (at_smooth_deriv _ hF)).sub (contDiff_const.mul hF)
+  have he : qarA7Flow H (j+1) n =ᶠ[𝓝[≠] (0:ℝ)] G := by
+    filter_upwards [hnear] with t ht
+    exact qar_a29_flow_euler V H hH U hU hU0 hV j n t ht
+  rw [qar_a29_punctured_deriv_eq _ _ (qar_a7_flow_smooth H hH (j+1) n).continuous.continuousAt hG.continuous.continuousAt he]
+  have hd := ((qar_a7_realcast_derivative 0).mul (qar_a29_smooth_hasDeriv (deriv F) (at_smooth_deriv _ hF) 0)).sub
+    ((qar_a29_smooth_hasDeriv F hF 0).const_mul ((2*n+j:ℕ):ℂ))
+  have hd' : HasDerivAt G ((1-((2*n+j:ℕ):ℂ))*deriv F 0) 0 := by
+    convert hd using 1
+    simp
+    ring
+  exact hd'.deriv
+
+
+theorem qar_a29_lenard_first_derivative (V H : ℝ → ℂ) (hH : atSmooth H)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0)
+    (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ),t∈U) (hV : ∀ t∈U,V t=H t/(t:ℂ)^2) (n : ℕ) :
+    -(2*(n:ℂ)+1)*deriv (qarA7Flow H 0 (n+1)) 0=
+      2*(n:ℂ)*(4*H 0-4*(n:ℂ)^2+1)*deriv (qarA7Flow H 0 n) 0+
+        (8*(n:ℂ)+2)*deriv H 0*qarA7Flow H 0 n 0 := by
+  let F := fun j k => qarA7Flow H j k
+  let J := qarA7RegJet 2 H 1
+  let R := fun t : ℝ => F 3 n t-4*H t*F 1 n t-2*J t*F 0 n t
+  have hF (j k : ℕ) : atSmooth (F j k) := qar_a7_flow_smooth H hH j k
+  have hJ : atSmooth J := qar_a7_regjet_smooth 2 H hH 1
+  have hR : atSmooth R := ((hF 3 n).sub ((contDiff_const.mul hH).mul (hF 1 n))).sub
+    ((contDiff_const.mul hJ).mul (hF 0 n))
+  have he : F 1 (n+1) =ᶠ[𝓝[≠] (0:ℝ)] R := by
+    filter_upwards [hnear] with t ht
+    exact qar_a7_lenard_regularized V H hH U hU hU0 hV n t ht
+  have hd := qar_a29_punctured_deriv_eq _ _ (hF 1 (n+1)).continuous.continuousAt hR.continuous.continuousAt he
+  have hdR := ((qar_a29_smooth_hasDeriv _ (hF 3 n) 0).sub
+    (((qar_a29_smooth_hasDeriv H hH 0).const_mul (4:ℂ)).mul (qar_a29_smooth_hasDeriv _ (hF 1 n) 0))).sub
+      (((qar_a29_smooth_hasDeriv J hJ 0).const_mul (2:ℂ)).mul (qar_a29_smooth_hasDeriv _ (hF 0 n) 0))
+  change deriv (F 1 (n+1)) 0=deriv R 0 at hd
+  rw [show deriv R 0=_ from hdR.deriv] at hd
+  simp only [F,J] at hd
+  rw [qar_a29_regjet_first_derivative H hH,qar_a7_regjet_zero_succ 2 H 0,
+    qar_a7_flow_zero_step H 0 n,
+    qar_a29_flow_first_step V H hH U hU hU0 hnear hV 0 (n+1),
+    qar_a29_flow_first_step V H hH U hU hU0 hnear hV 2 n,
+    qar_a29_flow_first_step V H hH U hU hU0 hnear hV 1 n,
+    qar_a29_flow_first_step V H hH U hU hU0 hnear hV 0 n] at hd
+  simp only [qarA7RegJet,Nat.cast_add,Nat.cast_mul,Nat.cast_ofNat,Nat.cast_one,add_zero] at hd
+  linear_combination hd
+
+
+theorem qar_a29_pow_zero_derivative (m : ℕ) (hm : 2 ≤ m) :
+    HasDerivAt (fun t : ℝ => (t:ℂ)^m) 0 0 := by
+  have hd := (qar_a7_realcast_derivative 0).pow m
+  have hfun : (fun t : ℝ => (t:ℂ)^m) = (fun t : ℝ => (t:ℂ))^m := by
+    funext t
+    simp only [Pi.pow_apply]
+  rw [hfun]
+  apply hd.congr_deriv
+  simp [show m-1≠0 by omega]
+
+
+theorem qar_a29_stationary_first_zero (V H : ℝ → ℂ) (hH : atSmooth H)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0)
+    (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ),t∈U) (hV : ∀ t∈U,V t=H t/(t:ℂ)^2)
+    (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) (hs : ∀ t∈U,ajValue V (ajStationary n c) t=0) :
+    deriv (qarA7Flow H 0 n) 0=0 := by
+  let F := fun i => qarA7Flow H 1 i
+  let L := fun t : ℝ => F n t+∑ i ∈ Finset.range (n-1), c (i+1)*((t:ℂ)^(2*(n-(i+1)))*F (i+1) t)
+  have hF (i : ℕ) : atSmooth (F i) := qar_a7_flow_smooth H hH 1 i
+  have hdS : HasDerivAt (fun t : ℝ => ∑ i ∈ Finset.range (n-1), c (i+1)*((t:ℂ)^(2*(n-(i+1)))*F (i+1) t)) 0 0 := by
+    have hd (i : ℕ) (hi : i∈Finset.range (n-1)) : HasDerivAt (fun t : ℝ => c (i+1)*((t:ℂ)^(2*(n-(i+1)))*F (i+1) t)) 0 0 := by
+      have hlt := Finset.mem_range.mp hi
+      have hm : 2≤2*(n-(i+1)) := by omega
+      have he := ((qar_a29_pow_zero_derivative _ hm).mul (qar_a29_smooth_hasDeriv _ (hF (i+1)) 0)).const_mul (c (i+1))
+      simpa [Pi.mul_apply,show 2*(n-(i+1))≠0 by omega] using he
+    have hsum : HasDerivAt (fun t : ℝ => ∑ i ∈ Finset.range (n-1), c (i+1)*((t:ℂ)^(2*(n-(i+1)))*F (i+1) t)) (∑ _i ∈ Finset.range (n-1), (0:ℂ)) 0 := by
+      apply HasDerivAt.fun_sum
+      exact hd
+    simpa using hsum
+  have hdL : HasDerivAt L (deriv (F n) 0) 0 := by
+    simpa only [L,add_zero] using (qar_a29_smooth_hasDeriv _ (hF n) 0).fun_add hdS
+  have he : L =ᶠ[𝓝[≠] (0:ℝ)] (fun _ => (0:ℂ)) := by
+    filter_upwards [hnear] with t ht
+    have hscale (i : ℕ) : F i t=(t:ℂ)^(2*i+1)*aoF V 1 i t :=
+      qar_a7_flow_scaled V H t (fun j => qar_a7_regjet_scaled V H 2 (by omega) hH U hU hU0 hV j t ht) 1 i
+    have hsum : (∑ i ∈ Finset.range (n-1),c (i+1)*((t:ℂ)^(2*(n-(i+1)))*F (i+1) t))=
+        (t:ℂ)^(2*n+1)*(∑ i ∈ Finset.range (n-1),c (i+1)*aoF V 1 (i+1) t) := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro i hi
+      have hlt := Finset.mem_range.mp hi
+      rw [hscale]
+      have hpow : (t:ℂ)^(2*(n-(i+1)))*(t:ℂ)^(2*(i+1)+1)=(t:ℂ)^(2*n+1) := by
+        rw [← pow_add,show 2*(n-(i+1))+(2*(i+1)+1)=2*n+1 by omega]
+      calc
+        _ = c (i+1)*((t:ℂ)^(2*(n-(i+1)))*(t:ℂ)^(2*(i+1)+1))*aoF V 1 (i+1) t := by ring
+        _ = _ := by rw [hpow]; ring
+    change F n t+_ =0
+    rw [hscale,hsum,← mul_add,← ax30_stationary_sum,hs t ht,mul_zero]
+  have hz : deriv L 0=0 := by
+    rw [qar_a29_punctured_deriv_eq _ _ hdL.continuousAt continuous_const.continuousAt he,deriv_const]
+  rw [hdL.deriv] at hz
+  change deriv (qarA7Flow H 1 n) 0=0 at hz
+  rw [qar_a29_flow_first_step V H hH U hU hU0 hnear hV 0 n] at hz
+  have hcast : ((2*n+0:ℕ):ℂ)≠1 := by exact_mod_cast (show 2*n+0≠1 by omega)
+  exact (mul_eq_zero.mp hz).resolve_left (sub_ne_zero.mpr hcast.symm)
+
+
+noncomputable def qarA29Leading (A : ℝ) : ℕ → ℝ
+  | 0 => 1
+  | n+1 => 2*(2*(n:ℝ)+1)*(A-(n:ℝ)*((n:ℝ)+1))*qarA29Leading A n/((n:ℝ)+1)
+
+
+noncomputable def qarA29Subleading (A : ℝ) : ℕ → ℝ
+  | 0 => 0
+  | n+1 => (2*(n:ℝ)*(4*A-4*(n:ℝ)^2+1)*qarA29Subleading A n+
+      (8*(n:ℝ)+2)*qarA29Leading A n)/(2*(n:ℝ)+1)
+
+
+theorem qar_a29_leading_positive (k n : ℕ) (hn : n≤k) :
+    0<qarA29Leading ((k:ℝ)*((k:ℝ)+1)) n := by
+  induction n with
+  | zero => norm_num [qarA29Leading]
+  | succ n ih =>
+    have hnk : (n:ℝ)<(k:ℝ) := by exact_mod_cast (show n<k by omega)
+    have hnon : 0≤(n:ℝ) := by positivity
+    have hgap : 0<(k:ℝ)*((k:ℝ)+1)-(n:ℝ)*((n:ℝ)+1) := by
+      nlinarith [mul_pos (sub_pos.mpr hnk) (show 0<(k:ℝ)+(n:ℝ)+1 by positivity)]
+    have hprev := ih (by omega)
+    rw [qarA29Leading]
+    positivity
+
+
+theorem qar_a29_leading_terminated (k n : ℕ) (hn : k<n) :
+    qarA29Leading ((k:ℝ)*((k:ℝ)+1)) n=0 := by
+  induction n with
+  | zero => omega
+  | succ n ih =>
+    rw [qarA29Leading]
+    by_cases h : k=n
+    · subst n; ring
+    · rw [ih (by omega),mul_zero,zero_div]
+
+
+theorem qar_a29_subleading_positive (k n : ℕ) (hn : 0<n) (hk : n≤k+1) :
+    0<qarA29Subleading ((k:ℝ)*((k:ℝ)+1)) n := by
+  induction n with
+  | zero => omega
+  | succ n ih =>
+    have hnk : (n:ℝ)≤(k:ℝ) := by exact_mod_cast (show n≤k by omega)
+    have hn0 : 0≤(n:ℝ) := by positivity
+    have hk0 : 0≤(k:ℝ) := by positivity
+    have hd : 0<4*((k:ℝ)*((k:ℝ)+1))-4*(n:ℝ)^2+1 := by
+      nlinarith [mul_nonneg (sub_nonneg.mpr hnk) (show 0≤(k:ℝ)+(n:ℝ) by positivity)]
+    have hc := qar_a29_leading_positive k n (by omega)
+    have hp : 0≤qarA29Subleading ((k:ℝ)*((k:ℝ)+1)) n := by
+      by_cases h : n=0
+      · simp [h,qarA29Subleading]
+      · exact (ih (by omega) (by omega)).le
+    rw [qarA29Subleading]
+    positivity
+
+
+theorem qar_a29_subleading_nonzero (k n : ℕ) (hn : 0<n) :
+    qarA29Subleading ((k:ℝ)*((k:ℝ)+1)) n≠0 := by
+  induction n with
+  | zero => omega
+  | succ n ih =>
+    by_cases h : n+1≤k+1
+    · exact ne_of_gt (qar_a29_subleading_positive k (n+1) hn h)
+    · have hnk : (k:ℝ)+1≤(n:ℝ) := by exact_mod_cast (show k+1≤n by omega)
+      have hk0 : 0≤(k:ℝ) := by positivity
+      have hn0 : 0<(n:ℝ) := by exact_mod_cast (show 0<n by omega)
+      have hg : 4*((k:ℝ)*((k:ℝ)+1))-4*(n:ℝ)^2+1<0 := by
+        nlinarith [mul_nonneg (sub_nonneg.mpr hnk) (show 0≤(n:ℝ)+(k:ℝ)+1 by positivity)]
+      rw [qarA29Subleading,qar_a29_leading_terminated k n (by omega),mul_zero,add_zero]
+      exact div_ne_zero (mul_ne_zero (mul_ne_zero (by positivity) (ne_of_lt hg)) (ih (by omega))) (by positivity)
+
+
+theorem qar_a29_subleading_recursion_obstruction (A B : ℂ) (k n : ℕ) (hn : 0<n)
+    (hA : A=(k:ℂ)*((k:ℂ)+1)) (C D : ℕ → ℂ) (hC : C 0=1) (hD : D 0=0)
+    (hc : ∀ j : ℕ, ((j:ℂ)+1)*C (j+1)=2*(2*(j:ℂ)+1)*((j:ℂ)*((j:ℂ)+1)-A)*C j)
+    (hd : ∀ j : ℕ, -(2*(j:ℂ)+1)*D (j+1)=2*(j:ℂ)*(4*A-4*(j:ℂ)^2+1)*D j+(8*(j:ℂ)+2)*B*C j)
+    (hz : D n=0) : B=0 := by
+  let a : ℝ := (k:ℝ)*((k:ℝ)+1)
+  have ha : (a:ℂ)=A := by rw [hA]; dsimp [a]; push_cast; rfl
+  have hC' (j : ℕ) : C j=(-1:ℂ)^j*(qarA29Leading a j:ℂ) := by
+    induction j with
+    | zero => simp [hC,qarA29Leading]
+    | succ j ih =>
+      have hj : (j:ℂ)+1≠0 := by exact_mod_cast (show j+1≠0 by omega)
+      apply mul_left_cancel₀ hj
+      rw [hc j,ih,qarA29Leading,pow_succ]
+      push_cast
+      rw [ha]
+      field_simp [hj]; ring
+  have hD' (j : ℕ) : D j=(-1:ℂ)^j*(qarA29Subleading a j:ℂ)*B := by
+    induction j with
+    | zero => simp [hD,qarA29Subleading]
+    | succ j ih =>
+      have hj : -(2*(j:ℂ)+1)≠0 := by
+        apply neg_ne_zero.mpr
+        exact_mod_cast (show 2*j+1≠0 by omega)
+      apply mul_left_cancel₀ hj
+      rw [hd j,ih,hC' j,qarA29Subleading,pow_succ]
+      push_cast
+      rw [ha]
+      field_simp [hj,neg_ne_zero.mp hj]; ring
+  rw [hD' n] at hz
+  have hdnR : qarA29Subleading a n ≠ 0 := by
+    simpa only [a] using qar_a29_subleading_nonzero k n hn
+  have hdn : (qarA29Subleading a n:ℂ) ≠ 0 := by
+    intro hz
+    exact hdnR (Complex.ofReal_eq_zero.mp hz)
+  exact (mul_eq_zero.mp hz).resolve_left (mul_ne_zero (pow_ne_zero _ (by norm_num)) hdn)
+
+
+theorem qar_a29_actual_residue_zero (V H : ℝ → ℂ) (hH : atSmooth H)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0)
+    (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ),t∈U) (hV : ∀ t∈U,V t=H t/(t:ℂ)^2)
+    (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) (hs : ∀ t∈U,ajValue V (ajStationary n c) t=0) :
+    deriv H 0=0 := by
+  obtain ⟨k,hk,hval⟩ := qar_a7_double_pole_quantized V H hH U hU hU0 hnear hV n hn c hs
+  let C := fun j => qarA7Flow H 0 j 0
+  let D := fun j => deriv (qarA7Flow H 0 j) 0
+  have hD : D 0=0 := by
+    have he : qarA7Flow H 0 0=(fun _ => (1:ℂ)) := by funext t; simp [qarA7Flow,qarA7RegValue,aoIter,ajGD,qarA7RegMon]
+    simp [D,he]
+  exact qar_a29_subleading_recursion_obstruction (H 0) (deriv H 0) k n hn hval C D
+    (qar_a7_flow_initial H) hD (qar_a7_pole_coefficient_recurrence V H hH U hU hU0 hnear hV)
+    (qar_a29_lenard_first_derivative V H hH U hU hU0 hnear hV)
+    (qar_a29_stationary_first_zero V H hH U hU hU0 hnear hV n hn c hs)
+
+
+theorem qar_a29_cleared_residue (V F : ℂ → ℂ) (p : ℂ)
+    (hm : ∀ z, MeromorphicAt V z) (ha : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ))
+    (hF : qarA29Cleared V p 2 F) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (hs : ∀ t : ℝ, ajValue (fun u : ℝ => V (u:ℂ)) (ajStationary n c) t=0) :
+    deriv F p=0 := by
+  obtain ⟨H,hH,hGerm⟩ := qar_a27_analytic_slice_cutoff F p hF.1
+  have hE := qar_a27_slice_punctured p _ hF.2
+  have hA := qar_a27_slice_punctured p _ (hm p).eventually_analyticAt
+  have hZ := qar_a27_slice_punctured p _ (stationary_continue_independent V hm ha n c hs p)
+  have hCombined : ∀ᶠ t : ℝ in 𝓝[≠] (0:ℝ),
+      AnalyticAt ℂ V ((t:ℂ)+p) ∧ qarA27CValue V (ajStationary n c) ((t:ℂ)+p)=0 ∧
+      qarA27Slice V p t=H t/(t:ℂ)^2 := by
+    filter_upwards [hA,hZ,hE,hGerm.filter_mono nhdsWithin_le_nhds] with t h1 h2 h3 h4
+    refine ⟨h1,h2,?_⟩
+    change V ((t:ℂ)+p)=_
+    rw [h3]
+    change H t=F ((t:ℂ)+p) at h4
+    rw [h4,add_sub_cancel_right]
+  obtain ⟨U,hU,hU0,hnear,hall⟩ := qar_a27_punctured_open _ hCombined
+  have hstation : ∀ t∈U, ajValue (qarA27Slice V p) (ajStationary n c) t=0 := by
+    intro t ht
+    rw [qar_a27_slice_value V p U hU (fun u hu => (hall u hu).1) _ t ht]
+    exact (hall t ht).2.1
+  have hz := qar_a29_actual_residue_zero (qarA27Slice V p) H hH U hU hU0 hnear
+    (fun t ht => (hall t ht).2.2) n hn c hstation
+  have hd := qar_a27_slice_derivative F p 0 (by simpa using hF.1)
+  have he := hGerm.deriv_eq
+  rw [hd.deriv] at he
+  simpa using he.symm.trans hz
+
+
+theorem qar_a29_dslope_analytic (F : ℂ → ℂ) (p : ℂ) (hF : AnalyticAt ℂ F p) :
+    AnalyticAt ℂ (dslope F p) p := by
+  exact hF.dslope p
+
+
+theorem qar_a29_analytic_double_division (F : ℂ → ℂ) (p : ℂ)
+    (hF : AnalyticAt ℂ F p) (hd : deriv F p=0) :
+    ∃ R : ℂ → ℂ, AnalyticAt ℂ R p ∧ ∀ z, F z=F p+(z-p)^2*R z := by
+  let G := dslope F p
+  let R := dslope G p
+  have hG : AnalyticAt ℂ G p := qar_a29_dslope_analytic F p hF
+  refine ⟨R,qar_a29_dslope_analytic G p hG,?_⟩
+  intro z
+  have h1 : F z-F p=(z-p)*G z := by
+    simpa [G,smul_eq_mul] using (sub_smul_dslope F p z).symm
+  have h2 : G z-G p=(z-p)*R z := by
+    simpa [R,smul_eq_mul] using (sub_smul_dslope G p z).symm
+  have hg0 : G p=0 := by simpa [G] using hd
+  rw [hg0,sub_zero] at h2
+  linear_combination h1+(z-p)*h2
+
+
+theorem qar_a29_cleared_normal (V F : ℂ → ℂ) (p : ℂ)
+    (hF : qarA29Cleared V p 2 F) (hd : deriv F p=0) :
+    ∃ R : ℂ → ℂ, AnalyticAt ℂ R p ∧ V =ᶠ[𝓝[≠] p] (fun z => F p/(z-p)^2+R z) := by
+  obtain ⟨R,hR,he⟩ := qar_a29_analytic_double_division F p hF.1 hd
+  refine ⟨R,hR,?_⟩
+  filter_upwards [hF.2,self_mem_nhdsWithin] with z hz hnz
+  have hne : z≠p := by simpa using hnz
+  rw [hz,he z]
+  field_simp [sub_ne_zero.mpr hne]
+
+
+theorem qar_a29_stationary_normal_form (V : ℂ → ℂ) (hm : ∀ z, MeromorphicAt V z)
+    (ha : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ)) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (hs : ∀ t : ℝ, ajValue (fun u : ℝ => V (u:ℂ)) (ajStationary n c) t=0) (p : ℂ) :
+    ∃ (k : ℕ) (R : ℂ → ℂ), k<n ∧ AnalyticAt ℂ R p ∧
+      V =ᶠ[𝓝[≠] p] (fun z => ((k:ℂ)*((k:ℂ)+1))/(z-p)^2+R z) := by
+  obtain ⟨F,k,hk,hF,hval⟩ := qar_a29_all_cleared V hm ha n hn c hs p
+  obtain ⟨R,hR,hform⟩ := qar_a29_cleared_normal V F p hF (qar_a29_cleared_residue V F p hm ha hF n hn c hs)
+  rw [hval] at hform
+  exact ⟨k,R,hk,hR,hform⟩
+
+
+theorem qar_a29_normal_principal (V R : ℂ → ℂ) (p A : ℂ) (hR : AnalyticAt ℂ R p)
+    (h : V =ᶠ[𝓝[≠] p] (fun z => A/(z-p)^2+R z)) : PrincipalPart V p A := by
+  apply principalPart_congr h.symm
+  simpa using principalPart_add (principalPart_inverse_square p A) (principalPart_regular hR.continuousAt)
+
+
+def qarA29Slope (V0 V1 : ℂ → ℂ) (p : ℂ) : ℝ := qarA29Obs V1 p-qarA29Obs V0 p
+
+
+theorem principalPart_scale {v : ℂ → ℂ} {p a : ℂ} (r : ℂ)
+    (ha : PrincipalPart v p a) : PrincipalPart (fun z => r*v z) p (r*a) := by
+  unfold PrincipalPart at *
+  apply ((tendsto_const_nhds (x := r)).mul ha).congr'
+  filter_upwards with z
+  ring
+
+
+def qarA29CofinalBound (V0 V1 : ℂ → ℂ) : Prop :=
+  ∃ C : ℝ, ∀ M : ℝ, ∃ R : ℝ, max 1 M≤R ∧ ∀ z : ℂ, ‖z‖=R →
+    AnalyticAt ℂ V0 z ∧ AnalyticAt ℂ V1 z ∧ ‖V1 z-V0 z‖≤C
+
+
+theorem qar_a29_bounded_linear_zero (a B : ℝ) (h : ∀ t : ℝ, |a*t|≤B) : a=0 := by
+  by_contra ha
+  have hB : 0≤B := (abs_nonneg _).trans (h 0)
+  have hp : 0 < |a| := abs_pos.mpr ha
+  let t := (B+1)/|a|
+  have ht : 0≤t := by dsimp [t]; positivity
+  have he : |a| * t = B+1 := by
+    dsimp [t]
+    rw [← mul_div_assoc, mul_div_cancel_left₀ _ hp.ne']
+  have hh := h t
+  rw [abs_mul,abs_of_nonneg ht,he] at hh
+  linarith
+
+
+theorem qar_a29_bounded_square_zero (a B : ℝ) (h : ∀ t : ℝ, |a*t^2|≤B) : a=0 := by
+  by_contra ha
+  have hB : 0≤B := (abs_nonneg _).trans (h 0)
+  have hp : 0 < |a| := abs_pos.mpr ha
+  let t := (B+1)/|a|+1
+  have ht : 1≤t := by dsimp [t]; linarith [show 0≤(B+1)/|a| by positivity]
+  have he : |a| * t = B+1+|a| := by
+    dsimp [t]
+    rw [mul_add, ← mul_div_assoc, mul_div_cancel_left₀ _ hp.ne', mul_one]
+  have hsq : t≤t^2 := by nlinarith [mul_nonneg (show 0≤t by linarith) (show 0≤t-1 by linarith)]
+  have hh := h t
+  rw [abs_mul,abs_of_nonneg (sq_nonneg t)] at hh
+  have hb := mul_le_mul_of_nonneg_left hsq hp.le
+  linarith
+
+
+theorem qar_a29_bounded_quadratic_constant (a b c B : ℝ)
+    (h : ∀ t : ℝ, |a*t^2+b*t+c|≤B) : a=0 ∧ b=0 := by
+  have ha : a=0 := by
+    apply qar_a29_bounded_square_zero a (2*B)
+    intro t
+    have h1 := abs_le.mp (h t)
+    have h2 := abs_le.mp (h (-t))
+    have h3 := abs_le.mp (h 0)
+    apply abs_le.mpr
+    constructor <;> nlinarith only [h1.1,h1.2,h2.1,h2.2,h3.1,h3.2]
+  have hb : b=0 := by
+    apply qar_a29_bounded_linear_zero b B
+    intro t
+    have h1 := abs_le.mp (h t)
+    have h2 := abs_le.mp (h (-t))
+    rw [ha] at h1 h2
+    apply abs_le.mpr
+    constructor <;> linarith [h1.1,h1.2,h2.1,h2.2]
+  exact ⟨ha,hb⟩
+
+
+def qarA29QuadraticCofinal (V0 V1 : ℂ → ℂ) : Prop :=
+  ∃ C : ℝ, ∀ M : ℝ, ∃ R : ℝ, max 1 M≤R ∧ ∀ z : ℂ, ‖z‖=R →
+    AnalyticAt ℂ V0 z ∧ AnalyticAt ℂ V1 z ∧ ‖V1 z-V0 z‖≤C*R^2
+
+
+def qarA30RealTailBound (F : ℂ → ℂ) : Prop :=
+  ∃ B : ℝ, 0 ≤ B ∧ ∀ t : ℝ, 1 ≤ t → ‖F (t:ℂ)‖ ≤ B
+
+
+def qarA30CofinalGrowth (F : ℂ → ℂ) (n : ℕ) (C : ℝ) : Prop :=
+  ∀ M : ℝ, ∃ R : ℝ, max 1 M ≤ R ∧ ∀ z : ℂ, ‖z‖ = R → ‖F z‖ ≤ C * R^n
+
+
+theorem qar_a30_dslope_real_tail (F : ℂ → ℂ) (h : qarA30RealTailBound F) :
+    qarA30RealTailBound (dslope F 0) := by
+  obtain ⟨B,hB,hb⟩ := h
+  refine ⟨B+‖F 0‖,by positivity,?_⟩
+  intro t ht
+  have he : F (t:ℂ)-F 0=(t:ℂ)*dslope F 0 (t:ℂ) := by
+    simpa [smul_eq_mul] using (sub_smul_dslope F 0 (t:ℂ)).symm
+  have hh := norm_sub_le (F (t:ℂ)) (F 0)
+  rw [he,norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg (by linarith : 0 ≤ t)] at hh
+  calc
+    _ ≤ t*‖dslope F 0 (t:ℂ)‖ := by nlinarith [norm_nonneg (dslope F 0 (t:ℂ))]
+    _ ≤ ‖F (t:ℂ)‖+‖F 0‖ := hh
+    _ ≤ B+‖F 0‖ := add_le_add (hb t ht) le_rfl
+
+
+theorem qar_a30_affine_entire_tail_constant (F : ℂ → ℂ) (a : ℂ)
+    (he : ∀ z, F z=F 0+z*a) (hb : qarA30RealTailBound F) : a=0 := by
+  obtain ⟨B,hB,hbound⟩ := hb
+  by_contra hn
+  have ha : 0 < ‖a‖ := norm_pos_iff.mpr hn
+  let t : ℝ := (B+‖F 0‖+1)/‖a‖+1
+  have ht : 1 ≤ t := by dsimp [t]; linarith [show 0 ≤ (B+‖F 0‖+1)/‖a‖ by positivity]
+  have hh := norm_sub_le (F (t:ℂ)) (F 0)
+  have hdiff : F (t:ℂ)-F 0=(t:ℂ)*a := by rw [he (t:ℂ)]; ring
+  rw [hdiff,norm_mul,Complex.norm_real,Real.norm_eq_abs,
+    abs_of_nonneg (by linarith : 0 ≤ t)] at hh
+  have ht' : t*‖a‖=B+‖F 0‖+1+‖a‖ := by
+    dsimp [t]
+    rw [add_mul,div_mul_cancel₀ _ ha.ne',one_mul]
+  rw [ht'] at hh
+  linarith [hbound t ht]
+
+
+def qarA30CancelGrowth (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) : Prop :=
+  (∀ p, qarA29Obs T1.V p=qarA29Obs T0.V p) →
+    ∃ (n : ℕ) (C : ℝ), ∀ M : ℝ, ∃ R : ℝ, max 1 M ≤ R ∧
+      ∀ z : ℂ, ‖z‖=R → AnalyticAt ℂ T0.V z ∧ AnalyticAt ℂ T1.V z ∧
+        ‖T1.V z-T0.V z‖ ≤ C*R^n
+
+
+theorem qar_a30_quadratic_cancel_growth (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h : qarA29QuadraticCofinal T0.V T1.V) :
+    qarA30CancelGrowth q0 q1 T0 T1 := by
+  intro _
+  obtain ⟨C,hC⟩ := h
+  exact ⟨2,C,hC⟩
+
+
+theorem qar_a30_constant_cancel_growth (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h : qarA29CofinalBound T0.V T1.V) :
+    qarA30CancelGrowth q0 q1 T0 T1 := by
+  intro _
+  obtain ⟨C,hC⟩ := h
+  exact ⟨0,C,by simpa using hC⟩
+
+
+def qarA30ClearedReconstruction (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ) : Prop :=
+  ∀ t : ℝ, (C+(q t:ℂ))*F (t:ℂ)^2 =
+    2*(F (t:ℂ)*deriv (deriv F) (t:ℂ)-(deriv F (t:ℂ))^2)
+
+
+theorem qar_a30_logjet_cleared (F : ℂ → ℂ) (p : ℂ) (hn : F p ≠ 0) :
+    actualLogJet F p * F p^2 = F p * deriv (deriv F) p - (deriv F p)^2 := by
+  unfold actualLogJet logJet
+  field_simp [hn]
+
+
+theorem qar_a30_cleared_real_eq (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ)
+    (h : qarA30ClearedReconstruction F C q) (t : ℝ) (hn : F (t:ℂ) ≠ 0) :
+    thetaPotential F C (t:ℂ) = -(q t:ℂ) := by
+  have hj := qar_a30_logjet_cleared F (t:ℂ) hn
+  have he := h t
+  have hz : (thetaPotential F C (t:ℂ)+(q t:ℂ))*F (t:ℂ)^2=0 := by
+    unfold thetaPotential
+    linear_combination he - 2*hj
+  have hh := (mul_eq_zero.mp hz).resolve_right (pow_ne_zero 2 hn)
+  linear_combination hh
+
+
+def qarA30LatticeReconstruct (q : ℝ → ℝ) : Prop :=
+  ∃ (D : qarA30LatticeData) (C : ℂ), D.tau 0 ≠ 0 ∧ qarA30ClearedReconstruction D.tau C q
+
+
+noncomputable def qarA30TauRef (q : ℝ → ℝ) (T : qarA27Tau) (h : T.rep q) : qarA29MeromorphicRef q :=
+  ⟨T.potential,qar_a27_tau_meromorphic T,qar_a27_tau_real_analytic T,h⟩
+
+
+theorem qar_a31_real_slice_analytic (F : ℂ → ℂ) (x : ℝ)
+    (h : AnalyticAt ℂ F (x:ℂ)) : AnalyticAt ℝ (fun t : ℝ => F (t:ℂ)) x :=
+  h.restrictScalars.comp (Complex.ofRealCLM.analyticAt x)
+
+
+theorem qar_a31_real_cast_analytic (q : ℝ → ℝ) (x : ℝ)
+    (h : AnalyticAt ℝ q x) : AnalyticAt ℝ (fun t => (q t:ℂ)) x :=
+  (Complex.ofRealCLM.analyticAt (q x)).comp h
+
+
+def qarA31Residual (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ) (t : ℝ) : ℂ :=
+  (C+(q t:ℂ))*F (t:ℂ)^2-2*(F (t:ℂ)*deriv (deriv F) (t:ℂ)-(deriv F (t:ℂ))^2)
+
+
+theorem qar_a31_residual_analytic (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ)
+    (hF : ∀ z, AnalyticAt ℂ F z) (hq : ∀ t, AnalyticAt ℝ q t) (x : ℝ) :
+    AnalyticAt ℝ (qarA31Residual F C q) x := by
+  have h0 := qar_a31_real_slice_analytic F x (hF x)
+  have h1 := qar_a31_real_slice_analytic (deriv F) x (hF x).deriv
+  have h2 := qar_a31_real_slice_analytic (deriv (deriv F)) x (hF x).deriv.deriv
+  have hq' := qar_a31_real_cast_analytic q x (hq x)
+  exact ((analyticAt_const.add hq').mul (h0.pow 2)).sub
+    (analyticAt_const.mul ((h0.mul h2).sub (h1.pow 2)))
+
+
+def qarA31LocalIdentity (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ) : Prop :=
+  ∃ x : ℝ, ∀ᶠ t in 𝓝 x, qarA31Residual F C q t=0
+
+
+theorem qar_a31_global_to_local (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ)
+    (h : qarA30ClearedReconstruction F C q) : qarA31LocalIdentity F C q :=
+  ⟨0,Filter.Eventually.of_forall (fun t => sub_eq_zero.mpr (h t))⟩
+
+
+theorem qar_a31_local_to_global (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ)
+    (hF : ∀ z, AnalyticAt ℂ F z) (hq : ∀ t, AnalyticAt ℝ q t)
+    (h : qarA31LocalIdentity F C q) : qarA30ClearedReconstruction F C q := by
+  obtain ⟨x,hx⟩ := h
+  have ha : AnalyticOnNhd ℝ (qarA31Residual F C q) Set.univ :=
+    fun t _ => qar_a31_residual_analytic F C q hF hq t
+  have hz : qarA31Residual F C q =ᶠ[𝓝 x] (0 : ℝ → ℂ) := hx
+  have he := ha.eqOn_zero_of_preconnected_of_eventuallyEq_zero isPreconnected_univ (Set.mem_univ x) hz
+  intro t
+  exact sub_eq_zero.mp (he (Set.mem_univ t))
+
+
+theorem qar_a31_local_identity_iff (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ)
+    (hF : ∀ z, AnalyticAt ℂ F z) (hq : ∀ t, AnalyticAt ℝ q t) :
+    qarA31LocalIdentity F C q ↔ qarA30ClearedReconstruction F C q :=
+  ⟨qar_a31_local_to_global F C q hF hq,qar_a31_global_to_local F C q⟩
+
+
+noncomputable def qarA31ZeroLattice : qarA30LatticeData where
+  genus := 0
+  phase := fun _ => 0
+  linear := fun _ => 0
+  velocity := fun _ => 0
+  delta := 1
+  velBound := 0
+  linBound := 0
+  delta_pos := by norm_num
+  vel_nonneg := le_rfl
+  lin_nonneg := le_rfl
+  phase_coercive := by intro m; simp [qarA30RadiusSq]
+  velocity_bound := by intro m; simp [qarA30RadiusSq]
+  linear_bound := by intro m; simp [qarA30RadiusSq]
+
+
+theorem qar_a31_zero_tau (z : ℂ) : qarA31ZeroLattice.tau z=1 := by
+  change (∑' _ : Unit, Complex.exp (0 + 0) * Complex.exp (0 * z)) = 1
+  rw [tsum_eq_single ()]
+  · simp
+  · intro b hb
+    exact (hb (Subsingleton.elim b ())).elim
+
+
+theorem qar_a31_constant_lattice (q : ℝ → ℝ) (h : ∀ t, q t=q 0) : qarA30LatticeReconstruct q := by
+  refine ⟨qarA31ZeroLattice,-(q 0:ℂ),?_ ,?_⟩
+  · rw [qar_a31_zero_tau]; exact one_ne_zero
+  · have he : qarA31ZeroLattice.tau = (fun _ : ℂ => 1) := funext qar_a31_zero_tau
+    intro t
+    simp [he,h t]
+
+
+def qarA32QuadraticODE (q : ℝ → ℝ) : Prop :=
+  ∃ a b : ℝ, ∃ v : ℝ → ℝ, ∀ t, HasDerivAt q (v t) t ∧
+    HasDerivAt v (-3*(q t)^2+a*q t+b) t
+
+
+theorem qar_a32_quadratic_continuous (q : ℝ → ℝ) (h : qarA32QuadraticODE q) : Continuous q := by
+  obtain ⟨a,b,v,hv⟩ := h
+  exact continuous_iff_continuousAt.mpr (fun t => (hv t).1.continuousAt)
+
+
+theorem qar_a32_quadratic_deriv (q : ℝ → ℝ) (h : qarA32QuadraticODE q) :
+    ∃ a b : ℝ, ∀ t, deriv (deriv q) t = -3*(q t)^2+a*q t+b := by
+  obtain ⟨a,b,v,hv⟩ := h
+  have he : deriv q=v := funext (fun t => (hv t).1.deriv)
+  exact ⟨a,b,fun t => by rw [he,(hv t).2.deriv]⟩
+
+
+theorem qar_a32_constant_quadratic (q : ℝ → ℝ) (h : ∀ t, q t=q 0) : qarA32QuadraticODE q := by
+  have he : q=fun _ : ℝ => q 0 := funext h
+  refine ⟨0,3*(q 0)^2,fun _ => 0,?_⟩
+  intro t
+  constructor
+  · rw [he]; exact hasDerivAt_const t _
+  · rw [h t]
+    convert hasDerivAt_const t (0:ℝ) using 1; ring
+
+
+theorem qar_a32_quadratic_shift (q : ℝ → ℝ) (s : ℝ) (h : qarA32QuadraticODE q) :
+    qarA32QuadraticODE (fun t => q t+s) := by
+  obtain ⟨a,b,v,hv⟩ := h
+  refine ⟨a+6*s,b-a*s-3*s^2,v,?_⟩
+  intro t
+  refine ⟨(hv t).1.add_const s,?_⟩
+  convert (hv t).2 using 1; ring
+
+
+theorem qar_a32_quadratic_shift_iff (q : ℝ → ℝ) (s : ℝ) :
+    qarA32QuadraticODE (fun t => q t+s) ↔ qarA32QuadraticODE q := by
+  constructor
+  · intro h
+    have hh := qar_a32_quadratic_shift (fun t => q t+s) (-s) h
+    simpa only [add_assoc,add_neg_cancel,add_zero] using hh
+  · exact qar_a32_quadratic_shift q s
+
+
+theorem qar_a32_quadratic_translate (q : ℝ → ℝ) (s : ℝ) (h : qarA32QuadraticODE q) :
+    qarA32QuadraticODE (fun t => q (t+s)) := by
+  obtain ⟨a,b,v,hv⟩ := h
+  refine ⟨a,b,fun t => v (t+s),?_⟩
+  intro t
+  have hi : HasDerivAt (fun x : ℝ => x+s) 1 t := (hasDerivAt_id t).add_const s
+  exact ⟨by simpa only [Function.comp_def,mul_one] using (hv (t+s)).1.comp t hi,
+    by simpa only [Function.comp_def,mul_one] using (hv (t+s)).2.comp t hi⟩
+
+
+theorem qar_a32_monic_cubic (P : ℝ[X]) (hm : P.Monic) (hd : P.natDegree=3) :
+    P = X^3+C (P.coeff 2)*X^2+C (P.coeff 1)*X+C (P.coeff 0) := by
+  ext n
+  have h3 : P.coeff 3=1 := by rw [← hd]; exact hm.coeff_natDegree
+  by_cases hn : n<4
+  · interval_cases n <;> simp [Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,Polynomial.coeff_X,h3]
+  · have hlt : P.natDegree<n := by omega
+    have h0 : n≠0 := by omega
+    have h1 : n≠1 := by omega
+    have h2 : n≠2 := by omega
+    have h3' : n≠3 := by omega
+    rw [Polynomial.coeff_eq_zero_of_natDegree_lt hlt]
+    simp only [Polynomial.coeff_add,Polynomial.coeff_C_mul_X_pow,Polynomial.coeff_C_mul_X,
+      Polynomial.coeff_X_pow,Polynomial.coeff_C]
+    simp [h0,h1,h2,h3']
+
+
+theorem qar_a32_cubic_derivative_eval (P : ℝ[X]) (hm : P.Monic) (hd : P.natDegree=3) (x : ℝ) :
+    P.derivative.eval x=3*x^2+2*P.coeff 2*x+P.coeff 1 := by
+  conv_lhs => rw [qar_a32_monic_cubic P hm hd]
+  simp [Polynomial.derivative_add,Polynomial.derivative_mul,Polynomial.derivative_pow,Polynomial.eval_add,Polynomial.eval_mul]; ring
+
+
+theorem qar_a32_poly_zero_on_range (g : ℝ → ℝ) (hg : Continuous g)
+    (hn : ¬ ∀ t, g t=g 0) (P : ℝ[X]) (he : ∀ t, P.eval (g t)=0) : P=0 := by
+  have hi : (Set.range g).Infinite := by
+    apply qar_a5_real_range_infinite g hg
+    push Not at hn
+    obtain ⟨t,ht⟩ := hn
+    exact ⟨t,0,ht⟩
+  apply Polynomial.eq_zero_of_infinite_isRoot P
+  apply hi.mono
+  rintro z ⟨t,rfl⟩
+  exact he t
+
+
+theorem qar_a32_quadratic_coeff_vanish (g : ℝ → ℝ) (hg : Continuous g)
+    (hn : ¬ ∀ t, g t=g 0) (a b c : ℝ) (he : ∀ t, a*(g t)^2+b*g t+c=0) : a=0 := by
+  let P : ℝ[X] := C a*X^2+C b*X+C c
+  have hz : P=0 := qar_a32_poly_zero_on_range g hg hn P (fun t => by simpa [P] using he t)
+  have hh := congrArg (fun P : ℝ[X] => P.coeff 2) hz
+  simpa [P,Polynomial.coeff_add,Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,Polynomial.coeff_X] using hh
+
+
+theorem qar_a32_quartic_coeff_vanish (g : ℝ → ℝ) (hg : Continuous g)
+    (hn : ¬ ∀ t, g t=g 0) (a b c d e : ℝ)
+    (he : ∀ t, a*(g t)^4+b*(g t)^3+c*(g t)^2+d*g t+e=0) : a=0 := by
+  let P : ℝ[X] := C a*X^4+C b*X^3+C c*X^2+C d*X+C e
+  have hz : P=0 := qar_a32_poly_zero_on_range g hg hn P (fun t => by simpa [P] using he t)
+  have hh := congrArg (fun P : ℝ[X] => P.coeff 4) hz
+  simpa [P,Polynomial.coeff_add,Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,Polynomial.coeff_X] using hh
+
+
+theorem qar_a32_cubic_energy (g v : ℝ → ℝ) (a b c d : ℝ)
+    (hg : ∀ t, HasDerivAt g (v t) t)
+    (hv : ∀ t, HasDerivAt v (a*(g t)^3+b*(g t)^2+c*g t+d) t) :
+    ∃ K : ℝ, ∀ t, (v t)^2=a/2*(g t)^4+2*b/3*(g t)^3+c*(g t)^2+2*d*g t+K := by
+  let F : ℝ → ℝ := fun t => (v t)^2-(a/2*(g t)^4+2*b/3*(g t)^3+c*(g t)^2+2*d*g t)
+  have hF (t : ℝ) : HasDerivAt F 0 t := by
+    have hp := ((((hg t).pow 4).const_mul (a/2)).add (((hg t).pow 3).const_mul (2*b/3))).add
+      (((hg t).pow 2).const_mul c)
+    have hq := hp.add ((hg t).const_mul (2*d))
+    convert ((hv t).pow 2).sub hq using 1 ; ring
+  refine ⟨F 0,?_⟩
+  intro t
+  have he := is_const_of_deriv_eq_zero (fun s => (hF s).differentiableAt) (fun s => (hF s).deriv) t 0
+  change F t=F 0 at he
+  dsimp only [F] at he ⊢
+  linarith
+
+
+theorem qar_a32_quadratic_profile_obstruction (q w g v : ℝ → ℝ)
+    (A B C a b f3 f2 f1 f0 : ℝ)
+    (hq : ∀ t, q t=A*(g t)^2+B*g t+C)
+    (hqd : ∀ t, HasDerivAt q (w t) t)
+    (hwd : ∀ t, HasDerivAt w (-3*(q t)^2+a*q t+b) t)
+    (hgd : ∀ t, HasDerivAt g (v t) t)
+    (hvd : ∀ t, HasDerivAt v (f3*(g t)^3+f2*(g t)^2+f1*g t+f0) t)
+    (hn : ¬ ∀ t, g t=g 0) : 3*A^2+3*A*f3=0 := by
+  have hqf : q=fun t => A*(g t)^2+B*g t+C := funext hq
+  have hw (t : ℝ) : w t=(2*A*g t+B)*v t := by
+    have hh := ((((hgd t).pow 2).const_mul A).add ((hgd t).const_mul B)).add_const C
+    have hh' : HasDerivAt q ((2*A*g t+B)*v t) t := by
+      rw [hqf]
+      convert hh using 1 ; ring
+    exact (hqd t).unique hh'
+  have hwf : w=fun t => (2*A*g t+B)*v t := funext hw
+  obtain ⟨K,hK⟩ := qar_a32_cubic_energy g v f3 f2 f1 f0 hgd hvd
+  have hacc (t : ℝ) :
+      -3*(q t)^2+a*q t+b=2*A*(v t)^2+(2*A*g t+B)*(f3*(g t)^3+f2*(g t)^2+f1*g t+f0) := by
+    have hh := (((hgd t).const_mul (2*A)).add_const B).mul (hvd t)
+    have hh' : HasDerivAt w (2*A*(v t)^2+(2*A*g t+B)*(f3*(g t)^3+f2*(g t)^2+f1*g t+f0)) t := by
+      rw [hwf]
+      convert hh using 1 ; ring
+    exact (hwd t).unique hh'
+  apply qar_a32_quartic_coeff_vanish g
+    (continuous_iff_continuousAt.mpr (fun t => (hgd t).continuousAt)) hn
+    (3*A^2+3*A*f3) (6*A*B+10*A*f2/3+B*f3)
+    (6*A*C+4*A*f1-A*a+3*B^2+B*f2) (6*A*f0+6*B*C+B*f1-B*a)
+    (2*A*K+B*f0+3*C^2-C*a-b)
+  intro t
+  have he := hacc t
+  rw [hq t,hK t] at he
+  linear_combination -he
+
+
+theorem qar_a32_quadratic_three_rigidity (q0 q1 : ℝ → ℝ) (r : ℝ) (hr0 : r≠0) (hr1 : r≠1)
+    (h0 : qarA32QuadraticODE q0) (h1 : qarA32QuadraticODE q1)
+    (hr : qarA32QuadraticODE (qarA27Line q0 q1 r)) : ∀ t, q1 t-q0 t=q1 0-q0 0 := by
+  obtain ⟨a0,b0,v0,hv0⟩ := h0
+  obtain ⟨a1,b1,v1,hv1⟩ := h1
+  obtain ⟨ar,br,vr,hvr⟩ := hr
+  let g : ℝ → ℝ := fun t => q1 t-q0 t
+  let v : ℝ → ℝ := fun t => v1 t-v0 t
+  change ∀ t, g t=g 0
+  by_contra hn
+  have hgd (t : ℝ) : HasDerivAt g (v t) t := (hv1 t).1.sub (hv0 t).1
+  have hg : Continuous g := continuous_iff_continuousAt.mpr (fun t => (hgd t).continuousAt)
+  have hevr (t : ℝ) : vr t=(1-r)*v0 t+r*v1 t := by
+    exact (hvr t).1.unique (((hv0 t).1.const_mul (1-r)).add ((hv1 t).1.const_mul r))
+  have hevrf : vr=fun t => (1-r)*v0 t+r*v1 t := funext hevr
+  let A := (1-r)*a0+r*a1-ar
+  let B := r*(a1-ar)
+  let C := (1-r)*b0+r*b1-br
+  let K := 3*r*(1-r)
+  have hK : K≠0 := mul_ne_zero (mul_ne_zero (by norm_num) hr0) (sub_ne_zero.mpr (Ne.symm hr1))
+  have hrel (t : ℝ) : A*q0 t+B*g t+C-K*(g t)^2=0 := by
+    have hd : HasDerivAt vr ((1-r)*(-3*(q0 t)^2+a0*q0 t+b0)+r*(-3*(q1 t)^2+a1*q1 t+b1)) t := by
+      rw [hevrf]
+      exact (((hv0 t).2.const_mul (1-r)).add ((hv1 t).2.const_mul r))
+    have hh := (hvr t).2.unique hd
+    dsimp [qarA27Line] at hh
+    dsimp [A,B,C,K,g]
+    linear_combination -hh
+  by_cases hA : A=0
+  · apply hK
+    apply qar_a32_quadratic_coeff_vanish g hg hn K (-B) (-C)
+    intro t
+    have hh := hrel t
+    rw [hA,zero_mul,zero_add] at hh
+    linear_combination -hh
+  · let α := K/A
+    let β := -B/A
+    let γ := -C/A
+    have hα : α≠0 := div_ne_zero hK hA
+    have hq (t : ℝ) : q0 t=α*(g t)^2+β*g t+γ := by
+      have hh := hrel t
+      dsimp [α,β,γ]
+      field_simp [hA]
+      linear_combination hh
+    let f3 := -6*α
+    let f2 := -6*β-3+(a1-a0)*α
+    let f1 := -6*γ+(a1-a0)*β+a1
+    let f0 := (a1-a0)*γ+b1-b0
+    have hvd (t : ℝ) : HasDerivAt v (f3*(g t)^3+f2*(g t)^2+f1*g t+f0) t := by
+      apply ((hv1 t).2.sub (hv0 t).2).congr_deriv
+      have hq1 : q1 t=q0 t+g t := by dsimp [g]; ring
+      rw [hq1,hq t]
+      dsimp [f3,f2,f1,f0]
+      ring
+    have hz := qar_a32_quadratic_profile_obstruction q0 v0 g v α β γ a0 b0 f3 f2 f1 f0
+      hq (fun t => (hv0 t).1) (fun t => (hv0 t).2) hgd hvd hn
+    dsimp [f3] at hz
+    exact hα (by nlinarith [sq_nonneg α])
+
+
+theorem qar_a32_parameter_ne_zero (x0 x1 x2 : ℝ) (h01 : x1≠x0) (h02 : x2≠x0) :
+    qarA27Parameter x0 x1 x2≠0 := div_ne_zero (sub_ne_zero.mpr h02) (sub_ne_zero.mpr h01)
+
+
+theorem qar_a32_parameter_ne_one (x0 x1 x2 : ℝ) (h01 : x1≠x0) (h12 : x2≠x1) :
+    qarA27Parameter x0 x1 x2≠1 := by
+  intro h
+  have hh := qar_a27_parameter_mul x0 x1 x2 h01
+  rw [h,one_mul] at hh
+  exact h12 (by linarith)
+
+
+theorem qar_a32_quadratic_affine_three (f g : ℝ → ℝ) (x0 x1 x2 : ℝ)
+    (h01 : x1≠x0) (h02 : x2≠x0) (h12 : x2≠x1)
+    (h0 : qarA32QuadraticODE (fun t => f t+x0*g t)) (h1 : qarA32QuadraticODE (fun t => f t+x1*g t))
+    (h2 : qarA32QuadraticODE (fun t => f t+x2*g t)) : ∀ t, g t=g 0 := by
+  apply qar_a27_affine_endpoint_rigidity f g x0 x1 h01
+  apply qar_a32_quadratic_three_rigidity _ _ (qarA27Parameter x0 x1 x2)
+    (qar_a32_parameter_ne_zero x0 x1 x2 h01 h02) (qar_a32_parameter_ne_one x0 x1 x2 h01 h12) h0 h1
+  rw [qar_a27_line_reparam f g x0 x1 x2 h01]
+  exact h2
+
+
+noncomputable def qarA32G2 (R : ℝ[X]) : ℝ := 4*(R.coeff 2)^2/3-4*R.coeff 1
+
+
+noncomputable def qarA32G3 (R : ℝ[X]) : ℝ := 8*(R.coeff 2)^3/27-4*R.coeff 2*R.coeff 1/3+4*R.coeff 0
+
+
+noncomputable def qarA32EllipticCoord (R : ℝ[X]) (q : ℝ → ℝ) (t : ℝ) : ℝ := R.coeff 2/6-q t/2
+
+
+theorem qar_a32_monic_cubic_eval (P : ℝ[X]) (hm : P.Monic) (hd : P.natDegree=3) (x : ℝ) :
+    P.eval x=x^3+P.coeff 2*x^2+P.coeff 1*x+P.coeff 0 := by
+  conv_lhs => rw [qar_a32_monic_cubic P hm hd]
+  simp
+
+
+theorem qar_a32_cubic_normalization (P : ℝ[X]) (hm : P.Monic) (hd : P.natDegree=3) (w : ℝ) :
+    -4*P.eval (-w-P.coeff 2/3)=4*w^3-qarA32G2 P*w-qarA32G3 P := by
+  rw [qar_a32_monic_cubic_eval P hm hd]
+  unfold qarA32G2 qarA32G3
+  ring
+
+
+theorem qar_a32_cubic_normalization_derivative (P : ℝ[X]) (hm : P.Monic) (hd : P.natDegree=3) (w : ℝ) :
+    2*P.derivative.eval (-w-P.coeff 2/3)=6*w^2-qarA32G2 P/2 := by
+  rw [qar_a32_cubic_derivative_eval P hm hd]
+  unfold qarA32G2
+  ring
+
+
+theorem qar_a32_elliptic_recover (P : ℝ[X]) (q : ℝ → ℝ) (t : ℝ) :
+    q t=P.coeff 2/3-2*qarA32EllipticCoord P q t := by unfold qarA32EllipticCoord; ring
+
+
+theorem qar_a32_normalized_cubic_simple (P : ℝ[X]) (hm : P.Monic) (hd : P.natDegree=3)
+    (hs : ∀ x : ℝ, P.eval x=0 → P.derivative.eval x≠0) (w : ℝ)
+    (hw : 4*w^3-qarA32G2 P*w-qarA32G3 P=0) : 6*w^2-qarA32G2 P/2≠0 := by
+  intro hz
+  have h1 := qar_a32_cubic_normalization P hm hd w
+  have h2 := qar_a32_cubic_normalization_derivative P hm hd w
+  rw [hw] at h1
+  rw [hz] at h2
+  exact hs _ (by linarith) (by linarith)
+
+
+noncomputable def qarA32ThetaLine {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) : ℂ → ℂ :=
+  fun z => qarA32Theta P (Z+z • U)
+
+
+theorem qar_a32_line_lattice_eq {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) :
+    (qarA32LineLattice P Z U).tau=qarA32ThetaLine P Z U := funext (qar_a32_theta_line P Z U)
+
+
+theorem qar_a32_line_first {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) :
+    deriv (qarA32ThetaLine P Z U)=fun z =>
+      ∑' m : Fin n → ℤ, Complex.exp (qarA32Phase P.B m+qarA32Linear m Z)*qarA32Linear m U*
+        Complex.exp (qarA32Linear m U*z) := by
+  rw [← qar_a32_line_lattice_eq,qar_a30_lattice_tau_first]
+  funext z
+  exact (qarA32Coordinates n).tsum_eq (fun m : Fin n → ℤ =>
+    Complex.exp (qarA32Phase P.B m+qarA32Linear m Z)*qarA32Linear m U*
+      Complex.exp (qarA32Linear m U*z))
+
+
+theorem qar_a32_line_second {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) :
+    deriv (deriv (qarA32ThetaLine P Z U))=fun z =>
+      ∑' m : Fin n → ℤ, (Complex.exp (qarA32Phase P.B m+qarA32Linear m Z)*qarA32Linear m U)*
+        qarA32Linear m U*Complex.exp (qarA32Linear m U*z) := by
+  rw [← qar_a32_line_lattice_eq,qar_a30_lattice_tau_second]
+  funext z
+  exact (qarA32Coordinates n).tsum_eq (fun m : Fin n → ℤ =>
+    (Complex.exp (qarA32Phase P.B m+qarA32Linear m Z)*qarA32Linear m U)*
+      qarA32Linear m U*Complex.exp (qarA32Linear m U*z))
+
+
+theorem qar_a32_line_zero_value {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) :
+    qarA32ThetaLine P Z U 0=qarA32Theta P Z := by simp [qarA32ThetaLine]
+
+
+theorem qar_a32_line_integer_shift {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (k : Fin n → ℤ) :
+    qarA32ThetaLine P (Z+qarA32CastVector k) U=qarA32ThetaLine P Z U := by
+  funext z
+  unfold qarA32ThetaLine
+  rw [add_right_comm Z,qar_a32_theta_integer_period]
+
+
+theorem qar_a32_line_phase_shift {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (s z : ℂ) :
+    qarA32ThetaLine P (Z+s • U) U z=qarA32ThetaLine P Z U (z+s) := by
+  unfold qarA32ThetaLine
+  rw [add_smul,add_comm (z • U),← add_assoc]
+
+
+theorem qar_a32_line_B_shift {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (k : Fin n → ℤ) (z : ℂ) :
+    qarA32ThetaLine P (Z+qarA32MatrixAct P.B k) U z=
+      Complex.exp (-qarA32Phase P.B k-qarA32Linear k Z-qarA32Linear k U*z)*qarA32ThetaLine P Z U z := by
+  unfold qarA32ThetaLine
+  rw [add_right_comm Z,qar_a32_theta_B_period,qar_a32_linear_add_right,qar_a32_linear_smul]
+  congr 1; congr 1; ring
+
+
+theorem qar_a32_line_B_nonzero {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (k : Fin n → ℤ) (z : ℂ) :
+    qarA32ThetaLine P (Z+qarA32MatrixAct P.B k) U z≠0 ↔ qarA32ThetaLine P Z U z≠0 := by
+  rw [qar_a32_line_B_shift]
+  simp [Complex.exp_ne_zero]
+
+
+theorem qar_a32_line_even_phase {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (z : ℂ) :
+    qarA32ThetaLine P (-Z) (-U) z=qarA32ThetaLine P Z U z := by
+  unfold qarA32ThetaLine
+  rw [smul_neg,← neg_add,qar_a32_theta_even]
+
+
+theorem qar_exp_actual_logJet (H : ℂ → ℂ) (hH : ∀ w, AnalyticAt ℂ H w) (z : ℂ) :
+    actualLogJet (fun w => Complex.exp (H w)) z=deriv (deriv H) z := by
+  let E : ℂ → ℂ := fun w => Complex.exp (H w)
+  have h1 (w : ℂ) : deriv E w=E w*deriv H w :=
+    ((Complex.hasDerivAt_exp (H w)).comp w (hH w).differentiableAt.hasDerivAt).deriv
+  have hfun : deriv E = fun w => E w*deriv H w := funext h1
+  have h2 : deriv (deriv E) z=(E z*deriv H z)*deriv H z+E z*deriv (deriv H) z := by
+    rw [hfun]
+    exact (((Complex.hasDerivAt_exp (H z)).comp z (hH z).differentiableAt.hasDerivAt).mul
+      (hH z).deriv.differentiableAt.hasDerivAt).deriv
+  change logJet (E z) (deriv E z) (deriv (deriv E) z)=_
+  rw [h2,h1]
+  unfold logJet
+  have hn : E z ≠ 0 := Complex.exp_ne_zero _
+  field_simp [hn]; ring
+
+
+theorem qar_quadratic_first_deriv (a b c z : ℂ) :
+    deriv (fun w : ℂ => a*w^2+b*w+c) z=2*a*z+b := by
+  have h := ((((hasDerivAt_id z).pow 2).const_mul a).add
+      ((hasDerivAt_id z).const_mul b)).add_const c
+  convert h.deriv using 1 <;> simp ; ring
+
+
+theorem qar_quadratic_second_deriv (a b c z : ℂ) :
+    deriv (deriv (fun w : ℂ => a*w^2+b*w+c)) z=2*a := by
+  rw [show deriv (fun w : ℂ => a*w^2+b*w+c) = fun w => 2*a*w+b from
+    funext (qar_quadratic_first_deriv a b c)]
+  simp
+
+
+theorem qar_a32_logJet_affine_gauge (F : ℂ → ℂ) (a b z : ℂ)
+    (hF : AnalyticAt ℂ F z) (h0 : F z≠0) :
+    actualLogJet (fun w => F w*Complex.exp (a*w+b)) z=actualLogJet F z := by
+  let H : ℂ → ℂ := fun w => 0*w^2+a*w+b
+  have hH : ∀ w, AnalyticAt ℂ H w := by
+    intro w
+    unfold H
+    fun_prop
+  have he := qar_exp_actual_logJet H hH z
+  rw [show deriv (deriv H) z=0 by unfold H; rw [qar_quadratic_second_deriv]; ring] at he
+  have hE : AnalyticAt ℂ (fun w => Complex.exp (H w)) z := by
+    apply Differentiable.analyticAt
+    intro w
+    exact ((Complex.hasDerivAt_exp (H w)).comp w (hH w).differentiableAt.hasDerivAt).differentiableAt
+  have hh := qar_actual_logJet_product F (fun w => Complex.exp (H w)) z hF hE h0 (Complex.exp_ne_zero _)
+  rw [he,add_zero] at hh
+  simpa [H] using hh
+
+
+theorem qar_a32_potential_affine_gauge (F : ℂ → ℂ) (a b C z : ℂ)
+    (hF : AnalyticAt ℂ F z) (h0 : F z≠0) :
+    thetaPotential (fun w => F w*Complex.exp (a*w+b)) C z=thetaPotential F C z := by
+  unfold thetaPotential
+  rw [qar_a32_logJet_affine_gauge F a b z hF h0]
+
+
+theorem qar_a32_line_B_logJet {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (k : Fin n → ℤ) (z : ℂ)
+    (h0 : qarA32ThetaLine P Z U z≠0) :
+    actualLogJet (qarA32ThetaLine P (Z+qarA32MatrixAct P.B k) U) z=actualLogJet (qarA32ThetaLine P Z U) z := by
+  have he : qarA32ThetaLine P (Z+qarA32MatrixAct P.B k) U =
+      fun w => qarA32ThetaLine P Z U w*Complex.exp ((-qarA32Linear k U)*w+(-qarA32Phase P.B k-qarA32Linear k Z)) := by
+    funext w
+    rw [qar_a32_line_B_shift,mul_comm]
+    congr 1; congr 1; ring
+  rw [he]
+  exact qar_a32_logJet_affine_gauge _ _ _ _ (qar_a32_theta_line_entire P Z U z) h0
+
+
+theorem qar_a32_line_B_potential {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (k : Fin n → ℤ) (C z : ℂ)
+    (h0 : qarA32ThetaLine P Z U z≠0) :
+    thetaPotential (qarA32ThetaLine P (Z+qarA32MatrixAct P.B k) U) C z=thetaPotential (qarA32ThetaLine P Z U) C z := by
+  unfold thetaPotential
+  rw [qar_a32_line_B_logJet P Z U k z h0]
+
+
+theorem qar_a32_line_integer_potential {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (k : Fin n → ℤ) (C z : ℂ) :
+    thetaPotential (qarA32ThetaLine P (Z+qarA32CastVector k) U) C z=thetaPotential (qarA32ThetaLine P Z U) C z := by
+  rw [qar_a32_line_integer_shift]
+
+
+theorem qar_a32_line_combined_potential {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (k l : Fin n → ℤ) (C z : ℂ)
+    (h0 : qarA32ThetaLine P Z U z≠0) :
+    thetaPotential (qarA32ThetaLine P (Z+qarA32MatrixAct P.B k+qarA32CastVector l) U) C z=
+      thetaPotential (qarA32ThetaLine P Z U) C z := by
+  rw [qar_a32_line_integer_shift,qar_a32_line_B_potential P Z U k C z h0]
+
+
+theorem qar_a32_deriv_translate (F : ℂ → ℂ) (s : ℂ) (hF : ∀ z, AnalyticAt ℂ F z) :
+    deriv (fun z => F (z+s))=fun z => deriv F (z+s) := by
+  funext z
+  have hi : HasDerivAt (fun w : ℂ => w+s) 1 z := (hasDerivAt_id z).add_const s
+  have hd := ((hF (z+s)).differentiableAt.hasDerivAt.comp z hi).deriv
+  simpa only [Function.comp_def,mul_one] using hd
+
+
+theorem qar_a32_second_translate (F : ℂ → ℂ) (s : ℂ) (hF : ∀ z, AnalyticAt ℂ F z) :
+    deriv (deriv (fun z => F (z+s)))=fun z => deriv (deriv F) (z+s) := by
+  rw [qar_a32_deriv_translate F s hF]
+  exact qar_a32_deriv_translate (deriv F) s (fun z => (hF z).deriv)
+
+
+theorem qar_a32_logJet_translate (F : ℂ → ℂ) (s z : ℂ) (hF : ∀ w, AnalyticAt ℂ F w) :
+    actualLogJet (fun w => F (w+s)) z=actualLogJet F (z+s) := by
+  unfold actualLogJet
+  rw [qar_a32_second_translate F s hF,qar_a32_deriv_translate F s hF]
+
+
+theorem qar_a32_potential_translate (F : ℂ → ℂ) (C s z : ℂ) (hF : ∀ w, AnalyticAt ℂ F w) :
+    thetaPotential (fun w => F (w+s)) C z=thetaPotential F C (z+s) := by
+  unfold thetaPotential
+  rw [qar_a32_logJet_translate F s z hF]
+
+
+theorem qar_a32_line_potential_translate {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (C s z : ℂ) :
+    thetaPotential (qarA32ThetaLine P (Z+s • U) U) C z=
+      thetaPotential (qarA32ThetaLine P Z U) C (z+s) := by
+  rw [show qarA32ThetaLine P (Z+s • U) U = fun w => qarA32ThetaLine P Z U (w+s) from
+    funext (qar_a32_line_phase_shift P Z U s)]
+  exact qar_a32_potential_translate _ _ _ _ (qar_a32_theta_line_entire P Z U)
+
+
+theorem qar_a32_line_potential_integer_flow {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (C T : ℂ)
+    (k : Fin n → ℤ) (hk : T • U=qarA32CastVector k) :
+    Function.Periodic (thetaPotential (qarA32ThetaLine P Z U) C) T := by
+  intro z
+  rw [← qar_a32_line_potential_translate P Z U C T z,hk,qar_a32_line_integer_potential]
+
+
+theorem qar_a32_line_potential_B_flow {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (C T z : ℂ)
+    (k : Fin n → ℤ) (hk : T • U=qarA32MatrixAct P.B k) (h0 : qarA32ThetaLine P Z U z≠0) :
+    thetaPotential (qarA32ThetaLine P Z U) C (z+T)=thetaPotential (qarA32ThetaLine P Z U) C z := by
+  rw [← qar_a32_line_potential_translate P Z U C T z,hk,qar_a32_line_B_potential P Z U k C z h0]
+
+
+noncomputable def qarA32HalfPeriod {n : ℕ} (P : qarA32PeriodData n) (k l : Fin n → ℤ) : Fin n → ℂ :=
+  (1/2:ℂ) • (qarA32MatrixAct P.B k+qarA32CastVector l)
+
+
+theorem qar_a32_half_period_reflect {n : ℕ} (P : qarA32PeriodData n) (k l : Fin n → ℤ) :
+    -qarA32HalfPeriod P k l+qarA32MatrixAct P.B k+qarA32CastVector l=qarA32HalfPeriod P k l := by
+  funext i
+  change -((1/2:ℂ)*(qarA32MatrixAct P.B k i+qarA32CastVector l i))+qarA32MatrixAct P.B k i+qarA32CastVector l i=
+    (1/2:ℂ)*(qarA32MatrixAct P.B k i+qarA32CastVector l i)
+  ring
+
+
+theorem qar_a32_half_period_multiplier {n : ℕ} (P : qarA32PeriodData n) (k l : Fin n → ℤ) :
+    -qarA32Phase P.B k-qarA32Linear k (-qarA32HalfPeriod P k l)=
+      ((∑ i, k i*l i : ℤ):ℂ)*(Real.pi:ℂ)*Complex.I := by
+  rw [qar_a32_linear_neg_right,qarA32HalfPeriod,qar_a32_linear_smul,qar_a32_linear_add_right,qar_a32_linear_integer]
+  unfold qarA32Phase qarA32Linear
+  ring
+
+
+theorem qar_a32_exp_odd_pi (j : ℤ) (h : ∃ k : ℤ, j=2*k+1) :
+    Complex.exp ((j:ℂ)*(Real.pi:ℂ)*Complex.I) = -1 := by
+  obtain ⟨k,rfl⟩ := h
+  have he : (((2*k+1:ℤ):ℂ)*(Real.pi:ℂ)*Complex.I)=
+      (k:ℂ)*(2*(Real.pi:ℂ)*Complex.I)+(Real.pi:ℂ)*Complex.I := by push_cast; ring
+  rw [he,Complex.exp_add,Complex.exp_int_mul_two_pi_mul_I,Complex.exp_pi_mul_I,one_mul]
+
+
+theorem qar_a32_odd_half_period_zero {n : ℕ} (P : qarA32PeriodData n) (k l : Fin n → ℤ)
+    (hodd : ∃ j : ℤ, (∑ i, k i*l i : ℤ)=2*j+1) : qarA32Theta P (qarA32HalfPeriod P k l)=0 := by
+  have h := qar_a32_theta_combined_period P (-qarA32HalfPeriod P k l) k l
+  rw [qar_a32_half_period_reflect,qar_a32_half_period_multiplier,qar_a32_exp_odd_pi _ hodd,qar_a32_theta_even] at h
+  linear_combination (1/2:ℂ)*h
+
+
+theorem qar_a32_odd_half_period_shift_zero {n : ℕ} (P : qarA32PeriodData n) (k l a b : Fin n → ℤ)
+    (hodd : ∃ j : ℤ, (∑ i, k i*l i : ℤ)=2*j+1) :
+    qarA32Theta P (qarA32HalfPeriod P k l+qarA32MatrixAct P.B a+qarA32CastVector b)=0 :=
+  (qar_a32_theta_combined_zero_iff P _ a b).mpr (qar_a32_odd_half_period_zero P k l hodd)
+
+
+theorem qar_a33_flow_one (V : ℝ → ℂ) (t : ℝ) : aoF V 1 1 t= -2*agActual V 1 t := by
+  simp [aoF,aoIter,ajGD,ajDiff,ajDMon,ajValue,agActualMon]
+
+
+theorem qar_a33_flow_two (V : ℝ → ℂ) (t : ℝ) :
+    aoF V 1 2 t= -2*agActual V 3 t+12*V t*agActual V 1 t := by
+  norm_num [aoF,aoIter,ajGD,ajStep,ajRest,ajDiff,ajDMon,ajProd,ajScale,ajV,ajValue,agActualMon,agActual]
+  ring
+
+
+theorem qar_a33_flow_three (V : ℝ → ℂ) (t : ℝ) :
+    aoF V 1 3 t= -2*agActual V 5 t+20*V t*agActual V 3 t+
+      40*agActual V 1 t*agActual V 2 t-60*(V t)^2*agActual V 1 t := by
+  have hRange : List.range 2 = [0,1] := by decide
+  norm_num [aoF,aoIter,ajGD,ajStep,ajRest,ajDiff,ajDMon,ajProd,ajScale,ajV,ajValue,agActualMon,agActual,hRange]
+  ring
+
+
+theorem qar_a33_primitive_one (V : ℝ → ℂ) (t : ℝ) : aoF V 0 1 t= -2*V t := (ao_f_initial V t).2.2.2.2
+
+
+theorem qar_a33_primitive_two (V : ℝ → ℂ) (t : ℝ) :
+    aoF V 0 2 t= -2*agActual V 2 t+6*(V t)^2 := by
+  norm_num [aoF,aoIter,ajGD,ajStep,ajRest,ajDiff,ajDMon,ajProd,ajScale,ajV,ajValue,agActualMon,agActual]
+  ring
+
+
+theorem qar_a33_primitive_three (V : ℝ → ℂ) (t : ℝ) :
+    aoF V 0 3 t= -2*agActual V 4 t+20*V t*agActual V 2 t+
+      10*(agActual V 1 t)^2-20*(V t)^3 := by
+  have hRange : List.range 2 = [0,1] := by decide
+  norm_num [aoF,aoIter,ajGD,ajStep,ajRest,ajDiff,ajDMon,ajProd,ajScale,ajV,ajValue,agActualMon,agActual,hRange]
+  ring
+
+
+theorem qar_a33_shift_jet (V : ℝ → ℂ) (hV : atSmooth V) (b : ℂ) (j : ℕ) :
+    agActual (fun t => V t+b) (j+1)=agActual V (j+1) := by
+  induction j with
+  | zero =>
+    funext t
+    exact ((at_smooth_all_jets V hV 0 t).hasDerivAt.add_const b).deriv
+  | succ j ih =>
+    change deriv (agActual (fun t => V t+b) (j+1))=deriv (agActual V (j+1))
+    rw [ih]
+
+
+theorem qar_a33_shift_flow_one (V : ℝ → ℂ) (hV : atSmooth V) (b : ℂ) (t : ℝ) :
+    aoF (fun s => V s+b) 1 1 t=aoF V 1 1 t := by
+  rw [qar_a33_flow_one,qar_a33_flow_one,qar_a33_shift_jet V hV b 0]
+
+
+theorem qar_a33_shift_flow_two (V : ℝ → ℂ) (hV : atSmooth V) (b : ℂ) (t : ℝ) :
+    aoF (fun s => V s+b) 1 2 t=aoF V 1 2 t-6*b*aoF V 1 1 t := by
+  rw [qar_a33_flow_two,qar_a33_flow_two,qar_a33_flow_one,qar_a33_shift_jet V hV b 2,qar_a33_shift_jet V hV b 0]
+  ring
+
+
+theorem qar_a33_shift_flow_three (V : ℝ → ℂ) (hV : atSmooth V) (b : ℂ) (t : ℝ) :
+    aoF (fun s => V s+b) 1 3 t=aoF V 1 3 t-10*b*aoF V 1 2 t+30*b^2*aoF V 1 1 t := by
+  rw [qar_a33_flow_three,qar_a33_flow_three,qar_a33_flow_two,qar_a33_flow_one,
+    qar_a33_shift_jet V hV b 4,qar_a33_shift_jet V hV b 2,qar_a33_shift_jet V hV b 0,
+    qar_a33_shift_jet V hV b 1]
+  ring
+
+
+def qarA33RankDrop (V : ℝ → ℂ) : Prop :=
+  ∃ a b c : ℂ, (a≠0 ∨ b≠0 ∨ c≠0) ∧
+    ∀ t, a*aoF V 1 1 t+b*aoF V 1 2 t+c*aoF V 1 3 t=0
+
+
+theorem qar_a33_stationary_rank (V : ℝ → ℂ) (n : ℕ) (hn : 0<n) (h3 : n≤3) (a : ℕ → ℂ)
+    (ha : ∀ t, ajValue V (ajStationary n a) t=0) : qarA33RankDrop V := by
+  interval_cases n
+  · refine ⟨1,0,0,Or.inl one_ne_zero,fun t => ?_⟩
+    have h := ha t
+    rw [ax30_stationary_sum] at h
+    simpa using h
+  · refine ⟨a 1,1,0,Or.inr (Or.inl one_ne_zero),fun t => ?_⟩
+    have h := ha t
+    rw [ax30_stationary_sum] at h
+    norm_num [Finset.sum_range_succ] at h ⊢
+    linear_combination h
+  · refine ⟨a 1,a 2,1,Or.inr (Or.inr one_ne_zero),fun t => ?_⟩
+    have h := ha t
+    rw [ax30_stationary_sum] at h
+    norm_num [Finset.sum_range_succ] at h ⊢
+    linear_combination h
+
+
+theorem qar_a33_rank_unshift (V : ℝ → ℂ) (hV : atSmooth V) (d : ℂ)
+    (h : qarA33RankDrop (fun t => V t+d)) : qarA33RankDrop V := by
+  obtain ⟨a,b,c,hn,he⟩ := h
+  refine ⟨a-6*d*b+30*d^2*c,b-10*d*c,c,?_,?_⟩
+  · by_cases hc : c=0
+    · by_cases hb : b=0
+      · have ha : a≠0 := by
+          rcases hn with ha|hb'|hc'
+          · exact ha
+          · exact (hb' hb).elim
+          · exact (hc' hc).elim
+        left; simpa [hc,hb] using ha
+      · right; left; simpa [hc] using hb
+    · exact Or.inr (Or.inr hc)
+  · intro t
+    have ht := he t
+    rw [qar_a33_shift_flow_one V hV d,qar_a33_shift_flow_two V hV d,qar_a33_shift_flow_three V hV d] at ht
+    linear_combination ht
+
+
+theorem qar_a33_rank_primitive (V : ℝ → ℂ) (hV : atSmooth V) (h : qarA33RankDrop V) :
+    ∃ a b c C : ℂ, (a≠0 ∨ b≠0 ∨ c≠0) ∧
+      ∀ t, a*aoF V 0 1 t+b*aoF V 0 2 t+c*aoF V 0 3 t=C := by
+  obtain ⟨a,b,c,hn,he⟩ := h
+  let F : ℝ → ℂ := fun t => a*aoF V 0 1 t+b*aoF V 0 2 t+c*aoF V 0 3 t
+  have hd (t : ℝ) : HasDerivAt F 0 t := by
+    have h1 := (ao_f_derivative V 0 1 t (fun i => at_smooth_all_jets V hV i t)).const_mul a
+    have h2 := (ao_f_derivative V 0 2 t (fun i => at_smooth_all_jets V hV i t)).const_mul b
+    have h3 := (ao_f_derivative V 0 3 t (fun i => at_smooth_all_jets V hV i t)).const_mul c
+    rw [← he t]
+    exact (h1.add h2).add h3
+  exact ⟨a,b,c,F 0,hn,fun t => is_const_of_deriv_eq_zero (fun s => (hd s).differentiableAt) (fun s => (hd s).deriv) t 0⟩
+
+
+def qarA33Det {R : Type*} [CommRing R] (a b c d e f g h i : R) : R :=
+  a*(e*i-f*h)-b*(d*i-f*g)+c*(d*h-e*g)
+
+
+theorem qar_a33_det_pivot {R : Type*} [CommRing R] (a b c d e f g h i : R) :
+    (i*e-h*f)*(i*a-g*c)-(i*d-g*f)*(i*b-h*c)=i*qarA33Det a b c d e f g h i := by
+  unfold qarA33Det
+  ring
+
+
+theorem qar_a33_det_relation (a b c d e f g h i x y z : ℂ)
+    (hr0 : x*a+y*b+z*c=0) (hr1 : x*d+y*e+z*f=0) (hr2 : x*g+y*h+z*i=0)
+    (hn : x≠0 ∨ y≠0 ∨ z≠0) : qarA33Det a b c d e f g h i=0 := by
+  have hx : x*qarA33Det a b c d e f g h i=0 := by
+    unfold qarA33Det
+    linear_combination (e*i-f*h)*hr0-(b*i-c*h)*hr1+(b*f-c*e)*hr2
+  have hy : y*qarA33Det a b c d e f g h i=0 := by
+    unfold qarA33Det
+    linear_combination (f*g-d*i)*hr0+(a*i-c*g)*hr1+(c*d-a*f)*hr2
+  have hz : z*qarA33Det a b c d e f g h i=0 := by
+    unfold qarA33Det
+    linear_combination (d*h-e*g)*hr0+(b*g-a*h)*hr1+(a*e-b*d)*hr2
+  rcases hn with hn|hn|hn
+  · exact (mul_eq_zero.mp hx).resolve_left hn
+  · exact (mul_eq_zero.mp hy).resolve_left hn
+  · exact (mul_eq_zero.mp hz).resolve_left hn
+
+
+theorem qar_a33_three_samples (F : ℕ → ℝ → ℂ) (hF : qarA5Independent F 3) :
+    ∃ u t s : ℝ, qarA33Det (F 0 u) (F 1 u) (F 2 u) (F 0 t) (F 1 t) (F 2 t)
+      (F 0 s) (F 1 s) (F 2 s)≠0 := by
+  obtain ⟨s,hs⟩ := qar_a5_independent_pivot F 2 hF
+  let G : ℕ → ℝ → ℂ := fun i t => F 2 s*F i t-F i s*F 2 t
+  have hG : qarA5Independent G 2 := qar_a5_independent_elimination F 2 s hF hs
+  obtain ⟨t,ht⟩ := qar_a5_independent_pivot G 1 hG
+  let H : ℕ → ℝ → ℂ := fun i u => G 1 t*G i u-G i t*G 1 u
+  have hH : qarA5Independent H 1 := qar_a5_independent_elimination G 1 t hG ht
+  obtain ⟨u,hu⟩ := qar_a5_independent_pivot H 0 hH
+  refine ⟨u,t,s,?_⟩
+  intro he
+  apply hu
+  dsimp only [H,G]
+  rw [qar_a33_det_pivot,he,mul_zero]
+
+
+theorem qar_a33_minor_degree (a b c d : ℂ[X]) (j k : ℕ)
+    (ha : a.natDegree≤j) (hb : b.natDegree≤k) (hc : c.natDegree≤j) (hd : d.natDegree≤k) :
+    (a*d-b*c).natDegree≤j+k := by
+  apply (Polynomial.natDegree_sub_le _ _).trans
+  apply max_le
+  · exact Polynomial.natDegree_mul_le_of_le ha hd
+  · simpa only [Nat.add_comm] using Polynomial.natDegree_mul_le_of_le hb hc
+
+
+theorem qar_a33_minor_top (a b c d : ℂ[X]) (j k : ℕ)
+    (ha : a.natDegree≤j) (hb : b.natDegree≤k) (hc : c.natDegree≤j) (hd : d.natDegree≤k) :
+    (a*d-b*c).coeff (j+k)=a.coeff j*d.coeff k-b.coeff k*c.coeff j := by
+  rw [Polynomial.coeff_sub,Polynomial.coeff_mul_add_eq_of_natDegree_le ha hd,
+    show j+k=k+j by omega,Polynomial.coeff_mul_add_eq_of_natDegree_le hb hc]
+
+
+theorem qar_a33_det_degree (a b c d e f g h i : ℂ[X]) (j k l : ℕ)
+    (ha : a.natDegree≤j) (hb : b.natDegree≤k) (hc : c.natDegree≤l)
+    (hd : d.natDegree≤j) (he : e.natDegree≤k) (hf : f.natDegree≤l)
+    (hg : g.natDegree≤j) (hh : h.natDegree≤k) (hi : i.natDegree≤l) :
+    (qarA33Det a b c d e f g h i).natDegree≤j+k+l := by
+  have h1 := Polynomial.natDegree_mul_le_of_le ha (qar_a33_minor_degree e f h i k l he hf hh hi)
+  have h2 := Polynomial.natDegree_mul_le_of_le hb (qar_a33_minor_degree d f g i j l hd hf hg hi)
+  have h3 := Polynomial.natDegree_mul_le_of_le hc (qar_a33_minor_degree d e g h j k hd he hg hh)
+  unfold qarA33Det
+  apply (Polynomial.natDegree_add_le _ _).trans
+  apply max_le
+  · apply (Polynomial.natDegree_sub_le _ _).trans
+    exact max_le (h1.trans (by omega)) (h2.trans (by omega))
+  · exact h3.trans (by omega)
+
+
+theorem qar_a33_det_top (a b c d e f g h i : ℂ[X]) (j k l : ℕ)
+    (ha : a.natDegree≤j) (hb : b.natDegree≤k) (hc : c.natDegree≤l)
+    (hd : d.natDegree≤j) (he : e.natDegree≤k) (hf : f.natDegree≤l)
+    (hg : g.natDegree≤j) (hh : h.natDegree≤k) (hi : i.natDegree≤l) :
+    (qarA33Det a b c d e f g h i).coeff (j+k+l)=
+      qarA33Det (a.coeff j) (b.coeff k) (c.coeff l) (d.coeff j) (e.coeff k) (f.coeff l)
+        (g.coeff j) (h.coeff k) (i.coeff l) := by
+  have h1 := Polynomial.coeff_mul_add_eq_of_natDegree_le ha (qar_a33_minor_degree e f h i k l he hf hh hi)
+  have h2 := Polynomial.coeff_mul_add_eq_of_natDegree_le hb (qar_a33_minor_degree d f g i j l hd hf hg hi)
+  have h3 := Polynomial.coeff_mul_add_eq_of_natDegree_le hc (qar_a33_minor_degree d e g h j k hd he hg hh)
+  rw [show j+(k+l)=j+k+l by omega] at h1
+  rw [show k+(j+l)=j+k+l by omega] at h2
+  rw [show l+(j+k)=j+k+l by omega] at h3
+  simp only [qarA33Det,Polynomial.coeff_add,Polynomial.coeff_sub,h1,h2,h3,
+    qar_a33_minor_top e f h i k l he hf hh hi,qar_a33_minor_top d f g i j l hd hf hg hi,
+    qar_a33_minor_top d e g h j k hd he hg hh]
+
+
+theorem qar_a33_det_eval (a b c d e f g h i : ℂ[X]) (x : ℂ) :
+    (qarA33Det a b c d e f g h i).eval x=qarA33Det (a.eval x) (b.eval x) (c.eval x)
+      (d.eval x) (e.eval x) (f.eval x) (g.eval x) (h.eval x) (i.eval x) := by
+  simp only [qarA33Det,Polynomial.eval_add,Polynomial.eval_sub,Polynomial.eval_mul]
+
+
+noncomputable def qarA33Certificate (f g : ℝ → ℂ) (u t s : ℝ) : ℂ[X] :=
+  qarA33Det (qarA4ParamFlow f g 1 1 u) (qarA4ParamFlow f g 1 2 u) (qarA4ParamFlow f g 1 3 u)
+    (qarA4ParamFlow f g 1 1 t) (qarA4ParamFlow f g 1 2 t) (qarA4ParamFlow f g 1 3 t)
+    (qarA4ParamFlow f g 1 1 s) (qarA4ParamFlow f g 1 2 s) (qarA4ParamFlow f g 1 3 s)
+
+
+theorem qar_a33_certificate_degree (f g : ℝ → ℂ) (u t s : ℝ) :
+    (qarA33Certificate f g u t s).natDegree≤6 := by
+  unfold qarA33Certificate
+  exact qar_a33_det_degree _ _ _ _ _ _ _ _ _ 1 2 3
+    (qar_a4_param_flow_degree f g 1 1 u) (qar_a4_param_flow_degree f g 1 2 u) (qar_a4_param_flow_degree f g 1 3 u)
+    (qar_a4_param_flow_degree f g 1 1 t) (qar_a4_param_flow_degree f g 1 2 t) (qar_a4_param_flow_degree f g 1 3 t)
+    (qar_a4_param_flow_degree f g 1 1 s) (qar_a4_param_flow_degree f g 1 2 s) (qar_a4_param_flow_degree f g 1 3 s)
+
+
+theorem qar_a33_flow_top_leading (f g : ℝ → ℂ) (n : ℕ) (t : ℝ) :
+    (qarA4ParamFlow f g 1 (n+1) t).coeff (n+1)=qarA5Leading g n t := by
+  rw [qar_a4_param_flow_top1]
+  simp [qarA5Leading]
+
+
+theorem qar_a33_certificate_top (f g : ℝ → ℂ) (u t s : ℝ) :
+    (qarA33Certificate f g u t s).coeff 6=
+      qarA33Det (qarA5Leading g 0 u) (qarA5Leading g 1 u) (qarA5Leading g 2 u)
+        (qarA5Leading g 0 t) (qarA5Leading g 1 t) (qarA5Leading g 2 t)
+        (qarA5Leading g 0 s) (qarA5Leading g 1 s) (qarA5Leading g 2 s) := by
+  unfold qarA33Certificate
+  have h := qar_a33_det_top (qarA4ParamFlow f g 1 1 u) (qarA4ParamFlow f g 1 2 u) (qarA4ParamFlow f g 1 3 u)
+    (qarA4ParamFlow f g 1 1 t) (qarA4ParamFlow f g 1 2 t) (qarA4ParamFlow f g 1 3 t)
+    (qarA4ParamFlow f g 1 1 s) (qarA4ParamFlow f g 1 2 s) (qarA4ParamFlow f g 1 3 s) 1 2 3
+    (qar_a4_param_flow_degree f g 1 1 u) (qar_a4_param_flow_degree f g 1 2 u) (qar_a4_param_flow_degree f g 1 3 u)
+    (qar_a4_param_flow_degree f g 1 1 t) (qar_a4_param_flow_degree f g 1 2 t) (qar_a4_param_flow_degree f g 1 3 t)
+    (qar_a4_param_flow_degree f g 1 1 s) (qar_a4_param_flow_degree f g 1 2 s) (qar_a4_param_flow_degree f g 1 3 s)
+  rw [h]
+  rw [qar_a33_flow_top_leading f g 0 u,qar_a33_flow_top_leading f g 1 u,qar_a33_flow_top_leading f g 2 u,
+    qar_a33_flow_top_leading f g 0 t,qar_a33_flow_top_leading f g 1 t,qar_a33_flow_top_leading f g 2 t,
+    qar_a33_flow_top_leading f g 0 s,qar_a33_flow_top_leading f g 1 s,qar_a33_flow_top_leading f g 2 s]
+
+
+theorem qar_a33_certificate_nonzero (f g : ℝ → ℂ) (hg : atSmooth g) (hi : (Set.range g).Infinite) :
+    ∃ u t s : ℝ, (qarA33Certificate f g u t s).coeff 6≠0 := by
+  obtain ⟨u,t,s,h⟩ := qar_a33_three_samples (qarA5Leading g) (qar_a5_leading_independent g hg hi 3)
+  exact ⟨u,t,s,by rwa [qar_a33_certificate_top]⟩
+
+
+theorem qar_a33_certificate_root (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (u t s : ℝ) (x : ℂ) (h : qarA33RankDrop (fun v => f v+x*g v)) :
+    (qarA33Certificate f g u t s).eval x=0 := by
+  obtain ⟨a,b,c,hn,he⟩ := h
+  unfold qarA33Certificate
+  rw [qar_a33_det_eval]
+  simp only [qar_a4_param_flow_eval f g hf hg]
+  exact qar_a33_det_relation _ _ _ _ _ _ _ _ _ a b c (he u) (he t) (he s) hn
+
+
+theorem qar_a33_rank_six_certificate (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) : ∃ P : ℂ[X], P≠0 ∧ P.natDegree≤6 ∧
+      ∀ x, qarA33RankDrop (fun t => f t+x*g t) → P.eval x=0 := by
+  obtain ⟨u,t,s,h⟩ := qar_a33_certificate_nonzero f g hg hi
+  refine ⟨qarA33Certificate f g u t s,?_,qar_a33_certificate_degree f g u t s,?_⟩
+  · intro he; apply h; simp [he]
+  · exact fun x hx => qar_a33_certificate_root f g hf hg u t s x hx
+
+
+theorem qar_a33_rank_six_cover (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) : ∃ F : Finset ℂ, F.card≤6 ∧
+      ∀ x, qarA33RankDrop (fun t => f t+x*g t) → x∈F := by
+  obtain ⟨P,hP,hd,h⟩ := qar_a33_rank_six_certificate f g hf hg hi
+  obtain ⟨F,hF,hc⟩ := qar_a6_root_cover P hP
+  exact ⟨F,hF.trans hd,fun x hx => hc x (h x hx)⟩
+
+
+theorem qar_a33_jet_scale (V : ℝ → ℂ) (hV : atSmooth V) (a : ℂ) (j : ℕ) :
+    agActual (fun t => a*V t) j=fun t => a*agActual V j t := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    change deriv (agActual (fun t => a*V t) j)=_
+    rw [ih]
+    funext t
+    exact ((at_smooth_all_jets V hV j t).hasDerivAt.const_mul a).deriv
+
+
+theorem qar_a33_weierstrass_third (w : ℝ → ℂ) (hw : atSmooth w) (G : ℂ)
+    (he : ∀ t, agActual w 2 t=6*(w t)^2-G/2) (t : ℝ) :
+    agActual w 3 t=12*w t*agActual w 1 t := by
+  have hh := ((at_smooth_all_jets w hw 0 t).hasDerivAt.pow 2).const_mul (6:ℂ)
+  have hd := hh.sub_const (G/2)
+  have hf : agActual w 2=fun s => 6*(w s)^2-G/2 := funext he
+  change deriv (agActual w 2) t=_
+  change HasDerivAt (fun s => 6*(w s)^2-G/2) _ t at hd
+  rw [hf,hd.deriv]
+  simp only [agActual]
+  ring
+
+
+theorem qar_a33_weierstrass_fourth (w : ℝ → ℂ) (hw : atSmooth w) (G : ℂ)
+    (he : ∀ t, agActual w 2 t=6*(w t)^2-G/2) (t : ℝ) :
+    agActual w 4 t=12*(agActual w 1 t)^2+72*(w t)^3-6*G*w t := by
+  have hf : agActual w 3=fun s => 12*w s*agActual w 1 s := funext (qar_a33_weierstrass_third w hw G he)
+  have hd := ((at_smooth_all_jets w hw 0 t).hasDerivAt.const_mul (12:ℂ)).mul
+    (at_smooth_all_jets w hw 1 t).hasDerivAt
+  change deriv (agActual w 3) t=_
+  change HasDerivAt (fun s => 12*w s*agActual w 1 s) _ t at hd
+  rw [hf,hd.deriv]
+  rw [show deriv (agActual w 1) t=agActual w 2 t from rfl,he t]
+  simp only [agActual]
+  ring
+
+
+theorem qar_a33_weierstrass_fifth (w : ℝ → ℂ) (hw : atSmooth w) (G : ℂ)
+    (he : ∀ t, agActual w 2 t=6*(w t)^2-G/2) (t : ℝ) :
+    agActual w 5 t=(360*(w t)^2-18*G)*agActual w 1 t := by
+  have hf : agActual w 4=fun s => 12*(agActual w 1 s)^2+72*(w s)^3-6*G*w s :=
+    funext (qar_a33_weierstrass_fourth w hw G he)
+  have h1 := ((at_smooth_all_jets w hw 1 t).hasDerivAt.pow 2).const_mul (12:ℂ)
+  have h2 := ((at_smooth_all_jets w hw 0 t).hasDerivAt.pow 3).const_mul (72:ℂ)
+  have h3 := (at_smooth_all_jets w hw 0 t).hasDerivAt.const_mul (6*G)
+  change deriv (agActual w 4) t=_
+  have hd := (h1.add h2).sub h3
+  change HasDerivAt (fun s => 12*(agActual w 1 s)^2+72*(w s)^3-6*G*w s) _ t at hd
+  rw [hf,hd.deriv]
+  rw [show deriv (agActual w 1) t=agActual w 2 t from rfl,he t]
+  simp only [agActual]
+  ring
+
+
+theorem qar_a33_lame_flow_one (w : ℝ → ℂ) (hw : atSmooth w) (a : ℂ) (t : ℝ) :
+    aoF (fun s => a*w s) 1 1 t= -2*a*agActual w 1 t := by
+  rw [qar_a33_flow_one,qar_a33_jet_scale w hw a 1]
+  ring
+
+
+theorem qar_a33_lame_flow_two (w : ℝ → ℂ) (hw : atSmooth w) (G a : ℂ)
+    (he : ∀ t, agActual w 2 t=6*(w t)^2-G/2) (t : ℝ) :
+    aoF (fun s => a*w s) 1 2 t=12*a*(a-2)*w t*agActual w 1 t := by
+  rw [qar_a33_flow_two,qar_a33_jet_scale w hw a 3,qar_a33_jet_scale w hw a 1]
+  change -2*(a*agActual w 3 t)+12*(a*w t)*(a*agActual w 1 t)=_
+  rw [qar_a33_weierstrass_third w hw G he]
+  ring
+
+
+theorem qar_a33_lame_flow_three (w : ℝ → ℂ) (hw : atSmooth w) (G a : ℂ)
+    (he : ∀ t, agActual w 2 t=6*(w t)^2-G/2) (t : ℝ) :
+    aoF (fun s => a*w s) 1 3 t=
+      (-60*a*(a-2)*(a-6)*(w t)^2+4*a*(9-5*a)*G)*agActual w 1 t := by
+  rw [qar_a33_flow_three,qar_a33_jet_scale w hw a 5,qar_a33_jet_scale w hw a 3,
+    qar_a33_jet_scale w hw a 2,qar_a33_jet_scale w hw a 1]
+  change -2*(a*agActual w 5 t)+20*(a*w t)*(a*agActual w 3 t)+
+    40*(a*agActual w 1 t)*(a*agActual w 2 t)-60*(a*w t)^2*(a*agActual w 1 t)=_
+  rw [qar_a33_weierstrass_fifth w hw G he,qar_a33_weierstrass_third w hw G he,he t]
+  ring
+
+
+theorem qar_a33_lame_flow_three_at_two (w : ℝ → ℂ) (hw : atSmooth w) (G : ℂ)
+    (he : ∀ t, agActual w 2 t=6*(w t)^2-G/2) (t : ℝ) :
+    aoF (fun s => (2:ℂ)*w s) 1 3 t= -8*G*agActual w 1 t := by
+  rw [qar_a33_lame_flow_three w hw G 2 he]
+  ring
+
+
+theorem qar_a33_lame_flow_three_at_six (w : ℝ → ℂ) (hw : atSmooth w) (G : ℂ)
+    (he : ∀ t, agActual w 2 t=6*(w t)^2-G/2) (t : ℝ) :
+    aoF (fun s => (6:ℂ)*w s) 1 3 t= -504*G*agActual w 1 t := by
+  rw [qar_a33_lame_flow_three w hw G 6 he]
+  ring
+
+
+theorem qar_a33_trajectory_three_independent (w : ℝ → ℂ) (hw : atSmooth w)
+    (hi : (Set.range w).Infinite) (A B C : ℂ)
+    (he : ∀ t, (A+B*w t+C*(w t)^2)*agActual w 1 t=0) : A=0 ∧ B=0 ∧ C=0 := by
+  let F : ℝ → ℂ := fun t => A*w t+B/2*(w t)^2+C/3*(w t)^3
+  have hd (t : ℝ) : HasDerivAt F 0 t := by
+    have h := (at_smooth_all_jets w hw 0 t).hasDerivAt
+    have h1 := h.const_mul A
+    have h2 := (h.pow 2).const_mul (B/2)
+    have h3 := (h.pow 3).const_mul (C/3)
+    apply ((h1.add h2).add h3).congr_deriv
+    have hh := he t
+    simp only [agActual] at hh ⊢
+    linear_combination hh
+  have hf (t : ℝ) : F t=F 0 := is_const_of_deriv_eq_zero
+    (fun s => (hd s).differentiableAt) (fun s => (hd s).deriv) t 0
+  let P : ℂ[X] := Polynomial.C A*X+Polynomial.C (B/2)*X^2+Polynomial.C (C/3)*X^3-Polynomial.C (F 0)
+  have hr : {x : ℂ | P.IsRoot x}.Infinite := by
+    apply hi.mono
+    rintro x ⟨t,rfl⟩
+    change P.eval (w t)=0
+    simpa [P,F] using sub_eq_zero.mpr (hf t)
+  have hp := Polynomial.eq_zero_of_infinite_isRoot P hr
+  have h1 := congrArg (fun p : ℂ[X] => p.coeff 1) hp
+  have h2 := congrArg (fun p : ℂ[X] => p.coeff 2) hp
+  have h3 := congrArg (fun p : ℂ[X] => p.coeff 3) hp
+  norm_num [P,Polynomial.coeff_add,Polynomial.coeff_sub,Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,Polynomial.coeff_X] at h1 h2 h3
+  exact ⟨h1,h2,h3⟩
+
+
+theorem qar_a33_lame_rank_necessary (w : ℝ → ℂ) (hw : atSmooth w) (hi : (Set.range w).Infinite)
+    (G a : ℂ) (he : ∀ t, agActual w 2 t=6*(w t)^2-G/2)
+    (h : qarA33RankDrop (fun t => a*w t)) : a=0 ∨ a=2 ∨ a=6 := by
+  obtain ⟨x,y,z,hn,hr⟩ := h
+  by_contra hbad
+  push Not at hbad
+  obtain ⟨h0,h2,h6⟩ := hbad
+  have hz (t : ℝ) :
+      ((-2*a*x+4*a*(9-5*a)*G*z)+12*a*(a-2)*y*w t+
+        (-60*a*(a-2)*(a-6)*z)*(w t)^2)*agActual w 1 t=0 := by
+    have hh := hr t
+    rw [qar_a33_lame_flow_one w hw a,qar_a33_lame_flow_two w hw G a he,
+      qar_a33_lame_flow_three w hw G a he] at hh
+    linear_combination hh
+  obtain ⟨hx,hy,hz'⟩ := qar_a33_trajectory_three_independent w hw hi _ _ _ hz
+  have hza : z=0 := (mul_eq_zero.mp hz').resolve_left (by
+    exact mul_ne_zero (mul_ne_zero (mul_ne_zero (by norm_num) h0) (sub_ne_zero.mpr h2)) (sub_ne_zero.mpr h6))
+  have hya : y=0 := (mul_eq_zero.mp hy).resolve_left
+    (mul_ne_zero (mul_ne_zero (by norm_num) h0) (sub_ne_zero.mpr h2))
+  rw [hza,mul_zero,add_zero] at hx
+  have hxa : x=0 := (mul_eq_zero.mp hx).resolve_left (mul_ne_zero (by norm_num) h0)
+  simp [hxa,hya,hza] at hn
+
+
+theorem qar_a33_lame_rank_zero (w : ℝ → ℂ) (hw : atSmooth w) : qarA33RankDrop (fun t => (0:ℂ)*w t) := by
+  refine ⟨1,0,0,Or.inl one_ne_zero,fun t => ?_⟩
+  rw [qar_a33_lame_flow_one w hw]
+  ring
+
+
+theorem qar_a33_lame_rank_two (w : ℝ → ℂ) (hw : atSmooth w) (G : ℂ)
+    (he : ∀ t, agActual w 2 t=6*(w t)^2-G/2) : qarA33RankDrop (fun t => (2:ℂ)*w t) := by
+  refine ⟨0,1,0,Or.inr (Or.inl one_ne_zero),fun t => ?_⟩
+  rw [qar_a33_lame_flow_two w hw G 2 he]
+  ring
+
+
+theorem qar_a33_lame_rank_six (w : ℝ → ℂ) (hw : atSmooth w) (G : ℂ)
+    (he : ∀ t, agActual w 2 t=6*(w t)^2-G/2) : qarA33RankDrop (fun t => (6:ℂ)*w t) := by
+  refine ⟨-42*G,0,1,Or.inr (Or.inr one_ne_zero),fun t => ?_⟩
+  rw [qar_a33_lame_flow_one w hw,qar_a33_lame_flow_three_at_six w hw G he]
+  ring
+
+
+theorem qar_a33_lame_rank_iff (w : ℝ → ℂ) (hw : atSmooth w) (hi : (Set.range w).Infinite)
+    (G a : ℂ) (he : ∀ t, agActual w 2 t=6*(w t)^2-G/2) :
+    qarA33RankDrop (fun t => a*w t) ↔ a=0 ∨ a=2 ∨ a=6 := by
+  constructor
+  · exact qar_a33_lame_rank_necessary w hw hi G a he
+  · rintro (rfl|rfl|rfl)
+    · exact qar_a33_lame_rank_zero w hw
+    · exact qar_a33_lame_rank_two w hw G he
+    · exact qar_a33_lame_rank_six w hw G he
+
+
+theorem qar_a33_tri_one : qarA27Tri 1=1 := by norm_num [qarA27Tri]
+
+
+theorem qar_a33_tri_two : qarA27Tri 2=3 := by norm_num [qarA27Tri]
+
+
+theorem qar_a33_tri_le_two (k : ℕ) (hk : k≤2) : qarA27Tri k=0 ∨ qarA27Tri k=1 ∨ qarA27Tri k=3 := by
+  interval_cases k
+  · exact Or.inl qar_a27_tri_zero
+  · exact Or.inr (Or.inl qar_a33_tri_one)
+  · exact Or.inr (Or.inr qar_a33_tri_two)
+
+
+def qarA33ExceptionalRatio (r : ℝ) : Prop :=
+  r=1/3 ∨ r=2/3 ∨ r=3 ∨ r= -2 ∨ r= -1/2 ∨ r=3/2
+
+
+theorem qar_a33_ratio_from_triple (a b c r : ℝ)
+    (ha : a=0 ∨ a=1 ∨ a=3) (hb : b=0 ∨ b=1 ∨ b=3) (hc : c=0 ∨ c=1 ∨ c=3)
+    (hab : a≠b) (hr0 : r≠0) (hr1 : r≠1) (he : c=a+r*(b-a)) : qarA33ExceptionalRatio r := by
+  rcases ha with rfl|rfl|rfl <;> rcases hb with rfl|rfl|rfl
+  all_goals try (exact (hab rfl).elim)
+  all_goals rcases hc with rfl|rfl|rfl
+  all_goals norm_num at he
+  all_goals unfold qarA33ExceptionalRatio
+  all_goals first | (exfalso; apply hr0; linarith) | (exfalso; apply hr1; linarith) |
+    (left; linarith) | (right; left; linarith) | (right; right; left; linarith) |
+    (right; right; right; left; linarith) | (right; right; right; right; left; linarith) |
+    (right; right; right; right; right; linarith)
+
+
+theorem qar_a33_ratio_inside (r : ℝ) (h : qarA33ExceptionalRatio r) (h0 : 0<r) (h1 : r<1) :
+    r=1/3 ∨ r=2/3 := by
+  rcases h with h|h|h|h|h|h
+  · exact Or.inl h
+  · exact Or.inr h
+  all_goals linarith
+
+
+theorem qar_a33_ratio_midpoint_excluded : ¬ qarA33ExceptionalRatio (1/2) := by
+  norm_num [qarA33ExceptionalRatio]
+
+
+theorem qar_a33_ratio_integer_pair (r : ℝ) (h : qarA33ExceptionalRatio r) : ∃ a b : ℤ, b≠0 ∧ r*(b:ℝ)=a := by
+  rcases h with h|h|h|h|h|h
+  · exact ⟨1,3,by decide,by rw [h]; norm_num⟩
+  · exact ⟨2,3,by decide,by rw [h]; norm_num⟩
+  · exact ⟨3,1,by decide,by rw [h]; norm_num⟩
+  · exact ⟨-2,1,by decide,by rw [h]; norm_num⟩
+  · exact ⟨-1,2,by decide,by rw [h]; norm_num⟩
+  · exact ⟨3,2,by decide,by rw [h]; norm_num⟩
+
+
+theorem qar_a33_irrational_ratio_excluded (r : ℝ) (h : NoIntRatio r) : ¬ qarA33ExceptionalRatio r := by
+  intro hr
+  obtain ⟨a,b,hb,he⟩ := qar_a33_ratio_integer_pair r hr
+  exact h a b hb he
+
+
+theorem qar_a33_two_trace_polynomial (s p : ℝ) :
+    X*(X^2-C s*X+C p)^2=X^5+C (-2*s)*X^4+C (s^2+2*p)*X^3+C (-2*s*p)*X^2+C (p^2)*X := by
+  simp only [map_add,map_mul,map_neg,map_pow,map_ofNat]
+  ring
+
+
+theorem qar_a33_lame_shift_rank_iff (w : ℝ → ℂ) (hw : atSmooth w) (hi : (Set.range w).Infinite)
+    (G a b : ℂ) (he : ∀ t, agActual w 2 t=6*(w t)^2-G/2) :
+    qarA33RankDrop (fun t => a*w t+b) ↔ a=0 ∨ a=2 ∨ a=6 := by
+  have hs : atSmooth (fun t => a*w t) := contDiff_const.mul hw
+  constructor
+  · intro h
+    exact (qar_a33_lame_rank_iff w hw hi G a he).mp (qar_a33_rank_unshift _ hs b h)
+  · intro h
+    have hh := (qar_a33_lame_rank_iff w hw hi G a he).mpr h
+    have hs' : atSmooth (fun t => a*w t+b) := hs.add contDiff_const
+    have hrev : qarA33RankDrop (fun t => (a*w t+b)+(-b)) := by simpa only [add_assoc,add_neg_cancel,add_zero] using hh
+    exact qar_a33_rank_unshift _ hs' (-b) hrev
+
+
+noncomputable def qarA34ReducedOne (g : ℝ → ℂ) (t : ℝ) : ℂ[X] :=
+  C (-2*agActual g 1 t)
+
+
+noncomputable def qarA34ReducedTwo (g : ℝ → ℂ) (t : ℝ) : ℂ[X] :=
+  C (-2*agActual g 3 t)+C (12*g t*agActual g 1 t)*X
+
+
+noncomputable def qarA34ReducedThree (g : ℝ → ℂ) (t : ℝ) : ℂ[X] :=
+  C (-2*agActual g 5 t)+C (20*g t*agActual g 3 t+40*agActual g 1 t*agActual g 2 t)*X+
+    C (-60*(g t)^2*agActual g 1 t)*X^2
+
+
+theorem qar_a34_reduced_one_degree (g : ℝ → ℂ) (t : ℝ) :
+    (qarA34ReducedOne g t).natDegree≤0 := by
+  unfold qarA34ReducedOne
+  simp only [Polynomial.natDegree_C, Nat.zero_le]
+
+
+theorem qar_a34_reduced_two_degree (g : ℝ → ℂ) (t : ℝ) :
+    (qarA34ReducedTwo g t).natDegree≤1 := by
+  unfold qarA34ReducedTwo
+  apply (Polynomial.natDegree_add_le _ _).trans
+  apply max_le
+  · simp only [Polynomial.natDegree_C, Nat.zero_le]
+  · exact (Polynomial.natDegree_C_mul_le _ _).trans (by simp)
+
+
+theorem qar_a34_reduced_three_degree (g : ℝ → ℂ) (t : ℝ) :
+    (qarA34ReducedThree g t).natDegree≤2 := by
+  unfold qarA34ReducedThree
+  apply (Polynomial.natDegree_add_le _ _).trans
+  apply max_le
+  · apply (Polynomial.natDegree_add_le _ _).trans
+    apply max_le
+    · simp only [Polynomial.natDegree_C, Nat.zero_le]
+    · exact (Polynomial.natDegree_C_mul_le _ _).trans (by simp)
+  · exact (Polynomial.natDegree_C_mul_le _ _).trans (by simp)
+
+
+theorem qar_a34_pure_coefficients :
+    qarA4PureCoefficient 1= -2 ∧ qarA4PureCoefficient 2=6 ∧ qarA4PureCoefficient 3= -20 := by
+  have h1 := qar_a4_pure_coefficient_recurrence 0
+  norm_num [qar_a4_pure_coefficient_initial] at h1
+  have h2 := qar_a4_pure_coefficient_recurrence 1
+  norm_num [h1] at h2
+  have h2' : qarA4PureCoefficient 2=6 := by linear_combination h2 / 2
+  have h3 := qar_a4_pure_coefficient_recurrence 2
+  norm_num [h2'] at h3
+  exact ⟨h1,h2',by linear_combination h3 / 3⟩
+
+
+theorem qar_a34_reduced_one_top (g : ℝ → ℂ) (t : ℝ) :
+    (qarA34ReducedOne g t).coeff 0=qarA5Leading g 0 t := by
+  simp [qarA34ReducedOne,qarA5Leading,qar_a34_pure_coefficients.1]
+
+
+theorem qar_a34_reduced_two_top (g : ℝ → ℂ) (t : ℝ) :
+    (qarA34ReducedTwo g t).coeff 1=qarA5Leading g 1 t := by
+  simp only [qarA34ReducedTwo,Polynomial.coeff_add,Polynomial.coeff_C,Polynomial.coeff_C_mul_X]
+  norm_num [qarA5Leading,qar_a34_pure_coefficients.2.1]
+
+
+theorem qar_a34_reduced_three_top (g : ℝ → ℂ) (t : ℝ) :
+    (qarA34ReducedThree g t).coeff 2=qarA5Leading g 2 t := by
+  simp only [qarA34ReducedThree,Polynomial.coeff_add,Polynomial.coeff_C,
+    Polynomial.coeff_C_mul_X,Polynomial.coeff_C_mul_X_pow]
+  norm_num [qarA5Leading,qar_a34_pure_coefficients.2.2]
+
+
+theorem qar_a34_reduced_one_eval (g : ℝ → ℂ) (hg : atSmooth g) (x : ℂ) (t : ℝ) :
+    aoF (fun s => x*g s) 1 1 t=x*(qarA34ReducedOne g t).eval x := by
+  rw [qar_a33_flow_one,qar_a33_jet_scale g hg x 1]
+  simp [qarA34ReducedOne]
+  ring
+
+
+theorem qar_a34_reduced_two_eval (g : ℝ → ℂ) (hg : atSmooth g) (x : ℂ) (t : ℝ) :
+    aoF (fun s => x*g s) 1 2 t=x*(qarA34ReducedTwo g t).eval x := by
+  rw [qar_a33_flow_two,qar_a33_jet_scale g hg x 3,qar_a33_jet_scale g hg x 1]
+  simp [qarA34ReducedTwo]
+  ring
+
+
+theorem qar_a34_reduced_three_eval (g : ℝ → ℂ) (hg : atSmooth g) (x : ℂ) (t : ℝ) :
+    aoF (fun s => x*g s) 1 3 t=x*(qarA34ReducedThree g t).eval x := by
+  rw [qar_a33_flow_three,qar_a33_jet_scale g hg x 5,qar_a33_jet_scale g hg x 3,
+    qar_a33_jet_scale g hg x 1,qar_a33_jet_scale g hg x 2]
+  simp [qarA34ReducedThree]
+  ring
+
+
+noncomputable def qarA34ReducedCertificate (g : ℝ → ℂ) (u t s : ℝ) : ℂ[X] :=
+  qarA33Det (qarA34ReducedOne g u) (qarA34ReducedTwo g u) (qarA34ReducedThree g u)
+    (qarA34ReducedOne g t) (qarA34ReducedTwo g t) (qarA34ReducedThree g t)
+    (qarA34ReducedOne g s) (qarA34ReducedTwo g s) (qarA34ReducedThree g s)
+
+
+theorem qar_a34_reduced_certificate_degree (g : ℝ → ℂ) (u t s : ℝ) :
+    (qarA34ReducedCertificate g u t s).natDegree≤3 := by
+  unfold qarA34ReducedCertificate
+  exact qar_a33_det_degree _ _ _ _ _ _ _ _ _ 0 1 2
+    (qar_a34_reduced_one_degree g u) (qar_a34_reduced_two_degree g u) (qar_a34_reduced_three_degree g u)
+    (qar_a34_reduced_one_degree g t) (qar_a34_reduced_two_degree g t) (qar_a34_reduced_three_degree g t)
+    (qar_a34_reduced_one_degree g s) (qar_a34_reduced_two_degree g s) (qar_a34_reduced_three_degree g s)
+
+
+theorem qar_a34_reduced_certificate_top (g : ℝ → ℂ) (u t s : ℝ) :
+    (qarA34ReducedCertificate g u t s).coeff 3=
+      qarA33Det (qarA5Leading g 0 u) (qarA5Leading g 1 u) (qarA5Leading g 2 u)
+        (qarA5Leading g 0 t) (qarA5Leading g 1 t) (qarA5Leading g 2 t)
+        (qarA5Leading g 0 s) (qarA5Leading g 1 s) (qarA5Leading g 2 s) := by
+  unfold qarA34ReducedCertificate
+  have h := qar_a33_det_top (qarA34ReducedOne g u) (qarA34ReducedTwo g u) (qarA34ReducedThree g u)
+    (qarA34ReducedOne g t) (qarA34ReducedTwo g t) (qarA34ReducedThree g t)
+    (qarA34ReducedOne g s) (qarA34ReducedTwo g s) (qarA34ReducedThree g s) 0 1 2
+    (qar_a34_reduced_one_degree g u) (qar_a34_reduced_two_degree g u) (qar_a34_reduced_three_degree g u)
+    (qar_a34_reduced_one_degree g t) (qar_a34_reduced_two_degree g t) (qar_a34_reduced_three_degree g t)
+    (qar_a34_reduced_one_degree g s) (qar_a34_reduced_two_degree g s) (qar_a34_reduced_three_degree g s)
+  simpa only [qar_a34_reduced_one_top,qar_a34_reduced_two_top,qar_a34_reduced_three_top] using h
+
+
+theorem qar_a34_reduced_certificate_root (g : ℝ → ℂ) (hg : atSmooth g)
+    (u t s : ℝ) (x : ℂ) (hx : x≠0) (h : qarA33RankDrop (fun v => x*g v)) :
+    (qarA34ReducedCertificate g u t s).eval x=0 := by
+  obtain ⟨a,b,c,hn,he⟩ := h
+  have hh (v : ℝ) : a*(qarA34ReducedOne g v).eval x+b*(qarA34ReducedTwo g v).eval x+
+      c*(qarA34ReducedThree g v).eval x=0 := by
+    have hv := he v
+    rw [qar_a34_reduced_one_eval g hg x v,qar_a34_reduced_two_eval g hg x v,
+      qar_a34_reduced_three_eval g hg x v] at hv
+    have hz : x*(a*(qarA34ReducedOne g v).eval x+b*(qarA34ReducedTwo g v).eval x+
+        c*(qarA34ReducedThree g v).eval x)=0 := by linear_combination hv
+    exact (mul_eq_zero.mp hz).resolve_left hx
+  unfold qarA34ReducedCertificate
+  rw [qar_a33_det_eval]
+  exact qar_a33_det_relation _ _ _ _ _ _ _ _ _ a b c (hh u) (hh t) (hh s) hn
+
+
+theorem qar_a34_nonzero_scale_cover (g : ℝ → ℂ) (hg : atSmooth g) (hi : (Set.range g).Infinite) :
+    ∃ F : Finset ℂ, F.card≤3 ∧ ∀ x, x≠0 → qarA33RankDrop (fun t => x*g t) → x∈F := by
+  obtain ⟨u,t,s,h⟩ := qar_a33_three_samples (qarA5Leading g) (qar_a5_leading_independent g hg hi 3)
+  have hn : qarA34ReducedCertificate g u t s≠0 := by
+    intro hz
+    apply h
+    rw [← qar_a34_reduced_certificate_top,hz]
+    simp
+  obtain ⟨F,hF,hc⟩ := qar_a6_root_cover _ hn
+  exact ⟨F,hF.trans (qar_a34_reduced_certificate_degree g u t s),
+    fun x hx hr => hc x (qar_a34_reduced_certificate_root g hg u t s x hx hr)⟩
+
+
+theorem qar_a34_monic_quintic (R : ℝ[X]) (hm : R.Monic) (hd : R.natDegree=5) :
+    R=X^5+C (R.coeff 4)*X^4+C (R.coeff 3)*X^3+C (R.coeff 2)*X^2+C (R.coeff 1)*X+C (R.coeff 0) := by
+  ext n
+  have h5 : R.coeff 5=1 := by rw [← hd]; exact hm.coeff_natDegree
+  by_cases hn : n<6
+  · interval_cases n <;> simp [Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,Polynomial.coeff_X,h5]
+  · have hlt : R.natDegree<n := by omega
+    have h0 : n≠0 := by omega
+    have h1 : n≠1 := by omega
+    have h2 : n≠2 := by omega
+    have h3 : n≠3 := by omega
+    have h4 : n≠4 := by omega
+    have h5' : n≠5 := by omega
+    rw [Polynomial.coeff_eq_zero_of_natDegree_lt hlt]
+    simp only [Polynomial.coeff_add,Polynomial.coeff_C_mul_X_pow,Polynomial.coeff_C_mul_X,
+      Polynomial.coeff_X_pow,Polynomial.coeff_C]
+    simp [h0,h1,h2,h3,h4,h5']
+
+
+theorem qar_a34_quintic_eval (R : ℝ[X]) (hm : R.Monic) (hd : R.natDegree=5) (x : ℝ) :
+    R.eval x=x^5+R.coeff 4*x^4+R.coeff 3*x^3+R.coeff 2*x^2+R.coeff 1*x+R.coeff 0 := by
+  conv_lhs => rw [qar_a34_monic_quintic R hm hd]
+  simp
+
+
+theorem qar_a34_quintic_derivative_eval (R : ℝ[X]) (hm : R.Monic) (hd : R.natDegree=5) (x : ℝ) :
+    R.derivative.eval x=5*x^4+4*R.coeff 4*x^3+3*R.coeff 3*x^2+2*R.coeff 2*x+R.coeff 1 := by
+  conv_lhs => rw [qar_a34_monic_quintic R hm hd]
+  simp
+  ring
+
+
+theorem qar_a34_quintic_divided_difference (R : ℝ[X]) (hm : R.Monic) (hd : R.natDegree=5) (a b : ℝ) :
+    (R.derivative.eval a+R.derivative.eval b)*(a-b)-2*(R.eval a-R.eval b)=
+      (a-b)^3*(3*(a+b)^2-2*a*b+2*R.coeff 4*(a+b)+R.coeff 3) := by
+  rw [qar_a34_quintic_eval R hm hd a,qar_a34_quintic_eval R hm hd b,
+    qar_a34_quintic_derivative_eval R hm hd a,qar_a34_quintic_derivative_eval R hm hd b]
+  ring
+
+
+theorem qar_a34_quintic_acceleration (R : ℝ[X]) (hm : R.Monic) (hd : R.natDegree=5) (a b : ℝ) (hne : a-b≠0) :
+    -4*(R.derivative.eval a+R.derivative.eval b)/(a-b)^2+8*(R.eval a-R.eval b)/(a-b)^3=
+      -4*(3*(a+b)^2-2*a*b+2*R.coeff 4*(a+b)+R.coeff 3) := by
+  have he := qar_a34_quintic_divided_difference R hm hd a b
+  calc
+    _ = -4*((R.derivative.eval a+R.derivative.eval b)*(a-b)-2*(R.eval a-R.eval b))/(a-b)^3 := by
+      field_simp [hne]
+      ring
+    _ = _ := by rw [he]; field_simp [hne]
+
+
+section RadialResponse
+/-- The projected simple, double and mixed pole terms have a common linear
+pairing. This is the actual finite sum of the regulated integrals. -/
+theorem radial_pairing_add (f g w : ℝ → ℝ)
+    (hf : Integrable (fun x => f x*w x) volume)
+    (hg : Integrable (fun x => g x*w x) volume) :
+    (∫ x, (f x+g x)*w x) = (∫ x, f x*w x)+(∫ x, g x*w x) := by
+  simp only [add_mul]
+  exact integral_add hf hg
+
+/-- A regular bounded contribution over a ball is negligible compared to
+an inverse-radius pole, after the radial Jacobian has been included. -/
+theorem projected_bounded_difference_vanish (F G : ℝ → ℝ → ℝ) (M N : ℝ)
+    (hM : 0≤M) (hN : 0≤N)
+    (hF : ∀ r>0, IntervalIntegrable (fun x => x^2*F r x) volume 0 r)
+    (hG : ∀ r>0, IntervalIntegrable (fun x => x^2*G r x) volume 0 r)
+    (hbF : ∀ r>0, ∀ x∈Icc 0 r, |F r x|≤M)
+    (hbG : ∀ r>0, ∀ x∈Icc 0 r, |G r x|≤N) :
+    Tendsto (fun r => r*(∫ x in 0..r, x^2*F r x) -
+      r*(∫ x in 0..r, x^2*G r x)) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := by
+  have h1 := radial_volume_scaled_limit F M hM hF hbF
+  have h2 := radial_volume_scaled_limit G N hN hG hbG
+  simpa only [sub_self] using h1.sub h2
+
+/-- Genuine leading-coefficient uniqueness for two projected response
+representations of the same kernel; no arbitrary cancellation is possible. -/
+theorem projected_leading_unique (K : ℝ → ℝ) (A B : ℝ)
+    (ha : Tendsto (fun r => r*K r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 A))
+    (hb : Tendsto (fun r => r*K r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 B)) : A=B := by
+  exact tendsto_nhds_unique ha hb
+
+/-- A contact term which vanishes at all positive lags cannot change the
+leading coefficient of the retarded response. -/
+theorem projected_contact_invariance (K C : ℝ → ℝ) (A : ℝ)
+    (hc : ∀ r>0, C r=0)
+    (h : Tendsto (fun r => r*K r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 A)) :
+    Tendsto (fun r => r*(K r+C r)) (𝓝[Ioi (0:ℝ)] 0) (𝓝 A) := by
+  apply h.congr'
+  filter_upwards [self_mem_nhdsWithin] with r hr
+  have hp : 0<r := hr
+  rw [hc r hp,add_zero]
+
+/-- Nonzero pole coefficient rules out a locally bounded kernel at positive
+lags. This is a local singularity obstruction, not a physical Kubo premise. -/
+theorem projected_nonzero_pole_unbounded (K : ℝ → ℝ) (A M : ℝ)
+    (hA : A≠0) (hM : 0≤M)
+    (h : Tendsto (fun r => r*K r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 A))
+    (hb : ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |K r|≤M) : False := by
+  have hr : Tendsto (fun r : ℝ => r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) :=
+    tendsto_id.mono_left nhdsWithin_le_nhds
+  have hn : Tendsto (fun r => |r*K r|) (𝓝[Ioi (0:ℝ)] 0) (𝓝 |A|) := h.abs
+  have hupper : Tendsto (fun r : ℝ => r*M) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := by
+    simpa only [zero_mul] using hr.mul_const M
+  have hle : ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |r*K r|≤r*M := by
+    filter_upwards [hb,self_mem_nhdsWithin] with r hbr hrpos
+    have hp : 0<r := hrpos
+    rw [abs_mul,abs_of_pos hp]
+    exact mul_le_mul_of_nonneg_left hbr hp.le
+  exact hA (abs_eq_zero.mp (le_antisymm (le_of_tendsto_of_tendsto hn hupper hle) (abs_nonneg A)))
+end RadialResponse
+
+end
+end EBP.AX143
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.real_axis_frequently_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.meromorphic_real_axis_identity
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.stationary_continue_independent
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a16_pair_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a16_step_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a16_orbit_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a16_shared_subtraction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a16_shared_subtraction_nonnegative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a16_reference_rebase
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a16_bilinear_symm
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a16_bilinear_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a16_bilinear_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a16_bilinear_deriv_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a16_bilinear_deriv_right
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a16_physical_mode_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a16_time_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a16_time_mixed
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a16_spatial_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a16_spatial_mixed
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a16_spatial_coincidence
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a17_covariance_det
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a17_modeH_lower
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a17_modeH_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a17_sampleH_lower
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a17_reference_sampleH_lower
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a17_sampled_sqrt_lower
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a13_matrix_det
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a17_bilinear_abs_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a17_relative_jet_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a13_matrix_reconstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a13_mode_z_im
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a13_mode_z_re
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a17_mode_matrix_exact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a13_mode_det
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a17_mode_gap_positive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a17_sample_matrix_identity
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a17_reference_sample_matrix
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a17_sample_gap_positive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_adj_det
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_step_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_adjugate_congruence
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a8_step_det
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_congruence_det
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_optimal_measurable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_integrated_congruence
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_sample_congruence
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a15_scale_det
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_instant_det
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_weighted_restrict
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_sample_mass
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_sample_restrict
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_basis_det
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_referenceC_basis
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_referenceC_measurable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_referenceC_initial
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_referenceC_trace_ir
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_jet_coeff_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_slice_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_jet_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_jet_linear
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_first_jet_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_second_jet_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_step_sub
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_bilinear_congruence
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_bilinear_sub
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_jet_one
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_first_jet_one
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a18_second_jet_one
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a21_multiply_pair_compact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a21_multiply_pair_inverse
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a21_multiply_regular_forward
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a21_multiply_regular_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a21_multiply_wavefront
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a21_physical_reference_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a21_test_kernel_integrable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a21_smooth_pair_trans
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a21_smooth_pair_symm
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a21_smooth_pair_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a21_jet_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a21_jet_const_mul
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a21_split_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a21_split_const_mul
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a21_absolute_split_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a23_smooth_kernel_order
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a23_smooth_difference_order
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a23_smooth_difference_KG
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a24_first_wkb_transport
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a24_first_pair_coefficient
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a24_first_pair_diagonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a25_good_reference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a25_good_order_decay
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a25_approx_choice_independent
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a25_rapid_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a25_reference_rapid_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a25_reference_escape_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_clear_zero_homogeneous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_flow_weight_two
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_weight_cons
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_regmon_scaled
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_clear_actual
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_realcast_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_regjet_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_regmon_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_clear_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_clear_zero_strict
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_punctured_eq_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_realcast_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_quotient_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_actual_regjet
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_regjet_scaled
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_stationary_dominant_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_double_pole_stationary_flow_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_flow_initial
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_regjet_zero_succ
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_regmon_diff_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_regvalue_append
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_regvalue_diff_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_flow_zero_step
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_regvalue_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_flow_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_actual_differentiable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_regvalue_homogeneous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_flow_scaled
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_lenard_regularized
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_lenard_at_pole
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_pole_coefficient_recurrence
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_recurrence_root
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_double_pole_quantized
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_continued_double_quantization
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_tau_exists
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_tau_realizable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_tau_zero_nonzero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_theta_actual_meromorphic
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_tau_meromorphic
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_actual_logJet_analytic
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_tau_real_analytic
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_actual_logJet_congr
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.logJet_product
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_actual_logJet_product
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_complex_line_meromorphic
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_complex_line_real_analytic
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_complex_line_real
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.principalPart_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.principalPart_congr
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.principalPart_inverse_square
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.principalPart_regular
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.principalPart_local_form
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_multiplicity_affine
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_multiplicity_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_multiplicity_one
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.integral_sub
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_slope_integral
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_tri_nonnegative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_tri_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_tri_succ
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.integral_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.integral_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_tri_integral
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_tri_strictMono
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_tri_injective
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_tri_ge_nat
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_tri_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.integral_irrational_product_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.affine_observation_sub
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.affine_integral_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.integral_abs_ge_one
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.affine_integral_separation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_parameter_mul
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_line_reparam
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_affine_endpoint_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_affine_endpoint_rigidity
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.positive_square_constant
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_line_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_line_one
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_tri_le_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a27_multiplicity_between
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a28_compact_zero_uniform
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a28_projected_separation_abstract
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a28_integral_order_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a28_series_order_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a28_three_term_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a28_shift_inverse_weight
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a28_moving_integral_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a28_scalar_ray_nonregular
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a28_gaussian_tau_theta
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a28_ray_error_scaled
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a28_ray_approx_lower
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a28_actual_approx_ray_lower
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_theta_meromorphic_ref
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_ref_shift
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_ref_line
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_double_pole_nonzero_quantized
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_clear_cons
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_clear_zero_top_sum
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_high_weight_formula
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_high_weight_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_high_weight_top_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_regmon_zero_sum
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_regmon_one_sum
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_high_pole_top_value
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_regjet_zero_nonzero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_high_pole_impossible
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_flow_nonempty
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_simple_weight_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_simple_pole_impossible
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_finite_pole_order_two
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a7_finite_pole_quantization
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_finite_pole
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_negative_order_factor
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_all_cleared
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_cleared_principal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.principalPart_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_obs_of_principal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_constant_principal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_principal_tri
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_punctured_eq_nhds
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_punctured_deriv_eq
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_smooth_hasDeriv
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_regjet_first_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_flow_euler
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_flow_first_step
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_lenard_first_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_pow_zero_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_stationary_first_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_leading_positive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_leading_terminated
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_subleading_positive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_subleading_nonzero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_subleading_recursion_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_actual_residue_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_cleared_residue
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_dslope_analytic
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_analytic_double_division
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_cleared_normal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_stationary_normal_form
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_normal_principal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.principalPart_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_bounded_linear_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_bounded_square_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a29_bounded_quadratic_constant
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a30_dslope_real_tail
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a30_affine_entire_tail_constant
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a30_quadratic_cancel_growth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a30_constant_cancel_growth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a30_logjet_cleared
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a30_cleared_real_eq
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a31_real_slice_analytic
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a31_real_cast_analytic
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a31_residual_analytic
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a31_global_to_local
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a31_local_to_global
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a31_local_identity_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a31_zero_tau
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a31_constant_lattice
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_quadratic_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_quadratic_deriv
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_constant_quadratic
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_quadratic_shift
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_quadratic_shift_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_quadratic_translate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_monic_cubic
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_cubic_derivative_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_poly_zero_on_range
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_quadratic_coeff_vanish
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_quartic_coeff_vanish
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_cubic_energy
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_quadratic_profile_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_quadratic_three_rigidity
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_parameter_ne_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_parameter_ne_one
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_quadratic_affine_three
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_monic_cubic_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_cubic_normalization
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_cubic_normalization_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_elliptic_recover
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_normalized_cubic_simple
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_line_lattice_eq
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_line_first
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_line_second
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_line_zero_value
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_line_integer_shift
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_line_phase_shift
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_line_B_shift
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_line_B_nonzero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_line_even_phase
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_exp_actual_logJet
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_quadratic_first_deriv
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_quadratic_second_deriv
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_logJet_affine_gauge
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_potential_affine_gauge
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_line_B_logJet
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_line_B_potential
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_line_integer_potential
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_line_combined_potential
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_deriv_translate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_second_translate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_logJet_translate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_potential_translate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_line_potential_translate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_line_potential_integer_flow
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_line_potential_B_flow
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_half_period_reflect
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_half_period_multiplier
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_exp_odd_pi
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_odd_half_period_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a32_odd_half_period_shift_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_flow_one
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_flow_two
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_flow_three
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_primitive_one
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_primitive_two
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_primitive_three
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_shift_jet
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_shift_flow_one
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_shift_flow_two
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_shift_flow_three
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_stationary_rank
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_rank_unshift
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_rank_primitive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_det_pivot
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_det_relation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_three_samples
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_minor_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_minor_top
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_det_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_det_top
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_det_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_certificate_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_flow_top_leading
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_certificate_top
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_certificate_nonzero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_certificate_root
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_rank_six_certificate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_rank_six_cover
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_jet_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_weierstrass_third
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_weierstrass_fourth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_weierstrass_fifth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_lame_flow_one
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_lame_flow_two
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_lame_flow_three
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_lame_flow_three_at_two
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_lame_flow_three_at_six
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_trajectory_three_independent
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_lame_rank_necessary
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_lame_rank_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_lame_rank_two
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_lame_rank_six
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_lame_rank_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_tri_one
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_tri_two
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_tri_le_two
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_ratio_from_triple
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_ratio_inside
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_ratio_midpoint_excluded
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_ratio_integer_pair
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_irrational_ratio_excluded
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_two_trace_polynomial
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a33_lame_shift_rank_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a34_reduced_one_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a34_reduced_two_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a34_reduced_three_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a34_pure_coefficients
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a34_reduced_one_top
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a34_reduced_two_top
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a34_reduced_three_top
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a34_reduced_one_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a34_reduced_two_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a34_reduced_three_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a34_reduced_certificate_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a34_reduced_certificate_top
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a34_reduced_certificate_root
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a34_nonzero_scale_cover
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a34_monic_quintic
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a34_quintic_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a34_quintic_derivative_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a34_quintic_divided_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.qar_a34_quintic_acceleration
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.radial_pairing_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.projected_bounded_difference_vanish
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.projected_leading_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.projected_contact_invariance
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX143.projected_nonzero_pole_unbounded
