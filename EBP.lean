@@ -81111,3 +81111,544 @@ set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX140.central_commutator_invariant
 set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX140.central_both_commutator_invariant
+
+namespace EBP.AX141
+open EBP EBP.AX133 EBP.AX138 EBP.AX139 EBP.AX140
+open Filter Set MeasureTheory Topology
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 16000000
+
+-- A concrete logarithmic majorant on a compact interval, uniform in the regulator.
+theorem log_real_lower (e x : ℝ) (hx : x ≠ 0) : Real.log |x| ≤ logReal e x := by
+  have hx2 : 0 < x^2 := sq_pos_of_ne_zero hx
+  have h := Real.strictMonoOn_log.monotoneOn (show x^2 ∈ Ioi (0:ℝ) from hx2)
+    (show x^2+e^2 ∈ Ioi (0:ℝ) from add_pos_of_pos_of_nonneg hx2 (sq_nonneg e))
+    (show x^2 ≤ x^2+e^2 by linarith [sq_nonneg e])
+  have he : Real.log (x^2) = 2*Real.log |x| := by
+    rw [← sq_abs x, Real.log_pow]; norm_num
+  unfold logReal
+  linarith
+
+theorem log_real_upper (e x R : ℝ) (he : |e| ≤ 1) (hx : |x| ≤ R) :
+    logReal e x ≤ Real.log (R^2+1)/2 := by
+  by_cases hz : x^2+e^2=0
+  · simp only [logReal,hz,Real.log_zero,zero_div]
+    exact div_nonneg (Real.log_nonneg (by nlinarith [sq_nonneg R])) (by norm_num)
+  have hR : 0 ≤ R := (abs_nonneg x).trans hx
+  have hxx : x^2 ≤ R^2 := by nlinarith [mul_nonneg (sub_nonneg.mpr hx) (add_nonneg (abs_nonneg x) hR),sq_abs x]
+  have hee : e^2 ≤ 1 := by nlinarith [mul_nonneg (sub_nonneg.mpr he) (add_nonneg (abs_nonneg e) (by norm_num : (0:ℝ)≤1)),sq_abs e]
+  unfold logReal
+  apply div_le_div_of_nonneg_right _ (by norm_num)
+  apply Real.strictMonoOn_log.monotoneOn
+  · exact lt_of_le_of_ne (add_nonneg (sq_nonneg x) (sq_nonneg e)) (Ne.symm hz)
+  · change 0 < R^2+1; positivity
+  · linarith
+
+theorem log_real_abs_bound (e x R : ℝ) (he : |e| ≤ 1) (hx : |x| ≤ R) (hn : x ≠ 0) :
+    |logReal e x| ≤ |Real.log |x||+Real.log (R^2+1)/2 := by
+  have hC : 0 ≤ Real.log (R^2+1)/2 := div_nonneg (Real.log_nonneg (by nlinarith [sq_nonneg R])) (by norm_num)
+  apply abs_le.mpr
+  constructor
+  · linarith [log_real_lower e x hn, neg_abs_le (Real.log |x|)]
+  · linarith [log_real_upper e x R he hx, abs_nonneg (Real.log |x|)]
+
+theorem log_primitive_abs_bound (e x R : ℝ) (he : |e| ≤ 1) (hx : |x| ≤ R) (hn : x ≠ 0) :
+    |logSquareJump e x/2| ≤ 2*Real.pi*(|Real.log |x||+Real.log (R^2+1)/2) := by
+  have hI := log_imag_nonnegative e x
+  have hJ := log_imag_bound e x
+  have hL := log_real_abs_bound e x R he hx hn
+  have hC : 0 ≤ |Real.log |x||+Real.log (R^2+1)/2 := (abs_nonneg (logReal e x)).trans hL
+  rw [show logSquareJump e x/2=2*logReal e x*logImag e x by unfold logSquareJump; ring]
+  rw [abs_mul,abs_mul,abs_of_nonneg hI,abs_of_nonneg (by norm_num : (0:ℝ)≤2)]
+  nlinarith [mul_le_mul hL hJ hI hC]
+
+theorem log_real_regulator_limit (e : ℕ → ℝ) (he : Tendsto e atTop (𝓝 0)) (x : ℝ) (hx : x ≠ 0) :
+    Tendsto (fun n => logReal (e n) x) atTop (𝓝 (Real.log |x|)) := by
+  have H : Tendsto (fun n => x^2+(e n)^2) atTop (𝓝 (x^2)) := by simpa using (tendsto_const_nhds (x:=x^2)).add (he.pow 2)
+  have L := ((Real.continuousAt_log (pow_ne_zero 2 hx)).tendsto.comp H).div_const 2
+  have heq : Real.log (x^2)/2=Real.log |x| := by rw [← sq_abs x, Real.log_pow]; ring
+  rw [heq] at L
+  exact L
+
+-- The majorant is locally integrable, including at the logarithmic singularity.
+theorem log_majorant_local (R : ℝ) :
+    LocallyIntegrable (fun x : ℝ => 2*Real.pi*(|Real.log |x||+Real.log (R^2+1)/2)) volume := by
+  have h : LocallyIntegrable (fun x : ℝ => |Real.log |x||) volume := by
+    simpa only [Real.log_abs, Real.norm_eq_abs] using real_log_locally_integrable.norm
+  exact (h.add continuous_const.locallyIntegrable).const_mul _
+
+-- The pointwise branch values away from the light cone.
+def boundaryPrimitive (x : ℝ) : ℝ := if x < 0 then 2*Real.pi*Real.log |x| else 0
+
+theorem boundary_primitive_negative (x : ℝ) (hx : x < 0) : boundaryPrimitive x=2*Real.pi*Real.log |x| := by simp [boundaryPrimitive,hx]
+
+theorem boundary_primitive_positive (x : ℝ) (hx : 0 < x) : boundaryPrimitive x=0 := by simp [boundaryPrimitive,not_lt.mpr hx.le]
+
+theorem primitive_limit_from_angle (e : ℕ → ℝ) (he : Tendsto e atTop (𝓝 0)) (x : ℝ) (hx : x ≠ 0)
+    (hangle : Tendsto (fun n => logImag (e n) x) atTop (𝓝 (if x<0 then Real.pi else 0))) :
+    Tendsto (fun n => logSquareJump (e n) x/2) atTop (𝓝 (boundaryPrimitive x)) := by
+  have H := ((log_real_regulator_limit e he x hx).const_mul 2).mul hangle
+  have hf : (fun n => 2*logReal (e n) x*logImag (e n) x) = (fun n => logSquareJump (e n) x/2) := by funext n; unfold logSquareJump; ring
+  rw [hf] at H
+  by_cases h : x<0
+  · rw [if_pos h] at H
+    rw [boundary_primitive_negative x h]
+    convert H using 1 <;> ring
+  · simpa [boundaryPrimitive,h] using H
+
+-- A concrete majorization certificate with only a compact support radius and
+-- a bound on the test derivative. The angle limit is a separate obligation.
+theorem primitive_test_bound (e x R M : ℝ) (df : ℝ → ℝ) (he : |e|≤1)
+    (hM : 0≤M) (hdf : |df x|≤M) (hx : |x|≤R) (hn : x≠0) :
+    ‖(logSquareJump e x/2)*df x‖ ≤ M*(2*Real.pi*(|Real.log |x||+Real.log (R^2+1)/2)) := by
+  rw [Real.norm_eq_abs,abs_mul]
+  have h := log_primitive_abs_bound e x R he hx hn
+  calc
+    _ ≤ (2*Real.pi*(|Real.log |x||+Real.log (R^2+1)/2))*M :=
+      mul_le_mul h hdf (abs_nonneg _) ((abs_nonneg _).trans h)
+    _ = _ := by ring
+
+-- Uniform radial control of bounded interior weights; actual interval integral.
+theorem radial_bounded_interior (F : ℝ → ℝ) (r M : ℝ) (hr : 0≤r) (_hM : 0≤M)
+    (_hF : IntervalIntegrable F volume 0 r) (hbound : ∀ x∈Icc 0 r, |F x|≤M) :
+    |∫ x in 0..r, F x| ≤ M*r := by
+  have h := intervalIntegral.norm_integral_le_of_norm_le_const (a:=0) (b:=r) (C:=M)
+    (f:=F) (fun x hx => by rw [Real.norm_eq_abs]; exact hbound x (by simpa [uIcc_of_le hr] using hx))
+  simpa [Real.norm_eq_abs,abs_of_nonneg hr,mul_comm] using h
+
+-- The weighted primitive permits a derivative of the smooth amplitude in
+-- addition to the derivative of the probe; no extra contact term is inserted.
+theorem weighted_primitive_bound (e x R M N : ℝ) (w dw f df : ℝ → ℝ)
+    (he : |e|≤1) (hx : |x|≤R) (hn : x≠0) (hM : 0≤M) (hN : 0≤N)
+    (hw : |w x|≤M) (hdw : |dw x|≤M) (hf : |f x|≤N) (hdf : |df x|≤N) :
+    ‖(logSquareJump e x/2)*(dw x*f x+w x*df x)‖ ≤
+      (2*M*N)*(2*Real.pi*(|Real.log |x||+Real.log (R^2+1)/2)) := by
+  apply primitive_test_bound e x R (2*M*N) (fun t => dw t*f t+w t*df t) he (by positivity) _ hx hn
+  calc
+    |dw x*f x+w x*df x| ≤ |dw x*f x|+|w x*df x| := abs_add_le _ _
+    _ ≤ M*N+M*N := by rw [abs_mul,abs_mul]; exact add_le_add (mul_le_mul hdw hf (abs_nonneg _) hM) (mul_le_mul hw hdf (abs_nonneg _) hM)
+    _ = 2*M*N := by ring
+
+end
+end EBP.AX141
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX141.log_real_lower
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX141.log_real_upper
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX141.log_real_abs_bound
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX141.log_primitive_abs_bound
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX141.log_real_regulator_limit
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX141.log_majorant_local
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX141.boundary_primitive_negative
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX141.boundary_primitive_positive
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX141.primitive_limit_from_angle
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX141.primitive_test_bound
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX141.radial_bounded_interior
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX141.weighted_primitive_bound
+
+namespace EBP.AX142
+open EBP.AX139
+open EBP.AX138
+open EBP EBP.AX77 EBP.AX93IBP EBP.AX97 EBP.AX102 EBP.AX103 EBP.AX105 EBP.AX106
+open EBP.AX108 EBP.AX111 EBP.AX112 EBP.AX122 EBP.AX123 EBP.AX124 EBP.AX125 EBP.AX127
+open EBP.AX132 EBP.AX133 EBP.AX134 EBP.AX135 EBP.AX136 EBP.AX137
+open EBP.AX79 EBP.AX82 EBP.AX83 EBP.AX84 EBP.AX85 EBP.AX85C EBP.AX87 EBP.AX87B
+open EBP.AX91 EBP.AX93 EBP.AX93C
+open Filter Set MeasureTheory Topology
+open scoped Topology BigOperators NNReal ENNReal InnerProductSpace FourierTransform SchwartzMap
+open EBP.AX140 EBP.AX141
+noncomputable section
+set_option maxHeartbeats 16000000
+
+theorem qar_a28_shifted_ray_norm_lower (k η : avPairSpace) (r : ℝ) (hr : 0 < r) :
+    r*‖k‖-‖η‖ ≤ ‖r • k+η‖ := by
+  have h := norm_sub_le (r • k+η) η
+  rw [add_sub_cancel_right, norm_smul, Real.norm_eq_abs, abs_of_pos hr] at h
+  linarith
+
+theorem qar_a29_moving_integral_limit (A : ℕ → avSpatial → ℂ)
+    (b : ℕ → avSpatial) (L : avSpatial → ℂ) (g : avSpatial → ℝ) (hg : Integrable g volume)
+    (hm : ∀ n, AEStronglyMeasurable (fun v => A n (b n+v)) volume)
+    (hbound : ∀ n, ∀ᵐ v ∂(volume : Measure avSpatial), ‖A n (b n+v)‖≤g v)
+    (hlim : ∀ᵐ v ∂(volume : Measure avSpatial), Tendsto (fun n => A n (b n+v)) atTop (𝓝 (L v))) :
+    Tendsto (fun n => ∫ v : avSpatial, A n v) atTop (𝓝 (∫ v : avSpatial,L v)) := by
+  have ht : Tendsto (fun n => ∫ v : avSpatial, A n (b n+v)) atTop (𝓝 (∫ v : avSpatial,L v)) :=
+    tendsto_integral_of_dominated_convergence g hm hg hbound hlim
+  apply ht.congr'
+  exact Eventually.of_forall (fun n => integral_add_left_eq_self (μ:=volume) (A n) (b n))
+
+/-- A nonzero limit gives the quantitative eventual lower bound required by
+microlocal nonregularity, even when only a sequence of momenta is available. -/
+theorem qar_a29_nonzero_limit_lower (A : ℕ → ℂ) (L : ℂ) (hL : L≠0)
+    (h : Tendsto A atTop (𝓝 L)) :
+    ∃ N : ℕ, ∀ n≥N, ‖L‖/2≤‖A n‖ := by
+  have hp : 0<‖L‖ := norm_pos_iff.mpr hL
+  have he : ∀ᶠ n in atTop, A n ∈ Metric.ball L (‖L‖/2) := h.eventually (Metric.ball_mem_nhds L (by positivity))
+  obtain ⟨N,hN⟩ := eventually_atTop.1 he
+  refine ⟨N,?_⟩
+  intro n hn
+  have hd := Metric.mem_ball.mp (hN n hn)
+  rw [dist_eq_norm] at hd
+  have ht := norm_sub_le (A n) (A n-L)
+  rw [sub_sub_cancel] at ht
+  linarith
+
+theorem qar_a29_moving_integral_nonzero_lower (A : ℕ → avSpatial → ℂ)
+    (b : ℕ → avSpatial) (L : avSpatial → ℂ) (g : avSpatial → ℝ) (hg : Integrable g volume)
+    (hm : ∀ n, AEStronglyMeasurable (fun v => A n (b n+v)) volume)
+    (hbound : ∀ n, ∀ᵐ v ∂(volume : Measure avSpatial), ‖A n (b n+v)‖≤g v)
+    (hlim : ∀ᵐ v ∂(volume : Measure avSpatial), Tendsto (fun n => A n (b n+v)) atTop (𝓝 (L v)))
+    (hne : (∫ v : avSpatial,L v)≠0) :
+    ∃ N : ℕ, ∀ n≥N, ‖∫ v : avSpatial,L v‖/2≤‖∫ v : avSpatial,A n v‖ :=
+  qar_a29_nonzero_limit_lower _ _ hne (qar_a29_moving_integral_limit A b L g hg hm hbound hlim)
+
+theorem qar_a29_scalar_seq_nonregular (W : SchwartzMap avPairSpace ℂ → ℂ)
+    (x k : avPairSpace) (hk : k ≠ 0)
+    (h : ∀ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace → ℂ) →
+      f x ≠ 0 → ∃ (η : avPairSpace) (c : ℝ) (N : ℕ), 0 < c ∧
+        ∀ n : ℕ, N ≤ n → c ≤ (n:ℝ)*‖W (avLocalizedTest ((n:ℝ) • k+η) f)‖) :
+    (x,k) ∈ qarA20LocalWavefront W := by
+  refine ⟨hk, ?_⟩
+  rintro ⟨f,hf,hfx,S,ho,hks,hz,hs,hrapid⟩
+  obtain ⟨η,c,N,hc,hl⟩ := h f hf hfx
+  obtain ⟨δ,hδ,hball⟩ := Metric.isOpen_iff.mp ho k hks
+  obtain ⟨B,hB,hb⟩ := hrapid 2
+  have hkpos : 0 < ‖k‖ := norm_pos_iff.mpr hk
+  let R : ℝ := (N:ℝ)+‖η‖/δ+2*‖η‖/‖k‖+4*B/(c*‖k‖^2)+1
+  obtain ⟨n,hnR⟩ := exists_nat_gt R
+  let r : ℝ := n
+  have hR0 : 0≤(N:ℝ) := by positivity
+  have h1 : 0≤‖η‖/δ := by positivity
+  have h2 : 0≤2*‖η‖/‖k‖ := by positivity
+  have h3 : 0≤4*B/(c*‖k‖^2) := by positivity
+  have hnr : R<r := hnR
+  have hr : 0<r := by dsimp [R] at hnr; linarith
+  have hrN : N≤n := by
+    have h : (N:ℝ)≤r := by dsimp [R] at hnr; linarith
+    change (N:ℝ)≤(n:ℝ) at h
+    exact_mod_cast h
+  have hrδ : ‖η‖<r*δ := by
+    apply (div_lt_iff₀ hδ).mp
+    dsimp [R] at hnr
+    linarith
+  have hrk : 2*‖η‖≤r*‖k‖ := by
+    apply (div_le_iff₀ hkpos).mp
+    dsimp [R] at hnr
+    linarith
+  have hrc : 4*B<r*(c*‖k‖^2) := by
+    apply (div_lt_iff₀ (show 0<c*‖k‖^2 by positivity)).mp
+    dsimp [R] at hnr
+    linarith
+  let ξ : avPairSpace := r • k+η
+  have hξ : ξ∈S := qar_a23_shift_in_cone S k η r δ ‖η‖ hball hs hr hδ le_rfl hrδ
+  have hn : r*‖k‖/2 ≤ ‖ξ‖ := by
+    have H := qar_a28_shifted_ray_norm_lower k η r hr
+    change r*‖k‖-‖η‖ ≤ ‖ξ‖ at H
+    linarith
+  have hsq : (r*‖k‖/2)^2 ≤ (1+‖ξ‖)^2 :=
+    pow_le_pow_left₀ (by positivity) (by linarith) 2
+  have hh := hb ξ hξ
+  unfold avDecay at hh
+  have hB' : ‖W (avLocalizedTest ξ f)‖ * (1+‖ξ‖)^2 ≤ B := by
+    exact (le_div_iff₀ (show 0<(1+‖ξ‖)^2 by positivity)).mp (by simpa only [div_eq_mul_inv] using hh)
+  have hA := hl n hrN
+  change c ≤ r*‖W (avLocalizedTest ξ f)‖ at hA
+  have ha := mul_le_mul_of_nonneg_right hA (show 0≤(r*‖k‖/2)^2 by positivity)
+  have hb' := mul_le_mul_of_nonneg_left hsq (norm_nonneg (W (avLocalizedTest ξ f)))
+  have hfinal : c*(r*‖k‖/2)^2 ≤ r*B := by
+    calc
+      _ ≤ (r*‖W (avLocalizedTest ξ f)‖)*(r*‖k‖/2)^2 := ha
+      _ = r*(‖W (avLocalizedTest ξ f)‖*(r*‖k‖/2)^2) := by ring
+      _ ≤ r*B := mul_le_mul_of_nonneg_left (hb'.trans hB') hr.le
+  have hcontra := mul_lt_mul_of_pos_left hrc hr
+  nlinarith only [hfinal,hcontra]
+
+theorem qar_a29_scalar_seq_limit_nonregular (W : SchwartzMap avPairSpace ℂ → ℂ)
+    (x k : avPairSpace) (hk : k≠0)
+    (h : ∀ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace → ℂ) →
+      f x≠0 → ∃ (η : avPairSpace) (L : ℂ), L≠0 ∧
+      Tendsto (fun n : ℕ => (n:ℂ)*W (avLocalizedTest ((n:ℝ) • k+η) f)) atTop (𝓝 L)) :
+    (x,k)∈qarA20LocalWavefront W := by
+  apply qar_a29_scalar_seq_nonregular W x k hk
+  intro f hf hfx
+  obtain ⟨η,L,hL,hl⟩ := h f hf hfx
+  obtain ⟨N,hN⟩ := qar_a29_nonzero_limit_lower _ L hL hl
+  refine ⟨η,‖L‖/2,N,by positivity,?_⟩
+  intro n hn
+  have hh := hN n hn
+  simpa [norm_mul] using hh
+
+
+-- Reciprocal-angle formula avoids the singular limit x/e directly.
+theorem angle_reciprocal_positive (e x : ℝ) (he : 0 < e) (hx : 0 < x) :
+    logImag e x = Real.arctan (e/x) := by
+  have hp : 0 < x/e := div_pos hx he
+  have hinv : (x/e)⁻¹ = e/x := by field_simp [he.ne',hx.ne']
+  have H : Real.arctan (x/e) + Real.arctan ((x/e)⁻¹) = Real.pi/2 := by
+    first | exact Real.arctan_add_arctan_inv_of_pos hp | exact? 
+  rw [hinv] at H
+  unfold logImag
+  linarith
+
+theorem angle_reciprocal_negative (e x : ℝ) (he : 0 < e) (hx : x < 0) :
+    logImag e x = Real.pi + Real.arctan (e/x) := by
+  have H := angle_reciprocal_positive e (-x) he (neg_pos.mpr hx)
+  unfold logImag at H ⊢
+  rw [neg_div, Real.arctan_neg, div_neg, Real.arctan_neg] at H
+  linarith
+
+theorem angle_reciprocal_limit (e : ℕ → ℝ) (h : Tendsto e atTop (𝓝 0)) (x : ℝ) :
+    Tendsto (fun n => Real.arctan (e n/x)) atTop (𝓝 0) := by
+  have H := Real.continuous_arctan.continuousAt.tendsto.comp (h.div_const x)
+  simpa using H
+
+theorem angle_boundary_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n)
+    (h : Tendsto e atTop (𝓝 0)) (x : ℝ) (hx : x ≠ 0) :
+    Tendsto (fun n => logImag (e n) x) atTop (𝓝 (if x<0 then Real.pi else 0)) := by
+  rcases lt_or_gt_of_ne hx with hn | hp
+  · rw [if_pos hn]
+    have H := (angle_reciprocal_limit e h x).const_add Real.pi
+    apply (show Tendsto (fun n => Real.pi+Real.arctan (e n/x)) atTop (𝓝 Real.pi) by simpa using H).congr'
+    exact Eventually.of_forall (fun n => (angle_reciprocal_negative (e n) x (he n) hn).symm)
+  · rw [if_neg (not_lt.mpr hp.le)]
+    exact (angle_reciprocal_limit e h x).congr' (Eventually.of_forall (fun n => (angle_reciprocal_positive (e n) x (he n) hp).symm))
+
+theorem primitive_boundary_limit (e : ℕ → ℝ) (he : ∀ n, 0<e n)
+    (h : Tendsto e atTop (𝓝 0)) (x : ℝ) (hx : x≠0) :
+    Tendsto (fun n => logSquareJump (e n) x/2) atTop (𝓝 (boundaryPrimitive x)) :=
+  primitive_limit_from_angle e h x hx (angle_boundary_limit e he h x hx)
+
+theorem primitive_test_pointwise (e : ℕ → ℝ) (he : ∀ n, 0<e n)
+    (h : Tendsto e atTop (𝓝 0)) (df : ℝ → ℝ) :
+    ∀ᵐ x ∂(volume : Measure ℝ), Tendsto (fun n => (logSquareJump (e n) x/2)*df x) atTop (𝓝 (boundaryPrimitive x*df x)) := by
+  have hn : ∀ᵐ x : ℝ ∂volume, x≠0 := by
+    rw [ae_iff]
+    change volume {x : ℝ | ¬ x ≠ 0} = 0
+    have hs : {x : ℝ | ¬ x ≠ 0} = {0} := by ext x; simp
+    rw [hs, measure_singleton]
+  filter_upwards [hn] with x hx
+  exact (primitive_boundary_limit e he h x hx).mul_const (df x)
+
+def compactLogBound (R M : ℝ) : ℝ → ℝ :=
+  (Icc (-R) R).indicator (fun x => M*(2*Real.pi*(|Real.log |x||+Real.log (R^2+1)/2)))
+
+theorem compact_log_bound_integrable (R M : ℝ) : Integrable (compactLogBound R M) volume := by
+  unfold compactLogBound
+  apply (integrable_indicator_iff measurableSet_Icc).2
+  have H := (log_majorant_local R).const_mul M
+  exact H.integrableOn_isCompact isCompact_Icc
+
+theorem compact_log_bound_controls (e R M : ℝ) (df : ℝ → ℝ)
+    (he : |e|≤1) (hM : 0≤M) (hb : ∀ x, |df x|≤M)
+    (hs : ∀ x, x ∉ Icc (-R) R → df x=0) :
+    ∀ᵐ x ∂(volume : Measure ℝ), ‖(logSquareJump e x/2)*df x‖ ≤ compactLogBound R M x := by
+  have hn : ∀ᵐ x : ℝ ∂volume, x≠0 := by
+    rw [ae_iff]
+    change volume {x : ℝ | ¬ x ≠ 0} = 0
+    have hs : {x : ℝ | ¬ x ≠ 0} = {0} := by ext x; simp
+    rw [hs, measure_singleton]
+  filter_upwards [hn] with x hx
+  by_cases hm : x ∈ Icc (-R) R
+  · rw [compactLogBound, Set.indicator_of_mem hm]
+    exact primitive_test_bound e x R M df he hM (hb x) (abs_le.mpr hm) hx
+  · rw [compactLogBound, Set.indicator_of_notMem hm, hs x hm, mul_zero, norm_zero]
+
+theorem mixed_jump_actual_limit (e : ℕ → ℝ) (he : ∀ n, 0<e n)
+    (he1 : ∀ n, |e n|≤1) (h : Tendsto e atTop (𝓝 0))
+    (f df : ℝ → ℝ) (hdf : Continuous df) (hd : ∀ x, HasDerivAt f (df x) x)
+    (hc : HasCompactSupport f) (hdc : HasCompactSupport df)
+    (R M : ℝ) (hM : 0≤M) (hb : ∀ x, |df x|≤M)
+    (hs : ∀ x, x ∉ Icc (-R) R → df x=0) :
+    Tendsto (fun n => ∫ x, mixedJump (e n) x*f x) atTop
+      (𝓝 (-(∫ x, boundaryPrimitive x*df x))) := by
+  exact mixed_jump_limit e he f df boundaryPrimitive hdf hd hc hdc
+    (compactLogBound R M) (compact_log_bound_integrable R M)
+    (fun n => compact_log_bound_controls (e n) R M df (he1 n) hM hb hs)
+    (primitive_test_pointwise e he h df)
+
+-- Exact CCR reduction in an arbitrary associative ring. No state functional
+-- or metric variation is silently assumed.
+theorem ccr_square_left {A : Type*} [Ring A] (a b c : A)
+    (h : a*b-b*a=c) (hc : a*c=c*a) : a*a*b-b*(a*a)=c*a+c*a := by
+  have H : a*b=b*a+c := by rw [← h]; abel
+  calc
+    a*a*b-b*(a*a) = a*(a*b)-b*(a*a) := by noncomm_ring
+    _ = c*a+c*a := by rw [H, mul_add, ← mul_assoc, H, add_mul, hc]; noncomm_ring
+
+theorem ccr_square_both {A : Type*} [Ring A] (a b c : A)
+    (h : a*b-b*a=c) (ha : a*c=c*a) (hb : b*c=c*b) :
+    a*a*(b*b)-(b*b)*(a*a)=c*(a*b+b*a)+c*(a*b+b*a) := by
+  have H := ccr_square_left a b c h ha
+  have H' : a*a*b=b*(a*a)+(c*a+c*a) := by rw [← H]; abel
+  calc
+    a*a*(b*b)-(b*b)*(a*a) = (a*a*b)*b-b*(b*(a*a)) := by noncomm_ring
+    _ = _ := by rw [H', add_mul, ← mul_assoc b (a*a) b, H', mul_add]; simp only [mul_add, add_mul, ← mul_assoc, hb]; noncomm_ring
+
+-- Actual radial volume estimate for bounded densities, with the radial
+-- Jacobian included in the integral (not just an assumed O(r^3) remainder).
+theorem radial_volume_bound (F : ℝ → ℝ) (r M : ℝ) (hr : 0≤r) (hM : 0≤M)
+    (hF : IntervalIntegrable (fun x => x^2*F x) volume 0 r)
+    (hb : ∀ x∈Icc 0 r, |F x|≤M) :
+    |∫ x in 0..r, x^2*F x| ≤ (M*r^2)*r := by
+  apply radial_bounded_interior _ r (M*r^2) hr (by positivity) hF
+  intro x hx
+  rw [abs_mul, abs_of_nonneg (sq_nonneg x)]
+  have hsq : x^2≤r^2 := by nlinarith [mul_nonneg (sub_nonneg.mpr hx.2) (add_nonneg hx.1 hr)]
+  calc
+    x^2*|F x| ≤ r^2*M := mul_le_mul hsq (hb x hx) (abs_nonneg _) (sq_nonneg r)
+    _ = M*r^2 := by ring
+
+theorem radial_volume_scaled_limit (F : ℝ → ℝ → ℝ) (M : ℝ) (hM : 0≤M)
+    (hF : ∀ r>0, IntervalIntegrable (fun x => x^2*F r x) volume 0 r)
+    (hb : ∀ r>0, ∀ x∈Icc 0 r, |F r x|≤M) :
+    Tendsto (fun r => r*(∫ x in 0..r, x^2*F r x)) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := by
+  apply interior_scaled_vanish _ M hM
+  intro r hr
+  calc
+    _ ≤ (M*r^2)*r := radial_volume_bound (F r) r M hr.le hM (hF r hr) (hb r hr)
+    _ = M*r^3 := by ring
+
+section DivisorTrace
+open Polynomial
+
+def divisorP (u v : ℝ) : Polynomial ℝ := (X-C u)*(X-C v)
+
+theorem divisor_p_expand (u v : ℝ) : divisorP u v = X^2-C (u+v)*X+C (u*v) := by
+  unfold divisorP
+  simp only [map_add,map_mul]
+  ring
+
+theorem divisor_p_eval (u v x : ℝ) : (divisorP u v).eval x=(x-u)*(x-v) := by simp [divisorP]
+
+theorem divisor_p_roots (u v x : ℝ) : (divisorP u v).eval x=0 ↔ x=u ∨ x=v := by
+  rw [divisor_p_eval, mul_eq_zero, sub_eq_zero, sub_eq_zero]
+
+theorem divisor_p_coeff_one (u v : ℝ) : (divisorP u v).coeff 1= -(u+v) := by
+  rw [divisor_p_expand]
+  simp [Polynomial.coeff_X_pow]
+
+theorem divisor_p_coeff_zero (u v : ℝ) : (divisorP u v).coeff 0=u*v := by
+  rw [divisor_p_expand]
+  simp [Polynomial.coeff_X_pow,Polynomial.coeff_X]
+
+theorem divisor_trace_unique (u v a b : ℝ) (h : divisorP u v=divisorP a b) : u+v=a+b ∧ u*v=a*b := by
+  have h1 := congrArg (fun P : Polynomial ℝ => P.coeff 1) h
+  have h0 := congrArg (fun P : Polynomial ℝ => P.coeff 0) h
+  rw [divisor_p_coeff_one,divisor_p_coeff_one] at h1
+  rw [divisor_p_coeff_zero,divisor_p_coeff_zero] at h0
+  exact ⟨by linarith,h0⟩
+
+theorem divisor_unordered_unique (u v a b : ℝ) (h : divisorP u v=divisorP a b) :
+    (u=a ∧ v=b) ∨ (u=b ∧ v=a) := by
+  have hs := (divisor_trace_unique u v a b h).1
+  have hr : (divisorP a b).eval u=0 := by rw [← h,divisor_p_eval,sub_self,zero_mul]
+  rcases (divisor_p_roots a b u).1 hr with hu | hu
+  · exact Or.inl ⟨hu,by linarith⟩
+  · exact Or.inr ⟨hu,by linarith⟩
+
+theorem divisor_sum_jet (u v : ℝ → ℝ) (t du dv : ℝ)
+    (hu : HasDerivAt u du t) (hv : HasDerivAt v dv t) :
+    HasDerivAt (fun x => u x+v x) (du+dv) t := hu.add hv
+
+theorem divisor_product_jet (u v : ℝ → ℝ) (t du dv : ℝ)
+    (hu : HasDerivAt u du t) (hv : HasDerivAt v dv t) :
+    HasDerivAt (fun x => u x*v x) (du*v t+u t*dv) t := hu.mul hv
+
+theorem divisor_velocity_reconstruct (u v du dv ds dp : ℝ) (hne : u≠v)
+    (hs : ds=du+dv) (hp : dp=du*v+u*dv) :
+    du=(u*ds-dp)/(u-v) ∧ dv=(dp-v*ds)/(u-v) := by
+  constructor <;> apply (eq_div_iff (sub_ne_zero.mpr hne)).2 <;> rw [hs,hp] <;> ring
+
+theorem divisor_velocity_unique (u v du dv eu ev : ℝ) (hne : u≠v)
+    (hs : du+dv=eu+ev) (hp : du*v+u*dv=eu*v+u*ev) : du=eu ∧ dv=ev := by
+  have h : (u-v)*(du-eu)=0 := by linear_combination u*hs-hp
+  have hh := sub_eq_zero.mp ((mul_eq_zero.mp h).resolve_left (sub_ne_zero.mpr hne))
+  exact ⟨hh,by linarith⟩
+end DivisorTrace
+
+end
+end EBP.AX142
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.qar_a28_shifted_ray_norm_lower
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.qar_a29_moving_integral_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.qar_a29_nonzero_limit_lower
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.qar_a29_moving_integral_nonzero_lower
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.qar_a29_scalar_seq_nonregular
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.qar_a29_scalar_seq_limit_nonregular
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.angle_reciprocal_positive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.angle_reciprocal_negative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.angle_reciprocal_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.angle_boundary_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.primitive_boundary_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.primitive_test_pointwise
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.compact_log_bound_integrable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.compact_log_bound_controls
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.mixed_jump_actual_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.ccr_square_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.ccr_square_both
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.radial_volume_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.radial_volume_scaled_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.divisor_p_expand
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.divisor_p_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.divisor_p_roots
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.divisor_p_coeff_one
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.divisor_p_coeff_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.divisor_trace_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.divisor_unordered_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.divisor_sum_jet
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.divisor_product_jet
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.divisor_velocity_reconstruct
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX142.divisor_velocity_unique
