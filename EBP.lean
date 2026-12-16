@@ -78266,7 +78266,7 @@ theorem normal_unit_mass : (∫ x, normalUnitDensity x) = Real.pi := by
 theorem normal_test_haar (F : ℝ → ℝ) (e : ℝ) (he : 0 < e) :
     (∫ y : ℝ, e * F (e • y)) = ∫ y, F y := by
   rw [integral_const_mul, Measure.integral_comp_smul_of_nonneg volume F e (hR:=he.le)]
-  simp [smul_eq_mul, ← mul_assoc, he.ne']
+  simp [smul_eq_mul, he.ne']
 
 theorem normal_test_scaled_density (e y : ℝ) (he : 0 < e) :
     e * normalDelta e (e*y) = normalUnitDensity y := by
@@ -78294,7 +78294,7 @@ theorem normal_test_mass (e : ℝ) (he : 0 < e) : normalTest e (fun _ => 1)=Real
 
 theorem normal_test_tendsto (e : ℕ → ℝ) (he : ∀ n, 0 < e n)
     (hz : Tendsto e atTop (𝓝 0)) (f : ℝ → ℝ) (hf : Measurable f)
-    (h0 : ContinuousAt f 0) (B : ℝ) (hB : 0 ≤ B) (hb : ∀ x, |f x| ≤ B) :
+    (h0 : ContinuousAt f 0) (B : ℝ) (_hB : 0 ≤ B) (hb : ∀ x, |f x| ≤ B) :
     Tendsto (fun n => normalTest (e n) f) atTop (𝓝 (Real.pi*f 0)) := by
   have H : Tendsto (fun n => ∫ y, normalUnitDensity y*f (e n*y)) atTop
       (𝓝 (∫ y, normalUnitDensity y*f 0)) := by
@@ -78401,6 +78401,7 @@ theorem normal_simple_jump_test_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n)
   apply H.congr'
   apply Eventually.of_forall
   intro n
+  change (-2 : ℝ) * normalTest (e n) f = _
   unfold normalTest
   rw [← integral_const_mul]
   apply integral_congr_ae
@@ -78418,6 +78419,7 @@ theorem normal_double_jump_test_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n)
   apply H.congr'
   apply Eventually.of_forall
   intro n
+  change (2 : ℝ) * normalPrimeTest (e n) f = _
   unfold normalPrimeTest
   rw [← integral_const_mul]
   apply integral_congr_ae
@@ -78445,10 +78447,11 @@ theorem normal_weighted_prime_test_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n)
 theorem radial_density_shift_derivative (q dq : ℝ → ℝ) (r : ℝ) (hr : 0 < r)
     (hq : HasDerivAt q (dq r) r) :
     HasDerivAt (fun x : ℝ => coneDensity q (r^2+x)) (coneDouble q dq r) 0 := by
-  have h := (hasDerivAt_id (0:ℝ)).const_add (r^2)
+  have h : HasDerivAt (fun x : ℝ => r^2+x) 1 0 :=
+    (hasDerivAt_id (0:ℝ)).const_add (r^2)
   have H : HasDerivAt (coneDensity q) (coneDouble q dq r) (r^2+0) := by
     simpa only [add_zero] using cone_density_derivative q dq r hr hq
-  simpa only [Function.comp_apply,id_eq,mul_one] using H.comp 0 h
+  simpa only [Function.comp_def,mul_one] using H.comp 0 h
 
 theorem radial_regulated_delta_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n)
     (hz : Tendsto e atTop (𝓝 0)) (q G : ℝ → ℝ) (r : ℝ) (hr : 0 < r)
