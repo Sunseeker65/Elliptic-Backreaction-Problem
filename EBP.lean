@@ -65428,7 +65428,7 @@ theorem normal_delta_prime_odd (e x : ℝ) : normalDeltaPrime e (-x)= -normalDel
 theorem normal_delta_at_zero (e : ℝ) (he : e ≠ 0) : normalDelta e 0=1/e := by
   unfold normalDelta
   simp only [zero_pow (by decide : (2 : ℕ) ≠ 0), zero_add]
-  field_simp [he] <;> ring
+  field_simp [he]
 
 theorem normal_delta_prime_at_zero (e : ℝ) : normalDeltaPrime e 0=0 := by simp [normalDeltaPrime]
 
@@ -65615,14 +65615,19 @@ theorem geometry_weight_derivative (a da : ℝ → ℝ) (t r : ℝ) (ht : a t≠
     (h : HasDerivAt a (da (t-r)) (t-r)) :
     HasDerivAt (geometryWeight a t) (2*da (t-r)/(a t^2*a (t-r)^3)) r := by
   have H : HasDerivAt (fun x : ℝ => t-x) (-1) r := by
-    convert (hasDerivAt_const r t).sub (hasDerivAt_id r) using 1 <;> simp
+    apply ((hasDerivAt_const r t).sub (hasDerivAt_id r)).congr_deriv
+    ring
   have L : HasDerivAt (fun x : ℝ => a (t-x)) (-da (t-r)) r := by
-    convert h.comp r H using 1 <;> simp [Function.comp_def] <;> ring
+    apply (h.comp r H).congr_deriv
+    ring
   have J : HasDerivAt (fun x : ℝ => a t*a (t-x)) (-(a t*da (t-r))) r := by
-    convert (hasDerivAt_const r (a t)).mul L using 1 <;> simp [mul_neg]
+    apply ((hasDerivAt_const r (a t)).mul L).congr_deriv
+    ring
   have K := ((hasDerivAt_const r (1:ℝ)).div J (mul_ne_zero ht hr)).pow 2
   unfold geometryWeight
-  convert K using 1 <;> simp [pow_one] <;> field_simp [ht,hr] <;> ring
+  apply K.congr_deriv
+  norm_num
+  field_simp [ht,hr]; ring
 
 theorem geometry_radial_principal_limit (a da : ℝ → ℝ) (t : ℝ)
     (ha : Continuous a) (hda : Continuous da) (hn : ∀ s,a s≠0)
