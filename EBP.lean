@@ -70431,13 +70431,13 @@ theorem qar_a14_LFinite_normalized_residual (M : ℝ → ℝ) (hM : qar_a14_LSer
   refine ⟨?_,?_,?_⟩
   · unfold qar_a14_LFinite_nx qar_a14_LFinite_ny qar_a14_LFinite_gx
     apply (hx.div hd hr0).congr_deriv
-    field_simp [hr0] <;> ring
+    field_simp [hr0]; ring
   · unfold qar_a14_LFinite_nx qar_a14_LFinite_ny qar_a14_LFinite_nz qar_a14_LFinite_gy
     apply (hy.div hd hr0).congr_deriv
-    field_simp [hr0] <;> ring
+    field_simp [hr0]; ring
   · unfold qar_a14_LFinite_ny qar_a14_LFinite_nz qar_a14_LFinite_gz
     apply (hz.div hd hr0).congr_deriv
-    field_simp [hr0] <;> ring
+    field_simp [hr0]; ring
 
 end A14FHTLFinite
 
