@@ -80237,8 +80237,9 @@ noncomputable def qarA32NormalizedPeriodData {n : ℕ} (A B S : qarA32Square n) 
 
 theorem qar_a32_normalized_period_entire {n : ℕ} (A B S : qarA32Square n) (hl : S*A=1)
     (hb : A*B.transpose=B*A.transpose) (hp : ∀ x : Fin n → ℝ, x≠0 → 0<qarA32ImagForm (S*B) x)
-    (Z U : Fin n → ℂ) : ∀ z, AnalyticAt ℂ (qarA32ThetaLine (qarA32NormalizedPeriodData A B S hl hb hp) Z U) z :=
-  qar_a32_theta_line_entire _ Z U
+    (Z U : Fin n → ℂ) : ∀ z : ℂ, AnalyticAt ℂ
+      (fun w : ℂ => qarA32Theta (qarA32NormalizedPeriodData A B S hl hb hp) (Z+w • U)) z :=
+  qar_a32_theta_line_entire (qarA32NormalizedPeriodData A B S hl hb hp) Z U
 
 end
 end A32PeriodNormalization
@@ -80290,7 +80291,7 @@ theorem wick_square_state_shift (z : ℂ) (s : ℝ) :
 
 -- Radial projection of an integrable interior logarithmic term: this is
 -- a quantitative estimate, not an assertion of existence of a pushforward.
-theorem radial_interior_bound (r C I : ℝ) (hr : 0<r) (hC : 0≤C)
+theorem radial_interior_bound (r C I : ℝ) (hr : 0<r) (_hC : 0≤C)
     (hI : |I|≤C*r^3) : |r*I|≤C*r^4 := by
   rw [abs_mul,abs_of_pos hr]
   calc
