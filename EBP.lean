@@ -64303,9 +64303,9 @@ theorem projected_kernel_scaled_bound (m : ℝ) (q dq p b c : ℝ → ℝ) (L M 
   calc
     |(-32*m^4)*(r*coneDouble q dq r-q 0/4)+r*coneSimple p r+r*projectedError b c r| ≤
         |(-32*m^4)*(r*coneDouble q dq r-q 0/4)|+|r*coneSimple p r|+|r*projectedError b c r| := by
-      calc
-        _ ≤ |(-32*m^4)*(r*coneDouble q dq r-q 0/4)+r*coneSimple p r|+|r*projectedError b c r| := abs_add_le _ _
-        _ ≤ _ := add_le_add_right (abs_add_le ((-32*m^4)*(r*coneDouble q dq r-q 0/4)) (r*coneSimple p r)) _
+      have h₁ := abs_add_le ((-32*m^4)*(r*coneDouble q dq r-q 0/4)) (r*coneSimple p r)
+      have h₂ := abs_add_le ((-32*m^4)*(r*coneDouble q dq r-q 0/4)+r*coneSimple p r) (r*projectedError b c r)
+      exact le_trans h₂ (add_le_add h₁ (le_refl _))
     _ ≤ (32*m^4)*((L+M)*r/4)+r^2*P/2+(B*|r*Real.log r|+C*r) := by
       have he : |(-32*m^4)|=32*m^4 := by
         rw [show -32*m^4= -(32*m^4) by ring,abs_neg,abs_of_nonneg (by positivity)]
@@ -64943,7 +64943,7 @@ theorem uv_free_real_parts (k t : ℝ) : (uvFree k t).re=Real.cos (k*t) ∧ (uvF
   rw [hc,hs]
   constructor <;> simp only [Complex.sub_re,Complex.sub_im,Complex.mul_re,Complex.mul_im,
     Complex.I_re,Complex.I_im,Complex.ofReal_re,Complex.ofReal_im,
-    zero_mul,mul_zero,one_mul,mul_one,zero_add,add_zero,sub_zero,zero_sub] <;> ring
+    zero_mul,mul_zero,one_mul,mul_one,zero_add,add_zero,sub_zero,zero_sub]
 
 theorem uv_free_norm (k t : ℝ) : ‖uvFree k t‖=1 := by
   obtain ⟨hr,hi⟩ := uv_free_real_parts k t
