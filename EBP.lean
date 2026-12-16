@@ -78407,8 +78407,10 @@ theorem normal_simple_jump_test_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n)
   apply integral_congr_ae
   apply Eventually.of_forall
   intro x
-  rw [normal_simple_jump_im (e n) x (he n)]
-  ring
+  change (-2 : ℝ) * (normalDelta (e n) x * f x) = (1/normalPlus (e n) x-1/normalMinus (e n) x).im * f x
+  calc
+    _ = ((-2 : ℝ) * normalDelta (e n) x) * f x := (mul_assoc _ _ _).symm
+    _ = _ := congrArg (fun z : ℝ => z * f x) (normal_simple_jump_im (e n) x (he n)).symm
 
 theorem normal_double_jump_test_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n)
     (hz : Tendsto e atTop (𝓝 0)) (f df : ℝ → ℝ) (hdf : Continuous df)
@@ -78425,8 +78427,10 @@ theorem normal_double_jump_test_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n)
   apply integral_congr_ae
   apply Eventually.of_forall
   intro x
-  rw [normal_double_jump_im (e n) x (he n)]
-  ring
+  change (2 : ℝ) * (normalDeltaPrime (e n) x * f x) = (1/(normalPlus (e n) x)^2-1/(normalMinus (e n) x)^2).im * f x
+  calc
+    _ = ((2 : ℝ) * normalDeltaPrime (e n) x) * f x := (mul_assoc _ _ _).symm
+    _ = _ := congrArg (fun z : ℝ => z * f x) (normal_double_jump_im (e n) x (he n)).symm
 
 -- Distribution multiplication by a smooth weight yields the derivative
 -- of the weighted test, including its necessary first-jet term.
@@ -79226,3 +79230,1354 @@ set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX138.radial_regulated_principal_scaled
 set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX138.radial_regulated_principal_nonzero
+
+namespace EBP.AX139
+open EBP.AX138
+open EBP EBP.AX77 EBP.AX93IBP EBP.AX97 EBP.AX102 EBP.AX103 EBP.AX105 EBP.AX106
+open EBP.AX108 EBP.AX111 EBP.AX112 EBP.AX122 EBP.AX123 EBP.AX124 EBP.AX125 EBP.AX127
+open EBP.AX132 EBP.AX133 EBP.AX134 EBP.AX135 EBP.AX136 EBP.AX137
+open EBP.AX79 EBP.AX82 EBP.AX83 EBP.AX84 EBP.AX85 EBP.AX85C EBP.AX87 EBP.AX87B
+open EBP.AX91 EBP.AX93 EBP.AX93C
+open Filter Set MeasureTheory Topology
+open scoped Topology BigOperators NNReal ENNReal InnerProductSpace FourierTransform SchwartzMap
+set_option maxHeartbeats 16000000
+set_option synthInstance.maxHeartbeats 2000000
+set_option maxRecDepth 4096
+noncomputable section
+section A24ActualReducedOperator
+open Set Filter Topology MeasureTheory
+open scoped Topology BigOperators InnerProductSpace ENNReal
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 600000
+
+def qarA24TimeCoord : avPairSpace→L[ℝ] (ℝ×ℝ) := qarA18RightTime.prod (qarA18LeftTime-qarA18RightTime)
+
+theorem qar_a24_timeCoord_eval (x : avPairSpace) :
+    qarA24TimeCoord x=(qarA18RightTime x,qarA18LeftTime x-qarA18RightTime x) := rfl
+
+theorem qar_a24_timeCoord_TL : qarA24TimeCoord qarA22TL=(0,1) := by
+  rw [qar_a24_timeCoord_eval,qar_a22_TL_coordinates.1,qar_a22_TL_coordinates.2.1,sub_zero]
+
+theorem qar_a24_timeCoord_TR : qarA24TimeCoord qarA22TR=(1,-1) := by
+  rw [qar_a24_timeCoord_eval,qar_a22_TR_coordinates.1,qar_a22_TR_coordinates.2.1,zero_sub]
+
+theorem qar_a24_timeCoord_SL (r : Fin 3) : qarA24TimeCoord (qarA22SL r)=0 := by
+  rw [qar_a24_timeCoord_eval,(qar_a22_SL_coordinates r).1,(qar_a22_SL_coordinates r).2.1,sub_self]; rfl
+
+theorem qar_a24_timeCoord_SR (r : Fin 3) : qarA24TimeCoord (qarA22SR r)=0 := by
+  rw [qar_a24_timeCoord_eval,(qar_a22_SR_coordinates r).1,(qar_a22_SR_coordinates r).2.1,sub_self]; rfl
+
+def qarA24Embed (F : ℝ×ℝ→ℝ) (x : avPairSpace) : ℂ := (F (qarA24TimeCoord x):ℂ)
+
+theorem qar_a24_embed_smooth (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) : qarA16IBP_SmoothFn (qarA24Embed F) :=
+  Complex.ofRealCLM.contDiff.comp (hF.comp qarA24TimeCoord.contDiff)
+
+theorem qar_a24_embed_D (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (w x : avPairSpace) :
+    qarA16IBP_D w (qarA24Embed F) x=(fderiv ℝ F (qarA24TimeCoord x) (qarA24TimeCoord w):ℂ) := by
+  have h := Complex.ofRealCLM.hasFDerivAt.comp x (((hF.differentiable (by simp [smOrder]) (qarA24TimeCoord x)).hasFDerivAt).comp x qarA24TimeCoord.hasFDerivAt)
+  exact qar_a18_fderiv_apply_aux h w
+
+theorem qar_a24_embed_TL (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) :
+    qarA16IBP_D qarA22TL (qarA24Embed F)=qarA24Embed (lastDerivative F) := by
+  funext x
+  rw [qar_a24_embed_D F hF,qar_a24_timeCoord_TL]; rfl
+
+theorem qar_a24_embed_SL (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (r : Fin 3) :
+    qarA16IBP_D (qarA22SL r) (qarA24Embed F)=fun _=>0 := by
+  funext x
+  rw [qar_a24_embed_D F hF,qar_a24_timeCoord_SL]
+  simp
+
+theorem qar_a24_embed_SR (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (r : Fin 3) :
+    qarA16IBP_D (qarA22SR r) (qarA24Embed F)=fun _=>0 := by
+  funext x
+  rw [qar_a24_embed_D F hF,qar_a24_timeCoord_SR]
+  simp
+
+theorem qar_a24_embed_TL2 (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) :
+    qarA16IBP_D qarA22TL (qarA16IBP_D qarA22TL (qarA24Embed F))=qarA24Embed (lastDerivative (lastDerivative F)) := by
+  rw [qar_a24_embed_TL F hF,qar_a24_embed_TL _ (ax106_last_smooth F hF)]
+
+theorem qar_a24_embed_SL2 (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (r : Fin 3) :
+    qarA16IBP_D (qarA22SL r) (qarA16IBP_D (qarA22SL r) (qarA24Embed F))=fun _=>0 := by
+  rw [qar_a24_embed_SL F hF]
+  funext x
+  unfold qarA16IBP_D
+  simp
+
+theorem qar_a24_embed_SR2 (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (r : Fin 3) :
+    qarA16IBP_D (qarA22SR r) (qarA16IBP_D (qarA22SR r) (qarA24Embed F))=fun _=>0 := by
+  rw [qar_a24_embed_SR F hF]
+  funext x
+  unfold qarA16IBP_D
+  simp
+
+theorem qar_a24_Q_eval (q : ℝ→ℝ) (x : avPairSpace) : qarA24Q q (qarA24TimeCoord x)=q (qarA18LeftTime x) := by
+  rw [qar_a24_timeCoord_eval]
+  unfold qarA24Q qarA24Time
+  congr 1
+  ring
+
+theorem qar_a24_embed_KGL (q : ℝ→ℝ) (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) :
+    qarA22KGL q (qarA24Embed F)=qarA24Embed (qarA24P q F) := by
+  funext x
+  unfold qarA22KGL qarA22KG
+  rw [qar_a24_embed_TL2 F hF,qar_a24_embed_SL2 F hF,qar_a24_embed_SL2 F hF,qar_a24_embed_SL2 F hF]
+  simp only [sub_zero,qarA24Embed,qarA24P,Complex.ofReal_add,Complex.ofReal_mul,qar_a24_Q_eval]
+
+theorem qar_a24_actual_V0_transport (q : ℝ→ℝ) (hq : SmoothR q) (x : avPairSpace) :
+    2*((qarA18LeftTime x-qarA18RightTime x:ℝ):ℂ)*qarA16IBP_D qarA22TL (qarA24Embed (qarA24V q 0)) x+
+      2*qarA24Embed (qarA24V q 0) x= -(q (qarA18LeftTime x):ℂ) := by
+  rw [qar_a24_embed_TL _ (qar_a24_V_smooth q hq 0)]
+  simp only [qarA24Embed,qar_a24_timeCoord_eval]
+  have h := qar_a24_V0_equation q hq (qarA18RightTime x) (qarA18LeftTime x-qarA18RightTime x)
+  rw [show qarA18RightTime x+(qarA18LeftTime x-qarA18RightTime x)=qarA18LeftTime x by ring] at h
+  exact_mod_cast h
+
+theorem qar_a24_actual_V_succ_transport (q : ℝ→ℝ) (hq : SmoothR q) (n : ℕ) (x : avPairSpace) :
+    2*((n:ℂ)+1)*(((qarA18LeftTime x-qarA18RightTime x:ℝ):ℂ)*qarA16IBP_D qarA22TL (qarA24Embed (qarA24V q (n+1))) x+
+      ((n:ℂ)+2)*qarA24Embed (qarA24V q (n+1)) x)= -qarA22KGL q (qarA24Embed (qarA24V q n)) x := by
+  rw [qar_a24_embed_TL _ (qar_a24_V_smooth q hq (n+1)),qar_a24_embed_KGL q _ (qar_a24_V_smooth q hq n)]
+  simp only [qarA24Embed,qar_a24_timeCoord_eval]
+  exact_mod_cast qar_a24_V_succ_equation q hq n (qarA18RightTime x) (qarA18LeftTime x-qarA18RightTime x)
+
+end
+end A24ActualReducedOperator
+
+def QuadraticEntireGrowth (f : ℂ → ℂ) : Prop :=
+  ∃ C : ℝ, 0 ≤ C ∧ ∀ z, ‖f z‖ ≤ Real.exp (C*(1+‖z‖^2))
+
+theorem qar_a28_gaussian_young (a u v : ℝ) (ha : 0<a) :
+    u*v ≤ a*u^2+v^2/(4*a) := by
+  have he : (a*u^2+v^2/(4*a)-u*v)*(4*a)=(2*a*u-v)^2 := by
+    field_simp [ha.ne']; ring
+  have h : 0≤(a*u^2+v^2/(4*a)-u*v)*(4*a) := by
+    rw [he]
+    positivity
+  by_contra! hn
+  have hneg := mul_neg_of_neg_of_pos (show a*u^2+v^2/(4*a)-u*v<0 by linarith) (show 0<4*a by positivity)
+  linarith
+
+theorem qar_a28_gaussian_exp_bound (a : ℝ) (ha : 0<a) (u z : ℂ) :
+    ‖Complex.exp (u*z)‖ ≤ Real.exp (a*‖u‖^2)*Real.exp (‖z‖^2/(4*a)) := by
+  rw [Complex.norm_exp,← Real.exp_add]
+  apply Real.exp_le_exp.mpr
+  calc
+    (u*z).re ≤ ‖u*z‖ := Complex.re_le_norm _
+    _ = ‖u‖*‖z‖ := norm_mul _ _
+    _ ≤ _ := qar_a28_gaussian_young a ‖u‖ ‖z‖ ha
+
+theorem qar_a28_gaussian_term_bound {I : Type*} (c u : I → ℂ) (A : I → ℝ)
+    (a : ℝ) (ha : 0<a) (hA : ∀ i, ‖c i‖*Real.exp (a*‖u i‖^2)≤A i) (i : I) (z : ℂ) :
+    ‖c i*Complex.exp (u i*z)‖ ≤ A i*Real.exp (‖z‖^2/(4*a)) := by
+  rw [norm_mul]
+  calc
+    _ ≤ ‖c i‖*(Real.exp (a*‖u i‖^2)*Real.exp (‖z‖^2/(4*a))) :=
+      mul_le_mul_of_nonneg_left (qar_a28_gaussian_exp_bound a ha (u i) z) (norm_nonneg _)
+    _ = (‖c i‖*Real.exp (a*‖u i‖^2))*Real.exp (‖z‖^2/(4*a)) := by ring
+    _ ≤ _ := mul_le_mul_of_nonneg_right (hA i) (Real.exp_pos _).le
+
+theorem qar_a28_gaussian_norm_summable {I : Type*} (c u : I → ℂ) (A : I → ℝ)
+    (a : ℝ) (ha : 0<a) (hA : ∀ i, ‖c i‖*Real.exp (a*‖u i‖^2)≤A i)
+    (hs : Summable A) (z : ℂ) : Summable (fun i => ‖c i*Complex.exp (u i*z)‖) :=
+  (hs.mul_right (Real.exp (‖z‖^2/(4*a)))).of_nonneg_of_le
+    (fun _i => norm_nonneg _) (fun i => qar_a28_gaussian_term_bound c u A a ha hA i z)
+
+theorem qar_a28_gaussian_sum_bound {I : Type*} (c u : I → ℂ) (A : I → ℝ)
+    (a : ℝ) (ha : 0<a) (hA : ∀ i, ‖c i‖*Real.exp (a*‖u i‖^2)≤A i)
+    (hs : Summable A) (z : ℂ) :
+    ‖∑' i, c i*Complex.exp (u i*z)‖ ≤ (∑' i, A i)*Real.exp (‖z‖^2/(4*a)) := by
+  have hn := qar_a28_gaussian_norm_summable c u A a ha hA hs z
+  have hh := Summable.tsum_le_tsum (fun i => qar_a28_gaussian_term_bound c u A a ha hA i z)
+    hn (hs.mul_right (Real.exp (‖z‖^2/(4*a))))
+  rw [tsum_mul_right] at hh
+  exact (norm_tsum_le_tsum_norm hn).trans hh
+
+theorem qar_a28_gaussian_quadratic_growth {I : Type*} (c u : I → ℂ) (A : I → ℝ)
+    (a : ℝ) (ha : 0<a) (hA : ∀ i, ‖c i‖*Real.exp (a*‖u i‖^2)≤A i)
+    (hs : Summable A) : QuadraticEntireGrowth (fun z => ∑' i, c i*Complex.exp (u i*z)) := by
+  let B : ℝ := ∑' i, A i
+  have hB : 0≤B := tsum_nonneg (fun i => (mul_nonneg (norm_nonneg _) (Real.exp_pos _).le).trans (hA i))
+  let C : ℝ := B+1/(4*a)
+  refine ⟨C,by dsimp [C]; positivity,?_⟩
+  intro z
+  have hb : B≤Real.exp B := by linarith [Real.add_one_le_exp B]
+  have hC : B+‖z‖^2/(4*a)≤C*(1+‖z‖^2) := by
+    dsimp [C]
+    have he : ‖z‖^2/(4*a)=1/(4*a)*‖z‖^2 := by ring
+    rw [he]
+    nlinarith only [mul_nonneg hB (sq_nonneg ‖z‖),show 0≤1/(4*a) by positivity]
+  calc
+    _ ≤ B*Real.exp (‖z‖^2/(4*a)) := qar_a28_gaussian_sum_bound c u A a ha hA hs z
+    _ ≤ Real.exp B*Real.exp (‖z‖^2/(4*a)) := mul_le_mul_of_nonneg_right hb (Real.exp_pos _).le
+    _ = Real.exp (B+‖z‖^2/(4*a)) := (Real.exp_add _ _).symm
+    _ ≤ _ := Real.exp_le_exp.mpr hC
+
+
+section A30ThetaSeries
+open Filter Topology Set
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 18000000
+set_option synthInstance.maxHeartbeats 2000000
+
+/-- Local uniform majorant on every disk. -/
+theorem qar_a30_gaussian_disk_bound {I : Type*} (c u : I → ℂ) (A : I → ℝ)
+    (a : ℝ) (ha : 0 < a) (hA : ∀ i, ‖c i‖*Real.exp (a*‖u i‖^2) ≤ A i)
+    (R : ℝ) (i : I) (z : ℂ) (hz : ‖z‖ ≤ R) :
+    ‖c i*Complex.exp (u i*z)‖ ≤ A i*Real.exp (R^2/(4*a)) := by
+  have hAi : 0 ≤ A i := (mul_nonneg (norm_nonneg _) (Real.exp_pos _).le).trans (hA i)
+  apply (qar_a28_gaussian_term_bound c u A a ha hA i z).trans
+  apply mul_le_mul_of_nonneg_left _ hAi
+  apply Real.exp_le_exp.mpr
+  exact div_le_div_of_nonneg_right (pow_le_pow_left₀ (norm_nonneg z) hz 2) (by positivity)
+
+/-- The exponential sum is genuinely holomorphic everywhere. -/
+theorem qar_a30_gaussian_entire {I : Type*} (c u : I → ℂ) (A : I → ℝ)
+    (a : ℝ) (ha : 0 < a) (hA : ∀ i, ‖c i‖*Real.exp (a*‖u i‖^2) ≤ A i)
+    (hs : Summable A) : ∀ z, AnalyticAt ℂ (fun w => ∑' i, c i*Complex.exp (u i*w)) z := by
+  apply Differentiable.analyticAt
+  intro z
+  let R := ‖z‖+1
+  let U := Metric.ball (0:ℂ) R
+  have hz : z ∈ U := by simp [U,R,Metric.mem_ball,dist_zero_right]
+  have hU : IsOpen U := Metric.isOpen_ball
+  have hD : DifferentiableOn ℂ (fun w => ∑' i, c i*Complex.exp (u i*w)) U := by
+    refine Complex.differentiableOn_tsum_of_summable_norm
+      (F := fun i w => c i*Complex.exp (u i*w)) (U := U)
+      (u := fun i => A i*Real.exp (R^2/(4*a))) (hs.mul_right _) ?_ hU ?_
+    · intro i w hw
+      exact (((Complex.hasDerivAt_exp (u i*w)).comp w
+        ((hasDerivAt_id w).const_mul (u i))).const_mul (c i)).differentiableAt.differentiableWithinAt
+    · intro i w hw
+      have hh : dist w (0:ℂ) < R := hw
+      exact qar_a30_gaussian_disk_bound c u A a ha hA R i w
+        (by simpa only [dist_zero_right] using hh.le)
+  exact (hD z hz).differentiableAt (hU.mem_nhds hz)
+
+/-- Exact termwise first derivative; no assumed derivative convergence. -/
+theorem qar_a30_gaussian_derivative {I : Type*} (c u : I → ℂ) (A : I → ℝ)
+    (a : ℝ) (ha : 0 < a) (hA : ∀ i, ‖c i‖*Real.exp (a*‖u i‖^2) ≤ A i)
+    (hs : Summable A) (z : ℂ) :
+    HasSum (fun i => c i*u i*Complex.exp (u i*z))
+      (deriv (fun w => ∑' i, c i*Complex.exp (u i*w)) z) := by
+  let R := ‖z‖+1
+  let U := Metric.ball (0:ℂ) R
+  have hz : z ∈ U := by simp [U,R,Metric.mem_ball,dist_zero_right]
+  have hD (i : I) : DifferentiableOn ℂ (fun w => c i*Complex.exp (u i*w)) U := by
+    intro w hw
+    exact (((Complex.hasDerivAt_exp (u i*w)).comp w
+      ((hasDerivAt_id w).const_mul (u i))).const_mul (c i)).differentiableAt.differentiableWithinAt
+  have hb (i : I) (w : ℂ) (hw : w ∈ U) : ‖c i*Complex.exp (u i*w)‖ ≤ A i*Real.exp (R^2/(4*a)) := by
+    apply qar_a30_gaussian_disk_bound c u A a ha hA R i w
+    have hh : dist w (0:ℂ) < R := hw
+    simpa [dist_zero_right] using hh.le
+  have H := Complex.hasSum_deriv_of_summable_norm (hs.mul_right (Real.exp (R^2/(4*a)))) hD Metric.isOpen_ball hb hz
+  have he (i : I) : deriv (fun w : ℂ => c i*Complex.exp (u i*w)) z = c i*u i*Complex.exp (u i*z) := by
+    have hd := (((Complex.hasDerivAt_exp (u i*z)).comp z ((hasDerivAt_id z).const_mul (u i))).const_mul (c i)).deriv
+    calc
+      _ = c i*(Complex.exp (u i*z)*(u i*1)) := hd
+      _ = _ := by ring
+  simpa only [he] using H
+
+theorem qar_a30_gaussian_derivative_tsum {I : Type*} (c u : I → ℂ) (A : I → ℝ)
+    (a : ℝ) (ha : 0 < a) (hA : ∀ i, ‖c i‖*Real.exp (a*‖u i‖^2) ≤ A i)
+    (hs : Summable A) :
+    deriv (fun w => ∑' i, c i*Complex.exp (u i*w)) = fun z => ∑' i, c i*u i*Complex.exp (u i*z) :=
+  funext fun z => (qar_a30_gaussian_derivative c u A a ha hA hs z).tsum_eq.symm
+
+/-- A derivative spends only half of the Gaussian margin. -/
+theorem qar_a30_gaussian_derivative_margin {I : Type*} (c u : I → ℂ) (A : I → ℝ)
+    (a : ℝ) (ha : 0 < a) (hA : ∀ i, ‖c i‖*Real.exp (a*‖u i‖^2) ≤ A i) (i : I) :
+    ‖c i*u i‖*Real.exp ((a/2)*‖u i‖^2) ≤ A i*Real.exp (1/(2*a)) := by
+  have h := qar_a28_gaussian_young (a/2) ‖u i‖ 1 (by positivity)
+  have hu : ‖u i‖ ≤ Real.exp ((a/2)*‖u i‖^2+1/(2*a)) := by
+    have h1 : ‖u i‖ ≤ Real.exp ‖u i‖ := by linarith [Real.add_one_le_exp ‖u i‖]
+    apply h1.trans
+    apply Real.exp_le_exp.mpr
+    have he : (1:ℝ)^2/(4*(a/2))=1/(2*a) := by field_simp [ha.ne']; ring
+    rw [mul_one,he] at h
+    exact h
+  rw [norm_mul]
+  calc
+    _ ≤ ‖c i‖*Real.exp ((a/2)*‖u i‖^2+1/(2*a))*Real.exp ((a/2)*‖u i‖^2) :=
+      mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hu (norm_nonneg _)) (Real.exp_pos _).le
+    _ = (‖c i‖*Real.exp (a*‖u i‖^2))*Real.exp (1/(2*a)) := by
+      rw [Real.exp_add]
+      rw [show a*‖u i‖^2=(a/2)*‖u i‖^2+(a/2)*‖u i‖^2 by ring,Real.exp_add]
+      ring
+    _ ≤ _ := mul_le_mul_of_nonneg_right (hA i) (Real.exp_pos _).le
+
+theorem qar_a30_gaussian_second_derivative {I : Type*} (c u : I → ℂ) (A : I → ℝ)
+    (a : ℝ) (ha : 0 < a) (hA : ∀ i, ‖c i‖*Real.exp (a*‖u i‖^2) ≤ A i)
+    (hs : Summable A) :
+    deriv (deriv (fun w => ∑' i, c i*Complex.exp (u i*w))) =
+      fun z => ∑' i, (c i*u i)*u i*Complex.exp (u i*z) := by
+  rw [qar_a30_gaussian_derivative_tsum c u A a ha hA hs]
+  exact qar_a30_gaussian_derivative_tsum (fun i => c i*u i) u
+    (fun i => A i*Real.exp (1/(2*a))) (a/2) (by positivity)
+    (qar_a30_gaussian_derivative_margin c u A a ha hA) (hs.mul_right _)
+
+/-- Entire theta slice from lattice exponent data. -/
+def qarA30Lattice : ℕ → Type
+  | 0 => Unit
+  | n+1 => ℤ × qarA30Lattice n
+
+def qarA30RadiusSq : (n : ℕ) → qarA30Lattice n → ℝ
+  | 0, _ => 0
+  | n+1, m => (m.1:ℝ)^2+qarA30RadiusSq n m.2
+
+theorem qar_a30_radius_nonnegative (n : ℕ) (m : qarA30Lattice n) : 0 ≤ qarA30RadiusSq n m := by
+  induction n with
+  | zero => simp [qarA30RadiusSq]
+  | succ n ih => exact add_nonneg (sq_nonneg _) (ih m.2)
+
+theorem qar_a30_gaussian_nat_summable (a : ℝ) (ha : 0 < a) :
+    Summable (fun k : ℕ => Real.exp (-a*(k:ℝ)^2)) := by
+  apply Real.summable_exp_nat_mul_of_ge (neg_lt_zero.mpr ha)
+  intro k
+  cases k with
+  | zero => norm_num
+  | succ k => push_cast; nlinarith [sq_nonneg (k:ℝ), Nat.cast_nonneg (α:=ℝ) k]
+
+theorem qar_a30_gaussian_int_summable (a : ℝ) (ha : 0 < a) :
+    Summable (fun k : ℤ => Real.exp (-a*(k:ℝ)^2)) := by
+  apply summable_int_iff_summable_nat_and_neg.mpr
+  constructor
+  · simpa using qar_a30_gaussian_nat_summable a ha
+  · simpa using qar_a30_gaussian_nat_summable a ha
+
+theorem qar_a30_gaussian_product_summable {I J : Type*} (f : I → ℝ) (g : J → ℝ)
+    (hf : Summable f) (hg : Summable g) (hf0 : ∀ i, 0 ≤ f i) (hg0 : ∀ j, 0 ≤ g j) :
+    Summable (fun x : I × J => f x.1*g x.2) := by
+  apply (summable_prod_of_nonneg (fun x : I × J => mul_nonneg (hf0 x.1) (hg0 x.2))).mpr
+  refine ⟨fun i => hg.mul_left (f i),?_⟩
+  simpa only [tsum_mul_left] using hf.mul_right (∑' j, g j)
+
+/-- No summability premise remains for the finite-dimensional Gaussian. -/
+theorem qar_a30_gaussian_lattice_summable (n : ℕ) (a : ℝ) (ha : 0 < a) :
+    Summable (fun m : qarA30Lattice n => Real.exp (-a*qarA30RadiusSq n m)) := by
+  induction n with
+  | zero =>
+    change Summable (fun _ : Unit => Real.exp (-a*0))
+    exact Summable.of_finite
+  | succ n ih =>
+    change Summable (fun m : ℤ × qarA30Lattice n => Real.exp (-a*((m.1:ℝ)^2+qarA30RadiusSq n m.2)))
+    have he : (fun m : ℤ × qarA30Lattice n => Real.exp (-a*((m.1:ℝ)^2+qarA30RadiusSq n m.2))) =
+        fun m => Real.exp (-a*(m.1:ℝ)^2)*Real.exp (-a*qarA30RadiusSq n m.2) := by
+      funext m
+      rw [← Real.exp_add]
+      congr 1
+      ring
+    rw [he]
+    exact qar_a30_gaussian_product_summable _ _ (qar_a30_gaussian_int_summable a ha) ih
+      (fun _ => (Real.exp_pos _).le) (fun _ => (Real.exp_pos _).le)
+
+/-- Coercive quadratic phase and linearly growing affine phases are enough
+for a genuine entire theta series. The phase data from the spectral curve
+are still to be reconstructed by the inverse theorem. -/
+structure qarA30LatticeData where
+  genus : ℕ
+  phase : qarA30Lattice genus → ℂ
+  linear : qarA30Lattice genus → ℂ
+  velocity : qarA30Lattice genus → ℂ
+  delta : ℝ
+  velBound : ℝ
+  linBound : ℝ
+  delta_pos : 0 < delta
+  vel_nonneg : 0 ≤ velBound
+  lin_nonneg : 0 ≤ linBound
+  phase_coercive : ∀ m, (phase m).re ≤ -delta*qarA30RadiusSq genus m
+  velocity_bound : ∀ m, ‖velocity m‖^2 ≤ velBound*qarA30RadiusSq genus m
+  linear_bound : ∀ m, ‖linear m‖^2 ≤ linBound*qarA30RadiusSq genus m
+
+noncomputable def qarA30LatticeData.coeff (D : qarA30LatticeData) (m : qarA30Lattice D.genus) : ℂ :=
+  Complex.exp (D.phase m+D.linear m)
+
+noncomputable def qarA30LatticeData.tau (D : qarA30LatticeData) (z : ℂ) : ℂ :=
+  ∑' m, D.coeff m*Complex.exp (D.velocity m*z)
+
+noncomputable def qarA30LatticeData.margin (D : qarA30LatticeData) : ℝ := D.delta/(4*(D.velBound+1))
+noncomputable def qarA30LatticeData.linearMargin (D : qarA30LatticeData) : ℝ := D.delta/(4*(D.linBound+1))
+noncomputable def qarA30LatticeData.majorant (D : qarA30LatticeData) (m : qarA30Lattice D.genus) : ℝ :=
+  Real.exp (1/(4*D.linearMargin))*Real.exp (-(D.delta/2)*qarA30RadiusSq D.genus m)
+
+theorem qar_a30_lattice_margin_pos (D : qarA30LatticeData) : 0 < D.margin := by
+  unfold qarA30LatticeData.margin
+  have hd := D.delta_pos
+  have hb := D.vel_nonneg
+  positivity
+
+theorem qar_a30_lattice_linear_margin_pos (D : qarA30LatticeData) : 0 < D.linearMargin := by
+  unfold qarA30LatticeData.linearMargin
+  have hd := D.delta_pos
+  have hb := D.lin_nonneg
+  positivity
+
+theorem qar_a30_lattice_velocity_margin (D : qarA30LatticeData) (m : qarA30Lattice D.genus) :
+    D.margin*‖D.velocity m‖^2 ≤ D.delta/4*qarA30RadiusSq D.genus m := by
+  have hm := qar_a30_lattice_margin_pos D
+  have h := mul_le_mul_of_nonneg_left (D.velocity_bound m) hm.le
+  have he : D.margin*D.velBound ≤ D.delta/4 := by
+    unfold qarA30LatticeData.margin
+    rw [div_mul_eq_mul_div]
+    apply (div_le_iff₀ (show 0 < 4*(D.velBound+1) by linarith [D.vel_nonneg])).2
+    nlinarith [D.delta_pos]
+  calc
+    _ ≤ D.margin*(D.velBound*qarA30RadiusSq D.genus m) := h
+    _ = (D.margin*D.velBound)*qarA30RadiusSq D.genus m := by ring
+    _ ≤ _ := mul_le_mul_of_nonneg_right he (qar_a30_radius_nonnegative _ _)
+
+theorem qar_a30_lattice_linear_margin (D : qarA30LatticeData) (m : qarA30Lattice D.genus) :
+    D.linearMargin*‖D.linear m‖^2 ≤ D.delta/4*qarA30RadiusSq D.genus m := by
+  have hm := qar_a30_lattice_linear_margin_pos D
+  have h := mul_le_mul_of_nonneg_left (D.linear_bound m) hm.le
+  have he : D.linearMargin*D.linBound ≤ D.delta/4 := by
+    unfold qarA30LatticeData.linearMargin
+    rw [div_mul_eq_mul_div]
+    apply (div_le_iff₀ (show 0 < 4*(D.linBound+1) by linarith [D.lin_nonneg])).2
+    nlinarith [D.delta_pos]
+  calc
+    _ ≤ D.linearMargin*(D.linBound*qarA30RadiusSq D.genus m) := h
+    _ = (D.linearMargin*D.linBound)*qarA30RadiusSq D.genus m := by ring
+    _ ≤ _ := mul_le_mul_of_nonneg_right he (qar_a30_radius_nonnegative _ _)
+
+theorem qar_a30_lattice_linear_re (D : qarA30LatticeData) (m : qarA30Lattice D.genus) :
+    (D.linear m).re ≤ D.delta/4*qarA30RadiusSq D.genus m+1/(4*D.linearMargin) := by
+  have h := qar_a28_gaussian_young D.linearMargin ‖D.linear m‖ 1 (qar_a30_lattice_linear_margin_pos D)
+  rw [mul_one,one_pow] at h
+  exact (Complex.re_le_norm _).trans (h.trans (add_le_add (qar_a30_lattice_linear_margin D m) le_rfl))
+
+theorem qar_a30_lattice_weighted_bound (D : qarA30LatticeData) (m : qarA30Lattice D.genus) :
+    ‖D.coeff m‖*Real.exp (D.margin*‖D.velocity m‖^2) ≤ D.majorant m := by
+  unfold qarA30LatticeData.coeff qarA30LatticeData.majorant
+  rw [Complex.norm_exp,← Real.exp_add,← Real.exp_add,Complex.add_re]
+  apply Real.exp_le_exp.mpr
+  linarith [D.phase_coercive m,qar_a30_lattice_linear_re D m,qar_a30_lattice_velocity_margin D m]
+
+theorem qar_a30_lattice_majorant_summable (D : qarA30LatticeData) : Summable D.majorant := by
+  have hd := D.delta_pos
+  exact (qar_a30_gaussian_lattice_summable D.genus (D.delta/2) (by positivity)).mul_left _
+
+theorem qar_a30_lattice_tau_entire (D : qarA30LatticeData) : ∀ z, AnalyticAt ℂ D.tau z :=
+  qar_a30_gaussian_entire D.coeff D.velocity D.majorant D.margin
+    (qar_a30_lattice_margin_pos D) (qar_a30_lattice_weighted_bound D) (qar_a30_lattice_majorant_summable D)
+
+theorem qar_a30_lattice_tau_growth (D : qarA30LatticeData) : QuadraticEntireGrowth D.tau :=
+  qar_a28_gaussian_quadratic_growth D.coeff D.velocity D.majorant D.margin
+    (qar_a30_lattice_margin_pos D) (qar_a30_lattice_weighted_bound D) (qar_a30_lattice_majorant_summable D)
+
+theorem qar_a30_lattice_tau_first (D : qarA30LatticeData) :
+    deriv D.tau = fun z => ∑' m, D.coeff m*D.velocity m*Complex.exp (D.velocity m*z) :=
+  qar_a30_gaussian_derivative_tsum D.coeff D.velocity D.majorant D.margin
+    (qar_a30_lattice_margin_pos D) (qar_a30_lattice_weighted_bound D) (qar_a30_lattice_majorant_summable D)
+
+theorem qar_a30_lattice_tau_second (D : qarA30LatticeData) :
+    deriv (deriv D.tau) = fun z => ∑' m, (D.coeff m*D.velocity m)*D.velocity m*Complex.exp (D.velocity m*z) :=
+  qar_a30_gaussian_second_derivative D.coeff D.velocity D.majorant D.margin
+    (qar_a30_lattice_margin_pos D) (qar_a30_lattice_weighted_bound D) (qar_a30_lattice_majorant_summable D)
+
+end
+end A30ThetaSeries
+
+section A32PeriodTheta
+open Filter Set Topology
+open scoped BigOperators Topology
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 1500000
+
+/-- Coordinate equivalence with the recursively summable lattice of A30. -/
+def qarA32Coordinates : (n : ℕ) → qarA30Lattice n ≃ (Fin n → ℤ)
+  | 0 =>
+    { toFun := fun _ i => Fin.elim0 i
+      invFun := fun _ => ()
+      left_inv := by intro x; change () = x; cases x; rfl
+      right_inv := fun x => funext (fun i => Fin.elim0 i) }
+  | n+1 => (Equiv.prodCongr (Equiv.refl ℤ) (qarA32Coordinates n)).trans (Fin.consEquiv (fun _ : Fin (n+1) => ℤ))
+
+noncomputable def qarA32Radius {n : ℕ} (m : Fin n → ℤ) : ℝ := ∑ i, (m i:ℝ)^2
+
+theorem qar_a32_coordinates_radius (n : ℕ) (m : qarA30Lattice n) :
+    qarA32Radius (qarA32Coordinates n m)=qarA30RadiusSq n m := by
+  induction n with
+  | zero => simp [qarA32Radius,qarA30RadiusSq]
+  | succ n ih =>
+    change (∑ i : Fin (n+1), (((Fin.cons m.1 (qarA32Coordinates n m.2) : Fin (n+1) → ℤ) i : ℤ):ℝ)^2) =
+      (m.1:ℝ)^2+qarA30RadiusSq n m.2
+    rw [Fin.sum_univ_succ]
+    simp only [Fin.cons_zero,Fin.cons_succ]
+    exact congrArg (fun r : ℝ => (m.1:ℝ)^2+r) (ih m.2)
+
+theorem qar_a32_radius_nonneg {n : ℕ} (m : Fin n → ℤ) : 0≤qarA32Radius m :=
+  Finset.sum_nonneg (fun i _ => sq_nonneg (m i:ℝ))
+
+theorem qar_a32_radius_component {n : ℕ} (m : Fin n → ℤ) (i : Fin n) : (m i:ℝ)^2≤qarA32Radius m :=
+  Finset.single_le_sum (fun j _ => sq_nonneg (m j:ℝ)) (Finset.mem_univ i)
+
+theorem qar_a32_radius_zero {n : ℕ} (m : Fin n → ℤ) : qarA32Radius m=0 ↔ m=0 := by
+  constructor
+  · intro h
+    funext i
+    have hi := qar_a32_radius_component m i
+    rw [h] at hi
+    have hz : (m i:ℝ)=0 := by nlinarith [sq_nonneg (m i:ℝ)]
+    exact_mod_cast hz
+  · rintro rfl
+    simp [qarA32Radius]
+
+theorem qar_a32_radius_pos {n : ℕ} (m : Fin n → ℤ) (hm : m≠0) : 0<qarA32Radius m :=
+  lt_of_le_of_ne (qar_a32_radius_nonneg m) (Ne.symm (fun h => hm ((qar_a32_radius_zero m).mp h)))
+
+theorem qar_a32_radius_neg {n : ℕ} (m : Fin n → ℤ) : qarA32Radius (-m)=qarA32Radius m := by
+  simp [qarA32Radius]
+
+/-- Gaussian summability on the conventional integer-coordinate lattice. -/
+theorem qar_a32_coordinate_gaussian_summable (n : ℕ) (a : ℝ) (ha : 0<a) :
+    Summable (fun m : Fin n → ℤ => Real.exp (-a*qarA32Radius m)) := by
+  apply (qarA32Coordinates n).summable_iff.mp
+  simpa only [Function.comp_def,qar_a32_coordinates_radius] using qar_a30_gaussian_lattice_summable n a ha
+
+/-- The integer-real complex pairing. No complex conjugation occurs in the
+bilinear theta phase. -/
+noncomputable def qarA32Dot {n : ℕ} (m : Fin n → ℤ) (z : Fin n → ℂ) : ℂ := ∑ i, (m i:ℂ)*z i
+
+noncomputable def qarA32VectorNormSq {n : ℕ} (z : Fin n → ℂ) : ℝ := ∑ i, ‖z i‖^2
+
+theorem qar_a32_vector_norm_nonneg {n : ℕ} (z : Fin n → ℂ) : 0≤qarA32VectorNormSq z :=
+  Finset.sum_nonneg (fun i _ => sq_nonneg ‖z i‖)
+
+theorem qar_a32_dot_zero_left {n : ℕ} (z : Fin n → ℂ) : qarA32Dot 0 z=0 := by simp [qarA32Dot]
+
+theorem qar_a32_dot_zero_right {n : ℕ} (m : Fin n → ℤ) : qarA32Dot m 0=0 := by simp [qarA32Dot]
+
+theorem qar_a32_dot_add_left {n : ℕ} (m k : Fin n → ℤ) (z : Fin n → ℂ) :
+    qarA32Dot (m+k) z=qarA32Dot m z+qarA32Dot k z := by
+  simp [qarA32Dot,Int.cast_add,add_mul,Finset.sum_add_distrib]
+
+theorem qar_a32_dot_add_right {n : ℕ} (m : Fin n → ℤ) (z w : Fin n → ℂ) :
+    qarA32Dot m (z+w)=qarA32Dot m z+qarA32Dot m w := by
+  simp [qarA32Dot,mul_add,Finset.sum_add_distrib]
+
+theorem qar_a32_dot_neg_left {n : ℕ} (m : Fin n → ℤ) (z : Fin n → ℂ) :
+    qarA32Dot (-m) z= -qarA32Dot m z := by
+  simp [qarA32Dot,Finset.sum_neg_distrib]
+
+theorem qar_a32_dot_neg_right {n : ℕ} (m : Fin n → ℤ) (z : Fin n → ℂ) :
+    qarA32Dot m (-z)= -qarA32Dot m z := by
+  simp [qarA32Dot,Finset.sum_neg_distrib]
+
+theorem qar_a32_dot_sub_left {n : ℕ} (m k : Fin n → ℤ) (z : Fin n → ℂ) :
+    qarA32Dot (m-k) z=qarA32Dot m z-qarA32Dot k z := by
+  simp only [sub_eq_add_neg,qar_a32_dot_add_left,qar_a32_dot_neg_left]
+
+theorem qar_a32_dot_sub_right {n : ℕ} (m : Fin n → ℤ) (z w : Fin n → ℂ) :
+    qarA32Dot m (z-w)=qarA32Dot m z-qarA32Dot m w := by
+  simp only [sub_eq_add_neg,qar_a32_dot_add_right,qar_a32_dot_neg_right]
+
+theorem qar_a32_dot_smul {n : ℕ} (m : Fin n → ℤ) (c : ℂ) (z : Fin n → ℂ) :
+    qarA32Dot m (c • z)=c*qarA32Dot m z := by
+  unfold qarA32Dot
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro i _
+  change (m i:ℂ)*(c*z i)=c*((m i:ℂ)*z i)
+  ring
+
+/-- Genuine finite-dimensional Cauchy--Schwarz bound, replacing the two
+independent linear-growth hypotheses of the abstract A30 lattice data. -/
+theorem qar_a32_dot_bound {n : ℕ} (m : Fin n → ℤ) (z : Fin n → ℂ) :
+    ‖qarA32Dot m z‖^2≤qarA32VectorNormSq z*qarA32Radius m := by
+  have hnorm : ‖qarA32Dot m z‖≤∑ i, |(m i:ℝ)| * ‖z i‖ := by
+    unfold qarA32Dot
+    calc
+      ‖∑ i, (m i:ℂ)*z i‖ ≤ ∑ i, ‖(m i:ℂ)*z i‖ := norm_sum_le _ _
+      _ = _ := by
+        apply Finset.sum_congr rfl
+        intro i _
+        rw [norm_mul]
+        congr 1
+        rw [← Complex.ofReal_intCast (m i),Complex.norm_real,Real.norm_eq_abs]
+  have hcs := Finset.sum_sq_le_sum_mul_sum_of_sq_le_mul (Finset.univ : Finset (Fin n))
+    (r := fun i => |(m i:ℝ)| * ‖z i‖) (f := fun i => ‖z i‖^2) (g := fun i => (m i:ℝ)^2)
+    (fun i _ => sq_nonneg ‖z i‖) (fun i _ => sq_nonneg (m i:ℝ))
+    (fun i _ => by rw [mul_pow,sq_abs]; exact le_of_eq (mul_comm _ _))
+  exact (pow_le_pow_left₀ (norm_nonneg _) hnorm 2).trans hcs
+
+noncomputable def qarA32CastVector {n : ℕ} (m : Fin n → ℤ) : Fin n → ℂ := fun i => m i
+
+theorem qar_a32_dot_integer {n : ℕ} (m k : Fin n → ℤ) :
+    qarA32Dot m (qarA32CastVector k)=((∑ i, m i*k i : ℤ):ℂ) := by
+  simp [qarA32Dot,qarA32CastVector,Int.cast_sum,Int.cast_mul]
+
+theorem qar_a32_cast_add {n : ℕ} (m k : Fin n → ℤ) :
+    qarA32CastVector (m+k)=qarA32CastVector m+qarA32CastVector k := by ext i; simp [qarA32CastVector]
+
+theorem qar_a32_cast_neg {n : ℕ} (m : Fin n → ℤ) : qarA32CastVector (-m)= -qarA32CastVector m := by
+  ext i; simp [qarA32CastVector]
+
+noncomputable def qarA32MatrixAct {n : ℕ} (B : Fin n → Fin n → ℂ) (m : Fin n → ℤ) : Fin n → ℂ :=
+  fun i => ∑ j, B i j*(m j:ℂ)
+
+theorem qar_a32_matrix_act_add {n : ℕ} (B : Fin n → Fin n → ℂ) (m k : Fin n → ℤ) :
+    qarA32MatrixAct B (m+k)=qarA32MatrixAct B m+qarA32MatrixAct B k := by
+  ext i
+  simp [qarA32MatrixAct,mul_add,Finset.sum_add_distrib]
+
+theorem qar_a32_matrix_act_neg {n : ℕ} (B : Fin n → Fin n → ℂ) (m : Fin n → ℤ) :
+    qarA32MatrixAct B (-m)= -qarA32MatrixAct B m := by
+  ext i
+  simp [qarA32MatrixAct,Finset.sum_neg_distrib]
+
+theorem qar_a32_matrix_act_zero {n : ℕ} (B : Fin n → Fin n → ℂ) : qarA32MatrixAct B 0=0 := by
+  ext i; simp [qarA32MatrixAct]
+
+theorem qar_a32_matrix_pair_symm {n : ℕ} (B : Fin n → Fin n → ℂ) (hB : ∀ i j, B i j=B j i)
+    (m k : Fin n → ℤ) : qarA32Dot m (qarA32MatrixAct B k)=qarA32Dot k (qarA32MatrixAct B m) := by
+  unfold qarA32Dot qarA32MatrixAct
+  simp only [Finset.mul_sum]
+  rw [Finset.sum_comm]
+  apply Finset.sum_congr rfl
+  intro j _
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [hB i j]
+  ring
+
+noncomputable def qarA32Phase {n : ℕ} (B : Fin n → Fin n → ℂ) (m : Fin n → ℤ) : ℂ :=
+  (Real.pi:ℂ)*Complex.I*qarA32Dot m (qarA32MatrixAct B m)
+
+noncomputable def qarA32Linear {n : ℕ} (m : Fin n → ℤ) (z : Fin n → ℂ) : ℂ :=
+  2*(Real.pi:ℂ)*Complex.I*qarA32Dot m z
+
+theorem qar_a32_phase_neg {n : ℕ} (B : Fin n → Fin n → ℂ) (m : Fin n → ℤ) :
+    qarA32Phase B (-m)=qarA32Phase B m := by
+  simp [qarA32Phase,qar_a32_matrix_act_neg,qar_a32_dot_neg_left,qar_a32_dot_neg_right]
+
+theorem qar_a32_phase_zero {n : ℕ} (B : Fin n → Fin n → ℂ) : qarA32Phase B 0=0 := by
+  simp [qarA32Phase,qar_a32_dot_zero_left]
+
+theorem qar_a32_linear_add_left {n : ℕ} (m k : Fin n → ℤ) (z : Fin n → ℂ) :
+    qarA32Linear (m+k) z=qarA32Linear m z+qarA32Linear k z := by
+  rw [qarA32Linear,qar_a32_dot_add_left]
+  unfold qarA32Linear; ring
+
+theorem qar_a32_linear_add_right {n : ℕ} (m : Fin n → ℤ) (z w : Fin n → ℂ) :
+    qarA32Linear m (z+w)=qarA32Linear m z+qarA32Linear m w := by
+  rw [qarA32Linear,qar_a32_dot_add_right]
+  unfold qarA32Linear; ring
+
+theorem qar_a32_linear_neg_left {n : ℕ} (m : Fin n → ℤ) (z : Fin n → ℂ) :
+    qarA32Linear (-m) z= -qarA32Linear m z := by simp [qarA32Linear,qar_a32_dot_neg_left]
+
+theorem qar_a32_linear_neg_right {n : ℕ} (m : Fin n → ℤ) (z : Fin n → ℂ) :
+    qarA32Linear m (-z)= -qarA32Linear m z := by simp [qarA32Linear,qar_a32_dot_neg_right]
+
+theorem qar_a32_linear_smul {n : ℕ} (m : Fin n → ℤ) (c : ℂ) (z : Fin n → ℂ) :
+    qarA32Linear m (c • z)=c*qarA32Linear m z := by
+  unfold qarA32Linear; rw [qar_a32_dot_smul]; ring
+
+theorem qar_a32_linear_bound {n : ℕ} (m : Fin n → ℤ) (z : Fin n → ℂ) :
+    ‖qarA32Linear m z‖^2≤(‖(2:ℂ)*(Real.pi:ℂ)*Complex.I‖^2*qarA32VectorNormSq z)*qarA32Radius m := by
+  unfold qarA32Linear
+  rw [norm_mul,mul_pow]
+  simpa only [mul_assoc] using mul_le_mul_of_nonneg_left (qar_a32_dot_bound m z)
+    (sq_nonneg ‖(2:ℂ)*(Real.pi:ℂ)*Complex.I‖)
+
+theorem qar_a32_phase_add {n : ℕ} (B : Fin n → Fin n → ℂ) (hB : ∀ i j, B i j=B j i)
+    (m k : Fin n → ℤ) : qarA32Phase B (m+k)=qarA32Phase B m+qarA32Phase B k+
+      qarA32Linear m (qarA32MatrixAct B k) := by
+  simp only [qarA32Phase,qarA32Linear,qar_a32_matrix_act_add,qar_a32_dot_add_left,qar_a32_dot_add_right]
+  rw [qar_a32_matrix_pair_symm B hB k m]
+  ring
+
+/-- The real quadratic form of Im(B), evaluated on real coordinates. -/
+noncomputable def qarA32ImagForm {n : ℕ} (B : Fin n → Fin n → ℂ) (x : Fin n → ℝ) : ℝ :=
+  ∑ i, ∑ j, x i*(B i j).im*x j
+
+noncomputable def qarA32RealRadius {n : ℕ} (x : Fin n → ℝ) : ℝ := ∑ i, (x i)^2
+
+theorem qar_a32_imag_form_scale {n : ℕ} (B : Fin n → Fin n → ℂ) (c : ℝ) (x : Fin n → ℝ) :
+    qarA32ImagForm B (c • x)=c^2*qarA32ImagForm B x := by
+  unfold qarA32ImagForm
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro j _
+  change (c*x i)*(B i j).im*(c*x j)=c^2*(x i*(B i j).im*x j)
+  ring
+
+theorem qar_a32_real_radius_scale {n : ℕ} (c : ℝ) (x : Fin n → ℝ) :
+    qarA32RealRadius (c • x)=c^2*qarA32RealRadius x := by
+  unfold qarA32RealRadius
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro i _
+  change (c*x i)^2=c^2*(x i)^2
+  ring
+
+theorem qar_a32_real_radius_nonneg {n : ℕ} (x : Fin n → ℝ) : 0≤qarA32RealRadius x :=
+  Finset.sum_nonneg (fun _ _ => sq_nonneg _)
+
+theorem qar_a32_real_radius_component {n : ℕ} (x : Fin n → ℝ) (i : Fin n) :
+    (x i)^2≤qarA32RealRadius x := Finset.single_le_sum (fun _ _ => sq_nonneg _) (Finset.mem_univ i)
+
+theorem qar_a32_real_radius_zero {n : ℕ} (x : Fin n → ℝ) : qarA32RealRadius x=0 ↔ x=0 := by
+  constructor
+  · intro h
+    funext i
+    have hi := qar_a32_real_radius_component x i
+    rw [h] at hi
+    change x i=0
+    nlinarith [sq_nonneg (x i)]
+  · rintro rfl; simp [qarA32RealRadius]
+
+theorem qar_a32_real_radius_pos {n : ℕ} (x : Fin n → ℝ) (hx : x≠0) : 0<qarA32RealRadius x :=
+  lt_of_le_of_ne (qar_a32_real_radius_nonneg x) (Ne.symm (fun h => hx ((qar_a32_real_radius_zero x).mp h)))
+
+theorem qar_a32_imag_form_continuous {n : ℕ} (B : Fin n → Fin n → ℂ) : Continuous (qarA32ImagForm B) := by
+  unfold qarA32ImagForm
+  fun_prop
+
+theorem qar_a32_real_radius_continuous (n : ℕ) : Continuous (@qarA32RealRadius n) := by
+  unfold qarA32RealRadius
+  fun_prop
+
+theorem qar_a32_unit_radius_compact (n : ℕ) : IsCompact {x : Fin n → ℝ | qarA32RealRadius x=1} := by
+  apply (isCompact_Icc : IsCompact (Icc (-1 : Fin n → ℝ) 1)).of_isClosed_subset
+  · exact isClosed_singleton.preimage (qar_a32_real_radius_continuous n)
+  · intro x hx
+    constructor <;> intro i
+    · have hi := qar_a32_real_radius_component x i
+      change qarA32RealRadius x=1 at hx
+      rw [hx] at hi
+      change -1≤x i
+      by_contra! h
+      nlinarith [mul_pos_of_neg_of_neg (show x i+1<0 by linarith) (show x i-1<0 by linarith)]
+    · have hi := qar_a32_real_radius_component x i
+      change qarA32RealRadius x=1 at hx
+      rw [hx] at hi
+      change x i≤1
+      by_contra! h
+      nlinarith [mul_pos (show 0<x i+1 by linarith) (show 0<x i-1 by linarith)]
+
+theorem qar_a32_unit_radius_nonempty (n : ℕ) (hn : 0<n) : {x : Fin n → ℝ | qarA32RealRadius x=1}.Nonempty := by
+  classical
+  let i : Fin n := ⟨0,hn⟩
+  refine ⟨fun j => if j=i then 1 else 0,?_⟩
+  change (∑ j : Fin n, (if j=i then (1:ℝ) else 0)^2)=1
+  rw [Finset.sum_eq_single i]
+  · simp
+  · intro j _ hj; simp [hj]
+  · simp
+
+/-- Positive definiteness implies a uniform coercivity constant, by compactness
+of the real unit sphere. It is not an extra quantitative assumption. -/
+theorem qar_a32_positive_imag_coercive {n : ℕ} (B : Fin n → Fin n → ℂ)
+    (hB : ∀ x : Fin n → ℝ, x≠0 → 0<qarA32ImagForm B x) :
+    ∃ δ : ℝ, 0<δ ∧ ∀ x : Fin n → ℝ, δ*qarA32RealRadius x≤qarA32ImagForm B x := by
+  by_cases hn : 0<n
+  · obtain ⟨y,hy,hmin⟩ := (qar_a32_unit_radius_compact n).exists_isMinOn (qar_a32_unit_radius_nonempty n hn)
+      (qar_a32_imag_form_continuous B).continuousOn
+    change qarA32RealRadius y=1 at hy
+    have hyn : y≠0 := by intro h; subst y; simp [qarA32RealRadius] at hy
+    refine ⟨qarA32ImagForm B y,hB y hyn,?_⟩
+    intro x
+    by_cases hx : x=0
+    · subst x; simp [qarA32RealRadius,qarA32ImagForm]
+    · have hr := qar_a32_real_radius_pos x hx
+      let r := Real.sqrt (qarA32RealRadius x)
+      have hrr : r^2=qarA32RealRadius x := Real.sq_sqrt hr.le
+      have hr0 : r≠0 := ne_of_gt (Real.sqrt_pos.2 hr)
+      have he : qarA32RealRadius ((r⁻¹) • x)=1 := by
+        rw [qar_a32_real_radius_scale,← hrr]
+        field_simp [hr0]
+      have hm := hmin (show (r⁻¹) • x ∈ {x : Fin n → ℝ | qarA32RealRadius x=1} from he)
+      change qarA32ImagForm B y≤qarA32ImagForm B ((r⁻¹) • x) at hm
+      rw [qar_a32_imag_form_scale] at hm
+      have hh := mul_le_mul_of_nonneg_right hm (sq_nonneg r)
+      have hc : (r⁻¹)^2*r^2=1 := by field_simp [hr0]
+      rw [mul_right_comm ((r⁻¹)^2) (qarA32ImagForm B x) (r^2), hc, one_mul,hrr] at hh
+      exact hh
+  · have hz : n=0 := by omega
+    subst n
+    refine ⟨1,by norm_num,?_⟩
+    intro x
+    simp [qarA32RealRadius,qarA32ImagForm]
+
+theorem qar_a32_phase_real {n : ℕ} (B : Fin n → Fin n → ℂ) (m : Fin n → ℤ) :
+    (qarA32Phase B m).re= -Real.pi*qarA32ImagForm B (fun i => (m i:ℝ)) := by
+  have he : (qarA32Dot m (qarA32MatrixAct B m)).im=qarA32ImagForm B (fun i => (m i:ℝ)) := by
+    unfold qarA32Dot qarA32MatrixAct qarA32ImagForm
+    have him (s : Finset (Fin n)) (f : Fin n → ℂ) :
+        (∑ i ∈ s, f i).im = ∑ i ∈ s, (f i).im := by
+      classical
+      induction s using Finset.induction_on with
+      | empty => simp
+      | insert a s ha ih => simp only [Finset.sum_insert ha,Complex.add_im,ih]
+    simp only [Finset.mul_sum,him]
+    apply Finset.sum_congr rfl
+    intro i _
+    apply Finset.sum_congr rfl
+    intro j _
+    simp only [Complex.mul_im,Complex.mul_re,Complex.intCast_re,Complex.intCast_im,
+      zero_mul,mul_zero,zero_add,add_zero,sub_zero]; ring
+  unfold qarA32Phase
+  simp [Complex.mul_re,Complex.mul_im,he]
+
+/-- Actual complex period data, with the geometric positivity theorem as an
+explicit premise. The coercivity number used by A30 is derived. -/
+structure qarA32PeriodData (n : ℕ) where
+  B : Fin n → Fin n → ℂ
+  symmetric : ∀ i j, B i j=B j i
+  positive : ∀ x : Fin n → ℝ, x≠0 → 0<qarA32ImagForm B x
+
+noncomputable def qarA32PeriodData.delta {n : ℕ} (P : qarA32PeriodData n) : ℝ :=
+  Real.pi*Classical.choose (qar_a32_positive_imag_coercive P.B P.positive)
+
+theorem qar_a32_period_delta_pos {n : ℕ} (P : qarA32PeriodData n) : 0<P.delta := by
+  unfold qarA32PeriodData.delta
+  exact mul_pos Real.pi_pos (Classical.choose_spec (qar_a32_positive_imag_coercive P.B P.positive)).1
+
+theorem qar_a32_period_phase_coercive {n : ℕ} (P : qarA32PeriodData n) (m : Fin n → ℤ) :
+    (qarA32Phase P.B m).re≤ -P.delta*qarA32Radius m := by
+  have h := (Classical.choose_spec (qar_a32_positive_imag_coercive P.B P.positive)).2 (fun i => (m i:ℝ))
+  change _*qarA32Radius m≤_ at h
+  rw [qar_a32_phase_real]
+  unfold qarA32PeriodData.delta
+  nlinarith [mul_le_mul_of_nonneg_left h Real.pi_pos.le]
+
+/-- Along every complex affine line the ordinary Riemann theta series is
+exactly an A30 coercive lattice series. -/
+noncomputable def qarA32LineLattice {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) : qarA30LatticeData where
+  genus := n
+  phase := fun m => qarA32Phase P.B (qarA32Coordinates n m)
+  linear := fun m => qarA32Linear (qarA32Coordinates n m) Z
+  velocity := fun m => qarA32Linear (qarA32Coordinates n m) U
+  delta := P.delta
+  velBound := ‖(2:ℂ)*(Real.pi:ℂ)*Complex.I‖^2*qarA32VectorNormSq U
+  linBound := ‖(2:ℂ)*(Real.pi:ℂ)*Complex.I‖^2*qarA32VectorNormSq Z
+  delta_pos := qar_a32_period_delta_pos P
+  vel_nonneg := mul_nonneg (sq_nonneg _) (qar_a32_vector_norm_nonneg U)
+  lin_nonneg := mul_nonneg (sq_nonneg _) (qar_a32_vector_norm_nonneg Z)
+  phase_coercive := fun m => by simpa only [qar_a32_coordinates_radius] using qar_a32_period_phase_coercive P (qarA32Coordinates n m)
+  velocity_bound := fun m => by simpa only [qar_a32_coordinates_radius] using qar_a32_linear_bound (qarA32Coordinates n m) U
+  linear_bound := fun m => by simpa only [qar_a32_coordinates_radius] using qar_a32_linear_bound (qarA32Coordinates n m) Z
+
+noncomputable def qarA32Theta {n : ℕ} (P : qarA32PeriodData n) (Z : Fin n → ℂ) : ℂ :=
+  ∑' m : Fin n → ℤ, Complex.exp (qarA32Phase P.B m+qarA32Linear m Z)
+
+theorem qar_a32_theta_line {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (z : ℂ) :
+    (qarA32LineLattice P Z U).tau z=qarA32Theta P (Z+z • U) := by
+  unfold qarA30LatticeData.tau qarA30LatticeData.coeff qarA32Theta
+  change (∑' m : qarA30Lattice n, Complex.exp (qarA32Phase P.B (qarA32Coordinates n m)+qarA32Linear (qarA32Coordinates n m) Z)*
+      Complex.exp (qarA32Linear (qarA32Coordinates n m) U*z)) = _
+  rw [← (qarA32Coordinates n).tsum_eq (fun m => Complex.exp (qarA32Phase P.B m+qarA32Linear m (Z+z • U)))]
+  apply tsum_congr
+  intro m
+  rw [← Complex.exp_add,qar_a32_linear_add_right,qar_a32_linear_smul]
+  congr 1; ring
+
+theorem qar_a32_theta_line_entire {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) :
+    ∀ z : ℂ, AnalyticAt ℂ (fun w : ℂ => qarA32Theta P (Z+w • U)) z := by
+  have he : (qarA32LineLattice P Z U).tau = fun w : ℂ => qarA32Theta P (Z+w • U) := funext (qar_a32_theta_line P Z U)
+  rw [← he]
+  exact qar_a30_lattice_tau_entire _
+
+theorem qar_a32_theta_line_growth {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) :
+    QuadraticEntireGrowth (fun w : ℂ => qarA32Theta P (Z+w • U)) := by
+  rw [← show (qarA32LineLattice P Z U).tau = fun w : ℂ => qarA32Theta P (Z+w • U) from funext (qar_a32_theta_line P Z U)]
+  exact qar_a30_lattice_tau_growth _
+
+theorem qar_a32_theta_term_summable {n : ℕ} (P : qarA32PeriodData n) (Z : Fin n → ℂ) :
+    Summable (fun m : Fin n → ℤ => Complex.exp (qarA32Phase P.B m+qarA32Linear m Z)) := by
+  let D := qarA32LineLattice P Z 0
+  have hs := qar_a28_gaussian_norm_summable D.coeff D.velocity D.majorant D.margin
+    (qar_a30_lattice_margin_pos D) (qar_a30_lattice_weighted_bound D) (qar_a30_lattice_majorant_summable D) 0
+  have hh := hs.of_norm
+  apply (qarA32Coordinates n).summable_iff.mp
+  simpa only [D,qarA32LineLattice,qarA30LatticeData.coeff,Function.comp_def,mul_zero,Complex.exp_zero,mul_one] using hh
+
+theorem qar_a32_theta_even {n : ℕ} (P : qarA32PeriodData n) (Z : Fin n → ℂ) :
+    qarA32Theta P (-Z)=qarA32Theta P Z := by
+  unfold qarA32Theta
+  rw [← tsum_comp_neg (fun m : Fin n → ℤ => Complex.exp (qarA32Phase P.B m+qarA32Linear m Z))]
+  apply tsum_congr
+  intro m
+  rw [qar_a32_phase_neg,qar_a32_linear_neg_left,qar_a32_linear_neg_right]
+
+/-- Quasi-periodicity for the B-periods, proved by reindexing the actual
+infinite sum. No theta transformation formula is assumed. -/
+theorem qar_a32_theta_B_period {n : ℕ} (P : qarA32PeriodData n) (Z : Fin n → ℂ) (k : Fin n → ℤ) :
+    qarA32Theta P (Z+qarA32MatrixAct P.B k)=
+      Complex.exp (-qarA32Phase P.B k-qarA32Linear k Z)*qarA32Theta P Z := by
+  unfold qarA32Theta
+  let e : (Fin n → ℤ) ≃ (Fin n → ℤ) :=
+    { toFun := fun m => m+k
+      invFun := fun m => m-k
+      left_inv := fun m => add_sub_cancel_right m k
+      right_inv := fun m => sub_add_cancel m k }
+  rw [← e.tsum_eq (fun m => Complex.exp (qarA32Phase P.B m+qarA32Linear m Z)),← tsum_mul_left]
+  apply tsum_congr
+  intro m
+  change Complex.exp (qarA32Phase P.B m+qarA32Linear m (Z+qarA32MatrixAct P.B k)) =
+    Complex.exp (-qarA32Phase P.B k-qarA32Linear k Z)*Complex.exp (qarA32Phase P.B (m+k)+qarA32Linear (m+k) Z)
+  rw [← Complex.exp_add,qar_a32_phase_add P.B P.symmetric,qar_a32_linear_add_left,qar_a32_linear_add_right]
+  congr 1; ring
+
+theorem qar_a32_theta_B_zero_iff {n : ℕ} (P : qarA32PeriodData n) (Z : Fin n → ℂ) (k : Fin n → ℤ) :
+    qarA32Theta P (Z+qarA32MatrixAct P.B k)=0 ↔ qarA32Theta P Z=0 := by
+  rw [qar_a32_theta_B_period,mul_eq_zero]
+  simp [Complex.exp_ne_zero]
+
+theorem qar_a32_theta_B_ne_zero_iff {n : ℕ} (P : qarA32PeriodData n) (Z : Fin n → ℂ) (k : Fin n → ℤ) :
+    qarA32Theta P (Z+qarA32MatrixAct P.B k)≠0 ↔ qarA32Theta P Z≠0 :=
+  not_congr (qar_a32_theta_B_zero_iff P Z k)
+
+/-- Integer period law, stated in a way that also gives the exact integer
+exponent in the summand. The standard complex exponential period is used. -/
+theorem qar_a32_linear_integer {n : ℕ} (m k : Fin n → ℤ) :
+    qarA32Linear m (qarA32CastVector k)=((∑ i, m i*k i : ℤ):ℂ)*(2*(Real.pi:ℂ)*Complex.I) := by
+  rw [qarA32Linear,qar_a32_dot_integer]
+  ring
+
+theorem qar_a32_theta_integer_period {n : ℕ} (P : qarA32PeriodData n) (Z : Fin n → ℂ) (k : Fin n → ℤ) :
+    qarA32Theta P (Z+qarA32CastVector k)=qarA32Theta P Z := by
+  unfold qarA32Theta
+  apply tsum_congr
+  intro m
+  rw [qar_a32_linear_add_right,qar_a32_linear_integer,← add_assoc,Complex.exp_add]
+  have h : Complex.exp (((∑ i, m i*k i : ℤ):ℂ)*(2*(Real.pi:ℂ)*Complex.I))=1 := by
+    exact Complex.exp_int_mul_two_pi_mul_I _
+  rw [h,mul_one]
+
+theorem qar_a32_theta_combined_period {n : ℕ} (P : qarA32PeriodData n) (Z : Fin n → ℂ) (k l : Fin n → ℤ) :
+    qarA32Theta P (Z+qarA32MatrixAct P.B k+qarA32CastVector l)=
+      Complex.exp (-qarA32Phase P.B k-qarA32Linear k Z)*qarA32Theta P Z := by
+  rw [qar_a32_theta_integer_period,qar_a32_theta_B_period]
+
+theorem qar_a32_theta_combined_zero_iff {n : ℕ} (P : qarA32PeriodData n) (Z : Fin n → ℂ) (k l : Fin n → ℤ) :
+    qarA32Theta P (Z+qarA32MatrixAct P.B k+qarA32CastVector l)=0 ↔ qarA32Theta P Z=0 := by
+  rw [qar_a32_theta_integer_period,qar_a32_theta_B_zero_iff]
+
+/-- If the normalized flow direction closes in the actual integer lattice,
+its theta restriction has the same real period, with no extra assumption
+on the theta series. -/
+theorem qar_a32_theta_flow_period {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (T : ℂ)
+    (k : Fin n → ℤ) (hk : T • U=qarA32CastVector k) :
+    Function.Periodic (fun z => qarA32Theta P (Z+z • U)) T := by
+  intro z
+  change qarA32Theta P (Z+(z+T) • U)=qarA32Theta P (Z+z • U)
+  rw [add_smul,← add_assoc,hk,qar_a32_theta_integer_period]
+
+end
+end A32PeriodTheta
+
+section A32PeriodNormalization
+open Matrix
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 1500000
+
+abbrev qarA32Square (n : ℕ) := Matrix (Fin n) (Fin n) ℂ
+
+theorem qar_a32_transpose_inverse_left {n : ℕ} (A S : qarA32Square n) (h : A*S=1) :
+    S.transpose*A.transpose=1 := by
+  have hh := congrArg Matrix.transpose h
+  simpa only [Matrix.transpose_mul,Matrix.transpose_one] using hh
+
+theorem qar_a32_transpose_inverse_right {n : ℕ} (A S : qarA32Square n) (h : S*A=1) :
+    A.transpose*S.transpose=1 := by
+  exact qar_a32_transpose_inverse_left S A h
+
+theorem qar_a32_normalized_period_left {n : ℕ} (A B S : qarA32Square n) (h : A*S=1) :
+    A*(S*B)=B := by rw [← mul_assoc,h,one_mul]
+
+theorem qar_a32_normalized_period_unique {n : ℕ} (A B S Ω : qarA32Square n) (h : S*A=1) (he : A*Ω=B) :
+    Ω=S*B := by rw [← he,← mul_assoc,h,one_mul]
+
+theorem qar_a32_normalized_period_symmetry {n : ℕ} (A B S : qarA32Square n)
+    (h : S*A=1) (hb : A*B.transpose=B*A.transpose) : (S*B).transpose=S*B := by
+  have ht : A.transpose*S.transpose=1 := qar_a32_transpose_inverse_right A S h
+  calc
+    (S*B).transpose = B.transpose*S.transpose := Matrix.transpose_mul _ _
+    _ = (S*(A*B.transpose))*S.transpose := by rw [← mul_assoc,h,one_mul]
+    _ = (S*(B*A.transpose))*S.transpose := by rw [hb]
+    _ = (S*B)*(A.transpose*S.transpose) := by simp only [mul_assoc]
+    _ = S*B := by rw [ht,mul_one]
+
+theorem qar_a32_normalized_period_entry_symm {n : ℕ} (A B S : qarA32Square n)
+    (h : S*A=1) (hb : A*B.transpose=B*A.transpose) (i j : Fin n) : (S*B) i j=(S*B) j i := by
+  have hh := congrArg (fun M : qarA32Square n => M j i) (qar_a32_normalized_period_symmetry A B S h hb)
+  exact hh
+
+/-- Conversely, a symmetric normalized matrix implies the first bilinear
+relation for any invertible raw A-period matrix. -/
+theorem qar_a32_raw_bilinear_from_normalized {n : ℕ} (A B S : qarA32Square n) (h : A*S=1)
+    (hs : (S*B).transpose=S*B) : A*B.transpose=B*A.transpose := by
+  have he : B=A*(S*B) := (qar_a32_normalized_period_left A B S h).symm
+  conv_lhs => rw [he,Matrix.transpose_mul,hs]
+  conv_rhs => rw [he]
+  simp only [mul_assoc]
+
+theorem qar_a32_bilinear_equivalence {n : ℕ} (A B S : qarA32Square n) (hl : S*A=1) (hr : A*S=1) :
+    A*B.transpose=B*A.transpose ↔ (S*B).transpose=S*B :=
+  ⟨qar_a32_normalized_period_symmetry A B S hl,qar_a32_raw_bilinear_from_normalized A B S hr⟩
+
+/-- Once the geometric positivity of the normalized imaginary part is
+proved, no further quantitative bound or symmetry premise is needed. -/
+noncomputable def qarA32NormalizedPeriodData {n : ℕ} (A B S : qarA32Square n) (hl : S*A=1)
+    (hb : A*B.transpose=B*A.transpose) (hp : ∀ x : Fin n → ℝ, x≠0 → 0<qarA32ImagForm (S*B) x) : qarA32PeriodData n where
+  B := S*B
+  symmetric := qar_a32_normalized_period_entry_symm A B S hl hb
+  positive := hp
+
+theorem qar_a32_normalized_period_entire {n : ℕ} (A B S : qarA32Square n) (hl : S*A=1)
+    (hb : A*B.transpose=B*A.transpose) (hp : ∀ x : Fin n → ℝ, x≠0 → 0<qarA32ImagForm (S*B) x)
+    (Z U : Fin n → ℂ) : ∀ z, AnalyticAt ℂ (qarA32ThetaLine (qarA32NormalizedPeriodData A B S hl hb hp) Z U) z :=
+  qar_a32_theta_line_entire _ Z U
+
+end
+end A32PeriodNormalization
+
+
+section HadamardSquare
+-- Exact off-cone algebra, with boundary values still to be justified separately.
+def squareBoundary (u v w p l : ℂ) : ℂ := (u*p+v*l+w)^2
+
+theorem square_boundary_expand (u v w p l : ℂ) :
+    squareBoundary u v w p l = u^2*p^2+2*u*v*p*l+2*u*w*p+v^2*l^2+2*v*w*l+w^2 := by
+  unfold squareBoundary
+  ring
+
+theorem square_boundary_jump (u v w p m l k : ℂ) :
+    squareBoundary u v w p l-squareBoundary u v w m k =
+      u^2*(p^2-m^2)+2*u*v*(p*l-m*k)+2*u*w*(p-m)+v^2*(l^2-k^2)+2*v*w*(l-k) := by
+  unfold squareBoundary
+  ring
+
+theorem square_boundary_state_difference (u v w z p m l k : ℂ) :
+    (squareBoundary u v w p l-squareBoundary u v w m k)-
+      (squareBoundary u v z p l-squareBoundary u v z m k) =
+      2*u*(w-z)*(p-m)+2*v*(w-z)*(l-k) := by
+  unfold squareBoundary
+  ring
+
+theorem mixed_boundary_jump (p m l k : ℂ) :
+    2*(p*l-m*k)=(p-m)*(l+k)+(p+m)*(l-k) := by ring
+
+theorem square_boundary_log_jump (l d : ℂ) :
+    (l+d)^2-(l-d)^2=4*l*d := by ring
+
+theorem wick_square_im (z : ℂ) : (z^2).im=2*z.re*z.im := by
+  rw [pow_two,Complex.mul_im]
+  ring
+
+theorem wick_square_commutator_im (z : ℂ) :
+    (2*(z^2-(star z)^2)).im=8*z.re*z.im := by
+  simp [Complex.mul_im,Complex.mul_re,pow_two]
+  ring
+
+theorem wick_square_state_shift (z : ℂ) (s : ℝ) :
+    (2*((z+(s:ℂ))^2-(star (z+(s:ℂ)))^2)).im-
+      (2*(z^2-(star z)^2)).im=8*s*z.im := by
+  rw [wick_square_commutator_im,wick_square_commutator_im]
+  simp
+  ring
+
+-- Radial projection of an integrable interior logarithmic term: this is
+-- a quantitative estimate, not an assertion of existence of a pushforward.
+theorem radial_interior_bound (r C I : ℝ) (hr : 0<r) (hC : 0≤C)
+    (hI : |I|≤C*r^3) : |r*I|≤C*r^4 := by
+  rw [abs_mul,abs_of_pos hr]
+  calc
+    r*|I| ≤ r*(C*r^3) := mul_le_mul_of_nonneg_left hI hr.le
+    _ = C*r^4 := by ring
+
+theorem radial_simple_scaled_zero (p : ℝ → ℝ) (hp : ContinuousAt p 0) :
+    Tendsto (fun r => r*coneSimple p r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := by
+  have H : Tendsto (fun r : ℝ => r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := continuousAt_id.continuousWithinAt
+  have P : Tendsto p (𝓝[Ioi (0:ℝ)] 0) (𝓝 (p 0)) := hp.continuousWithinAt
+  have T := (H.mul ((H.mul P).div_const 2))
+  simpa [coneSimple] using T
+
+theorem radial_log_scaled_zero (b : ℝ → ℝ) (hb : ContinuousAt b 0) :
+    Tendsto (fun r => r*(b r*Real.log r)) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := by
+  have B : Tendsto b (𝓝[Ioi (0:ℝ)] 0) (𝓝 (b 0)) := hb.continuousWithinAt
+  have H := B.mul lag_log_limit
+  apply (show Tendsto (fun r => b r*(r*Real.log r)) _ (𝓝 0) by simpa using H).congr'
+  exact Eventually.of_forall (fun r => by ring)
+
+-- A continuous state-dependent simple-pole shift does not alter the
+-- scaled principal singularity of the projected double pole.
+theorem radial_state_shift_scaled_zero (p b c : ℝ → ℝ)
+    (hp : ContinuousAt p 0) (hb : ContinuousAt b 0) (hc : ContinuousAt c 0) :
+    Tendsto (fun r => r*(coneSimple p r+b r*Real.log r+c r))
+      (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := by
+  have H : Tendsto (fun r : ℝ => r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := continuousAt_id.continuousWithinAt
+  have C : Tendsto c (𝓝[Ioi (0:ℝ)] 0) (𝓝 (c 0)) := hc.continuousWithinAt
+  have T := ((radial_simple_scaled_zero p hp).add (radial_log_scaled_zero b hb)).add (H.mul C)
+  apply (show Tendsto (fun r => r*coneSimple p r+r*(b r*Real.log r)+r*c r) _ (𝓝 0) by simpa using T).congr'
+  exact Eventually.of_forall (fun r => by ring)
+
+end HadamardSquare
+
+end
+end EBP.AX139
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a24_timeCoord_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a24_timeCoord_TL
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a24_timeCoord_TR
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a24_timeCoord_SL
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a24_timeCoord_SR
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a24_embed_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a24_embed_D
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a24_embed_TL
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a24_embed_SL
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a24_embed_SR
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a24_embed_TL2
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a24_embed_SL2
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a24_embed_SR2
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a24_Q_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a24_embed_KGL
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a24_actual_V0_transport
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a24_actual_V_succ_transport
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a28_gaussian_young
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a28_gaussian_exp_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a28_gaussian_term_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a28_gaussian_norm_summable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a28_gaussian_sum_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a28_gaussian_quadratic_growth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_gaussian_disk_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_gaussian_entire
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_gaussian_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_gaussian_derivative_tsum
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_gaussian_derivative_margin
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_gaussian_second_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_radius_nonnegative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_gaussian_nat_summable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_gaussian_int_summable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_gaussian_product_summable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_gaussian_lattice_summable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_lattice_margin_pos
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_lattice_linear_margin_pos
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_lattice_velocity_margin
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_lattice_linear_margin
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_lattice_linear_re
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_lattice_weighted_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_lattice_majorant_summable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_lattice_tau_entire
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_lattice_tau_growth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_lattice_tau_first
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a30_lattice_tau_second
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_coordinates_radius
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_radius_nonneg
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_radius_component
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_radius_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_radius_pos
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_radius_neg
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_coordinate_gaussian_summable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_vector_norm_nonneg
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_dot_zero_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_dot_zero_right
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_dot_add_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_dot_add_right
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_dot_neg_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_dot_neg_right
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_dot_sub_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_dot_sub_right
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_dot_smul
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_dot_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_dot_integer
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_cast_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_cast_neg
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_matrix_act_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_matrix_act_neg
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_matrix_act_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_matrix_pair_symm
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_phase_neg
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_phase_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_linear_add_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_linear_add_right
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_linear_neg_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_linear_neg_right
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_linear_smul
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_linear_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_phase_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_imag_form_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_real_radius_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_real_radius_nonneg
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_real_radius_component
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_real_radius_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_real_radius_pos
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_imag_form_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_real_radius_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_unit_radius_compact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_unit_radius_nonempty
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_positive_imag_coercive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_phase_real
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_period_delta_pos
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_period_phase_coercive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_theta_line
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_theta_line_entire
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_theta_line_growth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_theta_term_summable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_theta_even
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_theta_B_period
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_theta_B_zero_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_theta_B_ne_zero_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_linear_integer
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_theta_integer_period
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_theta_combined_period
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_theta_combined_zero_iff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_theta_flow_period
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_transpose_inverse_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_transpose_inverse_right
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_normalized_period_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_normalized_period_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_normalized_period_symmetry
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_normalized_period_entry_symm
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_raw_bilinear_from_normalized
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_bilinear_equivalence
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.qar_a32_normalized_period_entire
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.square_boundary_expand
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.square_boundary_jump
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.square_boundary_state_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.mixed_boundary_jump
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.square_boundary_log_jump
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.wick_square_im
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.wick_square_commutator_im
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.wick_square_state_shift
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.radial_interior_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.radial_simple_scaled_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.radial_log_scaled_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX139.radial_state_shift_scaled_zero
