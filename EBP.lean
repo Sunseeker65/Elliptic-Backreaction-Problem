@@ -81146,7 +81146,7 @@ theorem log_real_upper (e x R : ℝ) (he : |e| ≤ 1) (hx : |x| ≤ R) :
   · linarith
 
 theorem log_real_abs_bound (e x R : ℝ) (he : |e| ≤ 1) (hx : |x| ≤ R) (hn : x ≠ 0) :
-    |logReal e x| ≤ |Real.log |x||+Real.log (R^2+1)/2 := by
+    |logReal e x| ≤ abs (Real.log (abs x))+Real.log (R^2+1)/2 := by
   have hC : 0 ≤ Real.log (R^2+1)/2 := div_nonneg (Real.log_nonneg (by nlinarith [sq_nonneg R])) (by norm_num)
   apply abs_le.mpr
   constructor
@@ -81154,11 +81154,11 @@ theorem log_real_abs_bound (e x R : ℝ) (he : |e| ≤ 1) (hx : |x| ≤ R) (hn :
   · linarith [log_real_upper e x R he hx, abs_nonneg (Real.log |x|)]
 
 theorem log_primitive_abs_bound (e x R : ℝ) (he : |e| ≤ 1) (hx : |x| ≤ R) (hn : x ≠ 0) :
-    |logSquareJump e x/2| ≤ 2*Real.pi*(|Real.log |x||+Real.log (R^2+1)/2) := by
+    |logSquareJump e x/2| ≤ 2*Real.pi*(abs (Real.log (abs x))+Real.log (R^2+1)/2) := by
   have hI := log_imag_nonnegative e x
   have hJ := log_imag_bound e x
   have hL := log_real_abs_bound e x R he hx hn
-  have hC : 0 ≤ |Real.log |x||+Real.log (R^2+1)/2 := (abs_nonneg (logReal e x)).trans hL
+  have hC : 0 ≤ abs (Real.log (abs x))+Real.log (R^2+1)/2 := (abs_nonneg (logReal e x)).trans hL
   rw [show logSquareJump e x/2=2*logReal e x*logImag e x by unfold logSquareJump; ring]
   rw [abs_mul,abs_mul,abs_of_nonneg hI,abs_of_nonneg (by norm_num : (0:ℝ)≤2)]
   nlinarith [mul_le_mul hL hJ hI hC]
@@ -81173,10 +81173,10 @@ theorem log_real_regulator_limit (e : ℕ → ℝ) (he : Tendsto e atTop (𝓝 0
 
 -- The majorant is locally integrable, including at the logarithmic singularity.
 theorem log_majorant_local (R : ℝ) :
-    LocallyIntegrable (fun x : ℝ => 2*Real.pi*(|Real.log |x||+Real.log (R^2+1)/2)) volume := by
-  have h : LocallyIntegrable (fun x : ℝ => |Real.log |x||) volume := by
+    LocallyIntegrable (fun x : ℝ => 2*Real.pi*(abs (Real.log (abs x))+Real.log (R^2+1)/2)) volume := by
+  have h : LocallyIntegrable (fun x : ℝ => abs (Real.log (abs x))) volume := by
     simpa only [Real.log_abs, Real.norm_eq_abs] using real_log_locally_integrable.norm
-  exact (h.add continuous_const.locallyIntegrable).const_mul _
+  exact (h.add (continuous_const : Continuous (fun _ : ℝ => Real.log (R^2+1)/2)).locallyIntegrable).continuous_mul (continuous_const : Continuous (fun _ : ℝ => 2*Real.pi))
 
 -- The pointwise branch values away from the light cone.
 def boundaryPrimitive (x : ℝ) : ℝ := if x < 0 then 2*Real.pi*Real.log |x| else 0
@@ -81194,28 +81194,32 @@ theorem primitive_limit_from_angle (e : ℕ → ℝ) (he : Tendsto e atTop (𝓝
   by_cases h : x<0
   · rw [if_pos h] at H
     rw [boundary_primitive_negative x h]
-    convert H using 1 <;> ring
+    convert H using 1
+    ring
   · simpa [boundaryPrimitive,h] using H
 
 -- A concrete majorization certificate with only a compact support radius and
 -- a bound on the test derivative. The angle limit is a separate obligation.
 theorem primitive_test_bound (e x R M : ℝ) (df : ℝ → ℝ) (he : |e|≤1)
     (hM : 0≤M) (hdf : |df x|≤M) (hx : |x|≤R) (hn : x≠0) :
-    ‖(logSquareJump e x/2)*df x‖ ≤ M*(2*Real.pi*(|Real.log |x||+Real.log (R^2+1)/2)) := by
+    ‖(logSquareJump e x/2)*df x‖ ≤ M*(2*Real.pi*(abs (Real.log (abs x))+Real.log (R^2+1)/2)) := by
   rw [Real.norm_eq_abs,abs_mul]
   have h := log_primitive_abs_bound e x R he hx hn
   calc
-    _ ≤ (2*Real.pi*(|Real.log |x||+Real.log (R^2+1)/2))*M :=
+    _ ≤ (2*Real.pi*(abs (Real.log (abs x))+Real.log (R^2+1)/2))*M :=
       mul_le_mul h hdf (abs_nonneg _) ((abs_nonneg _).trans h)
     _ = _ := by ring
 
 -- Uniform radial control of bounded interior weights; actual interval integral.
 theorem radial_bounded_interior (F : ℝ → ℝ) (r M : ℝ) (hr : 0≤r) (_hM : 0≤M)
     (_hF : IntervalIntegrable F volume 0 r) (hbound : ∀ x∈Icc 0 r, |F x|≤M) :
-    |∫ x in 0..r, F x| ≤ M*r := by
-  have h := intervalIntegral.norm_integral_le_of_norm_le_const (a:=0) (b:=r) (C:=M)
-    (f:=F) (fun x hx => by rw [Real.norm_eq_abs]; exact hbound x (by simpa [uIcc_of_le hr] using hx))
-  simpa [Real.norm_eq_abs,abs_of_nonneg hr,mul_comm] using h
+    abs (∫ x in 0..r, F x) ≤ M*r := by
+  have hh : ∀ x ∈ [[(0:ℝ),r]], ‖F x‖ ≤ M := by
+    intro x hx
+    rw [Real.norm_eq_abs]
+    exact hbound x (by simpa only [uIcc_of_le hr] using hx)
+  have h := intervalIntegral.norm_integral_le_of_norm_le_const hh
+  simpa only [Real.norm_eq_abs, sub_zero, abs_of_nonneg hr] using h
 
 -- The weighted primitive permits a derivative of the smooth amplitude in
 -- addition to the derivative of the probe; no extra contact term is inserted.
@@ -81223,7 +81227,7 @@ theorem weighted_primitive_bound (e x R M N : ℝ) (w dw f df : ℝ → ℝ)
     (he : |e|≤1) (hx : |x|≤R) (hn : x≠0) (hM : 0≤M) (hN : 0≤N)
     (hw : |w x|≤M) (hdw : |dw x|≤M) (hf : |f x|≤N) (hdf : |df x|≤N) :
     ‖(logSquareJump e x/2)*(dw x*f x+w x*df x)‖ ≤
-      (2*M*N)*(2*Real.pi*(|Real.log |x||+Real.log (R^2+1)/2)) := by
+      (2*M*N)*(2*Real.pi*(abs (Real.log (abs x))+Real.log (R^2+1)/2)) := by
   apply primitive_test_bound e x R (2*M*N) (fun t => dw t*f t+w t*df t) he (by positivity) _ hx hn
   calc
     |dw x*f x+w x*df x| ≤ |dw x*f x|+|w x*df x| := abs_add_le _ _
@@ -81408,7 +81412,8 @@ theorem angle_reciprocal_positive (e x : ℝ) (he : 0 < e) (hx : 0 < x) :
   have hp : 0 < x/e := div_pos hx he
   have hinv : (x/e)⁻¹ = e/x := by field_simp [he.ne',hx.ne']
   have H : Real.arctan (x/e) + Real.arctan ((x/e)⁻¹) = Real.pi/2 := by
-    first | exact Real.arctan_add_arctan_inv_of_pos hp | exact? 
+    rw [Real.arctan_inv_of_pos hp]
+    ring
   rw [hinv] at H
   unfold logImag
   linarith
@@ -81422,8 +81427,9 @@ theorem angle_reciprocal_negative (e x : ℝ) (he : 0 < e) (hx : x < 0) :
 
 theorem angle_reciprocal_limit (e : ℕ → ℝ) (h : Tendsto e atTop (𝓝 0)) (x : ℝ) :
     Tendsto (fun n => Real.arctan (e n/x)) atTop (𝓝 0) := by
-  have H := Real.continuous_arctan.continuousAt.tendsto.comp (h.div_const x)
-  simpa using H
+  have hd : Tendsto (fun n => e n/x) atTop (𝓝 (0:ℝ)) := by simpa only [zero_div] using h.div_const x
+  have H := (Real.continuous_arctan.continuousAt (x := (0:ℝ))).tendsto.comp hd
+  simpa only [Function.comp_def, Real.arctan_zero] using H
 
 theorem angle_boundary_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n)
     (h : Tendsto e atTop (𝓝 0)) (x : ℝ) (hx : x ≠ 0) :
@@ -81453,12 +81459,12 @@ theorem primitive_test_pointwise (e : ℕ → ℝ) (he : ∀ n, 0<e n)
   exact (primitive_boundary_limit e he h x hx).mul_const (df x)
 
 def compactLogBound (R M : ℝ) : ℝ → ℝ :=
-  (Icc (-R) R).indicator (fun x => M*(2*Real.pi*(|Real.log |x||+Real.log (R^2+1)/2)))
+  (Icc (-R) R).indicator (fun x => M*(2*Real.pi*(abs (Real.log (abs x))+Real.log (R^2+1)/2)))
 
 theorem compact_log_bound_integrable (R M : ℝ) : Integrable (compactLogBound R M) volume := by
   unfold compactLogBound
   apply (integrable_indicator_iff measurableSet_Icc).2
-  have H := (log_majorant_local R).const_mul M
+  have H := (log_majorant_local R).continuous_mul (continuous_const : Continuous (fun _ : ℝ => M))
   exact H.integrableOn_isCompact isCompact_Icc
 
 theorem compact_log_bound_controls (e R M : ℝ) (df : ℝ → ℝ)
@@ -81502,17 +81508,19 @@ theorem ccr_square_both {A : Type*} [Ring A] (a b c : A)
     (h : a*b-b*a=c) (ha : a*c=c*a) (hb : b*c=c*b) :
     a*a*(b*b)-(b*b)*(a*a)=c*(a*b+b*a)+c*(a*b+b*a) := by
   have H := ccr_square_left a b c h ha
-  have H' : a*a*b=b*(a*a)+(c*a+c*a) := by rw [← H]; abel
   calc
-    a*a*(b*b)-(b*b)*(a*a) = (a*a*b)*b-b*(b*(a*a)) := by noncomm_ring
-    _ = _ := by rw [H', add_mul, ← mul_assoc b (a*a) b, H', mul_add]; simp only [mul_add, add_mul, ← mul_assoc, hb]; noncomm_ring
+    a*a*(b*b)-(b*b)*(a*a) = (a*a*b-b*(a*a))*b+b*(a*a*b-b*(a*a)) := by noncomm_ring
+    _ = (c*a+c*a)*b+b*(c*a+c*a) := by rw [H]
+    _ = c*(a*b+b*a)+c*(a*b+b*a) := by
+      simp only [mul_add, add_mul, ← mul_assoc, hb]
+      noncomm_ring
 
 -- Actual radial volume estimate for bounded densities, with the radial
 -- Jacobian included in the integral (not just an assumed O(r^3) remainder).
 theorem radial_volume_bound (F : ℝ → ℝ) (r M : ℝ) (hr : 0≤r) (hM : 0≤M)
     (hF : IntervalIntegrable (fun x => x^2*F x) volume 0 r)
     (hb : ∀ x∈Icc 0 r, |F x|≤M) :
-    |∫ x in 0..r, x^2*F x| ≤ (M*r^2)*r := by
+    abs (∫ x in 0..r, x^2*F x) ≤ (M*r^2)*r := by
   apply radial_bounded_interior _ r (M*r^2) hr (by positivity) hF
   intro x hx
   rw [abs_mul, abs_of_nonneg (sq_nonneg x)]
@@ -81534,25 +81542,25 @@ theorem radial_volume_scaled_limit (F : ℝ → ℝ → ℝ) (M : ℝ) (hM : 0�
 section DivisorTrace
 open Polynomial
 
-def divisorP (u v : ℝ) : Polynomial ℝ := (X-C u)*(X-C v)
+def divisorP (u v : ℝ) : Polynomial ℝ := (Polynomial.X-Polynomial.C u)*(Polynomial.X-Polynomial.C v)
 
-theorem divisor_p_expand (u v : ℝ) : divisorP u v = X^2-C (u+v)*X+C (u*v) := by
+theorem divisor_p_expand (u v : ℝ) : divisorP u v = Polynomial.X^2-Polynomial.C (u+v)*Polynomial.X+Polynomial.C (u*v) := by
   unfold divisorP
   simp only [map_add,map_mul]
   ring
 
-theorem divisor_p_eval (u v x : ℝ) : (divisorP u v).eval x=(x-u)*(x-v) := by simp [divisorP]
+theorem divisor_p_eval (u v x : ℝ) : (divisorP u v).eval x=(x-u)*(x-v) := by simp [divisorP, Polynomial.eval_sub, Polynomial.eval_mul]
 
 theorem divisor_p_roots (u v x : ℝ) : (divisorP u v).eval x=0 ↔ x=u ∨ x=v := by
   rw [divisor_p_eval, mul_eq_zero, sub_eq_zero, sub_eq_zero]
 
 theorem divisor_p_coeff_one (u v : ℝ) : (divisorP u v).coeff 1= -(u+v) := by
   rw [divisor_p_expand]
-  simp [Polynomial.coeff_X_pow]
+  simp [Polynomial.coeff_X_pow, Polynomial.coeff_C_mul_X]
 
 theorem divisor_p_coeff_zero (u v : ℝ) : (divisorP u v).coeff 0=u*v := by
   rw [divisor_p_expand]
-  simp [Polynomial.coeff_X_pow,Polynomial.coeff_X]
+  simp [Polynomial.coeff_X_pow,Polynomial.coeff_X, Polynomial.coeff_C_mul_X]
 
 theorem divisor_trace_unique (u v a b : ℝ) (h : divisorP u v=divisorP a b) : u+v=a+b ∧ u*v=a*b := by
   have h1 := congrArg (fun P : Polynomial ℝ => P.coeff 1) h
