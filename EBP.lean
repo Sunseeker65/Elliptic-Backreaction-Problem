@@ -64029,8 +64029,11 @@ theorem cone_density_derivative (q dq : ℝ → ℝ) (r : ℝ) (hr : 0 < r)
     simpa only [id_eq,hroot] using hs
   have hq' : HasDerivAt q (dq r) (Real.sqrt (r^2)) := by rw [hroot]; exact hq
   have H := (hs'.mul (hq'.comp (r^2) hs')).div_const 2
-  unfold coneDensity coneDouble
-  apply H.congr_deriv
+  have H' : HasDerivAt (coneDensity q)
+      ((1 / (2*r) * q (Real.sqrt (r^2)) + Real.sqrt (r^2) * (dq r * (1 / (2*r)))) / 2) (r^2) := by
+    convert H using 1 <;> try ring
+  apply H'.congr_deriv
+  unfold coneDouble
   rw [hroot]
   field_simp [hr.ne'] <;> ring
 
@@ -64045,7 +64048,7 @@ theorem cone_simple_scaled (q : ℝ → ℝ) (r : ℝ) : r*coneSimple q r=r^2*q 
 theorem cone_double_scaled (q dq : ℝ → ℝ) (r : ℝ) (hr : r ≠ 0) :
     r*coneDouble q dq r=(q r+r*dq r)/4 := by
   unfold coneDouble
-  field_simp [hr] <;> ring
+  field_simp [hr]
 
 theorem cone_double_constant (c r : ℝ) : coneDouble (fun _ => c) (fun _ => 0) r=c/(4*r) := by
   simp [coneDouble]
@@ -64136,8 +64139,9 @@ theorem cone_density_product_derivative (q p dq dp : ℝ → ℝ) (r : ℝ) (hr 
     (hq : HasDerivAt q (dq r) r) (hp : HasDerivAt p (dp r) r) :
     deriv (coneDensity (fun s => q s*p s)) (r^2)=
       p r*coneDouble q dq r+q r*dp r*r/(4*r) := by
-  rw [cone_density_deriv_value _ (fun s => dq s*p s+q s*dp s) r hr (hq.mul hp)]
-  exact cone_double_product q p dq dp r
+  have H := cone_density_deriv_value (fun s => q s*p s)
+    (fun s => dq s*p s+q s*dp s) r hr (hq.mul hp)
+  exact H.trans (cone_double_product q p dq dp r)
 
 -- A smooth state difference cannot contribute a double pole in the
 -- algebraic square of a Hadamard expansion. This identity is at nonzero
@@ -64159,7 +64163,7 @@ theorem regulated_pole_factor (U z w : ℂ) (hz : z ≠ 0) (hw : w ≠ 0) :
 
 theorem regulated_simple_factor (U z w : ℂ) (hz : z ≠ 0) (hw : w ≠ 0) :
     U/z-U/w=U*(w-z)/(z*w) := by
-  field_simp [hz,hw] <;> ring
+  field_simp [hz,hw]
 
 theorem regulated_state_pole_order (U z H S : ℂ) (hz : z ≠ 0) :
     z*((U/z+H+S)^2-(U/z+H)^2)=2*U*S+z*(2*H*S+S^2) := by
@@ -64208,7 +64212,10 @@ theorem projected_error_scaled_limit (b c : ℝ → ℝ) (hb : ContinuousAt b 0)
   have H := (hb'.mul lag_log_limit).add (hc'.mul (tendsto_id.mono_left (show 𝓝[Ioi (0:ℝ)] 0 ≤ 𝓝 0 from nhdsWithin_le_nhds)))
   simp only [mul_zero,add_zero] at H
   apply H.congr'
-  exact Eventually.of_forall (fun r => by unfold projectedError; ring)
+  filter_upwards [] with r
+  change b r * (r * Real.log r) + c r * r = r * projectedError b c r
+  unfold projectedError
+  ring
 
 -- Uniform scalar majorant for the radial and log contributions.
 def projectionBudget (L M B C r : ℝ) : ℝ := L*r+M*r^2+B*|r*Real.log r|+C*r
@@ -64217,7 +64224,7 @@ theorem projection_budget_limit (L M B C : ℝ) :
     Tendsto (projectionBudget L M B C) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := by
   have hid : Tendsto (fun r : ℝ => r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) := tendsto_id.mono_left nhdsWithin_le_nhds
   have H := (((hid.const_mul L).add ((hid.pow 2).const_mul M)).add (lag_log_abs_limit.const_mul B)).add (hid.const_mul C)
-  simpa only [projectionBudget,mul_zero,zero_pow (by decide : (2:ℕ) ≠ 0),add_zero] using H
+  simpa [projectionBudget, id_eq] using H
 
 theorem projection_budget_nonnegative (L M B C r : ℝ) (hL : 0 ≤ L) (hM : 0 ≤ M)
     (hB : 0 ≤ B) (hC : 0 ≤ C) (hr : 0 ≤ r) : 0 ≤ projectionBudget L M B C r := by
@@ -64294,11 +64301,11 @@ theorem projected_kernel_scaled_bound (m : ℝ) (q dq p b c : ℝ → ℝ) (L M 
       projectionBudget (8*m^4*(L+M)) (P/2) B C r := by
   rw [projected_kernel_scaled_identity m q dq p b c r hr.ne']
   calc
-    | -32*m^4*(r*coneDouble q dq r-q 0/4)+r*coneSimple p r+r*projectedError b c r| ≤
-        | -32*m^4*(r*coneDouble q dq r-q 0/4)|+|r*coneSimple p r|+|r*projectedError b c r| := by
+    |(-32*m^4)*(r*coneDouble q dq r-q 0/4)+r*coneSimple p r+r*projectedError b c r| ≤
+        |(-32*m^4)*(r*coneDouble q dq r-q 0/4)|+|r*coneSimple p r|+|r*projectedError b c r| := by
       exact (abs_add_le _ _).trans (add_le_add_right (abs_add_le _ _) _)
     _ ≤ (32*m^4)*((L+M)*r/4)+r^2*P/2+(B*|r*Real.log r|+C*r) := by
-      have he : | -32*m^4|=32*m^4 := by
+      have he : |(-32*m^4)|=32*m^4 := by
         rw [show -32*m^4= -(32*m^4) by ring,abs_neg,abs_of_nonneg (by positivity)]
       rw [abs_mul,he]
       exact add_le_add (add_le_add (mul_le_mul_of_nonneg_left (cone_double_error_bound q dq L M r hr hq hdq) (by positivity))
@@ -64358,7 +64365,11 @@ theorem projected_kernel_state_scaled_limit (m : ℝ) (q dq p b c P B C : ℝ �
     (projected_error_scaled_limit (fun s => B s-b s) (fun s => C s-c s) (hB.sub hb) (hC.sub hc))
   simp only [add_zero] at H
   apply H.congr'
-  exact Eventually.of_forall (fun r => by rw [projected_kernel_state_difference]; ring)
+  filter_upwards [] with r
+  change r * coneSimple (fun s => P s-p s) r + r * projectedError (fun s => B s-b s) (fun s => C s-c s) r =
+    r * (projectedKernel m q dq P B C r - projectedKernel m q dq p b c r)
+  rw [projected_kernel_state_difference]
+  ring
 
 end ProjectedResponse
 
@@ -64495,7 +64506,8 @@ theorem scalar_represents_congr (R : TemperedDistribution ℝ ℂ) (g h : ℝ �
   apply intervalIntegral.integral_congr
   intro r hr
   rw [Set.uIcc_of_le huv.le] at hr
-  rw [hh r ⟨hu.trans_le hr.1,hr.2.trans_lt hv⟩]
+  have he : g r = h r := hh r ⟨hu.trans_le hr.1,hr.2.trans_lt hv⟩
+  exact congrArg (fun z : ℝ => (z : ℂ) * f r) he
 
 theorem scalar_represents_real_smul (R : TemperedDistribution ℝ ℂ) (g : ℝ → ℝ) (c T : ℝ)
     (h : scalarRepresents R g T) : scalarRepresents ((c:ℂ) • R) (fun r => c*g r) T := by
@@ -64586,7 +64598,8 @@ theorem local_projection_continuous (P : LocalProjection m L U T) (t u v : ℝ)
 theorem local_projection_uniform_negative (P : LocalProjection m L U T) (hm : m ≠ 0) (hT : 0 < T) :
     ∃ ε : ℝ,0 < ε ∧ ε ≤ T ∧ ∀ t∈Ioo L U,∀ r∈Ioo (0:ℝ) ε,P.kernel t r ≤ -P.alpha/(2*r) := by
   obtain ⟨ε,hε,hεT,he⟩ := projection_budget_uniform_small (8*m^4*(P.lip+P.derivBound))
-    (P.simpleBound/2) P.logBound P.regularBound (P.alpha/2) (by linarith [local_projection_alpha_positive P hm]) hT
+    (P.simpleBound/2) P.logBound P.regularBound (P.alpha/2) T
+    (div_pos (local_projection_alpha_positive P hm) (by norm_num)) hT
   refine ⟨ε,hε,hεT,?_⟩
   intro t ht r hr
   apply projected_kernel_quantitative_negative m _ _ _ _ _ P.alpha r hr.1 (local_projection_leading_lower P t ht)
@@ -64597,7 +64610,9 @@ theorem local_projection_uniform_strict (P : LocalProjection m L U T) (hm : m �
   obtain ⟨ε,hε,hεT,h⟩ := local_projection_uniform_negative P hm hT
   refine ⟨ε,hε,hεT,?_⟩
   intro t ht r hr
-  exact (h t ht r hr).trans_lt (div_neg_of_neg_of_pos (neg_neg_of_pos (local_projection_alpha_positive P hm)) (by positivity))
+  have hn : -P.alpha / (2*r) < 0 :=
+    div_neg_of_neg_of_pos (neg_neg_of_pos (local_projection_alpha_positive P hm)) (mul_pos (by norm_num) hr.1)
+  exact (h t ht r hr).trans_lt hn
 
 theorem local_projection_nonlocal (P : LocalProjection m L U T) (hm : m ≠ 0) (hT : 0 < T)
     (t : ℝ) (ht : t∈Ioo L U) : ¬ EBP.AX97.germLocal (P.R t) := by
@@ -64803,7 +64818,10 @@ theorem reflected_history_derivative_integral (K : ℝ → ℂ) (x d : ℝ) (hd 
       -complexConvolution K (deriv (sourcePulse x d hd j : ℝ → ℂ)) (observationTime x d i) := by
   rw [complex_convolution_eval,← integral_neg]
   apply integral_congr_ae
-  exact Eventually.of_forall (fun r => by rw [history_pulse_reflect_derivative x d hd i j r,mul_neg])
+  filter_upwards [] with r
+  change K r * deriv (historyPulse d hd i j : ℝ → ℂ) r =
+    -(K r * deriv (sourcePulse x d hd j : ℝ → ℂ) (observationTime x d i-r))
+  exact (congrArg (fun z : ℂ => K r*z) (history_pulse_reflect_derivative x d hd i j r)).trans (mul_neg _ _)
 
 theorem lag_forced_observation (A B : ℝ → ℝ) (D : ℝ → ℝ) (hA : atSmooth (fun t => (A t:ℂ)))
     (hB : atSmooth (fun t => (B t:ℂ))) (hD : Continuous D) (M : ℝ) (hM : 0 ≤ M)
@@ -64822,7 +64840,7 @@ theorem lag_model_uniform_negative (A B : ℝ → ℝ) (D : ℝ → ℝ) (L U α
     (hα : 0 < α) (hT : 0 < T) (hA : ∀ t∈Ioo L U,α ≤ A t) (hB : ∀ t∈Ioo L U,|B t| ≤ N)
     (hD : ∀ r,|D r| ≤ M) : ∃ ε : ℝ,0 < ε ∧ ε ≤ T ∧
       ∀ t∈Ioo L U,∀ r∈Ioo (0:ℝ) ε,lagKernel (A t) (B t) D r < 0 := by
-  obtain ⟨ε,hε,hεT,h⟩ := projection_budget_uniform_small 0 0 N M (α/2) (by positivity) hT
+  obtain ⟨ε,hε,hεT,h⟩ := projection_budget_uniform_small 0 0 N M (α/2) T (div_pos hα (by norm_num)) hT
   refine ⟨ε,hε,hεT,?_⟩
   intro t ht r hr
   have H := lag_kernel_scaled_bound (A t) (B t) M N D r hr.1 (hB t ht) (hD r)
@@ -64918,7 +64936,11 @@ theorem uv_free_continuous (k : ℝ) : Continuous (uvFree k) := by
 
 theorem uv_free_real_parts (k t : ℝ) : (uvFree k t).re=Real.cos (k*t) ∧ (uvFree k t).im= -Real.sin (k*t) := by
   unfold uvFree
-  rw [← Complex.ofReal_mul,← Complex.ofReal_cos,← Complex.ofReal_sin]
+  have hc : Complex.cos ((k:ℂ)*(t:ℂ)) = (Real.cos (k*t):ℂ) := by
+    rw [← Complex.ofReal_mul, Complex.ofReal_cos]
+  have hs : Complex.sin ((k:ℂ)*(t:ℂ)) = (Real.sin (k*t):ℂ) := by
+    rw [← Complex.ofReal_mul, Complex.ofReal_sin]
+  rw [hc,hs]
   constructor <;> simp [Complex.sub_re,Complex.sub_im,Complex.mul_re,Complex.mul_im]
 
 theorem uv_free_norm (k t : ℝ) : ‖uvFree k t‖=1 := by
@@ -65038,7 +65060,7 @@ theorem uv_second_born_bound (q : ℝ → ℝ) (k t Q M : ℝ) (y p : ℝ → �
   rw [uv_second_born_identity q k y p hk.ne' hq h hy0 hp0 t,norm_neg]
   apply (uv_volterra_bound q k t Q (Q*M*t/k) (fun s => y s-uvFree k s) hk ht hQ hbq hb).trans
   apply le_of_eq
-  field_simp [hk.ne'] <;> ring
+  field_simp [hk.ne']
 
 -- Product stability is needed because the physical susceptibility uses
 -- the square of the two-point mode. These bounds are algebraic and apply
