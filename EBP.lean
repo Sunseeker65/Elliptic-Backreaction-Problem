@@ -65348,23 +65348,23 @@ set_option maxHeartbeats 40000000
 -- arbitrary products of distributions. Boundary values are treated separately.
 theorem divided_square (g A B : ℝ) (hg : g ≠ 0) :
     ((A+g*B)/g)^2 = A^2/g^2+2*A*B/g+B^2 := by
-  field_simp [hg] <;> ring
+  field_simp [hg]; ring
 
 theorem divided_square_sub (g A B : ℝ) (hg : g ≠ 0) :
     (A/g-B)^2 = A^2/g^2-2*A*B/g+B^2 := by
-  field_simp [hg] <;> ring
+  field_simp [hg]; ring
 
 theorem scaled_square_difference (g A B : ℝ) (hg : g ≠ 0) :
     g*((A/g-B)^2-A^2/g^2) = -2*A*B+g*B^2 := by
-  field_simp [hg] <;> ring
+  field_simp [hg]; ring
 
 theorem scaled_square_principal (g A B : ℝ) (hg : g ≠ 0) :
     g^2*(A/g-B)^2 = A^2-2*g*A*B+g^2*B^2 := by
-  field_simp [hg] <;> ring
+  field_simp [hg]; ring
 
 theorem scaled_square_state_difference (g A B S : ℝ) (hg : g ≠ 0) :
     g*((A/g-B+S)^2-(A/g-B)^2) = 2*A*S+g*(S^2-2*B*S) := by
-  field_simp [hg] <;> ring
+  field_simp [hg]; ring
 
 theorem chart_double_pole_exact (a : ℝ → ℝ) (σ U : RadialChart → ℝ)
     (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t)
@@ -65384,7 +65384,7 @@ theorem chart_double_pole_exact (a : ℝ → ℝ) (σ U : RadialChart → ℝ)
 theorem chart_square_weight_positive (a : ℝ → ℝ) (p : RadialChart) (ha : ∀ t,0<a t) :
     0 < (chartWeight a p)^2 := by
   unfold chartWeight
-  positivity
+  exact sq_pos_of_ne_zero (div_ne_zero one_ne_zero (mul_ne_zero (ha p.1.1).ne' (ha p.1.2).ne'))
 
 theorem chart_square_weight_smooth (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t) :
     ContDiff ℝ smOrder (fun p : RadialChart => (chartWeight a p)^2) :=
@@ -65427,7 +65427,8 @@ theorem normal_delta_prime_odd (e x : ℝ) : normalDeltaPrime e (-x)= -normalDel
 
 theorem normal_delta_at_zero (e : ℝ) (he : e ≠ 0) : normalDelta e 0=1/e := by
   unfold normalDelta
-  field_simp [he]
+  simp only [zero_pow (by decide : (2 : ℕ) ≠ 0), zero_add]
+  field_simp [he] <;> ring
 
 theorem normal_delta_prime_at_zero (e : ℝ) : normalDeltaPrime e 0=0 := by simp [normalDeltaPrime]
 
@@ -65436,14 +65437,14 @@ theorem normal_delta_scale (e x : ℝ) (he : e ≠ 0) :
   have h : x^2+1^2 ≠ 0 := by positivity
   have h' : (e*x)^2+e^2 ≠ 0 := by positivity
   unfold normalDelta
-  field_simp [he,h,h'] <;> ring
+  field_simp [he,h,h']
 
 theorem normal_prime_scale (e x : ℝ) (he : e ≠ 0) :
     normalDeltaPrime e (e*x)=(1/e^2)*normalDeltaPrime 1 x := by
   have h : x^2+1^2 ≠ 0 := by positivity
   have h' : (e*x)^2+e^2 ≠ 0 := by positivity
   unfold normalDeltaPrime
-  field_simp [he,h,h'] <;> ring
+  field_simp [he,h,h']
 
 theorem normal_delta_tail (e x : ℝ) (he : 0 < e) (hx : x ≠ 0) :
     normalDelta e x ≤ e/x^2 := by
@@ -65466,7 +65467,7 @@ theorem normal_delta_peak_bound (e x : ℝ) (he : 0 < e) : normalDelta e x ≤ 1
 theorem normal_prime_identity (e x : ℝ) (he : 0 < e) :
     normalDeltaPrime e x = -2*x*normalDelta e x/(x^2+e^2) := by
   unfold normalDeltaPrime normalDelta
-  field_simp [(normal_denominator_positive e x he).ne'] <;> ring
+  field_simp [(normal_denominator_positive e x he).ne']
 
 theorem normal_prime_sign (e x : ℝ) (he : 0 < e) (hx : 0 < x) : normalDeltaPrime e x < 0 := by
   unfold normalDeltaPrime
@@ -65523,7 +65524,7 @@ theorem normal_double_jump (e x : ℝ) (he : 0 < e) :
   have hd : normalMinus e x-normalPlus e x = -2*Complex.I*(e:ℂ) := by unfold normalPlus normalMinus; ring
   calc
     _ = ((normalMinus e x-normalPlus e x)*(normalMinus e x+normalPlus e x))/(normalPlus e x*normalMinus e x)^2 := by
-      field_simp [hP,hM] <;> ring
+      field_simp [hP,hM]; ring
     _ = _ := by rw [H,hs,hd]; unfold normalDeltaPrime; push_cast; ring
 
 theorem normal_weighted_double_jump (e x : ℝ) (A B : ℂ) (he : 0 < e) :
@@ -65533,7 +65534,7 @@ theorem normal_weighted_double_jump (e x : ℝ) (A B : ℂ) (he : 0 < e) :
   have hM := normal_minus_ne e x he.ne'
   have H : (A/normalPlus e x+B)^2-(A/normalMinus e x+B)^2 =
       A^2*(1/(normalPlus e x)^2-1/(normalMinus e x)^2)+2*A*B*(1/normalPlus e x-1/normalMinus e x) := by
-    field_simp [hP,hM] <;> ring
+    field_simp [hP,hM]; ring
   rw [H,normal_double_jump e x he,normal_simple_jump e x he]
   ring
 
@@ -65614,12 +65615,14 @@ theorem geometry_weight_derivative (a da : ℝ → ℝ) (t r : ℝ) (ht : a t≠
     (h : HasDerivAt a (da (t-r)) (t-r)) :
     HasDerivAt (geometryWeight a t) (2*da (t-r)/(a t^2*a (t-r)^3)) r := by
   have H : HasDerivAt (fun x : ℝ => t-x) (-1) r := by
-    simpa using (hasDerivAt_const r t).sub (hasDerivAt_id r)
-  have J := (hasDerivAt_const r (a t)).mul (h.comp r H)
+    convert (hasDerivAt_const r t).sub (hasDerivAt_id r) using 1 <;> simp
+  have L : HasDerivAt (fun x : ℝ => a (t-x)) (-da (t-r)) r := by
+    convert h.comp r H using 1 <;> simp [Function.comp_def] <;> ring
+  have J : HasDerivAt (fun x : ℝ => a t*a (t-x)) (-(a t*da (t-r))) r := by
+    convert (hasDerivAt_const r (a t)).mul L using 1 <;> simp [mul_neg]
   have K := ((hasDerivAt_const r (1:ℝ)).div J (mul_ne_zero ht hr)).pow 2
-  apply K.congr_deriv
-  simp only [Function.comp_apply, zero_mul, zero_add, one_mul, zero_sub, Nat.cast_ofNat, Nat.reduceSub, pow_one]
-  field_simp [ht,hr] <;> ring
+  unfold geometryWeight
+  convert K using 1 <;> simp [pow_one] <;> field_simp [ht,hr] <;> ring
 
 theorem geometry_radial_principal_limit (a da : ℝ → ℝ) (t : ℝ)
     (ha : Continuous a) (hda : Continuous da) (hn : ∀ s,a s≠0)
@@ -65876,12 +65879,12 @@ theorem qar_a4_param_top_factor (f g : ℝ → ℂ) (p : ajPoly) (t : ℝ) (n : 
     by_cases he : a.2.length=n
     · have ht := qar_a4_param_mon_top f g t a.2
       rw [he] at ht
-      rw [ht,hm a List.mem_cons_self he,ite_eq_left he]
+      rw [ht,hm a List.mem_cons_self he,if_pos he]
       ring
     · have hd : (qarA4ParamMon f g t a.2).natDegree<n :=
         lt_of_le_of_lt (qar_a4_param_mon_degree f g t a.2)
           (lt_of_le_of_ne (h a List.mem_cons_self) he)
-      rw [Polynomial.coeff_eq_zero_of_natDegree_lt hd,ite_eq_right he]
+      rw [Polynomial.coeff_eq_zero_of_natDegree_lt hd,if_neg he]
       ring
 
 theorem qar_a4_gd_grade (n : ℕ) : ajGrade 0 (2*n) (ajGD n) := by
@@ -65994,8 +65997,8 @@ theorem qar_a4_top_sum_diff (p : ajPoly) (n : ℕ) :
     rw [qar_a4_top_sum_append,ih,qar_a4_top_sum_mapped a _ n
       (fun js hjs => (aj_dmon_stats a.2 js hjs).1),qar_a4_dmon_length]
     by_cases h : a.2.length=n
-    · rw [h,ite_eq_left rfl]; ring
-    · rw [ite_eq_right h]; ring
+    · rw [h,if_pos rfl]; ring
+    · rw [if_neg h]; ring
 
 noncomputable def qarA4PureCoefficient (n : ℕ) : ℂ := qarA4TopSum (ajGD n) n
 
@@ -66701,12 +66704,12 @@ theorem qar_a6_jet_value_top (J : ℕ → ℝ → Polynomial ℂ) (g : ℝ → �
     by_cases he : a.2.length=n
     · have hh := qar_a6_jet_mon_top J g d hd ht t a.2
       rw [he] at hh
-      rw [hh,hm a List.mem_cons_self he,ite_eq_left he]
+      rw [hh,hm a List.mem_cons_self he,if_pos he]
       ring
     · have hh : a.2.length<n := lt_of_le_of_ne (h a List.mem_cons_self) he
       have hlt : d*a.2.length<d*n := Nat.mul_lt_mul_of_pos_left hh hd0
       have hz := lt_of_le_of_lt (qar_a6_jet_mon_degree J d hd t a.2) hlt
-      rw [Polynomial.coeff_eq_zero_of_natDegree_lt hz,ite_eq_right he]
+      rw [Polynomial.coeff_eq_zero_of_natDegree_lt hz,if_neg he]
       ring
 
 theorem qar_a6_jet_flow_degree (J : ℕ → ℝ → Polynomial ℂ) (d : ℕ) (hd : ∀ j t, (J j t).natDegree≤d)
