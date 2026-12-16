@@ -65627,7 +65627,7 @@ theorem geometry_weight_derivative (a da : ℝ → ℝ) (t r : ℝ) (ht : a t≠
   unfold geometryWeight
   apply K.congr_deriv
   norm_num
-  field_simp [ht,hr]; ring
+  field_simp [ht,hr]
 
 theorem geometry_radial_principal_limit (a da : ℝ → ℝ) (t : ℝ)
     (ha : Continuous a) (hda : Continuous da) (hn : ∀ s,a s≠0)
