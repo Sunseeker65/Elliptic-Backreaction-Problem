@@ -80836,7 +80836,6 @@ theorem log_real_derivative (e x : ℝ) (he : 0<e) :
   have h := (Real.hasDerivAt_log hp).comp x H
   unfold logReal
   apply (h.div_const 2).congr_deriv
-  dsimp only
   ring
 
 theorem log_imag_derivative (e x : ℝ) (he : 0<e) :
@@ -80867,7 +80866,6 @@ theorem log_square_jump_derivative (e x : ℝ) (he : 0<e) :
   unfold logSquareJump
   have h := ((log_real_derivative e x he).const_mul 4).mul (log_imag_derivative e x he)
   apply h.congr_deriv
-  dsimp only
   ring
 
 theorem log_square_jump_continuous (e : ℝ) (he : 0<e) : Continuous (logSquareJump e) :=
