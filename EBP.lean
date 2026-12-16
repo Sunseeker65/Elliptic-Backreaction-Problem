@@ -65336,3 +65336,3637 @@ set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX134.uv_square_error
 set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX134.uv_wick_square_pair_error
+
+namespace EBP.AX135
+open EBP EBP.AX106 EBP.AX129 EBP.AX130 EBP.AX131 EBP.AX132 EBP.AX133 EBP.AX134
+open Filter Set MeasureTheory Matrix
+open scoped Topology SchwartzMap BigOperators NNReal
+noncomputable section
+set_option maxHeartbeats 40000000
+
+-- The following identities are off-cone identities, not identities of
+-- arbitrary products of distributions. Boundary values are treated separately.
+theorem divided_square (g A B : ℝ) (hg : g ≠ 0) :
+    ((A+g*B)/g)^2 = A^2/g^2+2*A*B/g+B^2 := by
+  field_simp [hg] <;> ring
+
+theorem divided_square_sub (g A B : ℝ) (hg : g ≠ 0) :
+    (A/g-B)^2 = A^2/g^2-2*A*B/g+B^2 := by
+  field_simp [hg] <;> ring
+
+theorem scaled_square_difference (g A B : ℝ) (hg : g ≠ 0) :
+    g*((A/g-B)^2-A^2/g^2) = -2*A*B+g*B^2 := by
+  field_simp [hg] <;> ring
+
+theorem scaled_square_principal (g A B : ℝ) (hg : g ≠ 0) :
+    g^2*(A/g-B)^2 = A^2-2*g*A*B+g^2*B^2 := by
+  field_simp [hg] <;> ring
+
+theorem scaled_square_state_difference (g A B S : ℝ) (hg : g ≠ 0) :
+    g*((A/g-B+S)^2-(A/g-B)^2) = 2*A*S+g*(S^2-2*B*S) := by
+  field_simp [hg] <;> ring
+
+theorem chart_double_pole_exact (a : ℝ → ℝ) (σ U : RadialChart → ℝ)
+    (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t)
+    (hσ : ContDiff ℝ smOrder σ) (hU : ContDiff ℝ smOrder U)
+    (p : ℝ × ℝ) (s : ℝ) (hs : σ (p,coneGraph p)=0)
+    (hn : U (p,coneGraph p)=chartWeight a (p,coneGraph p)*sigmaFactor σ (p,coneGraph p))
+    (hF : sigmaFactor σ (p,s)≠0) (hg : chartGap (p,s)≠0) :
+    (U (p,s)/(2*σ (p,s)))^2 =
+      (chartWeight a (p,s))^2/(chartGap (p,s))^2-
+      2*chartWeight a (p,s)*chartRemainder a σ U (p,s)/chartGap (p,s)+
+      (chartRemainder a σ U (p,s))^2 := by
+  have H := ax106_chart_pole_exact a σ U ha hp hσ hU p s hs hn hF hg
+  have he : U (p,s)/(2*σ (p,s)) = chartWeight a (p,s)/chartGap (p,s)-chartRemainder a σ U (p,s) := by linarith
+  rw [he]
+  exact divided_square_sub _ _ _ hg
+
+theorem chart_square_weight_positive (a : ℝ → ℝ) (p : RadialChart) (ha : ∀ t,0<a t) :
+    0 < (chartWeight a p)^2 := by
+  unfold chartWeight
+  positivity
+
+theorem chart_square_weight_smooth (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t) :
+    ContDiff ℝ smOrder (fun p : RadialChart => (chartWeight a p)^2) :=
+  (ax106_chartWeight_smooth a ha hp).pow 2
+
+theorem chart_simple_coefficient_smooth (a : ℝ → ℝ) (σ U : RadialChart → ℝ)
+    (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t)
+    (hσ : ContDiff ℝ smOrder σ) (hU : ContDiff ℝ smOrder U)
+    (z : RadialChart) (hF : sigmaFactor σ z≠0) :
+    ContDiffAt ℝ smOrder (fun p => -2*chartWeight a p*chartRemainder a σ U p) z :=
+  (contDiffAt_const.mul (ax106_chartWeight_smooth a ha hp).contDiffAt).mul
+    (ax106_chartRemainder_smoothAt a σ U ha hp hσ hU z hF)
+
+theorem chart_regular_coefficient_smooth (a : ℝ → ℝ) (σ U : RadialChart → ℝ)
+    (ha : ContDiff ℝ smOrder a) (hp : ∀ t,0<a t)
+    (hσ : ContDiff ℝ smOrder σ) (hU : ContDiff ℝ smOrder U)
+    (z : RadialChart) (hF : sigmaFactor σ z≠0) :
+    ContDiffAt ℝ smOrder (fun p => (chartRemainder a σ U p)^2) z :=
+  (ax106_chartRemainder_smoothAt a σ U ha hp hσ hU z hF).pow 2
+
+-- Normal regulator: the unnormalized Poisson kernel has total mass π.
+-- No distributional convergence is asserted by its rational identities alone.
+def normalDelta (e x : ℝ) : ℝ := e/(x^2+e^2)
+def normalDeltaPrime (e x : ℝ) : ℝ := -2*e*x/(x^2+e^2)^2
+
+theorem normal_denominator_positive (e x : ℝ) (he : 0 < e) : 0 < x^2+e^2 := by positivity
+
+theorem normal_delta_positive (e x : ℝ) (he : 0 < e) : 0 < normalDelta e x := by
+  unfold normalDelta
+  exact div_pos he (normal_denominator_positive e x he)
+
+theorem normal_delta_even (e x : ℝ) : normalDelta e (-x)=normalDelta e x := by
+  unfold normalDelta
+  rw [neg_sq]
+
+theorem normal_delta_prime_odd (e x : ℝ) : normalDeltaPrime e (-x)= -normalDeltaPrime e x := by
+  unfold normalDeltaPrime
+  rw [neg_sq]
+  ring
+
+theorem normal_delta_at_zero (e : ℝ) (he : e ≠ 0) : normalDelta e 0=1/e := by
+  unfold normalDelta
+  field_simp [he]
+
+theorem normal_delta_prime_at_zero (e : ℝ) : normalDeltaPrime e 0=0 := by simp [normalDeltaPrime]
+
+theorem normal_delta_scale (e x : ℝ) (he : e ≠ 0) :
+    normalDelta e (e*x)=(1/e)*normalDelta 1 x := by
+  have h : x^2+1^2 ≠ 0 := by positivity
+  have h' : (e*x)^2+e^2 ≠ 0 := by positivity
+  unfold normalDelta
+  field_simp [he,h,h'] <;> ring
+
+theorem normal_prime_scale (e x : ℝ) (he : e ≠ 0) :
+    normalDeltaPrime e (e*x)=(1/e^2)*normalDeltaPrime 1 x := by
+  have h : x^2+1^2 ≠ 0 := by positivity
+  have h' : (e*x)^2+e^2 ≠ 0 := by positivity
+  unfold normalDeltaPrime
+  field_simp [he,h,h'] <;> ring
+
+theorem normal_delta_tail (e x : ℝ) (he : 0 < e) (hx : x ≠ 0) :
+    normalDelta e x ≤ e/x^2 := by
+  unfold normalDelta
+  apply (div_le_div_iff₀ (normal_denominator_positive e x he) (sq_pos_of_ne_zero hx)).2
+  nlinarith [mul_nonneg he.le (sq_nonneg e)]
+
+theorem normal_delta_uniform_tail (e x δ : ℝ) (he : 0 < e) (hδ : 0 < δ) (hx : δ ≤ |x|) :
+    normalDelta e x ≤ e/δ^2 := by
+  have hxx : δ^2 ≤ x^2 := by nlinarith [sq_abs x, mul_nonneg (sub_nonneg.mpr hx) (add_nonneg hδ.le (abs_nonneg x))]
+  unfold normalDelta
+  apply (div_le_div_iff₀ (normal_denominator_positive e x he) (by positivity : 0 < δ^2)).2
+  exact mul_le_mul_of_nonneg_left (by linarith [sq_nonneg e] : δ^2 ≤ x^2+e^2) he.le
+
+theorem normal_delta_peak_bound (e x : ℝ) (he : 0 < e) : normalDelta e x ≤ 1/e := by
+  unfold normalDelta
+  apply (div_le_div_iff₀ (normal_denominator_positive e x he) he).2
+  nlinarith [sq_nonneg x]
+
+theorem normal_prime_identity (e x : ℝ) (he : 0 < e) :
+    normalDeltaPrime e x = -2*x*normalDelta e x/(x^2+e^2) := by
+  unfold normalDeltaPrime normalDelta
+  field_simp [(normal_denominator_positive e x he).ne'] <;> ring
+
+theorem normal_prime_sign (e x : ℝ) (he : 0 < e) (hx : 0 < x) : normalDeltaPrime e x < 0 := by
+  unfold normalDeltaPrime
+  apply div_neg_of_neg_of_pos _ (by positivity)
+  nlinarith [mul_pos he hx]
+
+theorem normal_delta_derivative (e x : ℝ) (he : 0 < e) :
+    HasDerivAt (normalDelta e) (normalDeltaPrime e x) x := by
+  have H : HasDerivAt (fun t : ℝ => t^2+e^2) (2*x) x := by
+    simpa using (((hasDerivAt_id x).pow 2).add_const (e^2))
+  have J := (hasDerivAt_const x e).div H (normal_denominator_positive e x he).ne'
+  apply J.congr_deriv
+  simp only [normalDeltaPrime, zero_mul, zero_sub]
+  ring
+
+-- Exact complex boundary values with real regulator; algebra precedes limits.
+def normalPlus (e x : ℝ) : ℂ := (x:ℂ)+Complex.I*(e:ℂ)
+def normalMinus (e x : ℝ) : ℂ := (x:ℂ)-Complex.I*(e:ℂ)
+
+theorem normal_plus_ne (e x : ℝ) (he : e ≠ 0) : normalPlus e x ≠ 0 := by
+  intro h
+  apply he
+  have H := congrArg Complex.im h
+  simpa [normalPlus,Complex.mul_im] using H
+
+theorem normal_minus_ne (e x : ℝ) (he : e ≠ 0) : normalMinus e x ≠ 0 := by
+  intro h
+  apply he
+  have H := congrArg Complex.im h
+  simpa [normalMinus,Complex.mul_im] using H
+
+theorem normal_product (e x : ℝ) : normalPlus e x*normalMinus e x=((x^2+e^2:ℝ):ℂ) := by
+  unfold normalPlus normalMinus
+  push_cast
+  linear_combination -(e:ℂ)^2 * Complex.I_sq
+
+theorem normal_simple_jump (e x : ℝ) (he : 0 < e) :
+    1/normalPlus e x-1/normalMinus e x = -2*Complex.I*(normalDelta e x:ℂ) := by
+  have hP := normal_plus_ne e x he.ne'
+  have hM := normal_minus_ne e x he.ne'
+  have hD : ((x^2+e^2:ℝ):ℂ) ≠ 0 := by exact_mod_cast (normal_denominator_positive e x he).ne'
+  have H := normal_product e x
+  have hsum : normalMinus e x-normalPlus e x = -2*Complex.I*(e:ℂ) := by unfold normalPlus normalMinus; ring
+  calc
+    _ = (normalMinus e x-normalPlus e x)/(normalPlus e x*normalMinus e x) := by field_simp [hP,hM]
+    _ = _ := by rw [H,hsum]; unfold normalDelta; push_cast; ring
+
+theorem normal_double_jump (e x : ℝ) (he : 0 < e) :
+    1/(normalPlus e x)^2-1/(normalMinus e x)^2 = 2*Complex.I*(normalDeltaPrime e x:ℂ) := by
+  have hP := normal_plus_ne e x he.ne'
+  have hM := normal_minus_ne e x he.ne'
+  have H := normal_product e x
+  have hs : normalMinus e x+normalPlus e x = 2*(x:ℂ) := by unfold normalPlus normalMinus; ring
+  have hd : normalMinus e x-normalPlus e x = -2*Complex.I*(e:ℂ) := by unfold normalPlus normalMinus; ring
+  calc
+    _ = ((normalMinus e x-normalPlus e x)*(normalMinus e x+normalPlus e x))/(normalPlus e x*normalMinus e x)^2 := by
+      field_simp [hP,hM] <;> ring
+    _ = _ := by rw [H,hs,hd]; unfold normalDeltaPrime; push_cast; ring
+
+theorem normal_weighted_double_jump (e x : ℝ) (A B : ℂ) (he : 0 < e) :
+    (A/normalPlus e x+B)^2-(A/normalMinus e x+B)^2 =
+      2*Complex.I*(A^2*(normalDeltaPrime e x:ℂ)-2*A*B*(normalDelta e x:ℂ)) := by
+  have hP := normal_plus_ne e x he.ne'
+  have hM := normal_minus_ne e x he.ne'
+  have H : (A/normalPlus e x+B)^2-(A/normalMinus e x+B)^2 =
+      A^2*(1/(normalPlus e x)^2-1/(normalMinus e x)^2)+2*A*B*(1/normalPlus e x-1/normalMinus e x) := by
+    field_simp [hP,hM] <;> ring
+  rw [H,normal_double_jump e x he,normal_simple_jump e x he]
+  ring
+
+theorem normal_state_jump (e x : ℝ) (A B S : ℂ) (he : 0 < e) :
+    ((A/normalPlus e x+B+S)^2-(A/normalMinus e x+B+S)^2)-
+      ((A/normalPlus e x+B)^2-(A/normalMinus e x+B)^2) =
+      -4*Complex.I*A*S*(normalDelta e x:ℂ) := by
+  have H : ((A/normalPlus e x+B+S)^2-(A/normalMinus e x+B+S)^2)-
+      ((A/normalPlus e x+B)^2-(A/normalMinus e x+B)^2) =
+      2*A*S*(1/normalPlus e x-1/normalMinus e x) := by ring
+  rw [H,normal_simple_jump e x he]
+  ring
+
+-- The actual radial pushforward of delta-prime, if supplied, pairs with
+-- minus the derivative of the radial density. This computes its value.
+def radialDeltaAction (q : ℝ → ℝ) (r : ℝ) : ℝ := coneDensity q (r^2)
+def radialDeltaPrimeAction (q : ℝ → ℝ) (r : ℝ) : ℝ := -deriv (coneDensity q) (r^2)
+
+theorem radial_delta_value (q : ℝ → ℝ) (r : ℝ) (hr : 0 ≤ r) :
+    radialDeltaAction q r=coneSimple q r := cone_density_square q r hr
+
+theorem radial_delta_prime_value (q dq : ℝ → ℝ) (r : ℝ) (hr : 0 < r)
+    (hq : HasDerivAt q (dq r) r) : radialDeltaPrimeAction q r= -coneDouble q dq r := by
+  unfold radialDeltaPrimeAction
+  rw [cone_density_deriv_value q dq r hr hq]
+
+theorem radial_delta_prime_scaled (q dq : ℝ → ℝ) (r : ℝ) (hr : 0 < r)
+    (hq : HasDerivAt q (dq r) r) :
+    r*radialDeltaPrimeAction q r= -(q r+r*dq r)/4 := by
+  rw [radial_delta_prime_value q dq r hr hq,mul_neg,cone_double_scaled q dq r hr.ne']
+  ring
+
+theorem radial_delta_prime_limit (q dq : ℝ → ℝ) (hq : ContinuousAt q 0) (hdq : ContinuousAt dq 0)
+    (hder : ∀ r>0, HasDerivAt q (dq r) r) :
+    Tendsto (fun r => r*radialDeltaPrimeAction q r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 (-(q 0/4))) := by
+  have H := (cone_double_scaled_limit q dq hq hdq).neg
+  apply H.congr'
+  filter_upwards [self_mem_nhdsWithin] with r hr
+  rw [radial_delta_prime_value q dq r hr (hder r hr)]
+  ring
+
+-- Geometry gives a nonvanishing diagonal coefficient on a positive-scale
+-- compact window. The next lemmas do not require a global lower bound on a.
+def geometryWeight (a : ℝ → ℝ) (t r : ℝ) : ℝ := (1/(a t*a (t-r)))^2
+
+theorem geometry_weight_chart (a : ℝ → ℝ) (t r s : ℝ) :
+    geometryWeight a t r=(chartWeight a ((t,t-r),s))^2 := rfl
+
+theorem geometry_weight_diagonal (a : ℝ → ℝ) (t : ℝ) : geometryWeight a t 0=1/(a t)^4 := by
+  unfold geometryWeight
+  rw [sub_zero]
+  ring
+
+theorem geometry_weight_positive (a : ℝ → ℝ) (t r : ℝ) (ha : 0<a t) (hb : 0<a (t-r)) :
+    0 < geometryWeight a t r := by unfold geometryWeight; positivity
+
+theorem geometry_weight_diagonal_lower (a : ℝ → ℝ) (t M : ℝ) (ha : 0<a t) (hM : a t ≤ M) :
+    1/M^4 ≤ geometryWeight a t 0 := by
+  rw [geometry_weight_diagonal]
+  have hMp : 0 < M := ha.trans_le hM
+  apply (div_le_div_iff₀ (by positivity : 0 < M^4) (by positivity : 0 < (a t)^4)).2
+  simpa using (pow_le_pow_left₀ ha.le hM 4)
+
+theorem geometry_weight_diagonal_upper (a : ℝ → ℝ) (t δ : ℝ) (hδ : 0<δ) (ha : δ ≤ a t) :
+    geometryWeight a t 0 ≤ 1/δ^4 := by
+  rw [geometry_weight_diagonal]
+  have hap : 0 < a t := hδ.trans_le ha
+  apply (div_le_div_iff₀ (by positivity : 0 < (a t)^4) (by positivity : 0 < δ^4)).2
+  simpa using (pow_le_pow_left₀ hδ.le ha 4)
+
+theorem geometry_weight_continuous (a : ℝ → ℝ) (ha : Continuous a) (hn : ∀ t,a t≠0) (t : ℝ) :
+    Continuous (geometryWeight a t) := by
+  unfold geometryWeight
+  exact (continuous_const.div (continuous_const.mul (ha.comp (continuous_const.sub continuous_id)))
+    (fun r => mul_ne_zero (hn t) (hn (t-r)))).pow 2
+
+theorem geometry_weight_derivative (a da : ℝ → ℝ) (t r : ℝ) (ht : a t≠0) (hr : a (t-r)≠0)
+    (h : HasDerivAt a (da (t-r)) (t-r)) :
+    HasDerivAt (geometryWeight a t) (2*da (t-r)/(a t^2*a (t-r)^3)) r := by
+  have H : HasDerivAt (fun x : ℝ => t-x) (-1) r := by
+    simpa using (hasDerivAt_const r t).sub (hasDerivAt_id r)
+  have J := (hasDerivAt_const r (a t)).mul (h.comp r H)
+  have K := ((hasDerivAt_const r (1:ℝ)).div J (mul_ne_zero ht hr)).pow 2
+  apply K.congr_deriv
+  simp only [Function.comp_apply, zero_mul, zero_add, one_mul, zero_sub, Nat.cast_ofNat, Nat.reduceSub, pow_one]
+  field_simp [ht,hr] <;> ring
+
+theorem geometry_radial_principal_limit (a da : ℝ → ℝ) (t : ℝ)
+    (ha : Continuous a) (hda : Continuous da) (hn : ∀ s,a s≠0)
+    (hd : ∀ s,HasDerivAt a (da s) s) :
+    Tendsto (fun r => r*radialDeltaPrimeAction (geometryWeight a t) r)
+      (𝓝[Ioi (0:ℝ)] 0) (𝓝 (-(1/(a t)^4/4))) := by
+  have hc : Continuous (fun r => 2*da (t-r)/(a t^2*a (t-r)^3)) := by
+    exact (continuous_const.mul (hda.comp (continuous_const.sub continuous_id))).div
+      (continuous_const.mul ((ha.comp (continuous_const.sub continuous_id)).pow 3))
+      (fun r => mul_ne_zero (pow_ne_zero _ (hn t)) (pow_ne_zero _ (hn (t-r))))
+  have H := radial_delta_prime_limit (geometryWeight a t) _ (geometry_weight_continuous a ha hn t).continuousAt
+    hc.continuousAt (fun r _ => geometry_weight_derivative a da t r (hn t) (hn (t-r)) (hd _))
+  rw [geometry_weight_diagonal] at H
+  exact H
+
+-- Uniform positivity of the diagonal is enough for the existing AX134
+-- obstruction. This is an explicit geometry-to-rank interface, conditional
+-- on the representation and regularity of the physical pushforward.
+theorem geometric_diagonal_uniform (a : ℝ → ℝ) (L U M : ℝ)
+    (ha : ∀ t∈Ioo L U,0<a t) (hM : ∀ t∈Ioo L U,a t≤M) :
+    ∀ t∈Ioo L U,1/M^4≤geometryWeight a t 0 :=
+  fun t ht => geometry_weight_diagonal_lower a t M (ha t ht) (hM t ht)
+
+theorem geometry_leading_lower (a : ℝ → ℝ) (m t M : ℝ) (ha : 0<a t) (hM : a t≤M) :
+    leadingCoefficient m (1/M^4) ≤ leadingCoefficient m (geometryWeight a t 0) :=
+  leading_coefficient_mono m _ _ (geometry_weight_diagonal_lower a t M ha hM)
+
+theorem geometry_leading_positive (a : ℝ → ℝ) (m t : ℝ) (hm : m≠0) (ha : 0<a t) :
+    0 < leadingCoefficient m (geometryWeight a t 0) :=
+  leading_coefficient_positive m _ hm (geometry_weight_positive a t 0 ha (by simpa using ha))
+
+end
+end EBP.AX135
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.divided_square
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.divided_square_sub
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.scaled_square_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.scaled_square_principal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.scaled_square_state_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.chart_double_pole_exact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.chart_square_weight_positive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.chart_square_weight_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.chart_simple_coefficient_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.chart_regular_coefficient_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_denominator_positive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_delta_positive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_delta_even
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_delta_prime_odd
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_delta_at_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_delta_prime_at_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_delta_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_prime_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_delta_tail
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_delta_uniform_tail
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_delta_peak_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_prime_identity
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_prime_sign
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_delta_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_plus_ne
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_minus_ne
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_product
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_simple_jump
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_double_jump
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_weighted_double_jump
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.normal_state_jump
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.radial_delta_value
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.radial_delta_prime_value
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.radial_delta_prime_scaled
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.radial_delta_prime_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.geometry_weight_chart
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.geometry_weight_diagonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.geometry_weight_positive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.geometry_weight_diagonal_lower
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.geometry_weight_diagonal_upper
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.geometry_weight_continuous
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.geometry_weight_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.geometry_radial_principal_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.geometric_diagonal_uniform
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.geometry_leading_lower
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX135.geometry_leading_positive
+
+
+/-! AX136: QAR transfer, 2026-12-16.
+Source: user-supplied QAR through A34, sections A4-A6 and A23-A28.
+Retain source theorem names; adapt SAP polynomial evaluation extensionality
+ to the already present EBP AX76 theorem. No SAP import. The stationary
+ conclusions concern affine/polynomial profiles, not arbitrary nonlinear families.
+Finite off-cone identities do not establish distributional boundary values. -/
+namespace EBP.AX136
+open EBP
+open scoped Topology BigOperators
+open Filter Set
+section AffineRankA4
+open Filter Topology Set Polynomial
+open scoped BigOperators
+set_option maxHeartbeats 4000000
+
+noncomputable def qarA4AffineJet (f g : ℝ → ℂ) (j : ℕ) (t : ℝ) : Polynomial ℂ :=
+  Polynomial.C (agActual f j t)+Polynomial.C (agActual g j t)*Polynomial.X
+
+noncomputable def qarA4ParamMon (f g : ℝ → ℂ) (t : ℝ) : List ℕ → Polynomial ℂ
+  | [] => 1
+  | j::js => qarA4AffineJet f g j t*qarA4ParamMon f g t js
+
+noncomputable def qarA4ParamValue (f g : ℝ → ℂ) (p : ajPoly) (t : ℝ) : Polynomial ℂ :=
+  (p.map (fun x => Polynomial.C x.1*qarA4ParamMon f g t x.2)).sum
+
+noncomputable def qarA4ParamFlow (f g : ℝ → ℂ) (j n : ℕ) (t : ℝ) : Polynomial ℂ :=
+  qarA4ParamValue f g (aoIter j (ajGD n)) t
+
+theorem qar_a4_affine_jets (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g) (x : ℂ) (j : ℕ) :
+    agActual (fun t => f t+x*g t) j = fun t => agActual f j t+x*agActual g j t := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    change deriv (agActual (fun t => f t+x*g t) j) = _
+    rw [ih]
+    funext t
+    exact (((at_smooth_all_jets f hf j t).hasDerivAt).add
+      ((at_smooth_all_jets g hg j t).hasDerivAt.const_mul x)).deriv
+
+theorem qar_a4_param_mon_eval (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (t : ℝ) (x : ℂ) (js : List ℕ) :
+    (qarA4ParamMon f g t js).eval x=agActualMon (fun r => f r+x*g r) js t := by
+  induction js with
+  | nil => simp [qarA4ParamMon,agActualMon]
+  | cons j js ih =>
+    simp only [qarA4ParamMon,qarA4AffineJet,Polynomial.eval_add,Polynomial.eval_mul,
+      Polynomial.eval_C,Polynomial.eval_X,agActualMon,ih]
+    rw [qar_a4_affine_jets f g hf hg x j]
+    ring
+
+theorem qar_a4_param_value_eval (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (p : ajPoly) (t : ℝ) (x : ℂ) :
+    (qarA4ParamValue f g p t).eval x=ajValue (fun r => f r+x*g r) p t := by
+  induction p with
+  | nil => simp [qarA4ParamValue,ajValue]
+  | cons a p ih =>
+    change (Polynomial.C a.1*qarA4ParamMon f g t a.2+qarA4ParamValue f g p t).eval x = _
+    rw [Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_C,qar_a4_param_mon_eval f g hf hg,
+      ih,aj_value_cons]
+
+theorem qar_a4_param_flow_eval (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (j n : ℕ) (t : ℝ) (x : ℂ) :
+    (qarA4ParamFlow f g j n t).eval x=aoF (fun r => f r+x*g r) j n t :=
+  qar_a4_param_value_eval f g hf hg _ t x
+
+theorem qar_a4_param_linear_degree (f g : ℝ → ℂ) (j : ℕ) (t : ℝ) :
+    (qarA4AffineJet f g j t).natDegree≤1 := by
+  unfold qarA4AffineJet
+  apply (Polynomial.natDegree_add_le _ _).trans
+  apply max_le
+  · simp
+  · exact (Polynomial.natDegree_C_mul_le _ _).trans (by simp)
+
+theorem qar_a4_param_linear_coeff (f g : ℝ → ℂ) (j : ℕ) (t : ℝ) :
+    (qarA4AffineJet f g j t).coeff 1=agActual g j t := by
+  simp [qarA4AffineJet]
+
+theorem qar_a4_param_mon_degree (f g : ℝ → ℂ) (t : ℝ) (js : List ℕ) :
+    (qarA4ParamMon f g t js).natDegree≤js.length := by
+  induction js with
+  | nil => simp [qarA4ParamMon]
+  | cons j js ih =>
+    change (qarA4AffineJet f g j t*qarA4ParamMon f g t js).natDegree≤js.length+1
+    have h := Polynomial.natDegree_mul_le_of_le (qar_a4_param_linear_degree f g j t) ih
+    omega
+
+theorem qar_a4_param_mon_top (f g : ℝ → ℂ) (t : ℝ) (js : List ℕ) :
+    (qarA4ParamMon f g t js).coeff js.length=agActualMon g js t := by
+  induction js with
+  | nil => simp [qarA4ParamMon,agActualMon]
+  | cons j js ih =>
+    change (qarA4AffineJet f g j t*qarA4ParamMon f g t js).coeff (js.length+1)=_
+    rw [show js.length+1=1+js.length by omega,
+      Polynomial.coeff_mul_add_eq_of_natDegree_le (qar_a4_param_linear_degree f g j t)
+        (qar_a4_param_mon_degree f g t js),qar_a4_param_linear_coeff,ih]
+    rfl
+
+
+theorem qar_a4_param_value_degree (f g : ℝ → ℂ) (p : ajPoly) (t : ℝ) (n : ℕ)
+    (h : ∀ a∈p, a.2.length≤n) : (qarA4ParamValue f g p t).natDegree≤n := by
+  induction p with
+  | nil => simp [qarA4ParamValue]
+  | cons a p ih =>
+    change (Polynomial.C a.1*qarA4ParamMon f g t a.2+qarA4ParamValue f g p t).natDegree≤n
+    apply (Polynomial.natDegree_add_le _ _).trans
+    apply max_le
+    · exact (Polynomial.natDegree_C_mul_le _ _).trans
+        ((qar_a4_param_mon_degree f g t a.2).trans (h a List.mem_cons_self))
+    · exact ih (fun b hb => h b (List.mem_cons_of_mem _ hb))
+
+noncomputable def qarA4TopSum (p : ajPoly) (n : ℕ) : ℂ :=
+  (p.map (fun a => if a.2.length=n then a.1 else 0)).sum
+
+theorem qar_a4_param_top_factor (f g : ℝ → ℂ) (p : ajPoly) (t : ℝ) (n : ℕ) (M : ℂ)
+    (h : ∀ a∈p, a.2.length≤n)
+    (hm : ∀ a∈p, a.2.length=n → agActualMon g a.2 t=M) :
+    (qarA4ParamValue f g p t).coeff n=qarA4TopSum p n*M := by
+  induction p with
+  | nil => simp [qarA4ParamValue,qarA4TopSum]
+  | cons a p ih =>
+    have hp := ih (fun b hb => h b (List.mem_cons_of_mem _ hb))
+      (fun b hb he => hm b (List.mem_cons_of_mem _ hb) he)
+    change (Polynomial.C a.1*qarA4ParamMon f g t a.2+qarA4ParamValue f g p t).coeff n =
+      ((if a.2.length=n then a.1 else 0)+qarA4TopSum p n)*M
+    rw [Polynomial.coeff_add,Polynomial.coeff_C_mul,hp]
+    by_cases he : a.2.length=n
+    · have ht := qar_a4_param_mon_top f g t a.2
+      rw [he] at ht
+      rw [ht,hm a List.mem_cons_self he,ite_eq_left he]
+      ring
+    · have hd : (qarA4ParamMon f g t a.2).natDegree<n :=
+        lt_of_le_of_lt (qar_a4_param_mon_degree f g t a.2)
+          (lt_of_le_of_ne (h a List.mem_cons_self) he)
+      rw [Polynomial.coeff_eq_zero_of_natDegree_lt hd,ite_eq_right he]
+      ring
+
+theorem qar_a4_gd_grade (n : ℕ) : ajGrade 0 (2*n) (ajGD n) := by
+  by_cases hn : n=0
+  · subst n
+    intro a ha
+    simp [ajGD] at ha
+    subst a
+    norm_num
+  · obtain ⟨p,hp,hg⟩ := aj_gd_normal n (Nat.pos_of_ne_zero hn)
+    rw [hp]
+    intro a ha
+    rcases List.mem_cons.mp ha with ha | ha
+    · subst a
+      simp only [List.length_cons,List.length_nil,List.sum_cons,List.sum_nil,add_zero]
+      omega
+    · exact ⟨Nat.zero_le _,(hg a ha).2⟩
+
+theorem qar_a4_iter_grade (j n : ℕ) : ajGrade 0 (2*n+j) (aoIter j (ajGD n)) := by
+  induction j with
+  | zero => simpa [aoIter] using qar_a4_gd_grade n
+  | succ j ih =>
+    change ajGrade 0 (2*n+(j+1)) (ajDiff (aoIter j (ajGD n)))
+    simpa [Nat.add_assoc] using aj_grade_diff 0 (2*n+j) _ ih
+
+theorem qar_a4_iter_length_bound (j n : ℕ) (a : ℂ × List ℕ)
+    (ha : a∈aoIter j (ajGD n)) : a.2.length≤n := by
+  induction j generalizing a with
+  | zero =>
+    have h := (qar_a4_gd_grade n a ha).2
+    omega
+  | succ j ih =>
+    change a∈ajDiff (aoIter j (ajGD n)) at ha
+    unfold ajDiff at ha
+    obtain ⟨b,hb,ha⟩ := List.mem_flatMap.mp ha
+    obtain ⟨js,hjs,rfl⟩ := List.mem_map.mp ha
+    exact (aj_dmon_stats b.2 js hjs).1.le.trans (ih b hb)
+
+theorem qar_a4_param_flow_degree (f g : ℝ → ℂ) (j n : ℕ) (t : ℝ) :
+    (qarA4ParamFlow f g j n t).natDegree≤n :=
+  qar_a4_param_value_degree f g _ t n (qar_a4_iter_length_bound j n)
+
+theorem qar_a4_zero_sum_mon (g : ℝ → ℂ) (t : ℝ) (js : List ℕ) (h : js.sum=0) :
+    agActualMon g js t=(g t)^js.length := by
+  induction js with
+  | nil => simp [agActualMon]
+  | cons j js ih =>
+    simp only [List.sum_cons] at h
+    have hj : j=0 := by omega
+    have hs : js.sum=0 := by omega
+    subst j
+    simp only [agActualMon,agActual,List.length_cons,ih hs,pow_succ']
+
+theorem qar_a4_one_sum_mon (g : ℝ → ℂ) (t : ℝ) (js : List ℕ) (h : js.sum=1) :
+    agActualMon g js t=(g t)^(js.length-1)*agActual g 1 t := by
+  induction js with
+  | nil => simp at h
+  | cons j js ih =>
+    simp only [List.sum_cons] at h
+    by_cases hj : j=0
+    · subst j
+      have hs : js.sum=1 := by omega
+      have hlen : 0<js.length := by
+        cases js with
+        | nil => simp at hs
+        | cons a l => simp
+      change g t * agActualMon g js t = (g t)^js.length * agActual g 1 t
+      rw [ih hs]
+      have he : (g t)^js.length = (g t)^(js.length-1)*g t := by
+        conv_lhs => rw [show js.length=js.length-1+1 by omega]
+        rw [pow_succ]
+      rw [he]
+      ring
+    · have hj' : j=1 := by omega
+      have hs : js.sum=0 := by omega
+      subst j
+      simp only [agActualMon,List.length_cons,Nat.add_sub_cancel,qar_a4_zero_sum_mon g t js hs]
+      ring
+
+theorem qar_a4_dmon_length (js : List ℕ) : (ajDMon js).length=js.length := by
+  induction js with
+  | nil => rfl
+  | cons j js ih => simp [ajDMon,ih]
+
+theorem qar_a4_top_sum_append (p q : ajPoly) (n : ℕ) :
+    qarA4TopSum (p++q) n=qarA4TopSum p n+qarA4TopSum q n := by
+  simp [qarA4TopSum,List.map_append,List.sum_append]
+
+theorem qar_a4_top_sum_mapped (a : ℂ × List ℕ) (ls : List (List ℕ)) (n : ℕ)
+    (h : ∀ js∈ls, js.length=a.2.length) :
+    qarA4TopSum (ls.map (fun js => (a.1,js))) n =
+      (ls.length:ℂ)*(if a.2.length=n then a.1 else 0) := by
+  induction ls with
+  | nil => simp [qarA4TopSum]
+  | cons js ls ih =>
+    have hjs := h js List.mem_cons_self
+    have htail := ih (fun b hb => h b (List.mem_cons_of_mem _ hb))
+    change (if js.length=n then a.1 else 0)+qarA4TopSum (ls.map (fun b => (a.1,b))) n = _
+    rw [hjs,htail]
+    simp only [List.length_cons,Nat.cast_add,Nat.cast_one]
+    ring
+
+theorem qar_a4_top_sum_diff (p : ajPoly) (n : ℕ) :
+    qarA4TopSum (ajDiff p) n=(n:ℂ)*qarA4TopSum p n := by
+  induction p with
+  | nil => simp [qarA4TopSum,ajDiff]
+  | cons a p ih =>
+    change qarA4TopSum ((ajDMon a.2).map (fun js => (a.1,js))++ajDiff p) n =
+      (n:ℂ)*((if a.2.length=n then a.1 else 0)+qarA4TopSum p n)
+    rw [qar_a4_top_sum_append,ih,qar_a4_top_sum_mapped a _ n
+      (fun js hjs => (aj_dmon_stats a.2 js hjs).1),qar_a4_dmon_length]
+    by_cases h : a.2.length=n
+    · rw [h,ite_eq_left rfl]; ring
+    · rw [ite_eq_right h]; ring
+
+noncomputable def qarA4PureCoefficient (n : ℕ) : ℂ := qarA4TopSum (ajGD n) n
+
+theorem qar_a4_param_flow_top0 (f g : ℝ → ℂ) (n : ℕ) (t : ℝ) :
+    (qarA4ParamFlow f g 0 n t).coeff n=qarA4PureCoefficient n*(g t)^n := by
+  change (qarA4ParamValue f g (ajGD n) t).coeff n=qarA4TopSum (ajGD n) n*(g t)^n
+  apply qar_a4_param_top_factor f g _ t n _ (qar_a4_iter_length_bound 0 n)
+  intro a ha he
+  have hs := (qar_a4_gd_grade n a ha).2
+  have hz : a.2.sum=0 := by omega
+  rw [qar_a4_zero_sum_mon g t a.2 hz,he]
+
+theorem qar_a4_param_flow_top1 (f g : ℝ → ℂ) (n : ℕ) (t : ℝ) :
+    (qarA4ParamFlow f g 1 n t).coeff n=(n:ℂ)*qarA4PureCoefficient n*(g t)^(n-1)*agActual g 1 t := by
+  change (qarA4ParamValue f g (ajDiff (ajGD n)) t).coeff n = _
+  have h := qar_a4_param_top_factor f g (ajDiff (ajGD n)) t n ((g t)^(n-1)*agActual g 1 t)
+    (qar_a4_iter_length_bound 1 n) (by
+      intro a ha he
+      have hs := (qar_a4_iter_grade 1 n a ha).2
+      have hz : a.2.sum=1 := by omega
+      rw [qar_a4_one_sum_mon g t a.2 hz,he])
+  rw [h,qar_a4_top_sum_diff]
+  unfold qarA4PureCoefficient
+  ring
+
+theorem qar_a4_parameter_lenard (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (n : ℕ) (t : ℝ) :
+    qarA4ParamFlow f g 1 (n+1) t=qarA4ParamFlow f g 3 n t-
+      Polynomial.C 4*(qarA4AffineJet f g 0 t*qarA4ParamFlow f g 1 n t)-
+      Polynomial.C 2*(qarA4AffineJet f g 1 t*qarA4ParamFlow f g 0 n t) := by
+  apply EBP.AX76.ax76_complex_polynomial_eval_ext
+  intro x
+  have hV : atSmooth (fun t => f t+x*g t) := hf.add (contDiff_const.mul hg)
+  have h := ao_lenard_all_orders (fun t => f t+x*g t) t
+    (fun i => at_smooth_all_jets _ hV i t) n
+  simp only [Polynomial.eval_sub,Polynomial.eval_mul,Polynomial.eval_C,qarA4AffineJet,
+    Polynomial.eval_add,Polynomial.eval_X,qar_a4_param_flow_eval f g hf hg]
+  rw [qar_a4_affine_jets f g hf hg x 1] at h
+  simp only [agActual] at h ⊢
+  linear_combination h
+
+theorem qar_a4_pure_coefficient_initial : qarA4PureCoefficient 0=1 := by
+  simp [qarA4PureCoefficient,qarA4TopSum,ajGD]
+
+theorem qar_a4_pure_coefficient_recurrence (n : ℕ) :
+    ((n:ℂ)+1)*qarA4PureCoefficient (n+1)=-(4*(n:ℂ)+2)*qarA4PureCoefficient n := by
+  let f : ℝ → ℂ := fun _ => 0
+  let g : ℝ → ℂ := fun t => (t:ℂ)
+  have hf : atSmooth f := contDiff_const
+  have hg : atSmooth g := Complex.ofRealCLM.contDiff
+  have hg1 : g 1=1 := by simp [g]
+  have hd1 : agActual g 1 1=1 := by
+    change deriv g 1=1
+    simpa [g] using ((hasDerivAt_id (1:ℝ)).ofReal_comp).deriv
+  have h := congrArg (fun P : Polynomial ℂ => P.coeff (n+1)) (qar_a4_parameter_lenard f g hf hg n 1)
+  have hz : (qarA4ParamFlow f g 3 n 1).coeff (n+1)=0 :=
+    Polynomial.coeff_eq_zero_of_natDegree_lt (lt_of_le_of_lt (qar_a4_param_flow_degree f g 3 n 1) (by omega))
+  have hp1 : (qarA4AffineJet f g 0 1*qarA4ParamFlow f g 1 n 1).coeff (n+1)=
+      (qarA4AffineJet f g 0 1).coeff 1*(qarA4ParamFlow f g 1 n 1).coeff n := by
+    rw [show n+1=1+n by omega]
+    exact Polynomial.coeff_mul_add_eq_of_natDegree_le (qar_a4_param_linear_degree f g 0 1)
+      (qar_a4_param_flow_degree f g 1 n 1)
+  have hp0 : (qarA4AffineJet f g 1 1*qarA4ParamFlow f g 0 n 1).coeff (n+1)=
+      (qarA4AffineJet f g 1 1).coeff 1*(qarA4ParamFlow f g 0 n 1).coeff n := by
+    rw [show n+1=1+n by omega]
+    exact Polynomial.coeff_mul_add_eq_of_natDegree_le (qar_a4_param_linear_degree f g 1 1)
+      (qar_a4_param_flow_degree f g 0 n 1)
+  have hg0 : agActual g 0 1=1 := hg1
+  simp only [Polynomial.coeff_sub,Polynomial.coeff_C_mul,hz,hp1,hp0,qar_a4_param_linear_coeff,
+    qar_a4_param_flow_top0,qar_a4_param_flow_top1,hg0,hg1,hd1,one_pow,mul_one,one_mul,
+    Nat.cast_add,Nat.cast_one] at h
+  linear_combination h
+
+theorem qar_a4_pure_coefficient_nonzero (n : ℕ) : qarA4PureCoefficient n≠0 := by
+  induction n with
+  | zero => rw [qar_a4_pure_coefficient_initial]; exact one_ne_zero
+  | succ n ih =>
+    intro hz
+    have h := qar_a4_pure_coefficient_recurrence n
+    rw [hz,mul_zero] at h
+    have hn : (4*(n:ℂ)+2)≠0 := by exact_mod_cast (show 4*n+2≠0 by omega)
+    exact (mul_ne_zero (neg_ne_zero.mpr hn) ih) h.symm
+
+end AffineRankA4
+
+section AffineRigidityA5
+open scoped BigOperators Polynomial
+open Set
+set_option maxHeartbeats 4000000
+
+/-- Independence of the first n functions, with coefficients in C. -/
+def qarA5Independent (F : ℕ → ℝ → ℂ) (n : ℕ) : Prop :=
+  ∀ c : ℕ → ℂ, (∀ t, ∑ i ∈ Finset.range n, c i * F i t = 0) →
+    ∀ i < n, c i = 0
+
+theorem qar_a5_independent_zero (F : ℕ → ℝ → ℂ) : qarA5Independent F 0 := by
+  intro c hc i hi
+  omega
+
+theorem qar_a5_independent_pivot (F : ℕ → ℝ → ℂ) (n : ℕ)
+    (h : qarA5Independent F (n+1)) : ∃ t, F n t ≠ 0 := by
+  classical
+  by_contra! hz
+  let c : ℕ → ℂ := fun i => if i=n then 1 else 0
+  have hs : ∀ t, ∑ i ∈ Finset.range (n+1), c i*F i t=0 := by
+    intro t
+    rw [Finset.sum_range_succ, hz t, mul_zero, add_zero]
+    apply Finset.sum_eq_zero
+    intro i hi
+    simp [c,ne_of_lt (Finset.mem_range.mp hi)]
+  have he := h c hs n (by omega)
+  simp [c] at he
+
+/-- Eliminate the last column by cross multiplication at a pivot. -/
+theorem qar_a5_independent_elimination (F : ℕ → ℝ → ℂ) (n : ℕ) (s : ℝ)
+    (h : qarA5Independent F (n+1)) (hp : F n s ≠ 0) :
+    qarA5Independent (fun i t => F n s*F i t-F i s*F n t) n := by
+  classical
+  intro c hc i hi
+  let d : ℕ → ℂ := fun j => if j=n then -(∑ k ∈ Finset.range n, c k*F k s)
+    else F n s*c j
+  have hsum (t : ℝ) : ∑ j ∈ Finset.range n, d j*F j t =
+      F n s*(∑ j ∈ Finset.range n, c j*F j t) := by
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro j hj
+    simp [d,ne_of_lt (Finset.mem_range.mp hj),mul_assoc]
+  have hr (t : ℝ) : ∑ j ∈ Finset.range (n+1), d j*F j t=0 := by
+    rw [Finset.sum_range_succ,hsum]
+    have he := hc t
+    simp only [mul_sub,Finset.sum_sub_distrib] at he
+    have he1 : (∑ j ∈ Finset.range n, c j*(F n s*F j t)) =
+        F n s*(∑ j ∈ Finset.range n, c j*F j t) := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro j _
+      ring
+    have he2 : (∑ j ∈ Finset.range n, c j*(F j s*F n t)) =
+        (∑ j ∈ Finset.range n, c j*F j s)*F n t := by
+      rw [Finset.sum_mul]
+      apply Finset.sum_congr rfl
+      intro j _
+      ring
+    rw [he1,he2] at he
+    have hd : d n = -(∑ k ∈ Finset.range n, c k*F k s) := by simp [d]
+    rw [hd]
+    linear_combination he
+  have hz := h d hr i (by omega)
+  have hh : F n s*c i=0 := by simpa [d,ne_of_lt hi] using hz
+  exact (mul_eq_zero.mp hh).resolve_left hp
+
+/-- A relation for the original columns gives a relation for the eliminated
+columns, without any division or nonzero-pivot hypothesis. -/
+theorem qar_a5_eliminate_relation (F : ℕ → ℝ → ℂ) (n : ℕ) (s : ℝ)
+    (c : ℕ → ℂ) (h : ∀ t, ∑ i ∈ Finset.range (n+1), c i*F i t=0) :
+    ∀ t, ∑ i ∈ Finset.range n, c i*(F n s*F i t-F i s*F n t)=0 := by
+  intro t
+  have ht := h t
+  have hs := h s
+  rw [Finset.sum_range_succ] at ht hs
+  simp only [mul_sub,Finset.sum_sub_distrib]
+  have he1 : (∑ i ∈ Finset.range n, c i*(F n s*F i t)) =
+      F n s*(∑ i ∈ Finset.range n, c i*F i t) := by
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro i _
+    ring
+  have he2 : (∑ i ∈ Finset.range n, c i*(F i s*F n t)) =
+      (∑ i ∈ Finset.range n, c i*F i s)*F n t := by
+    rw [Finset.sum_mul]
+    apply Finset.sum_congr rfl
+    intro i _
+    ring
+  rw [he1,he2]
+  linear_combination F n s*ht-F n t*hs
+
+noncomputable def qarA5Eliminate (P : ℕ → ℝ → Polynomial ℂ) (n : ℕ) (s : ℝ) :
+    ℕ → ℝ → Polynomial ℂ := fun i t => P n s*P i t-P i s*P n t
+
+theorem qar_a5_eliminate_degree (P : ℕ → ℝ → Polynomial ℂ) (n d : ℕ) (s : ℝ)
+    (h : ∀ i<n+1, ∀ t, (P i t).natDegree≤d) (i : ℕ) (hi : i<n) (t : ℝ) :
+    (qarA5Eliminate P n s i t).natDegree≤d+d := by
+  unfold qarA5Eliminate
+  apply (Polynomial.natDegree_sub_le _ _).trans
+  apply max_le
+  · exact Polynomial.natDegree_mul_le_of_le (h n (by omega) s) (h i (by omega) t)
+  · exact Polynomial.natDegree_mul_le_of_le (h i (by omega) s) (h n (by omega) t)
+
+theorem qar_a5_eliminate_top (P : ℕ → ℝ → Polynomial ℂ) (n d : ℕ) (s : ℝ)
+    (h : ∀ i<n+1, ∀ t, (P i t).natDegree≤d) (i : ℕ) (hi : i<n) (t : ℝ) :
+    (qarA5Eliminate P n s i t).coeff (d+d)=
+      (P n s).coeff d*(P i t).coeff d-(P i s).coeff d*(P n t).coeff d := by
+  unfold qarA5Eliminate
+  rw [Polynomial.coeff_sub,
+    Polynomial.coeff_mul_add_eq_of_natDegree_le (h n (by omega) s) (h i (by omega) t),
+    Polynomial.coeff_mul_add_eq_of_natDegree_le (h i (by omega) s) (h n (by omega) t)]
+
+theorem qar_a5_eliminate_eval (P : ℕ → ℝ → Polynomial ℂ) (n : ℕ) (s t : ℝ) (i : ℕ) (x : ℂ) :
+    (qarA5Eliminate P n s i t).eval x = (P n s).eval x*(P i t).eval x-
+      (P i s).eval x*(P n t).eval x := by
+  simp [qarA5Eliminate]
+
+/-- Rank certificate: outside the zero set of a single nonzero polynomial,
+all the evaluated column functions are independent. This is a constructive
+fraction-free substitute for the determinant argument. -/
+theorem qar_a5_polynomial_rank_certificate (P : ℕ → ℝ → Polynomial ℂ) (n d : ℕ)
+    (hd : ∀ i<n, ∀ t, (P i t).natDegree≤d)
+    (hi : qarA5Independent (fun i t => (P i t).coeff d) n) :
+    ∃ R : Polynomial ℂ, R≠0 ∧ ∀ x, R.eval x≠0 →
+      qarA5Independent (fun i t => (P i t).eval x) n := by
+  induction n generalizing P d with
+  | zero => exact ⟨1,one_ne_zero,fun _ _ => qar_a5_independent_zero _⟩
+  | succ n ih =>
+    obtain ⟨s,hs⟩ := qar_a5_independent_pivot _ n hi
+    let Q := qarA5Eliminate P n s
+    have hQd : ∀ i<n, ∀ t, (Q i t).natDegree≤d+d :=
+      fun i h t => qar_a5_eliminate_degree P n d s hd i h t
+    have hQi : qarA5Independent (fun i t => (Q i t).coeff (d+d)) n := by
+      intro c hc i h
+      apply qar_a5_independent_elimination (fun j t => (P j t).coeff d) n s hi hs c _ i h
+      intro t
+      rw [← hc t]
+      apply Finset.sum_congr rfl
+      intro j hj
+      change c j * ((P n s).coeff d * (P j t).coeff d - (P j s).coeff d * (P n t).coeff d) =
+        c j * (qarA5Eliminate P n s j t).coeff (d+d)
+      rw [qar_a5_eliminate_top P n d s hd j (Finset.mem_range.mp hj) t]
+    obtain ⟨R,hR,hcert⟩ := ih Q (d+d) hQd hQi
+    have hp : P n s≠0 := by
+      intro hz
+      apply hs
+      simp [hz]
+    refine ⟨R*P n s,mul_ne_zero hR hp,?_⟩
+    intro x hx c hc i hi'
+    have hprod : R.eval x*(P n s).eval x≠0 := by simpa only [Polynomial.eval_mul] using hx
+    have hr : R.eval x≠0 := fun hz => hprod (by rw [hz,zero_mul])
+    have hp' : (P n s).eval x≠0 := fun hz => hprod (by rw [hz,mul_zero])
+    have hel := qar_a5_eliminate_relation (fun j t => (P j t).eval x) n s c hc
+    have hQrel : ∀ t, ∑ j ∈ Finset.range n, c j*(Q j t).eval x=0 := by
+      intro t
+      rw [← hel t]
+      apply Finset.sum_congr rfl
+      intro j _
+      change c j*(qarA5Eliminate P n s j t).eval x = _
+      rw [qar_a5_eliminate_eval]
+    have hzero := hcert x hr c hQrel
+    by_cases hlt : i<n
+    · exact hzero i hlt
+    · have he : i=n := by omega
+      subst i
+      have hlast := hc s
+      rw [Finset.sum_range_succ] at hlast
+      have hsum : ∑ j ∈ Finset.range n, c j*(P j s).eval x=0 := by
+        apply Finset.sum_eq_zero
+        intro j hj
+        rw [hzero j (Finset.mem_range.mp hj),zero_mul]
+      rw [hsum,zero_add] at hlast
+      exact (mul_eq_zero.mp hlast).resolve_right hp'
+
+/-- Finite exceptional locus, obtained from a nonzero polynomial using the
+same infinite-root theorem used in the SAP and EBP foundations. -/
+theorem qar_a5_polynomial_root_finite (P : Polynomial ℂ) (hP : P≠0) :
+    {x : ℂ | P.eval x=0}.Finite := by
+  classical
+  by_contra h
+  apply hP
+  apply Polynomial.eq_zero_of_infinite_isRoot P
+  exact h
+
+noncomputable def qarA5Primitive (c : ℕ → ℂ) (n : ℕ) : Polynomial ℂ :=
+  ∑ i ∈ Finset.range n, Polynomial.C (c i*qarA4PureCoefficient (i+1))*Polynomial.X^(i+1)
+
+noncomputable def qarA5Leading (g : ℝ → ℂ) (i : ℕ) (t : ℝ) : ℂ :=
+  ((i+1:ℕ):ℂ)*qarA4PureCoefficient (i+1)*(g t)^i*agActual g 1 t
+
+theorem qar_a5_primitive_eval (c : ℕ → ℂ) (n : ℕ) (x : ℂ) :
+    (qarA5Primitive c n).eval x =
+      ∑ i ∈ Finset.range n, (c i*qarA4PureCoefficient (i+1))*x^(i+1) := by
+  induction n with
+  | zero => simp [qarA5Primitive]
+  | succ n ih =>
+    unfold qarA5Primitive at ih ⊢
+    rw [Finset.sum_range_succ,Polynomial.eval_add,ih,Finset.sum_range_succ]
+    simp
+
+theorem qar_a5_primitive_coeff (c : ℕ → ℂ) (n i : ℕ) (hi : i<n) :
+    (qarA5Primitive c n).coeff (i+1)=c i*qarA4PureCoefficient (i+1) := by
+  classical
+  unfold qarA5Primitive
+  rw [Polynomial.finsetSum_coeff]
+  rw [Finset.sum_eq_single i]
+  · rw [Polynomial.coeff_C_mul]
+    simp
+  · intro j hj hji
+    have hne : i+1≠j+1 := by omega
+    rw [Polynomial.coeff_C_mul]
+    simp [Polynomial.coeff_X_pow, Ne.symm hji]
+  · intro h
+    exact (h (Finset.mem_range.mpr hi)).elim
+
+theorem qar_a5_primitive_derivative (g : ℝ → ℂ) (hg : atSmooth g) (c : ℕ → ℂ) (n : ℕ) (t : ℝ) :
+    HasDerivAt (fun r => (qarA5Primitive c n).eval (g r))
+      (∑ i ∈ Finset.range n, c i*qarA5Leading g i t) t := by
+  induction n with
+  | zero => simpa [qarA5Primitive] using (hasDerivAt_const t (0:ℂ))
+  | succ n ih =>
+    have hd : HasDerivAt g (agActual g 1 t) t :=
+      at_jet_derivative g 0 t (at_smooth_all_jets g hg 0 t)
+    have hm := (hasDerivAt_const t (c n*qarA4PureCoefficient (n+1))).mul (hd.pow (n+1))
+    have he : (fun r => (qarA5Primitive c (n+1)).eval (g r)) =
+        (fun r => (qarA5Primitive c n).eval (g r) +
+          (c n*qarA4PureCoefficient (n+1))*(g r)^(n+1)) := by
+      funext r
+      rw [qar_a5_primitive_eval,Finset.sum_range_succ,qar_a5_primitive_eval]
+    rw [he,Finset.sum_range_succ]
+    apply (ih.add hm).congr_deriv
+    simp [qarA5Leading]; ring
+
+/-- The primitive removes the possible zeros of g'. An infinite range of g
+forces every coefficient in a relation of the leading functions to vanish. -/
+theorem qar_a5_leading_independent (g : ℝ → ℂ) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) (n : ℕ) : qarA5Independent (qarA5Leading g) n := by
+  intro c hc i hi'
+  have hd (t : ℝ) : HasDerivAt (fun r => (qarA5Primitive c n).eval (g r)) 0 t := by
+    rw [← hc t]
+    exact qar_a5_primitive_derivative g hg c n t
+  have he (t : ℝ) : (qarA5Primitive c n).eval (g t)=(qarA5Primitive c n).eval (g 0) :=
+    is_const_of_deriv_eq_zero (fun r => (hd r).differentiableAt) (fun r => (hd r).deriv) t 0
+  let P := qarA5Primitive c n-Polynomial.C ((qarA5Primitive c n).eval (g 0))
+  have hroots : {z : ℂ | P.IsRoot z}.Infinite := by
+    apply hi.mono
+    intro z hz
+    obtain ⟨t,rfl⟩ := hz
+    change P.eval (g t)=0
+    simp [P,he t]
+  have hP := Polynomial.eq_zero_of_infinite_isRoot P hroots
+  have hz := congrArg (fun Q : Polynomial ℂ => Q.coeff (i+1)) hP
+  have hz' : c i*qarA4PureCoefficient (i+1)=0 := by
+    simpa [P,Polynomial.coeff_sub,qar_a5_primitive_coeff c n i hi'] using hz
+  exact (mul_eq_zero.mp hz').resolve_right (qar_a4_pure_coefficient_nonzero (i+1))
+
+/-- Equalize all column degrees to n. The leading functions are unaffected. -/
+noncomputable def qarA5Column (f g : ℝ → ℂ) (n i : ℕ) (t : ℝ) : Polynomial ℂ :=
+  Polynomial.X^(n-(i+1))*qarA4ParamFlow f g 1 (i+1) t
+
+theorem qar_a5_column_degree (f g : ℝ → ℂ) (n i : ℕ) (hi : i<n) (t : ℝ) :
+    (qarA5Column f g n i t).natDegree≤n := by
+  unfold qarA5Column
+  have h := Polynomial.natDegree_mul_le_of_le
+    (show (Polynomial.X^(n-(i+1)) : Polynomial ℂ).natDegree≤n-(i+1) by simp)
+    (qar_a4_param_flow_degree f g 1 (i+1) t)
+  exact h.trans (by omega)
+
+theorem qar_a5_column_top (f g : ℝ → ℂ) (n i : ℕ) (hi : i<n) (t : ℝ) :
+    (qarA5Column f g n i t).coeff n=qarA5Leading g i t := by
+  have h := Polynomial.coeff_mul_add_eq_of_natDegree_le
+    (show (Polynomial.X^(n-(i+1)) : Polynomial ℂ).natDegree≤n-(i+1) by simp)
+    (qar_a4_param_flow_degree f g 1 (i+1) t)
+  rw [show n-(i+1)+(i+1)=n by omega] at h
+  unfold qarA5Column
+  rw [h,qar_a4_param_flow_top1]
+  simp [qarA5Leading]
+
+theorem qar_a5_column_eval (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (n i : ℕ) (t : ℝ) (x : ℂ) :
+    (qarA5Column f g n i t).eval x=x^(n-(i+1))*aoF (fun r => f r+x*g r) 1 (i+1) t := by
+  simp [qarA5Column,qar_a4_param_flow_eval f g hf hg]
+
+theorem qar_a5_column_independent (f g : ℝ → ℂ) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) (n : ℕ) :
+    qarA5Independent (fun i t => (qarA5Column f g n i t).coeff n) n := by
+  intro c hc i hi'
+  apply qar_a5_leading_independent g hg hi n c _ i hi'
+  intro t
+  rw [← hc t]
+  apply Finset.sum_congr rfl
+  intro j hj
+  change c j * qarA5Leading g j t = c j * (qarA5Column f g n j t).coeff n
+  rw [qar_a5_column_top f g n j (Finset.mem_range.mp hj) t]
+
+theorem qar_a5_affine_rank_certificate (f g : ℝ → ℂ) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) (n : ℕ) :
+    ∃ R : Polynomial ℂ, R≠0 ∧ ∀ x, R.eval x≠0 →
+      qarA5Independent (fun i t => (qarA5Column f g n i t).eval x) n :=
+  qar_a5_polynomial_rank_certificate (qarA5Column f g n) n n
+    (fun i h t => qar_a5_column_degree f g n i h t)
+    (qar_a5_column_independent f g hg hi n)
+
+/-- Outside a finite algebraic exceptional set the first n actual stationary
+flows are independent. x=0 is handled by including it in the exceptional set. -/
+theorem qar_a5_flow_independent_of_certificate (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (n : ℕ) (x : ℂ) (hx : x≠0)
+    (h : qarA5Independent (fun i t => (qarA5Column f g n i t).eval x) n) :
+    qarA5Independent (fun i t => aoF (fun r => f r+x*g r) 1 (i+1) t) n := by
+  intro c hc i hi
+  let d : ℕ → ℂ := fun j => c j/x^(n-(j+1))
+  have he (t : ℝ) : ∑ j ∈ Finset.range n, d j*(qarA5Column f g n j t).eval x=0 := by
+    rw [← hc t]
+    apply Finset.sum_congr rfl
+    intro j _
+    rw [qar_a5_column_eval f g hf hg]
+    unfold d
+    rw [← mul_assoc,div_mul_cancel₀ _ (pow_ne_zero _ hx)]
+  have hz := h d he i hi
+  exact (div_eq_zero_iff.mp hz).resolve_right (pow_ne_zero _ hx)
+
+theorem qar_a5_stationary_relation (V : ℝ → ℂ) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (hs : ∀ t, ajValue V (ajStationary n c) t=0) :
+    ¬ qarA5Independent (fun i t => aoF V 1 (i+1) t) n := by
+  intro h
+  let d : ℕ → ℂ := fun i => if i=n-1 then 1 else c (i+1)
+  have he (t : ℝ) : ∑ i ∈ Finset.range n, d i*aoF V 1 (i+1) t=0 := by
+    have ht := hs t
+    rw [ax30_stationary_sum] at ht
+    have hsum : ∑ i ∈ Finset.range (n-1), d i*aoF V 1 (i+1) t =
+        ∑ i ∈ Finset.range (n-1), c (i+1)*aoF V 1 (i+1) t := by
+      apply Finset.sum_congr rfl
+      intro i hi
+      simp [d,ne_of_lt (Finset.mem_range.mp hi)]
+    conv_lhs => rw [show n=n-1+1 by omega,Finset.sum_range_succ]
+    have hd : d (n-1)=1 := by simp [d]
+    rw [hsum,hd,one_mul,show n-1+1=n by omega]
+    linear_combination ht
+  have hz := h d he (n-1) (by omega)
+  simp [d] at hz
+
+def qarA5StationaryAt (f g : ℝ → ℂ) (n : ℕ) (x : ℂ) : Prop :=
+  0<n ∧ ∃ c : ℕ → ℂ, ∀ t, ajValue (fun r => f r+x*g r) (ajStationary n c) t=0
+
+theorem qar_a5_stationary_order_certificate (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) (n : ℕ) :
+    ∃ R : Polynomial ℂ, R≠0 ∧ ∀ x, qarA5StationaryAt f g n x → R.eval x=0 := by
+  obtain ⟨P,hP,hcert⟩ := qar_a5_affine_rank_certificate f g hg hi n
+  refine ⟨Polynomial.X*P,mul_ne_zero Polynomial.X_ne_zero hP,?_⟩
+  intro x hx
+  by_contra hne
+  have hp : x*P.eval x≠0 := by simpa using hne
+  have hx0 : x≠0 := fun hz => hp (by rw [hz,zero_mul])
+  have hP0 : P.eval x≠0 := fun hz => hp (by rw [hz,mul_zero])
+  obtain ⟨hn,c,hc⟩ := hx
+  exact qar_a5_stationary_relation _ n hn c hc
+    (qar_a5_flow_independent_of_certificate f g hf hg n x hx0 (hcert x hP0))
+
+theorem qar_a5_stationary_order_finite (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) (n : ℕ) :
+    {x : ℂ | qarA5StationaryAt f g n x}.Finite := by
+  obtain ⟨R,hR,h⟩ := qar_a5_stationary_order_certificate f g hf hg hi n
+  exact (qar_a5_polynomial_root_finite R hR).subset h
+
+theorem qar_a5_stationary_parameters_countable (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) : {x : ℂ | ∃ n, qarA5StationaryAt f g n x}.Countable := by
+  have he : {x : ℂ | ∃ n, qarA5StationaryAt f g n x} =
+      ⋃ n : ℕ, {x : ℂ | qarA5StationaryAt f g n x} := by ext x; simp
+  rw [he]
+  exact Set.countable_iUnion (fun n => (qar_a5_stationary_order_finite f g hf hg hi n).countable)
+
+/-- Any continuous nonconstant real function has an infinite range. -/
+theorem qar_a5_real_range_infinite (g : ℝ → ℝ) (hg : Continuous g)
+    (hn : ∃ s t, g s≠g t) : (Set.range g).Infinite := by
+  obtain ⟨s,t,hst⟩ := hn
+  have hw : ∃ a b, g a<g b := by
+    rcases lt_or_gt_of_ne hst with h | h
+    · exact ⟨s,t,h⟩
+    · exact ⟨t,s,h⟩
+  obtain ⟨a,b,hab⟩ := hw
+  let F : ℝ → ℝ := fun r => g (a+r*(b-a))
+  have hF : Continuous F := hg.comp (by fun_prop)
+  have h0 : F 0=g a := by simp [F]
+  have h1 : F 1=g b := by
+    dsimp [F]
+    congr 1; ring
+  have hsub : Set.Ioo (g a) (g b) ⊆ Set.range g := by
+    intro y hy
+    have hy' : y∈Set.Icc (F 0) (F 1) := by rw [h0,h1]; exact ⟨hy.1.le,hy.2.le⟩
+    obtain ⟨r,_,hr⟩ := intermediate_value_Icc (show (0:ℝ)≤1 by norm_num) hF.continuousOn hy'
+    exact ⟨a+r*(b-a),hr⟩
+  exact (Set.Ioo_infinite hab).mono hsub
+
+theorem qar_a5_negcast_range_infinite (g : ℝ → ℝ) (hi : (Set.range g).Infinite) :
+    (Set.range (fun t => -(g t:ℂ))).Infinite := by
+  intro hfin
+  apply hi
+  apply (hfin.image (fun z : ℂ => -z.re)).subset
+  intro y hy
+  obtain ⟨t,rfl⟩ := hy
+  exact ⟨-(g t:ℂ),⟨t,rfl⟩,by simp⟩
+
+
+end AffineRigidityA5
+
+section AffineConsequencesA5
+open Set
+open scoped BigOperators
+set_option maxHeartbeats 4000000
+
+theorem qar_a5_bounded_order_certificate (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) (N : ℕ) :
+    ∃ R : Polynomial ℂ, R≠0 ∧ ∀ x n, n≤N → qarA5StationaryAt f g n x → R.eval x=0 := by
+  induction N with
+  | zero =>
+    refine ⟨1,one_ne_zero,?_⟩
+    intro x n hn hx
+    have hp := hx.1
+    omega
+  | succ N ih =>
+    obtain ⟨P,hP,hcert⟩ := ih
+    obtain ⟨Q,hQ,hQcert⟩ := qar_a5_stationary_order_certificate f g hf hg hi (N+1)
+    refine ⟨P*Q,mul_ne_zero hP hQ,?_⟩
+    intro x n hn hx
+    rw [Polynomial.eval_mul]
+    by_cases h : n≤N
+    · rw [hcert x n h hx,zero_mul]
+    · have he : n=N+1 := by omega
+      subst n
+      rw [hQcert x hx,mul_zero]
+
+theorem qar_a5_bounded_order_finite (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) (N : ℕ) :
+    {x : ℂ | ∃ n≤N, qarA5StationaryAt f g n x}.Finite := by
+  obtain ⟨R,hR,hcert⟩ := qar_a5_bounded_order_certificate f g hf hg hi N
+  apply (qar_a5_polynomial_root_finite R hR).subset
+  intro x hx
+  obtain ⟨n,hn,hs⟩ := hx
+  exact hcert x n hn hs
+
+/-- A finite bound on hierarchy level forces a finite set of parameters,
+not just a countable one. -/
+theorem qar_a5_bounded_order_infinite_rigidity (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (N : ℕ) (S : Set ℂ) (hS : S.Infinite)
+    (hs : ∀ x∈S, ∃ n≤N, qarA5StationaryAt f g n x) : (Set.range g).Finite := by
+  by_contra h
+  exact hS ((qar_a5_bounded_order_finite f g hf hg h N).subset (fun x hx => hs x hx))
+
+/-- An explicit injection of the real line into any nonempty open interval. -/
+noncomputable def qarA5IntervalMap (a b x : ℝ) : ℝ :=
+  a+(b-a)*Real.exp x/(1+Real.exp x)
+
+theorem qar_a5_interval_map_mem (a b : ℝ) (hab : a<b) (x : ℝ) :
+    qarA5IntervalMap a b x∈Set.Ioo a b := by
+  have he := Real.exp_pos x
+  have hd : 0<1+Real.exp x := by positivity
+  have hp : 0<(b-a)*Real.exp x/(1+Real.exp x) := div_pos (mul_pos (sub_pos.mpr hab) he) hd
+  have hlt : (b-a)*Real.exp x/(1+Real.exp x)<b-a := by
+    apply (div_lt_iff₀ hd).2
+    nlinarith only [hab]
+  unfold qarA5IntervalMap
+  exact ⟨by linarith,by linarith⟩
+
+theorem qar_a5_interval_map_injective (a b : ℝ) (hab : a<b) :
+    Function.Injective (qarA5IntervalMap a b) := by
+  intro x y h
+  have hx : 1+Real.exp x≠0 := by positivity
+  have hy : 1+Real.exp y≠0 := by positivity
+  have hb : b-a≠0 := ne_of_gt (sub_pos.mpr hab)
+  have he : (b-a)*Real.exp x/(1+Real.exp x)=(b-a)*Real.exp y/(1+Real.exp y) := by
+    unfold qarA5IntervalMap at h
+    linarith
+  have hh := (div_eq_div_iff hx hy).mp he
+  have hz : (b-a)*(Real.exp x-Real.exp y)=0 := by linear_combination hh
+  have heq := sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left hb)
+  exact Real.exp_injective heq
+
+theorem qar_a5_interval_uncountable (a b : ℝ) (hab : a<b) : ¬ (Set.Ioo a b).Countable := by
+  intro hc
+  have hp := hc.preimage (qar_a5_interval_map_injective a b hab)
+  have he : qarA5IntervalMap a b ⁻¹' Set.Ioo a b = Set.univ := by
+    ext x
+    simp [qar_a5_interval_map_mem a b hab x]
+  rw [he] at hp
+  exact Set.not_countable_univ hp
+
+
+end AffineConsequencesA5
+
+section PolynomialFamiliesA6
+open Set Polynomial
+open scoped BigOperators
+set_option maxHeartbeats 4000000
+
+noncomputable def qarA6PolyJet (a : ℕ → ℝ → ℂ) : ℕ → ℕ → ℝ → Polynomial ℂ
+  | 0, j, t => Polynomial.C (agActual (a 0) j t)
+  | d+1, j, t => qarA6PolyJet a d j t + Polynomial.C (agActual (a (d+1)) j t)*Polynomial.X^(d+1)
+
+noncomputable def qarA6PolyProfile (a : ℕ → ℝ → ℂ) : ℕ → ℂ → ℝ → ℂ
+  | 0, _, t => a 0 t
+  | d+1, x, t => qarA6PolyProfile a d x t+x^(d+1)*a (d+1) t
+
+theorem qar_a6_poly_smooth (a : ℕ → ℝ → ℂ) (h : ∀ i, atSmooth (a i)) (d : ℕ) (x : ℂ) :
+    atSmooth (qarA6PolyProfile a d x) := by
+  induction d with
+  | zero => exact h 0
+  | succ d ih => exact ih.add (contDiff_const.mul (h (d+1)))
+
+theorem qar_a6_poly_jet_degree (a : ℕ → ℝ → ℂ) (d j : ℕ) (t : ℝ) :
+    (qarA6PolyJet a d j t).natDegree≤d := by
+  induction d with
+  | zero => simp [qarA6PolyJet]
+  | succ d ih =>
+    change (qarA6PolyJet a d j t+Polynomial.C (agActual (a (d+1)) j t)*Polynomial.X^(d+1)).natDegree≤d+1
+    apply (Polynomial.natDegree_add_le _ _).trans
+    exact max_le (ih.trans (by omega)) ((Polynomial.natDegree_C_mul_le _ _).trans (by simp))
+
+theorem qar_a6_poly_jet_top (a : ℕ → ℝ → ℂ) (d j : ℕ) (t : ℝ) :
+    (qarA6PolyJet a d j t).coeff d=agActual (a d) j t := by
+  cases d with
+  | zero => simp [qarA6PolyJet]
+  | succ d =>
+    change (qarA6PolyJet a d j t+Polynomial.C (agActual (a (d+1)) j t)*Polynomial.X^(d+1)).coeff (d+1)=_
+    rw [Polynomial.coeff_add,Polynomial.coeff_eq_zero_of_natDegree_lt
+      (lt_of_le_of_lt (qar_a6_poly_jet_degree a d j t) (by omega)),Polynomial.coeff_C_mul]
+    simp
+
+theorem qar_a6_poly_jet_eval (a : ℕ → ℝ → ℂ) (h : ∀ i, atSmooth (a i)) (d j : ℕ) (t : ℝ) (x : ℂ) :
+    (qarA6PolyJet a d j t).eval x=agActual (qarA6PolyProfile a d x) j t := by
+  induction d with
+  | zero => simp [qarA6PolyJet,qarA6PolyProfile]
+  | succ d ih =>
+    change (qarA6PolyJet a d j t+Polynomial.C (agActual (a (d+1)) j t)*Polynomial.X^(d+1)).eval x =
+      agActual (fun r => qarA6PolyProfile a d x r+x^(d+1)*a (d+1) r) j t
+    rw [Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_pow,Polynomial.eval_X,ih,
+      qar_a4_affine_jets _ _ (qar_a6_poly_smooth a h d x) (h (d+1)) (x^(d+1)) j]
+    ring
+
+noncomputable def qarA6JetMon (J : ℕ → ℝ → Polynomial ℂ) (t : ℝ) : List ℕ → Polynomial ℂ
+  | [] => 1
+  | j::js => J j t*qarA6JetMon J t js
+
+noncomputable def qarA6JetValue (J : ℕ → ℝ → Polynomial ℂ) (p : ajPoly) (t : ℝ) : Polynomial ℂ :=
+  (p.map (fun x => Polynomial.C x.1*qarA6JetMon J t x.2)).sum
+
+noncomputable def qarA6JetFlow (J : ℕ → ℝ → Polynomial ℂ) (j n : ℕ) (t : ℝ) : Polynomial ℂ :=
+  qarA6JetValue J (aoIter j (ajGD n)) t
+
+theorem qar_a6_jet_mon_eval (J : ℕ → ℝ → Polynomial ℂ) (V : ℝ → ℂ) (t : ℝ) (x : ℂ)
+    (h : ∀ j r, (J j r).eval x=agActual V j r) (js : List ℕ) :
+    (qarA6JetMon J t js).eval x=agActualMon V js t := by
+  induction js with
+  | nil => simp [qarA6JetMon,agActualMon]
+  | cons j js ih => simp only [qarA6JetMon,Polynomial.eval_mul,h,ih,agActualMon]
+
+theorem qar_a6_jet_value_eval (J : ℕ → ℝ → Polynomial ℂ) (V : ℝ → ℂ) (p : ajPoly) (t : ℝ) (x : ℂ)
+    (h : ∀ j r, (J j r).eval x=agActual V j r) :
+    (qarA6JetValue J p t).eval x=ajValue V p t := by
+  induction p with
+  | nil => simp [qarA6JetValue,ajValue]
+  | cons a p ih =>
+    change (Polynomial.C a.1*qarA6JetMon J t a.2+qarA6JetValue J p t).eval x=_
+    rw [Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_C,qar_a6_jet_mon_eval J V t x h,ih,aj_value_cons]
+
+theorem qar_a6_jet_flow_eval (J : ℕ → ℝ → Polynomial ℂ) (V : ℝ → ℂ) (j n : ℕ) (t : ℝ) (x : ℂ)
+    (h : ∀ j r, (J j r).eval x=agActual V j r) :
+    (qarA6JetFlow J j n t).eval x=aoF V j n t :=
+  qar_a6_jet_value_eval J V _ t x h
+
+theorem qar_a6_jet_mon_degree (J : ℕ → ℝ → Polynomial ℂ) (d : ℕ)
+    (hd : ∀ j t, (J j t).natDegree≤d) (t : ℝ) (js : List ℕ) :
+    (qarA6JetMon J t js).natDegree≤d*js.length := by
+  induction js with
+  | nil => simp [qarA6JetMon]
+  | cons j js ih =>
+    change (J j t*qarA6JetMon J t js).natDegree≤d*(js.length+1)
+    have h := Polynomial.natDegree_mul_le_of_le (hd j t) ih
+    rw [Nat.mul_succ]
+    exact h.trans (by omega)
+
+theorem qar_a6_jet_mon_top (J : ℕ → ℝ → Polynomial ℂ) (g : ℝ → ℂ) (d : ℕ)
+    (hd : ∀ j t, (J j t).natDegree≤d) (ht : ∀ j t, (J j t).coeff d=agActual g j t)
+    (t : ℝ) (js : List ℕ) : (qarA6JetMon J t js).coeff (d*js.length)=agActualMon g js t := by
+  induction js with
+  | nil => simp [qarA6JetMon,agActualMon]
+  | cons j js ih =>
+    change (J j t*qarA6JetMon J t js).coeff (d*(js.length+1))=_
+    rw [Nat.mul_succ,add_comm (d*js.length) d,
+      Polynomial.coeff_mul_add_eq_of_natDegree_le (hd j t) (qar_a6_jet_mon_degree J d hd t js),ht,ih]
+    rfl
+
+theorem qar_a6_jet_value_degree (J : ℕ → ℝ → Polynomial ℂ) (d : ℕ) (hd : ∀ j t, (J j t).natDegree≤d)
+    (p : ajPoly) (t : ℝ) (n : ℕ) (h : ∀ a∈p, a.2.length≤n) :
+    (qarA6JetValue J p t).natDegree≤d*n := by
+  induction p with
+  | nil => simp [qarA6JetValue]
+  | cons a p ih =>
+    change (Polynomial.C a.1*qarA6JetMon J t a.2+qarA6JetValue J p t).natDegree≤d*n
+    apply (Polynomial.natDegree_add_le _ _).trans
+    apply max_le
+    · exact (Polynomial.natDegree_C_mul_le _ _).trans
+        ((qar_a6_jet_mon_degree J d hd t a.2).trans (Nat.mul_le_mul_left d (h a List.mem_cons_self)))
+    · exact ih (fun b hb => h b (List.mem_cons_of_mem _ hb))
+
+theorem qar_a6_jet_value_top (J : ℕ → ℝ → Polynomial ℂ) (g : ℝ → ℂ) (d : ℕ) (hd0 : 0<d)
+    (hd : ∀ j t, (J j t).natDegree≤d) (ht : ∀ j t, (J j t).coeff d=agActual g j t)
+    (p : ajPoly) (t : ℝ) (n : ℕ) (M : ℂ) (h : ∀ a∈p, a.2.length≤n)
+    (hm : ∀ a∈p, a.2.length=n → agActualMon g a.2 t=M) :
+    (qarA6JetValue J p t).coeff (d*n)=qarA4TopSum p n*M := by
+  induction p with
+  | nil => simp [qarA6JetValue,qarA4TopSum]
+  | cons a p ih =>
+    have hp := ih (fun b hb => h b (List.mem_cons_of_mem _ hb))
+      (fun b hb he => hm b (List.mem_cons_of_mem _ hb) he)
+    change (Polynomial.C a.1*qarA6JetMon J t a.2+qarA6JetValue J p t).coeff (d*n)=
+      ((if a.2.length=n then a.1 else 0)+qarA4TopSum p n)*M
+    rw [Polynomial.coeff_add,Polynomial.coeff_C_mul,hp]
+    by_cases he : a.2.length=n
+    · have hh := qar_a6_jet_mon_top J g d hd ht t a.2
+      rw [he] at hh
+      rw [hh,hm a List.mem_cons_self he,ite_eq_left he]
+      ring
+    · have hh : a.2.length<n := lt_of_le_of_ne (h a List.mem_cons_self) he
+      have hlt : d*a.2.length<d*n := Nat.mul_lt_mul_of_pos_left hh hd0
+      have hz := lt_of_le_of_lt (qar_a6_jet_mon_degree J d hd t a.2) hlt
+      rw [Polynomial.coeff_eq_zero_of_natDegree_lt hz,ite_eq_right he]
+      ring
+
+theorem qar_a6_jet_flow_degree (J : ℕ → ℝ → Polynomial ℂ) (d : ℕ) (hd : ∀ j t, (J j t).natDegree≤d)
+    (j n : ℕ) (t : ℝ) : (qarA6JetFlow J j n t).natDegree≤d*n :=
+  qar_a6_jet_value_degree J d hd _ t n (qar_a4_iter_length_bound j n)
+
+theorem qar_a6_jet_flow_top0 (J : ℕ → ℝ → Polynomial ℂ) (g : ℝ → ℂ) (d : ℕ) (hd0 : 0<d)
+    (hd : ∀ j t, (J j t).natDegree≤d) (ht : ∀ j t, (J j t).coeff d=agActual g j t)
+    (n : ℕ) (t : ℝ) : (qarA6JetFlow J 0 n t).coeff (d*n)=qarA4PureCoefficient n*(g t)^n := by
+  change (qarA6JetValue J (ajGD n) t).coeff (d*n)=qarA4TopSum (ajGD n) n*(g t)^n
+  apply qar_a6_jet_value_top J g d hd0 hd ht _ t n _ (qar_a4_iter_length_bound 0 n)
+  intro a ha he
+  have hs := (qar_a4_gd_grade n a ha).2
+  have hz : a.2.sum=0 := by omega
+  rw [qar_a4_zero_sum_mon g t a.2 hz,he]
+
+theorem qar_a6_jet_flow_top1 (J : ℕ → ℝ → Polynomial ℂ) (g : ℝ → ℂ) (d : ℕ) (hd0 : 0<d)
+    (hd : ∀ j t, (J j t).natDegree≤d) (ht : ∀ j t, (J j t).coeff d=agActual g j t)
+    (n : ℕ) (t : ℝ) :
+    (qarA6JetFlow J 1 n t).coeff (d*n)=(n:ℂ)*qarA4PureCoefficient n*(g t)^(n-1)*agActual g 1 t := by
+  change (qarA6JetValue J (ajDiff (ajGD n)) t).coeff (d*n)=_
+  have h := qar_a6_jet_value_top J g d hd0 hd ht (ajDiff (ajGD n)) t n ((g t)^(n-1)*agActual g 1 t)
+    (qar_a4_iter_length_bound 1 n) (by
+      intro a ha he
+      have hs := (qar_a4_iter_grade 1 n a ha).2
+      have hz : a.2.sum=1 := by omega
+      rw [qar_a4_one_sum_mon g t a.2 hz,he])
+  rw [h,qar_a4_top_sum_diff]
+  unfold qarA4PureCoefficient
+  ring
+
+noncomputable def qarA6JetColumn (J : ℕ → ℝ → Polynomial ℂ) (d n i : ℕ) (t : ℝ) : Polynomial ℂ :=
+  Polynomial.X^(d*n-d*(i+1))*qarA6JetFlow J 1 (i+1) t
+
+theorem qar_a6_jet_column_degree (J : ℕ → ℝ → Polynomial ℂ) (d : ℕ) (hd : ∀ j t, (J j t).natDegree≤d)
+    (n i : ℕ) (hi : i<n) (t : ℝ) : (qarA6JetColumn J d n i t).natDegree≤d*n := by
+  unfold qarA6JetColumn
+  have hh : d*(i+1)≤d*n := Nat.mul_le_mul_left d (by omega)
+  have h := Polynomial.natDegree_mul_le_of_le
+    (show (Polynomial.X^(d*n-d*(i+1)) : Polynomial ℂ).natDegree≤d*n-d*(i+1) by simp)
+    (qar_a6_jet_flow_degree J d hd 1 (i+1) t)
+  exact h.trans (by omega)
+
+theorem qar_a6_jet_column_top (J : ℕ → ℝ → Polynomial ℂ) (g : ℝ → ℂ) (d : ℕ) (hd0 : 0<d)
+    (hd : ∀ j t, (J j t).natDegree≤d) (ht : ∀ j t, (J j t).coeff d=agActual g j t)
+    (n i : ℕ) (hi : i<n) (t : ℝ) : (qarA6JetColumn J d n i t).coeff (d*n)=qarA5Leading g i t := by
+  have hh : d*(i+1)≤d*n := Nat.mul_le_mul_left d (by omega)
+  have h := Polynomial.coeff_mul_add_eq_of_natDegree_le
+    (show (Polynomial.X^(d*n-d*(i+1)) : Polynomial ℂ).natDegree≤d*n-d*(i+1) by simp)
+    (qar_a6_jet_flow_degree J d hd 1 (i+1) t)
+  rw [show d*n-d*(i+1)+d*(i+1)=d*n by omega] at h
+  unfold qarA6JetColumn
+  rw [h,qar_a6_jet_flow_top1 J g d hd0 hd ht]
+  simp [qarA5Leading]
+
+theorem qar_a6_jet_column_eval (J : ℕ → ℝ → Polynomial ℂ) (V : ℝ → ℂ) (d n i : ℕ) (t : ℝ) (x : ℂ)
+    (h : ∀ j r, (J j r).eval x=agActual V j r) :
+    (qarA6JetColumn J d n i t).eval x=x^(d*n-d*(i+1))*aoF V 1 (i+1) t := by
+  simp [qarA6JetColumn,qar_a6_jet_flow_eval J V _ _ _ x h]
+
+theorem qar_a6_jet_rank_certificate (J : ℕ → ℝ → Polynomial ℂ) (g : ℝ → ℂ) (d : ℕ) (hd0 : 0<d)
+    (hd : ∀ j t, (J j t).natDegree≤d) (ht : ∀ j t, (J j t).coeff d=agActual g j t)
+    (hg : atSmooth g) (hi : (Set.range g).Infinite) (n : ℕ) :
+    ∃ R : Polynomial ℂ, R≠0 ∧ ∀ x, R.eval x≠0 →
+      qarA5Independent (fun i t => (qarA6JetColumn J d n i t).eval x) n := by
+  apply qar_a5_polynomial_rank_certificate _ n (d*n) (fun i h t => qar_a6_jet_column_degree J d hd n i h t)
+  intro c hc i hi'
+  apply qar_a5_leading_independent g hg hi n c _ i hi'
+  intro t
+  rw [← hc t]
+  apply Finset.sum_congr rfl
+  intro j hj
+  change c j*qarA5Leading g j t=c j*(qarA6JetColumn J d n j t).coeff (d*n)
+  rw [qar_a6_jet_column_top J g d hd0 hd ht n j (Finset.mem_range.mp hj) t]
+
+theorem qar_a6_jet_flow_independent (J : ℕ → ℝ → Polynomial ℂ) (V : ℝ → ℂ) (d n : ℕ) (x : ℂ)
+    (hx : x≠0) (he : ∀ j r, (J j r).eval x=agActual V j r)
+    (h : qarA5Independent (fun i t => (qarA6JetColumn J d n i t).eval x) n) :
+    qarA5Independent (fun i t => aoF V 1 (i+1) t) n := by
+  intro c hc i hi
+  let b : ℕ → ℂ := fun j => c j/x^(d*n-d*(j+1))
+  have hh (t : ℝ) : ∑ j ∈ Finset.range n, b j*(qarA6JetColumn J d n j t).eval x=0 := by
+    rw [← hc t]
+    apply Finset.sum_congr rfl
+    intro j _
+    rw [qar_a6_jet_column_eval J V d n j t x he]
+    unfold b
+    rw [← mul_assoc,div_mul_cancel₀ _ (pow_ne_zero _ hx)]
+  have hz := h b hh i hi
+  exact (div_eq_zero_iff.mp hz).resolve_right (pow_ne_zero _ hx)
+
+/-- Universal algebraic certificate for any family whose jets are polynomial
+in the coupling and whose top coefficients are the jets of one nonconstant
+profile. No assumption about lower polynomial coefficients is needed. -/
+theorem qar_a6_jet_stationary_certificate (J : ℕ → ℝ → Polynomial ℂ) (V : ℂ → ℝ → ℂ)
+    (g : ℝ → ℂ) (d : ℕ) (hd0 : 0<d)
+    (hd : ∀ j t, (J j t).natDegree≤d) (ht : ∀ j t, (J j t).coeff d=agActual g j t)
+    (he : ∀ x j t, (J j t).eval x=agActual (V x) j t) (hg : atSmooth g) (hi : (Set.range g).Infinite)
+    (n : ℕ) : ∃ R : Polynomial ℂ, R≠0 ∧ ∀ x, (0<n ∧ ∃ c : ℕ → ℂ,
+      ∀ t, ajValue (V x) (ajStationary n c) t=0) → R.eval x=0 := by
+  obtain ⟨P,hP,hcert⟩ := qar_a6_jet_rank_certificate J g d hd0 hd ht hg hi n
+  refine ⟨Polynomial.X*P,mul_ne_zero Polynomial.X_ne_zero hP,?_⟩
+  intro x hx
+  by_contra hne
+  have hp : x*P.eval x≠0 := by simpa using hne
+  have hx0 : x≠0 := fun hz => hp (by rw [hz,zero_mul])
+  have hp0 : P.eval x≠0 := fun hz => hp (by rw [hz,mul_zero])
+  obtain ⟨hn,c,hc⟩ := hx
+  exact qar_a5_stationary_relation _ n hn c hc
+    (qar_a6_jet_flow_independent J (V x) d n x hx0 (he x) (hcert x hp0))
+
+def qarA6PolyStationary (a : ℕ → ℝ → ℂ) (d n : ℕ) (x : ℂ) : Prop :=
+  0<n ∧ ∃ c : ℕ → ℂ, ∀ t, ajValue (qarA6PolyProfile a d x) (ajStationary n c) t=0
+
+theorem qar_a6_poly_stationary_certificate (a : ℕ → ℝ → ℂ) (h : ∀ i, atSmooth (a i))
+    (d : ℕ) (hd : 0<d) (hi : (Set.range (a d)).Infinite) (n : ℕ) :
+    ∃ R : Polynomial ℂ, R≠0 ∧ ∀ x, qarA6PolyStationary a d n x → R.eval x=0 :=
+  qar_a6_jet_stationary_certificate (qarA6PolyJet a d) (qarA6PolyProfile a d) (a d) d hd
+    (qar_a6_poly_jet_degree a d) (qar_a6_poly_jet_top a d)
+    (fun x j t => qar_a6_poly_jet_eval a h d j t x) (h d) hi n
+
+theorem qar_a6_poly_stationary_finite (a : ℕ → ℝ → ℂ) (h : ∀ i, atSmooth (a i))
+    (d : ℕ) (hd : 0<d) (hi : (Set.range (a d)).Infinite) (n : ℕ) :
+    {x : ℂ | qarA6PolyStationary a d n x}.Finite := by
+  obtain ⟨R,hR,hcert⟩ := qar_a6_poly_stationary_certificate a h d hd hi n
+  exact (qar_a5_polynomial_root_finite R hR).subset hcert
+
+theorem qar_a6_poly_stationary_countable (a : ℕ → ℝ → ℂ) (h : ∀ i, atSmooth (a i))
+    (d : ℕ) (hd : 0<d) (hi : (Set.range (a d)).Infinite) :
+    {x : ℂ | ∃ n, qarA6PolyStationary a d n x}.Countable := by
+  have he : {x : ℂ | ∃ n, qarA6PolyStationary a d n x}=⋃ n : ℕ, {x : ℂ | qarA6PolyStationary a d n x} := by ext x; simp
+  rw [he]
+  exact Set.countable_iUnion (fun n => (qar_a6_poly_stationary_finite a h d hd hi n).countable)
+
+end PolynomialFamiliesA6
+
+section QuantitativeA6
+open Set Polynomial
+open scoped BigOperators
+set_option maxHeartbeats 4000000
+
+def qarA6RankBound : ℕ → ℕ → ℕ
+  | 0, _ => 0
+  | n+1, d => qarA6RankBound n (d+d)+d
+
+theorem qar_a6_rank_bound_formula (n d : ℕ) : qarA6RankBound n d = d*(2^n-1) := by
+  induction n generalizing d with
+  | zero => simp [qarA6RankBound]
+  | succ n ih =>
+    rw [qarA6RankBound,ih,pow_succ]
+    have hp0 : 0<(2:ℕ)^n := by positivity
+    have hp : 1≤2^n := by omega
+    have he : 2^n*2-1=(2^n-1)+(2^n-1)+1 := by omega
+    rw [he]
+    ring
+
+theorem qar_a6_rank_certificate_degree (P : ℕ → ℝ → Polynomial ℂ) (n d : ℕ)
+    (hd : ∀ i<n, ∀ t, (P i t).natDegree≤d)
+    (hi : qarA5Independent (fun i t => (P i t).coeff d) n) :
+    ∃ R : Polynomial ℂ, R≠0 ∧ R.natDegree≤qarA6RankBound n d ∧ ∀ x, R.eval x≠0 →
+      qarA5Independent (fun i t => (P i t).eval x) n := by
+  induction n generalizing P d with
+  | zero => exact ⟨1,one_ne_zero,by simp [qarA6RankBound],fun _ _ => qar_a5_independent_zero _⟩
+  | succ n ih =>
+    obtain ⟨s,hs⟩ := qar_a5_independent_pivot _ n hi
+    let Q := qarA5Eliminate P n s
+    have hQd : ∀ i<n, ∀ t, (Q i t).natDegree≤d+d :=
+      fun i h t => qar_a5_eliminate_degree P n d s hd i h t
+    have hQi : qarA5Independent (fun i t => (Q i t).coeff (d+d)) n := by
+      intro c hc i h
+      apply qar_a5_independent_elimination (fun j t => (P j t).coeff d) n s hi hs c _ i h
+      intro t
+      rw [← hc t]
+      apply Finset.sum_congr rfl
+      intro j hj
+      change c j * ((P n s).coeff d * (P j t).coeff d - (P j s).coeff d * (P n t).coeff d) =
+        c j * (qarA5Eliminate P n s j t).coeff (d+d)
+      rw [qar_a5_eliminate_top P n d s hd j (Finset.mem_range.mp hj) t]
+    obtain ⟨R,hR,hRd,hcert⟩ := ih Q (d+d) hQd hQi
+    have hp : P n s≠0 := by
+      intro hz
+      apply hs
+      simp [hz]
+    refine ⟨R*P n s,mul_ne_zero hR hp,?_,?_⟩
+    · exact (Polynomial.natDegree_mul_le_of_le hRd (hd n (by omega) s)).trans (by simp [qarA6RankBound])
+    · intro x hx c hc i hi'
+      have hprod : R.eval x*(P n s).eval x≠0 := by simpa only [Polynomial.eval_mul] using hx
+      have hr : R.eval x≠0 := fun hz => hprod (by rw [hz,zero_mul])
+      have hp' : (P n s).eval x≠0 := fun hz => hprod (by rw [hz,mul_zero])
+      have hel := qar_a5_eliminate_relation (fun j t => (P j t).eval x) n s c hc
+      have hQrel : ∀ t, ∑ j ∈ Finset.range n, c j*(Q j t).eval x=0 := by
+        intro t
+        rw [← hel t]
+        apply Finset.sum_congr rfl
+        intro j _
+        change c j*(qarA5Eliminate P n s j t).eval x = _
+        rw [qar_a5_eliminate_eval]
+      have hzero := hcert x hr c hQrel
+      by_cases hlt : i<n
+      · exact hzero i hlt
+      · have he : i=n := by omega
+        subst i
+        have hlast := hc s
+        rw [Finset.sum_range_succ] at hlast
+        have hsum : ∑ j ∈ Finset.range n, c j*(P j s).eval x=0 := by
+          apply Finset.sum_eq_zero
+          intro j hj
+          rw [hzero j (Finset.mem_range.mp hj),zero_mul]
+        rw [hsum,zero_add] at hlast
+        exact (mul_eq_zero.mp hlast).resolve_right hp'
+
+theorem qar_a6_jet_rank_certificate_degree (J : ℕ → ℝ → Polynomial ℂ) (g : ℝ → ℂ) (d : ℕ) (hd0 : 0<d)
+    (hd : ∀ j t, (J j t).natDegree≤d) (ht : ∀ j t, (J j t).coeff d=agActual g j t)
+    (hg : atSmooth g) (hi : (Set.range g).Infinite) (n : ℕ) :
+    ∃ R : Polynomial ℂ, R≠0 ∧ R.natDegree≤qarA6RankBound n (d*n) ∧ ∀ x, R.eval x≠0 →
+      qarA5Independent (fun i t => (qarA6JetColumn J d n i t).eval x) n := by
+  apply qar_a6_rank_certificate_degree _ n (d*n) (fun i h t => qar_a6_jet_column_degree J d hd n i h t)
+  intro c hc i hi'
+  apply qar_a5_leading_independent g hg hi n c _ i hi'
+  intro t
+  rw [← hc t]
+  apply Finset.sum_congr rfl
+  intro j hj
+  change c j*qarA5Leading g j t=c j*(qarA6JetColumn J d n j t).coeff (d*n)
+  rw [qar_a6_jet_column_top J g d hd0 hd ht n j (Finset.mem_range.mp hj) t]
+
+theorem qar_a6_jet_stationary_certificate_degree (J : ℕ → ℝ → Polynomial ℂ) (V : ℂ → ℝ → ℂ)
+    (g : ℝ → ℂ) (d : ℕ) (hd0 : 0<d)
+    (hd : ∀ j t, (J j t).natDegree≤d) (ht : ∀ j t, (J j t).coeff d=agActual g j t)
+    (he : ∀ x j t, (J j t).eval x=agActual (V x) j t) (hg : atSmooth g) (hi : (Set.range g).Infinite)
+    (n : ℕ) : ∃ R : Polynomial ℂ, R≠0 ∧ R.natDegree≤1+qarA6RankBound n (d*n) ∧
+      ∀ x, (0<n ∧ ∃ c : ℕ → ℂ, ∀ t, ajValue (V x) (ajStationary n c) t=0) → R.eval x=0 := by
+  obtain ⟨P,hP,hPd,hcert⟩ := qar_a6_jet_rank_certificate_degree J g d hd0 hd ht hg hi n
+  refine ⟨Polynomial.X*P,mul_ne_zero Polynomial.X_ne_zero hP,?_,?_⟩
+  · exact Polynomial.natDegree_mul_le_of_le (by simp) hPd
+  · intro x hx
+    by_contra hne
+    have hp : x*P.eval x≠0 := by simpa using hne
+    have hx0 : x≠0 := fun hz => hp (by rw [hz,zero_mul])
+    have hp0 : P.eval x≠0 := fun hz => hp (by rw [hz,mul_zero])
+    obtain ⟨hn,c,hc⟩ := hx
+    exact qar_a5_stationary_relation _ n hn c hc
+      (qar_a6_jet_flow_independent J (V x) d n x hx0 (he x) (hcert x hp0))
+
+theorem qar_a6_poly_stationary_degree (a : ℕ → ℝ → ℂ) (h : ∀ i, atSmooth (a i))
+    (d : ℕ) (hd : 0<d) (hi : (Set.range (a d)).Infinite) (n : ℕ) :
+    ∃ R : Polynomial ℂ, R≠0 ∧ R.natDegree≤1+d*n*(2^n-1) ∧ ∀ x, qarA6PolyStationary a d n x → R.eval x=0 := by
+  obtain ⟨R,hR,hdeg,hcert⟩ := qar_a6_jet_stationary_certificate_degree (qarA6PolyJet a d) (qarA6PolyProfile a d) (a d) d hd
+    (qar_a6_poly_jet_degree a d) (qar_a6_poly_jet_top a d)
+    (fun x j t => qar_a6_poly_jet_eval a h d j t x) (h d) hi n
+  rw [qar_a6_rank_bound_formula] at hdeg
+  exact ⟨R,hR,hdeg,hcert⟩
+
+theorem qar_a6_root_cover (P : Polynomial ℂ) (hP : P≠0) :
+    ∃ F : Finset ℂ, F.card≤P.natDegree ∧ ∀ x, P.eval x=0 → x∈F := by
+  classical
+  refine ⟨P.roots.toFinset,(Multiset.toFinset_card_le _).trans (Polynomial.card_roots' P),?_⟩
+  intro x hx
+  exact Multiset.mem_toFinset.mpr ((Polynomial.mem_roots hP).mpr hx)
+
+theorem qar_a6_poly_order_card_bound (a : ℕ → ℝ → ℂ) (h : ∀ i, atSmooth (a i))
+    (d : ℕ) (hd : 0<d) (hi : (Set.range (a d)).Infinite) (n : ℕ) :
+    ∃ F : Finset ℂ, F.card≤1+d*n*(2^n-1) ∧ ∀ x, qarA6PolyStationary a d n x → x∈F := by
+  obtain ⟨P,hP,hdeg,hcert⟩ := qar_a6_poly_stationary_degree a h d hd hi n
+  obtain ⟨F,hF,hcover⟩ := qar_a6_root_cover P hP
+  exact ⟨F,hF.trans hdeg,fun x hx => hcover x (hcert x hx)⟩
+
+theorem qar_a6_poly_order_sample_bound (a : ℕ → ℝ → ℂ) (h : ∀ i, atSmooth (a i))
+    (d : ℕ) (hd : 0<d) (hi : (Set.range (a d)).Infinite) (n : ℕ)
+    (F : Finset ℂ) (hF : ∀ x∈F, qarA6PolyStationary a d n x) : F.card≤1+d*n*(2^n-1) := by
+  obtain ⟨G,hG,hcov⟩ := qar_a6_poly_order_card_bound a h d hd hi n
+  exact (Finset.card_le_card (fun x hx => hcov x (hF x hx))).trans hG
+
+def qarA6OrderBudget (d : ℕ) : ℕ → ℕ
+  | 0 => 0
+  | N+1 => qarA6OrderBudget d N+(1+d*(N+1)*(2^(N+1)-1))
+
+theorem qar_a6_poly_bounded_order_cover (a : ℕ → ℝ → ℂ) (h : ∀ i, atSmooth (a i))
+    (d : ℕ) (hd : 0<d) (hi : (Set.range (a d)).Infinite) (N : ℕ) :
+    ∃ F : Finset ℂ, F.card≤qarA6OrderBudget d N ∧ ∀ x n, n≤N → qarA6PolyStationary a d n x → x∈F := by
+  classical
+  induction N with
+  | zero =>
+    refine ⟨∅,by simp [qarA6OrderBudget],?_⟩
+    intro x n hn hx
+    have hp := hx.1
+    omega
+  | succ N ih =>
+    obtain ⟨F,hF,hcov⟩ := ih
+    obtain ⟨G,hG,hGc⟩ := qar_a6_poly_order_card_bound a h d hd hi (N+1)
+    refine ⟨F∪G,?_,?_⟩
+    · exact (Finset.card_union_le F G).trans (by simpa [qarA6OrderBudget] using Nat.add_le_add hF hG)
+    · intro x n hn hx
+      apply Finset.mem_union.mpr
+      by_cases hle : n≤N
+      · exact Or.inl (hcov x n hle hx)
+      · have he : n=N+1 := by omega
+        subst n
+        exact Or.inr (hGc x hx)
+
+theorem qar_a6_poly_bounded_order_sample_bound (a : ℕ → ℝ → ℂ) (h : ∀ i, atSmooth (a i))
+    (d : ℕ) (hd : 0<d) (hi : (Set.range (a d)).Infinite) (N : ℕ)
+    (F : Finset ℂ) (hF : ∀ x∈F, ∃ n≤N, qarA6PolyStationary a d n x) :
+    F.card≤qarA6OrderBudget d N := by
+  obtain ⟨G,hG,hcov⟩ := qar_a6_poly_bounded_order_cover a h d hd hi N
+  apply (Finset.card_le_card ?_).trans hG
+  intro x hx
+  obtain ⟨n,hn,hs⟩ := hF x hx
+  exact hcov x n hn hs
+
+end QuantitativeA6
+
+
+section RealParameterObstruction
+open Set
+
+theorem affine_real_stationary_countable (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) :
+    {x : ℝ | ∃ n, qarA5StationaryAt f g n (x : ℂ)}.Countable := by
+  exact (qar_a5_stationary_parameters_countable f g hf hg hi).preimage Complex.ofReal_injective
+
+theorem affine_real_stationary_no_interval (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) (a b : ℝ) (hab : a < b) :
+    ¬ (∀ x ∈ Set.Ioo a b, ∃ n, qarA5StationaryAt f g n (x : ℂ)) := by
+  intro h
+  exact qar_a5_interval_uncountable a b hab
+    ((affine_real_stationary_countable f g hf hg hi).mono (fun x hx => h x hx))
+
+theorem polynomial_real_stationary_countable (a : ℕ → ℝ → ℂ) (h : ∀ i, atSmooth (a i))
+    (d : ℕ) (hd : 0 < d) (hi : (Set.range (a d)).Infinite) :
+    {x : ℝ | ∃ n, qarA6PolyStationary a d n (x : ℂ)}.Countable := by
+  exact (qar_a6_poly_stationary_countable a h d hd hi).preimage Complex.ofReal_injective
+
+theorem polynomial_real_stationary_no_interval (a : ℕ → ℝ → ℂ) (h : ∀ i, atSmooth (a i))
+    (d : ℕ) (hd : 0 < d) (hi : (Set.range (a d)).Infinite) (lo hi' : ℝ) (hlt : lo < hi') :
+    ¬ (∀ x ∈ Set.Ioo lo hi', ∃ n, qarA6PolyStationary a d n (x : ℂ)) := by
+  intro hall
+  exact qar_a5_interval_uncountable lo hi' hlt
+    ((polynomial_real_stationary_countable a h d hd hi).mono (fun x hx => hall x hx))
+
+end RealParameterObstruction
+
+open EBP.AX93IBP EBP.AX97 EBP.AX102 EBP.AX103 EBP.AX105 EBP.AX106
+open EBP.AX108 EBP.AX111 EBP.AX122 EBP.AX123 EBP.AX124 EBP.AX125 EBP.AX127
+
+-- Smooth derivative closure used by the imported scalar transport calculus.
+abbrev qar_a14_LSeries_Smooth (f : ℝ → ℝ) := SmoothR f
+theorem qar_a14_LSeries_smooth_deriv {f : ℝ → ℝ} (h : qar_a14_LSeries_Smooth f) :
+    qar_a14_LSeries_Smooth (deriv f) := (contDiff_infty_iff_deriv.mp h).2
+section A23EulerTransport
+open Set Filter Topology MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+-- For order n, m=n+1 is strictly positive, including the first log term.
+def qarA23Transport (n : ℕ) (F : ℝ→ℝ) (r : ℝ) : ℝ :=
+  unitIntegral (fun u=>u^n*F (r*u))
+
+theorem qar_a23_moment (n : ℕ) : unitIntegral (fun u=>u^n)=1/((n:ℝ)+1) := by
+  unfold unitIntegral
+  have hd (u : ℝ) : HasDerivAt (fun v : ℝ=>v^(n+1)/((n:ℝ)+1)) (u^n) u := by
+    apply (((hasDerivAt_id u).pow (n+1)).div_const ((n:ℝ)+1)).congr_deriv
+    simp only [id_eq,Nat.cast_add,Nat.cast_one,Nat.add_sub_cancel]
+    field_simp [show (n:ℝ)+1≠0 by positivity]
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (fun u _=>hd u) ((continuous_id.pow n).intervalIntegrable 0 1)]
+  simp
+
+theorem qar_a23_transport_diagonal (n : ℕ) (F : ℝ→ℝ) : qarA23Transport n F 0=F 0/((n:ℝ)+1) := by
+  unfold qarA23Transport
+  have h : (fun u : ℝ=>u^n*F (0*u))=(fun u : ℝ=>F 0*u^n) := by funext u; rw [zero_mul,mul_comm]
+  rw [h,ax105_integral_mul_const,qar_a23_moment]
+  ring
+
+theorem qar_a23_transport_smooth (n : ℕ) (F : ℝ→ℝ) (hF : SmoothR F) : SmoothR (qarA23Transport n F) := by
+  unfold qarA23Transport unitIntegral
+  exact ax106_integral_smooth (fun z : ℝ×ℝ=>z.2^n*F (z.1*z.2)) ((contDiff_snd.pow n).mul (hF.comp (contDiff_fst.mul contDiff_snd)))
+
+theorem qar_a23_transport_add (n : ℕ) (F G : ℝ→ℝ) (hF : Continuous F) (hG : Continuous G) (r : ℝ) :
+    qarA23Transport n (fun s=>F s+G s) r=qarA23Transport n F r+qarA23Transport n G r := by
+  unfold qarA23Transport
+  rw [show (fun u : ℝ=>u^n*(F (r*u)+G (r*u)))=(fun u=>u^n*F (r*u)+u^n*G (r*u)) by funext u; ring]
+  exact ax105_integral_add _ _ ((continuous_id.pow n).mul (hF.comp (continuous_const.mul continuous_id)))
+    ((continuous_id.pow n).mul (hG.comp (continuous_const.mul continuous_id)))
+
+theorem qar_a23_transport_scale (n : ℕ) (F : ℝ→ℝ) (c r : ℝ) :
+    qarA23Transport n (fun s=>c*F s) r=c*qarA23Transport n F r := by
+  unfold qarA23Transport
+  rw [show (fun u : ℝ=>u^n*(c*F (r*u)))=(fun u=>c*(u^n*F (r*u))) by funext u; ring]
+  exact ax105_integral_mul_const _ _
+
+theorem qar_a23_transport_const (n : ℕ) (c r : ℝ) : qarA23Transport n (fun _=>c) r=c/((n:ℝ)+1) := by
+  unfold qarA23Transport
+  rw [show (fun u : ℝ=>u^n*c)=(fun u=>c*u^n) by funext u; ring,ax105_integral_mul_const,qar_a23_moment]
+  ring
+
+theorem qar_a23_transport_monomial (n j : ℕ) (r : ℝ) :
+    qarA23Transport n (fun s=>s^j) r=r^j/((n:ℝ)+(j:ℝ)+1) := by
+  unfold qarA23Transport
+  rw [show (fun u : ℝ=>u^n*(r*u)^j)=(fun u=>r^j*u^(n+j)) by funext u; rw [mul_pow,pow_add]; ring,
+    ax105_integral_mul_const,qar_a23_moment,Nat.cast_add]
+  ring
+
+theorem qar_a23_transport_primitive (n : ℕ) (F : ℝ→ℝ) (r : ℝ) :
+    primitive (fun s=>s^n*F s) 0 r=r^(n+1)*qarA23Transport n F r := by
+  rw [ax105_primitive_mean]
+  have h : unitMean (fun s=>s^n*F s) 0 r=r^n*qarA23Transport n F r := by
+    unfold unitMean qarA23Transport
+    change unitIntegral (fun u=> (0+(r-0)*u)^n*F (0+(r-0)*u))=_
+    rw [← ax105_integral_mul_const]
+    apply ax105_integral_congr
+    intro u
+    simp only [sub_zero,zero_add,mul_pow]; ring
+  rw [h,pow_succ]; ring
+
+theorem qar_a23_weighted_transport_derivative (n : ℕ) (F : ℝ→ℝ) (hF : Continuous F) (r : ℝ) :
+    HasDerivAt (fun s=>s^(n+1)*qarA23Transport n F s) (r^n*F r) r := by
+  have h := ax97_primitive_derivative (fun s=>s^n*F s) ((continuous_id.pow n).mul hF) 0 r
+  rw [show primitive (fun s=>s^n*F s) 0=(fun s=>s^(n+1)*qarA23Transport n F s) from funext (qar_a23_transport_primitive n F)] at h
+  exact h
+
+theorem qar_a23_transport_equation (n : ℕ) (F : ℝ→ℝ) (hF : SmoothR F) (r : ℝ) :
+    r*deriv (qarA23Transport n F) r+((n:ℝ)+1)*qarA23Transport n F r=F r := by
+  by_cases hr : r=0
+  · subst r
+    rw [zero_mul,zero_add,qar_a23_transport_diagonal]
+    field_simp [show (n:ℝ)+1≠0 by positivity]
+  · have hd := ((qar_a23_transport_smooth n F hF).differentiable (by simp) r).hasDerivAt
+    have h := (((hasDerivAt_id r).pow (n+1)).mul hd).unique (qar_a23_weighted_transport_derivative n F hF.continuous r)
+    change ((n+1:ℕ):ℝ)*r^(n+1-1)*1*qarA23Transport n F r+r^(n+1)*deriv (qarA23Transport n F) r=r^n*F r at h
+    simp only [Nat.cast_add,Nat.cast_one,Nat.add_sub_cancel,mul_one,pow_succ r n] at h
+    have he : r^n*(r*deriv (qarA23Transport n F) r+((n:ℝ)+1)*qarA23Transport n F r-F r)=0 := by linear_combination h
+    exact sub_eq_zero.mp ((mul_eq_zero.mp he).resolve_left (pow_ne_zero n hr))
+
+theorem qar_a23_transport_solution_unique (n : ℕ) (F V : ℝ→ℝ) (hF : SmoothR F) (hV : SmoothR V)
+    (h : ∀ r,r*deriv V r+((n:ℝ)+1)*V r=F r) : V=qarA23Transport n F := by
+  have hd (r : ℝ) : HasDerivAt (fun s=>s^(n+1)*(V s-qarA23Transport n F s)) 0 r := by
+    have h1 := (hV.differentiable (by simp) r).hasDerivAt
+    have h2 := ((qar_a23_transport_smooth n F hF).differentiable (by simp) r).hasDerivAt
+    apply (((hasDerivAt_id r).pow (n+1)).mul (h1.sub h2)).congr_deriv
+    change ((n+1:ℕ):ℝ)*r^(n+1-1)*1*(V r-qarA23Transport n F r)+r^(n+1)*(deriv V r-deriv (qarA23Transport n F) r)=0
+    simp only [Nat.cast_add,Nat.cast_one,Nat.add_sub_cancel,mul_one,pow_succ r n]
+    linear_combination r^n*(h r-qar_a23_transport_equation n F hF r)
+  have he (r : ℝ) : r^(n+1)*(V r-qarA23Transport n F r)=0 := by
+    have hc := is_const_of_deriv_eq_zero (fun s=>(hd s).differentiableAt) (fun s=>(hd s).deriv) r 0
+    simpa using hc
+  funext r
+  by_cases hr : r=0
+  · subst r
+    have h0 := h 0
+    rw [zero_mul,zero_add] at h0
+    rw [qar_a23_transport_diagonal,eq_div_iff (show (n:ℝ)+1≠0 by positivity)]
+    simpa [mul_comm] using h0
+  · exact sub_eq_zero.mp ((mul_eq_zero.mp (he r)).resolve_left (pow_ne_zero _ hr))
+
+-- Parameter-dependent sources: smoothness in the endpoint and the initial
+-- point follows from the same fixed-interval integration theorem.
+def qarA23TransportJoint (n : ℕ) (F : ℝ×ℝ→ℝ) (z : ℝ×ℝ) : ℝ :=
+  unitIntegral (fun u=>u^n*F (z.1,z.2*u))
+
+theorem qar_a23_transport_joint_smooth (n : ℕ) (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) :
+    ContDiff ℝ smOrder (qarA23TransportJoint n F) := by
+  unfold qarA23TransportJoint unitIntegral
+  have hmap : ContDiff ℝ smOrder (fun z : (ℝ × ℝ) × ℝ => (z.1.1,z.1.2*z.2)) :=
+    (contDiff_fst.comp contDiff_fst).prodMk ((contDiff_snd.comp contDiff_fst).mul contDiff_snd)
+  exact ax106_integral_smooth (fun z : (ℝ × ℝ) × ℝ => z.2^n*F (z.1.1,z.1.2*z.2))
+    ((contDiff_snd.pow n).mul (hF.comp hmap))
+
+theorem qar_a23_transport_joint_slice (n : ℕ) (F : ℝ×ℝ→ℝ) (x r : ℝ) :
+    qarA23TransportJoint n F (x,r)=qarA23Transport n (fun s=>F (x,s)) r := rfl
+
+theorem qar_a23_transport_joint_diagonal (n : ℕ) (F : ℝ×ℝ→ℝ) (x : ℝ) :
+    qarA23TransportJoint n F (x,0)=F (x,0)/((n:ℝ)+1) := by
+  rw [qar_a23_transport_joint_slice]
+  exact qar_a23_transport_diagonal n (fun s : ℝ => F (x,s))
+
+theorem qar_a23_transport_joint_equation (n : ℕ) (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (x r : ℝ) :
+    r*deriv (fun s=>qarA23TransportJoint n F (x,s)) r+((n:ℝ)+1)*qarA23TransportJoint n F (x,r)=F (x,r) :=
+  qar_a23_transport_equation n _ (hF.comp (contDiff_const.prodMk contDiff_id)) r
+
+-- General recursion: the caller supplies the normalized differential
+-- source at each order. The construction is not a Borel summation claim.
+def qarA23TransportHierarchy (A : ℝ→ℝ) (P : ℕ→(ℝ→ℝ)→(ℝ→ℝ)) : ℕ→ℝ→ℝ
+  | 0 => A
+  | n+1 => qarA23Transport n (P n (qarA23TransportHierarchy A P n))
+
+theorem qar_a23_hierarchy_smooth (A : ℝ→ℝ) (P : ℕ→(ℝ→ℝ)→(ℝ→ℝ)) (hA : SmoothR A)
+    (hP : ∀ n f,SmoothR f→SmoothR (P n f)) (n : ℕ) : SmoothR (qarA23TransportHierarchy A P n) := by
+  induction n with
+  | zero => exact hA
+  | succ n ih => exact qar_a23_transport_smooth n _ (hP n _ ih)
+
+theorem qar_a23_hierarchy_equation (A : ℝ→ℝ) (P : ℕ→(ℝ→ℝ)→(ℝ→ℝ)) (hA : SmoothR A)
+    (hP : ∀ n f,SmoothR f→SmoothR (P n f)) (n : ℕ) (r : ℝ) :
+    r*deriv (qarA23TransportHierarchy A P (n+1)) r+((n:ℝ)+1)*qarA23TransportHierarchy A P (n+1) r=
+      P n (qarA23TransportHierarchy A P n) r :=
+  qar_a23_transport_equation n _ (hP n _ (qar_a23_hierarchy_smooth A P hA hP n)) r
+
+theorem qar_a23_hierarchy_diagonal (A : ℝ→ℝ) (P : ℕ→(ℝ→ℝ)→(ℝ→ℝ)) (n : ℕ) :
+    qarA23TransportHierarchy A P (n+1) 0=P n (qarA23TransportHierarchy A P n) 0/((n:ℝ)+1) := qar_a23_transport_diagonal n _
+
+theorem qar_a23_hierarchy_unique (A : ℝ→ℝ) (P : ℕ→(ℝ→ℝ)→(ℝ→ℝ)) (V : ℕ→ℝ→ℝ) (_hA : SmoothR A)
+    (hP : ∀ n f,SmoothR f→SmoothR (P n f)) (hV : ∀ n,SmoothR (V n)) (h0 : V 0=A)
+    (h : ∀ n r,r*deriv (V (n+1)) r+((n:ℝ)+1)*V (n+1) r=P n (V n) r) : V=qarA23TransportHierarchy A P := by
+  funext n
+  induction n with
+  | zero => exact h0
+  | succ n ih =>
+    change V (n+1)=qarA23Transport n (P n (qarA23TransportHierarchy A P n))
+    rw [← ih]
+    exact qar_a23_transport_solution_unique n _ _ (hP n _ (hV n)) (hV (n+1)) (h n)
+
+-- Change from the normalized coefficient v to the physical U*v, for a
+-- genuine positive transport factor U. These identities express the
+-- integrating-factor reduction without imposing a new geometric axiom.
+theorem qar_a23_transport_product_rate (r u du v dv b : ℝ) (n : ℕ)
+    (h : 2*r*du+(b-4)*u=0) :
+    2*r*(du*v+u*dv)+(b-4+2*((n:ℝ)+1))*(u*v)=2*u*(r*dv+((n:ℝ)+1)*v) := by
+  linear_combination v*h
+
+theorem qar_a23_transport_physical_equation (U F : ℝ→ℝ) (hU : SmoothR U) (hF : SmoothR F) (n : ℕ) (r b : ℝ)
+    (hu : 2*r*deriv U r+(b-4)*U r=0) :
+    2*r*deriv (fun s=>U s*qarA23Transport n F s) r+(b-4+2*((n:ℝ)+1))*(U r*qarA23Transport n F r)=2*U r*F r := by
+  have h1 := (hU.differentiable (by simp) r).hasDerivAt
+  have h2 := ((qar_a23_transport_smooth n F hF).differentiable (by simp) r).hasDerivAt
+  have hd : deriv (fun s => U s*qarA23Transport n F s) r =
+      deriv U r*qarA23Transport n F r+U r*deriv (qarA23Transport n F) r := by
+    exact (h1.mul h2).deriv
+  rw [hd,qar_a23_transport_product_rate _ _ _ _ _ _ n hu,qar_a23_transport_equation n F hF r]
+
+theorem qar_a23_transport_physical_diagonal (U F : ℝ→ℝ) (n : ℕ) (h : U 0=1) :
+    U 0*qarA23Transport n F 0=F 0/((n:ℝ)+1) := by rw [h,one_mul,qar_a23_transport_diagonal]
+
+-- Smooth source from a normalized second-order field operator; this is a
+-- real differential construction on the affine ray, not the full spacetime P.
+def qarA23RayOperator (a b c : ℝ→ℝ) (f : ℝ→ℝ) (r : ℝ) : ℝ :=
+  a r*deriv (deriv f) r+b r*deriv f r+c r*f r
+
+theorem qar_a23_ray_operator_smooth (a b c f : ℝ→ℝ) (ha : SmoothR a) (hb : SmoothR b) (hc : SmoothR c) (hf : SmoothR f) :
+    SmoothR (qarA23RayOperator a b c f) :=
+  ((ha.mul (qar_a14_LSeries_smooth_deriv (qar_a14_LSeries_smooth_deriv hf))).add (hb.mul (qar_a14_LSeries_smooth_deriv hf))).add (hc.mul hf)
+
+theorem qar_a23_ray_hierarchy_smooth (U a b c : ℝ→ℝ) (hU : SmoothR U) (ha : SmoothR a) (hb : SmoothR b) (hc : SmoothR c) (n : ℕ) :
+    SmoothR (qarA23TransportHierarchy U (fun _ f=>qarA23RayOperator a b c f) n) :=
+  qar_a23_hierarchy_smooth U _ hU (fun _ f hf=>qar_a23_ray_operator_smooth a b c f ha hb hc hf) n
+
+theorem qar_a23_ray_hierarchy_equation (U a b c : ℝ→ℝ) (hU : SmoothR U) (ha : SmoothR a) (hb : SmoothR b) (hc : SmoothR c) (n : ℕ) (r : ℝ) :
+    r*deriv (qarA23TransportHierarchy U (fun _ f=>qarA23RayOperator a b c f) (n+1)) r+
+      ((n:ℝ)+1)*qarA23TransportHierarchy U (fun _ f=>qarA23RayOperator a b c f) (n+1) r=
+      qarA23RayOperator a b c (qarA23TransportHierarchy U (fun _ f=>qarA23RayOperator a b c f) n) r :=
+  qar_a23_hierarchy_equation U _ hU (fun _ f hf=>qar_a23_ray_operator_smooth a b c f ha hb hc hf) n r
+
+end
+end A23EulerTransport
+
+
+section A24ReducedTransport
+open Set Filter Topology MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+-- (s,r) denotes initial time and signed time displacement, t=s+r.
+-- U=1 for the reduced flat principal symbol. V_n is the coefficient of
+-- sigma^n log sigma, sigma=((t-s)^2-|x-y|^2)/2.
+def qarA24Time (z : ℝ×ℝ) : ℝ := z.1+z.2
+
+def qarA24Q (q : ℝ→ℝ) (z : ℝ×ℝ) : ℝ := q (qarA24Time z)
+
+def qarA24P (q : ℝ→ℝ) (F : ℝ×ℝ→ℝ) (z : ℝ×ℝ) : ℝ :=
+  lastDerivative (lastDerivative F) z+qarA24Q q z*F z
+
+theorem qar_a24_time_smooth : ContDiff ℝ smOrder qarA24Time := contDiff_fst.add contDiff_snd
+
+theorem qar_a24_q_smooth (q : ℝ→ℝ) (hq : SmoothR q) : ContDiff ℝ smOrder (qarA24Q q) := hq.comp qar_a24_time_smooth
+
+theorem qar_a24_P_smooth (q : ℝ→ℝ) (hq : SmoothR q) (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) :
+    ContDiff ℝ smOrder (qarA24P q F) :=
+  (ax106_last_smooth _ (ax106_last_smooth F hF)).add ((qar_a24_q_smooth q hq).mul hF)
+
+theorem qar_a24_last_const (c : ℝ) (z : ℝ×ℝ) : lastDerivative (fun _ : ℝ×ℝ=>c) z=0 := by
+  unfold lastDerivative
+  simp
+
+theorem qar_a24_P_const (q : ℝ→ℝ) (c : ℝ) (z : ℝ×ℝ) : qarA24P q (fun _=>c) z=qarA24Q q z*c := by
+  unfold qarA24P
+  rw [show lastDerivative (fun _ : ℝ×ℝ=>c)=fun _=>0 from funext (qar_a24_last_const c),qar_a24_last_const,zero_add]
+
+theorem qar_a24_P_slice (q : ℝ→ℝ) (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (s r : ℝ) :
+    qarA24P q F (s,r)=deriv (deriv (fun u=>F (s,u))) r+q (s+r)*F (s,r) := by
+  have he : deriv (fun u=>F (s,u))=fun u=>lastDerivative F (s,u) := funext (fun u=>(ax106_last_derivative F hF s u).deriv)
+  rw [he,(ax106_last_derivative (lastDerivative F) (ax106_last_smooth F hF) s r).deriv]; rfl
+
+def qarA24V (q : ℝ→ℝ) : ℕ→ℝ×ℝ→ℝ
+  | 0 => qarA23TransportJoint 0 (fun z=>-qarA24Q q z/2)
+  | n+1 => qarA23TransportJoint (n+1) (fun z=>-qarA24P q (qarA24V q n) z/(2*((n:ℝ)+1)))
+
+theorem qar_a24_V_smooth (q : ℝ→ℝ) (hq : SmoothR q) (n : ℕ) : ContDiff ℝ smOrder (qarA24V q n) := by
+  induction n with
+  | zero => exact qar_a23_transport_joint_smooth 0 _ ((qar_a24_q_smooth q hq).neg.div_const 2)
+  | succ n ih => exact qar_a23_transport_joint_smooth (n+1) _ ((qar_a24_P_smooth q hq _ ih).neg.div_const _)
+
+theorem qar_a24_transport_last (n : ℕ) (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (s r : ℝ) :
+    r*lastDerivative (qarA23TransportJoint n F) (s,r)+((n:ℝ)+1)*qarA23TransportJoint n F (s,r)=F (s,r) := by
+  have h := qar_a23_transport_joint_equation n F hF s r
+  rw [(ax106_last_derivative _ (qar_a23_transport_joint_smooth n F hF) s r).deriv] at h
+  exact h
+
+theorem qar_a24_V0_equation (q : ℝ→ℝ) (hq : SmoothR q) (s r : ℝ) :
+    2*r*lastDerivative (qarA24V q 0) (s,r)+2*qarA24V q 0 (s,r)= -q (s+r) := by
+  have h := qar_a24_transport_last 0 (fun z=>-qarA24Q q z/2) ((qar_a24_q_smooth q hq).neg.div_const 2) s r
+  simp only [Nat.cast_zero,zero_add,one_mul,qarA24Q,qarA24Time] at h
+  change r*lastDerivative (qarA24V q 0) (s,r)+qarA24V q 0 (s,r)= -q (s+r)/2 at h
+  linarith
+
+theorem qar_a24_V_succ_equation (q : ℝ→ℝ) (hq : SmoothR q) (n : ℕ) (s r : ℝ) :
+    2*((n:ℝ)+1)*(r*lastDerivative (qarA24V q (n+1)) (s,r)+((n:ℝ)+2)*qarA24V q (n+1) (s,r))=
+      -qarA24P q (qarA24V q n) (s,r) := by
+  have h := qar_a24_transport_last (n+1) (fun z=>-qarA24P q (qarA24V q n) z/(2*((n:ℝ)+1)))
+    ((qar_a24_P_smooth q hq _ (qar_a24_V_smooth q hq n)).neg.div_const _) s r
+  change r*lastDerivative (qarA24V q (n+1)) (s,r)+(((n+1:ℕ):ℝ)+1)*qarA24V q (n+1) (s,r)=_ at h
+  push_cast at h
+  have h' : r*lastDerivative (qarA24V q (n+1)) (s,r)+((n:ℝ)+2)*qarA24V q (n+1) (s,r)=
+      -qarA24P q (qarA24V q n) (s,r)/(2*((n:ℝ)+1)) := by linarith only [h]
+  rw [h']
+  field_simp [show (n:ℝ)+1≠0 by positivity]
+
+theorem qar_a24_V0_diagonal (q : ℝ→ℝ) (s : ℝ) : qarA24V q 0 (s,0)= -q s/2 := by
+  change qarA23TransportJoint 0 (fun z=>-qarA24Q q z/2) (s,0)=_
+  rw [qar_a23_transport_joint_diagonal]
+  simp [qarA24Q,qarA24Time]
+
+theorem qar_a24_V_succ_diagonal (q : ℝ→ℝ) (n : ℕ) (s : ℝ) :
+    qarA24V q (n+1) (s,0)= -qarA24P q (qarA24V q n) (s,0)/(2*((n:ℝ)+1)*((n:ℝ)+2)) := by
+  change qarA23TransportJoint (n+1) (fun z=>-qarA24P q (qarA24V q n) z/(2*((n:ℝ)+1))) (s,0)=_
+  rw [qar_a23_transport_joint_diagonal]
+  push_cast
+  rw [div_div]
+  congr 1; ring
+
+theorem qar_a24_joint_transport_unique (n : ℕ) (F V : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (hV : ContDiff ℝ smOrder V)
+    (h : ∀ s r,r*lastDerivative V (s,r)+((n:ℝ)+1)*V (s,r)=F (s,r)) : V=qarA23TransportJoint n F := by
+  funext z
+  obtain ⟨s,r⟩ := z
+  have he := qar_a23_transport_solution_unique n (fun u=>F (s,u)) (fun u=>V (s,u))
+    (hF.comp (contDiff_const.prodMk contDiff_id)) (hV.comp (contDiff_const.prodMk contDiff_id)) (fun u=>by
+      rw [(ax106_last_derivative V hV s u).deriv]
+      exact h s u)
+  rw [qar_a23_transport_joint_slice]
+  exact congrFun he r
+
+theorem qar_a24_V0_unique (q : ℝ→ℝ) (hq : SmoothR q) (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F)
+    (h : ∀ s r,2*r*lastDerivative F (s,r)+2*F (s,r)= -q (s+r)) : F=qarA24V q 0 := by
+  apply qar_a24_joint_transport_unique 0 (fun z=>-qarA24Q q z/2) F ((qar_a24_q_smooth q hq).neg.div_const 2) hF
+  intro s r
+  simp only [Nat.cast_zero,zero_add,one_mul,qarA24Q,qarA24Time]
+  linarith [h s r]
+
+theorem qar_a24_V_unique (q : ℝ→ℝ) (hq : SmoothR q) (V : ℕ→ℝ×ℝ→ℝ) (hV : ∀ n,ContDiff ℝ smOrder (V n))
+    (h0 : ∀ s r,2*r*lastDerivative (V 0) (s,r)+2*V 0 (s,r)= -q (s+r))
+    (hs : ∀ (n : ℕ) (s r : ℝ),2*((n:ℝ)+1)*(r*lastDerivative (V (n+1)) (s,r)+((n:ℝ)+2)*V (n+1) (s,r))= -qarA24P q (V n) (s,r)) : V=qarA24V q := by
+  funext n
+  induction n with
+  | zero => exact qar_a24_V0_unique q hq _ (hV 0) h0
+  | succ n ih =>
+    change V (n+1)=qarA23TransportJoint (n+1) (fun z=>-qarA24P q (qarA24V q n) z/(2*((n:ℝ)+1)))
+    rw [← ih]
+    apply qar_a24_joint_transport_unique (n+1) _ _ ((qar_a24_P_smooth q hq _ (hV n)).neg.div_const _) (hV (n+1))
+    intro s r
+    push_cast
+    apply (eq_div_iff (show 2*((n:ℝ)+1)≠0 by positivity)).2
+    linear_combination hs n s r
+
+end
+end A24ReducedTransport
+
+
+section A24TransportJets
+open Set Filter Topology MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+theorem qar_a24_transport_deriv (n : ℕ) (F : ℝ→ℝ) (hF : SmoothR F) :
+    deriv (qarA23Transport n F)=qarA23Transport (n+1) (deriv F) := by
+  let G := qarA23Transport n F
+  have hG : SmoothR G := qar_a23_transport_smooth n F hF
+  have hG' : SmoothR (deriv G) := qar_a14_LSeries_smooth_deriv hG
+  have he : (fun r=>r*deriv G r+((n:ℝ)+1)*G r)=F := funext (qar_a23_transport_equation n F hF)
+  apply qar_a23_transport_solution_unique (n+1) (deriv F) (deriv G) (qar_a14_LSeries_smooth_deriv hF) hG'
+  intro r
+  have h1 := (hG.differentiable (by simp) r).hasDerivAt
+  have h2 := (hG'.differentiable (by simp) r).hasDerivAt
+  have h := ((hasDerivAt_id r).mul h2).add (h1.const_mul ((n:ℝ)+1))
+  have hd : deriv F r=1*deriv G r+r*deriv (deriv G) r+((n:ℝ)+1)*deriv G r := by
+    rw [← he]
+    exact h.deriv
+  push_cast
+  linarith
+
+def qarA24RJet (F : ℝ→ℝ) : ℕ→ℝ→ℝ
+  | 0 => F
+  | n+1 => deriv (qarA24RJet F n)
+
+theorem qar_a24_RJet_smooth (F : ℝ→ℝ) (hF : SmoothR F) (n : ℕ) : SmoothR (qarA24RJet F n) := by
+  induction n with
+  | zero => exact hF
+  | succ n ih => exact qar_a14_LSeries_smooth_deriv ih
+
+theorem qar_a24_RJet_transport (n j : ℕ) (F : ℝ→ℝ) (hF : SmoothR F) :
+    qarA24RJet (qarA23Transport n F) j=qarA23Transport (n+j) (qarA24RJet F j) := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    change deriv (qarA24RJet (qarA23Transport n F) j)=qarA23Transport (n+(j+1)) (deriv (qarA24RJet F j))
+    rw [ih,qar_a24_transport_deriv _ _ (qar_a24_RJet_smooth F hF j)]; rfl
+
+theorem qar_a24_RJet_transport_diagonal (n j : ℕ) (F : ℝ→ℝ) (hF : SmoothR F) :
+    qarA24RJet (qarA23Transport n F) j 0=qarA24RJet F j 0/((n:ℝ)+(j:ℝ)+1) := by
+  rw [qar_a24_RJet_transport n j F hF,qar_a23_transport_diagonal]
+  push_cast; rfl
+
+def qarA24LastJet (F : ℝ×ℝ→ℝ) : ℕ→ℝ×ℝ→ℝ
+  | 0 => F
+  | n+1 => lastDerivative (qarA24LastJet F n)
+
+theorem qar_a24_LastJet_smooth (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (n : ℕ) :
+    ContDiff ℝ smOrder (qarA24LastJet F n) := by
+  induction n with
+  | zero => exact hF
+  | succ n ih => exact ax106_last_smooth _ ih
+
+theorem qar_a24_LastJet_slice (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (n : ℕ) (s : ℝ) :
+    (fun r=>qarA24LastJet F n (s,r))=qarA24RJet (fun r=>F (s,r)) n := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    change (fun r=>lastDerivative (qarA24LastJet F n) (s,r))=deriv (qarA24RJet (fun r=>F (s,r)) n)
+    rw [← ih]
+    funext r
+    exact (ax106_last_derivative _ (qar_a24_LastJet_smooth F hF n) s r).deriv.symm
+
+theorem qar_a24_LastJet_transport (n j : ℕ) (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) :
+    qarA24LastJet (qarA23TransportJoint n F) j=qarA23TransportJoint (n+j) (qarA24LastJet F j) := by
+  funext z
+  obtain ⟨s,r⟩ := z
+  have he := congrFun (qar_a24_LastJet_slice _ (qar_a23_transport_joint_smooth n F hF) j s) r
+  have hs : (fun r=>qarA23TransportJoint n F (s,r))=qarA23Transport n (fun u=>F (s,u)) :=
+    funext (qar_a23_transport_joint_slice n F s)
+  rw [hs] at he
+  have hFs : SmoothR (fun u : ℝ => F (s,u)) := hF.comp (contDiff_const.prodMk contDiff_id)
+  calc
+    qarA24LastJet (qarA23TransportJoint n F) j (s,r) = qarA24RJet (qarA23Transport n (fun u => F (s,u))) j r := he
+    _ = qarA23Transport (n+j) (qarA24RJet (fun u => F (s,u)) j) r := congrFun (qar_a24_RJet_transport n j (fun u => F (s,u)) hFs) r
+    _ = qarA23TransportJoint (n+j) (qarA24LastJet F j) (s,r) := by
+      rw [qar_a23_transport_joint_slice, qar_a24_LastJet_slice F hF j s]
+
+theorem qar_a24_LastJet_transport_diagonal (n j : ℕ) (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (s : ℝ) :
+    qarA24LastJet (qarA23TransportJoint n F) j (s,0)=qarA24LastJet F j (s,0)/((n:ℝ)+(j:ℝ)+1) := by
+  rw [qar_a24_LastJet_transport n j F hF,qar_a23_transport_joint_diagonal]
+  push_cast; rfl
+
+theorem qar_a24_last_q (q : ℝ→ℝ) (hq : SmoothR q) : lastDerivative (qarA24Q q)=qarA24Q (deriv q) := by
+  funext z
+  obtain ⟨s,r⟩ := z
+  have hd := ((hq.differentiable (by simp) (s+r)).hasDerivAt.comp r ((hasDerivAt_id r).const_add s))
+  have he : HasDerivAt (fun u=>qarA24Q q (s,u)) (deriv q (s+r)) r := by
+    simpa [qarA24Q,qarA24Time,Function.comp_def] using hd
+  exact (ax106_last_derivative _ (qar_a24_q_smooth q hq) s r).unique he
+
+theorem qar_a24_LastJet_q (q : ℝ→ℝ) (hq : SmoothR q) (n : ℕ) :
+    qarA24LastJet (qarA24Q q) n=qarA24Q (qarA24RJet q n) := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    change lastDerivative (qarA24LastJet (qarA24Q q) n)=qarA24Q (deriv (qarA24RJet q n))
+    rw [ih,qar_a24_last_q _ (qar_a24_RJet_smooth q hq n)]
+
+theorem qar_a24_last_scale (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (c : ℝ) :
+    lastDerivative (fun z=>c*F z)=fun z=>c*lastDerivative F z := by
+  funext z
+  obtain ⟨s,r⟩ := z
+  exact (ax106_last_derivative _ (contDiff_const.mul hF) s r).unique
+    ((ax106_last_derivative F hF s r).const_mul c)
+
+theorem qar_a24_LastJet_scale (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (c : ℝ) (j : ℕ) :
+    qarA24LastJet (fun z=>c*F z) j=fun z=>c*qarA24LastJet F j z := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    change lastDerivative (qarA24LastJet (fun z=>c*F z) j)=_
+    rw [ih,qar_a24_last_scale _ (qar_a24_LastJet_smooth F hF j)]; rfl
+
+theorem qar_a24_V0_all_diagonal_jets (q : ℝ→ℝ) (hq : SmoothR q) (j : ℕ) (s : ℝ) :
+    qarA24LastJet (qarA24V q 0) j (s,0)= -qarA24RJet q j s/(2*((j:ℝ)+1)) := by
+  have he : qarA24V q 0=qarA23TransportJoint 0 (fun z=>(-1/2:ℝ)*qarA24Q q z) := by
+    change qarA23TransportJoint 0 (fun z=>-qarA24Q q z/2)=_
+    congr 1
+    funext z
+    ring
+  rw [he,qar_a24_LastJet_transport_diagonal 0 j _ (contDiff_const.mul (qar_a24_q_smooth q hq)),qar_a24_LastJet_scale _ (qar_a24_q_smooth q hq),qar_a24_LastJet_q q hq]
+  simp only [qarA24Q,qarA24Time,add_zero,Nat.cast_zero,zero_add]
+  field_simp [show (j:ℝ)+1≠0 by positivity]
+
+theorem qar_a24_V0_first_diagonal (q : ℝ→ℝ) (hq : SmoothR q) (s : ℝ) :
+    lastDerivative (qarA24V q 0) (s,0)= -deriv q s/4 := by
+  have h := qar_a24_V0_all_diagonal_jets q hq 1 s
+  norm_num [qarA24LastJet,qarA24RJet] at h
+  exact h
+
+theorem qar_a24_V0_second_diagonal (q : ℝ→ℝ) (hq : SmoothR q) (s : ℝ) :
+    lastDerivative (lastDerivative (qarA24V q 0)) (s,0)= -deriv (deriv q) s/6 := by
+  have h := qar_a24_V0_all_diagonal_jets q hq 2 s
+  norm_num [qarA24LastJet,qarA24RJet] at h
+  exact h
+
+theorem qar_a24_PV0_diagonal (q : ℝ→ℝ) (hq : SmoothR q) (s : ℝ) :
+    qarA24P q (qarA24V q 0) (s,0)= -deriv (deriv q) s/6-q s^2/2 := by
+  unfold qarA24P
+  rw [qar_a24_V0_second_diagonal q hq,qar_a24_V0_diagonal]
+  simp only [qarA24Q,qarA24Time,add_zero]
+  ring
+
+theorem qar_a24_V1_diagonal (q : ℝ→ℝ) (hq : SmoothR q) (s : ℝ) :
+    qarA24V q 1 (s,0)=deriv (deriv q) s/24+q s^2/8 := by
+  rw [qar_a24_V_succ_diagonal q 0,qar_a24_PV0_diagonal q hq]
+  norm_num
+  ring
+
+theorem qar_a24_V_succ_all_diagonal_jets (q : ℝ→ℝ) (hq : SmoothR q) (n j : ℕ) (s : ℝ) :
+    qarA24LastJet (qarA24V q (n+1)) j (s,0)=
+      -qarA24LastJet (qarA24P q (qarA24V q n)) j (s,0)/(2*((n:ℝ)+1)*((n:ℝ)+(j:ℝ)+2)) := by
+  let F := qarA24P q (qarA24V q n)
+  have hF := qar_a24_P_smooth q hq _ (qar_a24_V_smooth q hq n)
+  have he : qarA24V q (n+1)=qarA23TransportJoint (n+1) (fun z=>(-1/(2*((n:ℝ)+1)))*F z) := by
+    change qarA23TransportJoint (n+1) (fun z=>-F z/(2*((n:ℝ)+1)))= _
+    congr 1
+    funext z
+    field_simp [show (n:ℝ)+1≠0 by positivity]
+  rw [he,qar_a24_LastJet_transport_diagonal (n+1) j _ (contDiff_const.mul hF),qar_a24_LastJet_scale F hF]
+  push_cast
+  dsimp only [F]
+  field_simp [show (n:ℝ)+1≠0 by positivity,show (n:ℝ)+(j:ℝ)+2≠0 by positivity,show (n:ℝ)+1+(j:ℝ)+1≠0 by positivity]; ring
+
+-- Constant potential benchmarks at every order (not just n=0 or n=1).
+def qarA24ConstantV (c : ℝ) : ℕ→ℝ
+  | 0 => -c/2
+  | n+1 => -c*qarA24ConstantV c n/(2*((n:ℝ)+1)*((n:ℝ)+2))
+
+theorem qar_a24_V_constant (c : ℝ) (n : ℕ) : qarA24V (fun _=>c) n=fun _=>qarA24ConstantV c n := by
+  induction n with
+  | zero =>
+    funext z
+    obtain ⟨s,r⟩ := z
+    change qarA23TransportJoint 0 (fun _ : ℝ×ℝ=>-c/2) (s,r)= -c/2
+    rw [qar_a23_transport_joint_slice,qar_a23_transport_const]
+    norm_num
+  | succ n ih =>
+    funext z
+    obtain ⟨s,r⟩ := z
+    change qarA23TransportJoint (n+1) (fun z=>-qarA24P (fun _=>c) (qarA24V (fun _=>c) n) z/(2*((n:ℝ)+1))) (s,r)=_
+    rw [ih]
+    simp only [qar_a24_P_const,qarA24Q,qar_a23_transport_joint_slice,qar_a23_transport_const,qarA24ConstantV,Nat.cast_add,Nat.cast_one]
+    rw [div_div]
+    congr 1 <;> ring
+
+theorem qar_a24_constantV_zero (n : ℕ) : qarA24ConstantV 0 n=0 := by
+  cases n <;> simp [qarA24ConstantV]
+
+theorem qar_a24_V_zero (n : ℕ) : qarA24V (fun _=>0) n=0 := by
+  rw [qar_a24_V_constant,qar_a24_constantV_zero]; rfl
+
+theorem qar_a24_constantV_closed (c : ℝ) (n : ℕ) :
+    qarA24ConstantV c n=(-c)^(n+1)/(2^(n+1)*(n.factorial:ℝ)*((n+1).factorial:ℝ)) := by
+  induction n with
+  | zero => norm_num [qarA24ConstantV]
+  | succ n ih =>
+    rw [qarA24ConstantV,ih,Nat.factorial_succ (n+1),Nat.factorial_succ n,pow_succ (-c) (n+1),pow_succ (2:ℝ) (n+1)]
+    push_cast
+    have h1 : (n.factorial:ℝ)≠0 := by exact_mod_cast Nat.factorial_ne_zero n
+    have h2 : ((n+1).factorial:ℝ)≠0 := by exact_mod_cast Nat.factorial_ne_zero (n+1)
+    field_simp [h1,h2,show (n:ℝ)+1≠0 by positivity,show (n:ℝ)+1+1≠0 by positivity]; ring
+
+theorem qar_a24_V_constant_closed (c : ℝ) (n : ℕ) (z : ℝ×ℝ) :
+    qarA24V (fun _=>c) n z=(-c)^(n+1)/(2^(n+1)*(n.factorial:ℝ)*((n+1).factorial:ℝ)) := by
+  rw [qar_a24_V_constant,qar_a24_constantV_closed]
+
+end
+end A24TransportJets
+
+
+section A24TransportBridge
+open Set Filter Topology MeasureTheory
+open scoped Topology BigOperators InnerProductSpace
+noncomputable section
+set_option maxHeartbeats 12000000
+
+theorem qar_a24_V0_primitive_derivative (q : ℝ→ℝ) (hq : SmoothR q) (s r : ℝ) :
+    HasDerivAt (fun u=>u*qarA24V q 0 (s,u)) (-q (s+r)/2) r := by
+  have h := (hasDerivAt_id r).mul (ax106_last_derivative _ (qar_a24_V_smooth q hq 0) s r)
+  apply h.congr_deriv
+  change 1*qarA24V q 0 (s,r)+r*lastDerivative (qarA24V q 0) (s,r)=_
+  linarith [qar_a24_V0_equation q hq s r]
+
+theorem qar_a24_V0_primitive (q : ℝ→ℝ) (hq : SmoothR q) (s r : ℝ) :
+    r*qarA24V q 0 (s,r)=primitive (fun u=>-q (s+u)/2) 0 r := by
+  have hc : Continuous (fun u=>-q (s+u)/2) := ((hq.continuous.comp (continuous_const.add continuous_id)).neg).div_const 2
+  have hd (u : ℝ) : HasDerivAt (fun v=>v*qarA24V q 0 (s,v)-primitive (fun w=>-q (s+w)/2) 0 v) 0 u := by
+    have h := (qar_a24_V0_primitive_derivative q hq s u).sub (ax97_primitive_derivative _ hc 0 u)
+    apply (h.congr_deriv (sub_self _)).congr_of_eventuallyEq
+    exact Eventually.of_forall (fun _ => rfl)
+  have h := is_const_of_deriv_eq_zero (fun u=>(hd u).differentiableAt) (fun u=>(hd u).deriv) r 0
+  change r*qarA24V q 0 (s,r)-primitive (fun u=>-q (s+u)/2) 0 r=0*qarA24V q 0 (s,0)-primitive (fun u=>-q (s+u)/2) 0 0 at h
+  simpa [primitive, sub_eq_zero] using h
+
+def qarA24LogTransport (q : ℝ→ℝ) (n : ℕ) (s r : ℝ) : ℝ :=
+  2*((n:ℝ)+1)*(r*lastDerivative (qarA24V q (n+1)) (s,r)+((n:ℝ)+2)*qarA24V q (n+1) (s,r))
+
+theorem qar_a24_log_transport_cancel (q : ℝ→ℝ) (hq : SmoothR q) (n : ℕ) (s r : ℝ) :
+    qarA24P q (qarA24V q n) (s,r)+qarA24LogTransport q n s r=0 := by
+  unfold qarA24LogTransport
+  rw [qar_a24_V_succ_equation q hq n s r]
+  ring
+
+def qarA24LogResidual (q : ℝ→ℝ) (N : ℕ) (s r σ : ℝ) : ℝ :=
+  (∑ j ∈ Finset.range (N+1), σ^j*qarA24P q (qarA24V q j) (s,r))+
+  ∑ j ∈ Finset.range N, σ^j*qarA24LogTransport q j s r
+
+theorem qar_a24_log_residual_top (q : ℝ→ℝ) (hq : SmoothR q) (N : ℕ) (s r σ : ℝ) :
+    qarA24LogResidual q N s r σ=σ^N*qarA24P q (qarA24V q N) (s,r) := by
+  unfold qarA24LogResidual
+  rw [Finset.sum_range_succ,add_right_comm,← Finset.sum_add_distrib]
+  have h : (∑ j ∈ Finset.range N, (σ^j*qarA24P q (qarA24V q j) (s,r)+σ^j*qarA24LogTransport q j s r))=0 := by
+    apply Finset.sum_eq_zero
+    intro j _
+    rw [← mul_add,qar_a24_log_transport_cancel q hq j s r,mul_zero]
+  rw [h,zero_add]
+
+def qarA24NonLog (q : ℝ→ℝ) (N : ℕ) (s r σ : ℝ) : ℝ :=
+  ∑ j ∈ Finset.range N, 2*σ^j*(r*lastDerivative (qarA24V q (j+1)) (s,r)+(2*((j:ℝ)+1)+1)*qarA24V q (j+1) (s,r))
+
+def qarA24PoleResidual (q : ℝ→ℝ) (s r σ : ℝ) : ℝ :=
+  (q (s+r)+2*r*lastDerivative (qarA24V q 0) (s,r)+2*qarA24V q 0 (s,r))/σ
+
+theorem qar_a24_pole_residual_zero (q : ℝ→ℝ) (hq : SmoothR q) (s r σ : ℝ) : qarA24PoleResidual q s r σ=0 := by
+  unfold qarA24PoleResidual
+  have h : q (s+r)+2*r*lastDerivative (qarA24V q 0) (s,r)+2*qarA24V q 0 (s,r)=0 := by linarith [qar_a24_V0_equation q hq s r]
+  rw [h,zero_div]
+
+def qarA24FiniteResidual (q : ℝ→ℝ) (N : ℕ) (s r σ : ℝ) : ℝ :=
+  qarA24PoleResidual q s r σ+Real.log |σ| * qarA24LogResidual q N s r σ+qarA24NonLog q N s r σ
+
+theorem qar_a24_finite_residual_normal_form (q : ℝ→ℝ) (hq : SmoothR q) (N : ℕ) (s r σ : ℝ) :
+    qarA24FiniteResidual q N s r σ=Real.log |σ| * σ^N*qarA24P q (qarA24V q N) (s,r)+qarA24NonLog q N s r σ := by
+  rw [qarA24FiniteResidual,qar_a24_pole_residual_zero q hq,zero_add,qar_a24_log_residual_top q hq]
+  ring
+
+def qarA24FiniteV (q : ℝ→ℝ) (N : ℕ) (z : (ℝ×ℝ)×ℝ) : ℝ :=
+  ∑ j ∈ Finset.range (N+1), z.2^j*qarA24V q j z.1
+
+theorem qar_a24_finite_V_smooth (q : ℝ→ℝ) (hq : SmoothR q) (N : ℕ) :
+    ContDiff ℝ smOrder (qarA24FiniteV q N) := by
+  unfold qarA24FiniteV
+  apply ContDiff.sum
+  intro j _
+  exact (contDiff_snd.pow j).mul ((qar_a24_V_smooth q hq j).comp contDiff_fst)
+
+theorem qar_a24_finite_V_cone (q : ℝ→ℝ) (N : ℕ) (z : ℝ×ℝ) : qarA24FiniteV q N (z,0)=qarA24V q 0 z := by
+  induction N with
+  | zero => simp [qarA24FiniteV]
+  | succ N ih =>
+    unfold qarA24FiniteV at ih ⊢
+    rw [Finset.sum_range_succ,ih]
+    simp
+
+theorem qar_a24_finite_V_diagonal (q : ℝ→ℝ) (N : ℕ) (s : ℝ) : qarA24FiniteV q N ((s,0),0)= -q s/2 := by
+  rw [qar_a24_finite_V_cone,qar_a24_V0_diagonal]
+
+end
+end A24TransportBridge
+
+section A25OffCone
+open Set Filter Topology MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+-- t is the time difference, r the spatial radius; the base time s is fixed.
+def qarA25Sigma (t r : ℝ) : ℝ := (t^2-r^2)/2
+
+theorem qar_a25_sigma_time (t r : ℝ) : HasDerivAt (fun u=>qarA25Sigma u r) t t := by
+  apply ((((hasDerivAt_id t).pow 2).sub_const (r^2)).div_const 2).congr_deriv
+  norm_num
+
+theorem qar_a25_sigma_space (t r : ℝ) : HasDerivAt (qarA25Sigma t) (-r) r := by
+  apply (((hasDerivAt_const r (t^2)).sub ((hasDerivAt_id r).pow 2)).div_const 2).congr_deriv
+  norm_num; ring
+
+theorem qar_a25_sigma_time_deriv (r : ℝ) : deriv (fun u=>qarA25Sigma u r)=id :=
+  funext (fun t=>(qar_a25_sigma_time t r).deriv)
+
+theorem qar_a25_sigma_space_deriv (t : ℝ) : deriv (qarA25Sigma t)=fun r=> -r :=
+  funext (fun r=>(qar_a25_sigma_space t r).deriv)
+
+theorem qar_a25_sigma_time_second (t r : ℝ) : jet2 (fun u=>qarA25Sigma u r) t=1 := by
+  unfold jet2
+  rw [qar_a25_sigma_time_deriv]
+  exact (hasDerivAt_id t).deriv
+
+theorem qar_a25_sigma_space_second (t r : ℝ) : jet2 (qarA25Sigma t) r= -1 := by
+  unfold jet2
+  rw [qar_a25_sigma_space_deriv]
+  exact (hasDerivAt_id r).neg.deriv
+
+theorem qar_a25_sigma_eikonal (t r : ℝ) : t^2-(-r)^2=2*qarA25Sigma t r := by unfold qarA25Sigma; ring
+
+def qarA25RadialKG (q : ℝ→ℝ) (s : ℝ) (F : ℝ→ℝ→ℝ) (t r : ℝ) : ℝ :=
+  jet2 (fun u=>F u r) t-jet2 (F t) r-2*deriv (F t) r/r+q (s+t)*F t r
+
+theorem qar_a25_sigma_box (t r : ℝ) (hr : r≠0) : qarA25RadialKG (fun _=>0) 0 qarA25Sigma t r=4 := by
+  unfold qarA25RadialKG
+  rw [qar_a25_sigma_time_second,qar_a25_sigma_space_second,(qar_a25_sigma_space t r).deriv]
+  field_simp [hr]; ring
+
+theorem qar_a25_sigma_swap (t r : ℝ) : qarA25Sigma (-t) r=qarA25Sigma t r := by simp [qarA25Sigma]
+
+theorem qar_a25_sigma_cone (t r : ℝ) : qarA25Sigma t r=0↔t^2=r^2 := by unfold qarA25Sigma; constructor <;> intro h <;> linarith
+
+-- A local calculus certificate for G and G' on the punctured real line.
+def qarA25PuncturedJet (G G1 G2 : ℝ→ℝ) : Prop :=
+  ∀ z : ℝ,z≠0→HasDerivAt G (G1 z) z ∧ HasDerivAt G1 (G2 z) z
+
+theorem qar_a25_local_jet_product (G G1 G2 H H1 H2 : ℝ→ℝ)
+    (hG : qarA25PuncturedJet G G1 G2) (hH : qarA25PuncturedJet H H1 H2) :
+    qarA25PuncturedJet (fun z=>G z*H z) (fun z=>G1 z*H z+G z*H1 z)
+      (fun z=>G2 z*H z+2*G1 z*H1 z+G z*H2 z) := by
+  intro z hz
+  obtain ⟨g,g'⟩ := hG z hz
+  obtain ⟨h,h'⟩ := hH z hz
+  refine ⟨g.mul h,?_⟩
+  apply ((g'.mul h).add (g.mul h')).congr_deriv
+  ring
+
+theorem qar_a25_local_jet_add (G G1 G2 H H1 H2 : ℝ→ℝ)
+    (hG : qarA25PuncturedJet G G1 G2) (hH : qarA25PuncturedJet H H1 H2) :
+    qarA25PuncturedJet (fun z=>G z+H z) (fun z=>G1 z+H1 z) (fun z=>G2 z+H2 z) := by
+  intro z hz
+  exact ⟨(hG z hz).1.add (hH z hz).1,(hG z hz).2.add (hH z hz).2⟩
+
+theorem qar_a25_local_jet_const (c : ℝ) : qarA25PuncturedJet (fun _=>c) (fun _=>0) (fun _=>0) := by
+  intro z _; exact ⟨hasDerivAt_const z c,hasDerivAt_const z 0⟩
+
+theorem qar_a25_local_jet_id : qarA25PuncturedJet id (fun _=>1) (fun _=>0) := by
+  intro z _; exact ⟨hasDerivAt_id z,hasDerivAt_const z 1⟩
+
+theorem qar_a25_local_jet_inv : qarA25PuncturedJet (fun z=>z⁻¹) (fun z=> -(z^2)⁻¹) (fun z=>2/(z^3)) := by
+  intro z hz
+  have hi := (hasDerivAt_id z).inv hz
+  constructor
+  · apply hi.congr_deriv
+    simp only [id_eq, div_eq_mul_inv, neg_mul, one_mul]
+  · have h := (((hasDerivAt_id z).pow 2).inv (pow_ne_zero 2 hz)).neg
+    apply h.congr_deriv
+    simp only [id_eq, Pi.pow_apply]
+    field_simp [hz]; ring
+
+theorem qar_a25_local_jet_log : qarA25PuncturedJet Real.log (fun z=>z⁻¹) (fun z=> -(z^2)⁻¹) := by
+  intro z hz
+  exact ⟨Real.hasDerivAt_log hz,(qar_a25_local_jet_inv z hz).1⟩
+
+theorem qar_a25_local_jet_power (n : ℕ) : qarA25PuncturedJet (fun z=>z^(n+2))
+    (fun z=>((n:ℝ)+2)*z^(n+1)) (fun z=>((n:ℝ)+2)*((n:ℝ)+1)*z^n) := by
+  intro z _
+  constructor
+  · have h := (hasDerivAt_id z).pow (n+2)
+    have he : n+2-1=n+1 := by omega
+    change HasDerivAt (fun u : ℝ => u^(n+2)) _ z at h
+    apply h.congr_deriv
+    simp only [Nat.cast_add,Nat.cast_ofNat,he,mul_one,id_eq]
+  · have h := ((hasDerivAt_id z).pow (n+1)).const_mul ((n:ℝ)+2)
+    change HasDerivAt (fun u : ℝ => ((n:ℝ)+2)*u^(n+1)) _ z at h
+    apply h.congr_deriv
+    simp only [Nat.cast_add,Nat.cast_one,Nat.add_sub_cancel,mul_one,id_eq,mul_assoc]
+
+-- Local composition: the derivative identity is used on an open
+-- neighbourhood of a point off the cone, not at its singular boundary.
+theorem qar_a25_comp_second (G G1 G2 f : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2)
+    (hf : SmoothR f) (x : ℝ) (hx : f x≠0) :
+    jet2 (fun t=>G (f t)) x=G2 (f x)*(deriv f x)^2+G1 (f x)*deriv (deriv f) x := by
+  have hne : ∀ᶠ t in 𝓝 x,f t≠0 := (isOpen_ne_fun hf.continuous continuous_const).mem_nhds hx
+  have h' : deriv (fun t=>G (f t)) =ᶠ[𝓝 x] (fun t=>G1 (f t)*deriv f t) := by
+    filter_upwards [hne] with t ht
+    exact ((hG (f t) ht).1.comp t (hf.differentiable (by simp) t).hasDerivAt).deriv
+  have h1 := (hG (f x) hx).2.comp x (hf.differentiable (by simp) x).hasDerivAt
+  have h2 := ((qar_a14_LSeries_smooth_deriv hf).differentiable (by simp) x).hasDerivAt
+  have h := (h1.mul h2).congr_of_eventuallyEq h'
+  unfold jet2
+  rw [h.deriv]
+  simp only [Function.comp_apply]
+  ring
+
+theorem qar_a25_sigma_time_smooth (r : ℝ) : SmoothR (fun t=>qarA25Sigma t r) := by
+  unfold qarA25Sigma
+  exact ((contDiff_id.pow 2).sub contDiff_const).div_const 2
+
+theorem qar_a25_sigma_space_smooth (t : ℝ) : SmoothR (qarA25Sigma t) := by
+  unfold qarA25Sigma
+  exact (contDiff_const.sub (contDiff_id.pow 2)).div_const 2
+
+theorem qar_a25_composite_time (G G1 G2 : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    HasDerivAt (fun u=>G (qarA25Sigma u r)) (G1 (qarA25Sigma t r)*t) t :=
+  (hG _ hs).1.comp t (qar_a25_sigma_time t r)
+
+theorem qar_a25_composite_space (G G1 G2 : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    HasDerivAt (fun u=>G (qarA25Sigma t u)) (G1 (qarA25Sigma t r)*(-r)) r :=
+  (hG _ hs).1.comp r (qar_a25_sigma_space t r)
+
+theorem qar_a25_composite_time_second (G G1 G2 : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    jet2 (fun u=>G (qarA25Sigma u r)) t=G2 (qarA25Sigma t r)*t^2+G1 (qarA25Sigma t r) := by
+  rw [qar_a25_comp_second G G1 G2 _ hG (qar_a25_sigma_time_smooth r) t hs,
+    (qar_a25_sigma_time t r).deriv,qar_a25_sigma_time_deriv,(hasDerivAt_id t).deriv,mul_one]
+
+theorem qar_a25_composite_space_second (G G1 G2 : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    jet2 (fun u=>G (qarA25Sigma t u)) r=G2 (qarA25Sigma t r)*r^2-G1 (qarA25Sigma t r) := by
+  rw [qar_a25_comp_second G G1 G2 _ hG (qar_a25_sigma_space_smooth t) r hs,
+    (qar_a25_sigma_space t r).deriv,qar_a25_sigma_space_deriv,(show deriv (fun u : ℝ=> -u) r = -1 from (hasDerivAt_id r).neg.deriv)]
+  ring
+
+theorem qar_a25_composite_box (G G1 G2 : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG (fun _=>0) 0 (fun t r=>G (qarA25Sigma t r)) t r=
+      2*qarA25Sigma t r*G2 (qarA25Sigma t r)+4*G1 (qarA25Sigma t r) := by
+  unfold qarA25RadialKG
+  rw [qar_a25_composite_time_second G G1 G2 hG t r hs,qar_a25_composite_space_second G G1 G2 hG t r hs,
+    (qar_a25_composite_space G G1 G2 hG t r hs).deriv]
+  unfold qarA25Sigma
+  field_simp [hr]; ring
+
+theorem qar_a25_pole_box (t r : ℝ) (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG (fun _=>0) 0 (fun t r=>(qarA25Sigma t r)⁻¹) t r=0 := by
+  rw [qar_a25_composite_box _ _ _ qar_a25_local_jet_inv t r hs hr]
+  field_simp [hs]; ring
+
+theorem qar_a25_log_box (t r : ℝ) (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG (fun _=>0) 0 (fun t r=>Real.log (qarA25Sigma t r)) t r=2/(qarA25Sigma t r) := by
+  rw [qar_a25_composite_box _ _ _ qar_a25_local_jet_log t r hs hr]
+  field_simp [hs]; ring
+
+-- Actual product of a smooth time coefficient with the off-cone profile.
+theorem qar_a25_time_product_second (V G G1 G2 : ℝ→ℝ) (hV : SmoothR V) (hG : qarA25PuncturedJet G G1 G2)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    jet2 (fun u=>V u*G (qarA25Sigma u r)) t=
+      deriv (deriv V) t*G (qarA25Sigma t r)+2*deriv V t*G1 (qarA25Sigma t r)*t+
+        V t*(G2 (qarA25Sigma t r)*t^2+G1 (qarA25Sigma t r)) := by
+  have hsmooth := qar_a25_sigma_time_smooth r
+  have hne : ∀ᶠ u in 𝓝 t,qarA25Sigma u r≠0 := by
+    exact (isOpen_ne_fun hsmooth.continuous continuous_const).mem_nhds hs
+  have h' : deriv (fun u=>V u*G (qarA25Sigma u r)) =ᶠ[𝓝 t]
+      (fun u=>deriv V u*G (qarA25Sigma u r)+V u*(G1 (qarA25Sigma u r)*u)) := by
+    filter_upwards [hne] with u hu
+    exact (((hV.differentiable (by simp) u).hasDerivAt).mul (qar_a25_composite_time G G1 G2 hG u r hu)).deriv
+  have h1 := ((qar_a14_LSeries_smooth_deriv hV).differentiable (by simp) t).hasDerivAt.mul (qar_a25_composite_time G G1 G2 hG t r hs)
+  have h2 := (hV.differentiable (by simp) t).hasDerivAt.mul
+    (((hG _ hs).2.comp t (qar_a25_sigma_time t r)).mul (hasDerivAt_id t))
+  have h := (h1.add h2).congr_of_eventuallyEq h'
+  unfold jet2
+  rw [h.deriv]
+  simp only [Function.comp_apply, id_eq, Pi.mul_apply]
+  ring
+
+theorem qar_a25_space_product_first (V G G1 G2 : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    deriv (fun u=>V t*G (qarA25Sigma t u)) r=V t*(G1 (qarA25Sigma t r)*(-r)) :=
+  ((qar_a25_composite_space G G1 G2 hG t r hs).const_mul (V t)).deriv
+
+theorem qar_a25_space_product_second (V G G1 G2 : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    jet2 (fun u=>V t*G (qarA25Sigma t u)) r=V t*(G2 (qarA25Sigma t r)*r^2-G1 (qarA25Sigma t r)) := by
+  have hne : ∀ᶠ u in 𝓝 r,qarA25Sigma t u≠0 := (isOpen_ne_fun (qar_a25_sigma_space_smooth t).continuous continuous_const).mem_nhds hs
+  have h' : deriv (fun u=>V t*G (qarA25Sigma t u)) =ᶠ[𝓝 r]
+      (fun u=>V t*(G1 (qarA25Sigma t u)*(-u))) := by
+    filter_upwards [hne] with u hu
+    exact qar_a25_space_product_first V G G1 G2 hG t u hu
+  have h := ((((hG _ hs).2.comp r (qar_a25_sigma_space t r)).mul (hasDerivAt_id r).neg).const_mul (V t)).congr_of_eventuallyEq h'
+  unfold jet2
+  rw [h.deriv]
+  simp only [Function.comp_apply, id_eq, Pi.neg_apply]
+  ring
+
+theorem qar_a25_actual_profile_field (q : ℝ→ℝ) (s : ℝ) (V G G1 G2 : ℝ→ℝ) (hV : SmoothR V)
+    (hG : qarA25PuncturedJet G G1 G2) (t r : ℝ) (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG q s (fun t r=>V t*G (qarA25Sigma t r)) t r=
+      (deriv (deriv V) t+q (s+t)*V t)*G (qarA25Sigma t r)+2*t*deriv V t*G1 (qarA25Sigma t r)+
+      V t*(2*qarA25Sigma t r*G2 (qarA25Sigma t r)+4*G1 (qarA25Sigma t r)) := by
+  unfold qarA25RadialKG
+  rw [qar_a25_time_product_second V G G1 G2 hV hG t r hs,qar_a25_space_product_second V G G1 G2 hG t r hs,
+    qar_a25_space_product_first V G G1 G2 hG t r hs]
+  unfold qarA25Sigma
+  field_simp [hr]; ring
+
+theorem qar_a25_actual_V_profile_field (q : ℝ→ℝ) (hq : SmoothR q) (n : ℕ) (s t r : ℝ)
+    (G G1 G2 : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2) (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG q s (fun t r=>qarA24V q n (s,t)*G (qarA25Sigma t r)) t r=
+      qarA24P q (qarA24V q n) (s,t)*G (qarA25Sigma t r)+
+      2*t*lastDerivative (qarA24V q n) (s,t)*G1 (qarA25Sigma t r)+
+      qarA24V q n (s,t)*(2*qarA25Sigma t r*G2 (qarA25Sigma t r)+4*G1 (qarA25Sigma t r)) := by
+  have hv : SmoothR (fun u=>qarA24V q n (s,u)) := (qar_a24_V_smooth q hq n).comp (contDiff_const.prodMk contDiff_id)
+  rw [qar_a25_actual_profile_field q s (fun u=>qarA24V q n (s,u)) G G1 G2 hv hG t r hs hr,
+    qar_a24_P_slice q _ (qar_a24_V_smooth q hq n) s t,(ax106_last_derivative _ (qar_a24_V_smooth q hq n) s t).deriv]
+
+theorem qar_a25_actual_pole_field (q : ℝ→ℝ) (s t r : ℝ) (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG q s (fun t r=>(qarA25Sigma t r)⁻¹) t r=q (s+t)/(qarA25Sigma t r) := by
+  have h := qar_a25_pole_box t r hs hr
+  unfold qarA25RadialKG at h ⊢
+  simp only [zero_mul,add_zero] at h
+  rw [h,zero_add,div_eq_mul_inv]
+
+theorem qar_a25_actual_V0_log_field (q : ℝ→ℝ) (hq : SmoothR q) (s t r : ℝ)
+    (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG q s (fun t r=>qarA24V q 0 (s,t)*Real.log (qarA25Sigma t r)) t r=
+      qarA24P q (qarA24V q 0) (s,t)*Real.log (qarA25Sigma t r)-q (s+t)/(qarA25Sigma t r) := by
+  rw [qar_a25_actual_V_profile_field q hq 0 s t r _ _ _ qar_a25_local_jet_log hs hr]
+  have h := qar_a24_V0_equation q hq s t
+  calc
+    _ = qarA24P q (qarA24V q 0) (s,t)*Real.log (qarA25Sigma t r)+
+        (2*t*lastDerivative (qarA24V q 0) (s,t)+2*qarA24V q 0 (s,t))/qarA25Sigma t r := by
+          field_simp [hs]; ring
+    _ = _ := by rw [h]; ring
+
+theorem qar_a25_actual_first_pole_cancellation (q : ℝ→ℝ) (hq : SmoothR q) (s t r : ℝ)
+    (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG q s (fun t r=>(qarA25Sigma t r)⁻¹) t r+
+      qarA25RadialKG q s (fun t r=>qarA24V q 0 (s,t)*Real.log (qarA25Sigma t r)) t r=
+      qarA24P q (qarA24V q 0) (s,t)*Real.log (qarA25Sigma t r) := by
+  rw [qar_a25_actual_pole_field q s t r hs hr,qar_a25_actual_V0_log_field q hq s t r hs hr]
+  ring
+
+end
+end A25OffCone
+
+
+section A25FiniteActualResidual
+open Set Filter Topology MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+-- Rational expression for a power-log profile is used only away from zero.
+def qarA25LogProfile (m : ℕ) (z : ℝ) : ℝ := z^m*Real.log z
+
+def qarA25LogD (m : ℕ) (z : ℝ) : ℝ := z^m*((m:ℝ)*Real.log z+1)/z
+
+def qarA25LogDD (m : ℕ) (z : ℝ) : ℝ := z^m*((m:ℝ)*((m:ℝ)-1)*Real.log z+2*(m:ℝ)-1)/z^2
+
+theorem qar_a25_pow_div_derivative (m : ℕ) (z : ℝ) (hz : z≠0) :
+    HasDerivAt (fun u=>u^m) ((m:ℝ)*z^m/z) z := by
+  apply ((hasDerivAt_id z).pow m).congr_deriv
+  cases m with
+  | zero => simp
+  | succ m =>
+    simp only [Nat.cast_succ,Nat.add_sub_cancel,mul_one,pow_succ,id_eq]
+    field_simp [hz]
+
+theorem qar_a25_log_profile_derivative (m : ℕ) (z : ℝ) (hz : z≠0) :
+    HasDerivAt (qarA25LogProfile m) (qarA25LogD m z) z := by
+  apply ((qar_a25_pow_div_derivative m z hz).mul (Real.hasDerivAt_log hz)).congr_deriv
+  unfold qarA25LogD
+  field_simp [hz]
+
+theorem qar_a25_log_D_derivative (m : ℕ) (z : ℝ) (hz : z≠0) :
+    HasDerivAt (qarA25LogD m) (qarA25LogDD m z) z := by
+  have h1 := ((Real.hasDerivAt_log hz).const_mul (m:ℝ)).add_const 1
+  apply (((qar_a25_pow_div_derivative m z hz).mul h1).div (hasDerivAt_id z) hz).congr_deriv
+  unfold qarA25LogDD
+  simp only [Pi.mul_apply,id_eq]
+  field_simp [hz]; ring
+
+theorem qar_a25_log_profile_jet (m : ℕ) : qarA25PuncturedJet (qarA25LogProfile m) (qarA25LogD m) (qarA25LogDD m) :=
+  fun z hz=>⟨qar_a25_log_profile_derivative m z hz,qar_a25_log_D_derivative m z hz⟩
+
+theorem qar_a25_log_profile_zero (z : ℝ) : qarA25LogProfile 0 z=Real.log z := by simp [qarA25LogProfile]
+
+theorem qar_a25_log_D_zero (z : ℝ) : qarA25LogD 0 z=z⁻¹ := by simp [qarA25LogD,one_div]
+
+theorem qar_a25_log_DD_zero (z : ℝ) : qarA25LogDD 0 z= -(z^2)⁻¹ := by simp [qarA25LogDD,one_div,neg_div]
+
+theorem qar_a25_log_D_succ (n : ℕ) (z : ℝ) (hz : z≠0) :
+    qarA25LogD (n+1) z=z^n*(((n:ℝ)+1)*Real.log z+1) := by
+  unfold qarA25LogD
+  rw [Nat.cast_add,Nat.cast_one,pow_succ]
+  field_simp [hz]
+
+theorem qar_a25_log_box_succ (n : ℕ) (z : ℝ) (hz : z≠0) :
+    2*z*qarA25LogDD (n+1) z+4*qarA25LogD (n+1) z=
+      2*((n:ℝ)+1)*((n:ℝ)+2)*z^n*Real.log z+2*(2*((n:ℝ)+1)+1)*z^n := by
+  rw [qar_a25_log_D_succ n z hz]
+  unfold qarA25LogDD
+  rw [pow_succ,Nat.cast_add,Nat.cast_one]
+  field_simp [hz]; ring
+
+-- Actual Klein-Gordon action on one logarithmic summand. This is the
+-- analytic interpretation of the A24 logarithmic and nonlog coefficients.
+theorem qar_a25_actual_log_succ_field (q : ℝ→ℝ) (hq : SmoothR q) (n : ℕ) (s t r : ℝ)
+    (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG q s (fun t r=>qarA24V q (n+1) (s,t)*qarA25LogProfile (n+1) (qarA25Sigma t r)) t r=
+      Real.log (qarA25Sigma t r)*((qarA25Sigma t r)^(n+1)*qarA24P q (qarA24V q (n+1)) (s,t)+
+        (qarA25Sigma t r)^n*qarA24LogTransport q n s t)+
+      2*(qarA25Sigma t r)^n*(t*lastDerivative (qarA24V q (n+1)) (s,t)+(2*((n:ℝ)+1)+1)*qarA24V q (n+1) (s,t)) := by
+  rw [qar_a25_actual_V_profile_field q hq (n+1) s t r _ _ _ (qar_a25_log_profile_jet (n+1)) hs hr,
+    qar_a25_log_box_succ n _ hs,qar_a25_log_D_succ n _ hs]
+  unfold qarA25LogProfile qarA24LogTransport
+  ring
+
+theorem qar_a25_actual_log_succ_cancel (q : ℝ→ℝ) (hq : SmoothR q) (n : ℕ) (s t r : ℝ)
+    (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG q s (fun t r=>qarA24V q (n+1) (s,t)*qarA25LogProfile (n+1) (qarA25Sigma t r)) t r=
+      Real.log (qarA25Sigma t r)*((qarA25Sigma t r)^(n+1)*qarA24P q (qarA24V q (n+1)) (s,t)-
+        (qarA25Sigma t r)^n*qarA24P q (qarA24V q n) (s,t))+
+      2*(qarA25Sigma t r)^n*(t*lastDerivative (qarA24V q (n+1)) (s,t)+(2*((n:ℝ)+1)+1)*qarA24V q (n+1) (s,t)) := by
+  rw [qar_a25_actual_log_succ_field q hq n s t r hs hr]
+  have h := qar_a24_log_transport_cancel q hq n s t
+  have he : qarA24LogTransport q n s t = -qarA24P q (qarA24V q n) (s,t) := by linarith
+  rw [he]
+  ring
+
+-- A class of functions whose two slice derivatives are defined in every
+-- neighborhood off the cone. This is enough for addition of actual KG
+-- expressions, even though the summands need not be globally C2.
+def qarA25OffConeC2 (F : ℝ→ℝ→ℝ) : Prop :=
+  ∀ t r : ℝ,qarA25Sigma t r≠0→
+    DifferentiableAt ℝ (fun u=>F u r) t ∧ DifferentiableAt ℝ (deriv (fun u=>F u r)) t ∧
+    DifferentiableAt ℝ (F t) r ∧ DifferentiableAt ℝ (deriv (F t)) r
+
+theorem qar_a25_profile_offcone_C2 (V G G1 G2 : ℝ→ℝ) (hV : SmoothR V) (hG : qarA25PuncturedJet G G1 G2) :
+    qarA25OffConeC2 (fun t r=>V t*G (qarA25Sigma t r)) := by
+  intro t r hs
+  have ht : ∀ᶠ u in 𝓝 t,qarA25Sigma u r≠0 := (isOpen_ne_fun (qar_a25_sigma_time_smooth r).continuous continuous_const).mem_nhds hs
+  have hr : ∀ᶠ u in 𝓝 r,qarA25Sigma t u≠0 := (isOpen_ne_fun (qar_a25_sigma_space_smooth t).continuous continuous_const).mem_nhds hs
+  have h1 := ((hV.differentiable (by simp) t).hasDerivAt).mul (qar_a25_composite_time G G1 G2 hG t r hs)
+  have h2 := (qar_a25_composite_space G G1 G2 hG t r hs).const_mul (V t)
+  refine ⟨h1.differentiableAt,?_,h2.differentiableAt,?_⟩
+  · have he : deriv (fun u=>V u*G (qarA25Sigma u r)) =ᶠ[𝓝 t]
+        (fun u=>deriv V u*G (qarA25Sigma u r)+V u*(G1 (qarA25Sigma u r)*u)) := by
+      filter_upwards [ht] with u hu
+      exact (((hV.differentiable (by simp) u).hasDerivAt).mul (qar_a25_composite_time G G1 G2 hG u r hu)).deriv
+    have ha := ((qar_a14_LSeries_smooth_deriv hV).differentiable (by simp) t).hasDerivAt.mul (qar_a25_composite_time G G1 G2 hG t r hs)
+    have hb := (hV.differentiable (by simp) t).hasDerivAt.mul (((hG _ hs).2.comp t (qar_a25_sigma_time t r)).mul (hasDerivAt_id t))
+    exact ((ha.add hb).congr_of_eventuallyEq he).differentiableAt
+  · have he : deriv (fun u=>V t*G (qarA25Sigma t u)) =ᶠ[𝓝 r]
+        (fun u=>V t*(G1 (qarA25Sigma t u)*(-u))) := by
+      filter_upwards [hr] with u hu
+      exact qar_a25_space_product_first V G G1 G2 hG t u hu
+    exact (((((hG _ hs).2.comp r (qar_a25_sigma_space t r)).mul (hasDerivAt_id r).neg).const_mul (V t)).congr_of_eventuallyEq he).differentiableAt
+
+theorem qar_a25_offcone_add_C2 (F G : ℝ→ℝ→ℝ) (hF : qarA25OffConeC2 F) (hG : qarA25OffConeC2 G) :
+    qarA25OffConeC2 (fun t r=>F t r+G t r) := by
+  intro t r hs
+  obtain ⟨hFt,hFtt,hFr,hFrr⟩ := hF t r hs
+  obtain ⟨hGt,hGtt,hGr,hGrr⟩ := hG t r hs
+  have ht : ∀ᶠ u in 𝓝 t,qarA25Sigma u r≠0 := (isOpen_ne_fun (qar_a25_sigma_time_smooth r).continuous continuous_const).mem_nhds hs
+  have hr : ∀ᶠ u in 𝓝 r,qarA25Sigma t u≠0 := (isOpen_ne_fun (qar_a25_sigma_space_smooth t).continuous continuous_const).mem_nhds hs
+  refine ⟨hFt.add hGt,?_,hFr.add hGr,?_⟩
+  · have he : deriv (fun u=>F u r+G u r) =ᶠ[𝓝 t] (fun u=>deriv (fun v=>F v r) u+deriv (fun v=>G v r) u) := by
+      filter_upwards [ht] with u hu
+      exact deriv_add (hF u r hu).1 (hG u r hu).1
+    exact ((hFtt.hasDerivAt.add hGtt.hasDerivAt).congr_of_eventuallyEq he).differentiableAt
+  · have he : deriv (fun u=>F t u+G t u) =ᶠ[𝓝 r] (fun u=>deriv (F t) u+deriv (G t) u) := by
+      filter_upwards [hr] with u hu
+      exact deriv_add (hF t u hu).2.2.1 (hG t u hu).2.2.1
+    exact ((hFrr.hasDerivAt.add hGrr.hasDerivAt).congr_of_eventuallyEq he).differentiableAt
+
+theorem qar_a25_actual_field_add (q : ℝ→ℝ) (s : ℝ) (F G : ℝ→ℝ→ℝ) (hF : qarA25OffConeC2 F) (hG : qarA25OffConeC2 G)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    qarA25RadialKG q s (fun t r=>F t r+G t r) t r=qarA25RadialKG q s F t r+qarA25RadialKG q s G t r := by
+  obtain ⟨hFt,hFtt,hFr,hFrr⟩ := hF t r hs
+  obtain ⟨hGt,hGtt,hGr,hGrr⟩ := hG t r hs
+  have ht : ∀ᶠ u in 𝓝 t,qarA25Sigma u r≠0 := (isOpen_ne_fun (qar_a25_sigma_time_smooth r).continuous continuous_const).mem_nhds hs
+  have hr : ∀ᶠ u in 𝓝 r,qarA25Sigma t u≠0 := (isOpen_ne_fun (qar_a25_sigma_space_smooth t).continuous continuous_const).mem_nhds hs
+  have he : deriv (fun u=>F u r+G u r) =ᶠ[𝓝 t] (fun u=>deriv (fun v=>F v r) u+deriv (fun v=>G v r) u) := by
+    filter_upwards [ht] with u hu
+    exact deriv_add (hF u r hu).1 (hG u r hu).1
+  have hf : deriv (fun u=>F t u+G t u) =ᶠ[𝓝 r] (fun u=>deriv (F t) u+deriv (G t) u) := by
+    filter_upwards [hr] with u hu
+    exact deriv_add (hF t u hu).2.2.1 (hG t u hu).2.2.1
+  have h1 := ((hFtt.hasDerivAt.add hGtt.hasDerivAt).congr_of_eventuallyEq he).deriv
+  have h2 := ((hFrr.hasDerivAt.add hGrr.hasDerivAt).congr_of_eventuallyEq hf).deriv
+  unfold qarA25RadialKG jet2
+  rw [h1,h2]
+  have h3 : deriv (fun u=>F t u+G t u) r=deriv (F t) r+deriv (G t) r := deriv_add hFr hGr
+  change deriv (deriv (fun u=>F u r)) t + deriv (deriv (fun u=>G u r)) t -
+    (deriv (deriv (F t)) r + deriv (deriv (G t)) r) - 2*deriv (fun u=>F t u+G t u) r/r + q (s+t)*(F t r+G t r)=_
+  rw [h3]
+  ring
+
+theorem qar_a25_pole_offcone_C2 : qarA25OffConeC2 (fun t r=>(qarA25Sigma t r)⁻¹) := by
+  simpa only [one_mul] using qar_a25_profile_offcone_C2 (fun _=>1) _ _ _ contDiff_const qar_a25_local_jet_inv
+
+theorem qar_a25_log_term_offcone_C2 (q : ℝ→ℝ) (hq : SmoothR q) (s : ℝ) (m : ℕ) :
+    qarA25OffConeC2 (fun t r=>qarA24V q m (s,t)*qarA25LogProfile m (qarA25Sigma t r)) :=
+  qar_a25_profile_offcone_C2 _ _ _ _ ((qar_a24_V_smooth q hq m).comp (contDiff_const.prodMk contDiff_id)) (qar_a25_log_profile_jet m)
+
+-- The actual finite pole plus logarithmic parametrix.
+def qarA25Parametrix (q : ℝ→ℝ) (s : ℝ) : ℕ→ℝ→ℝ→ℝ
+  | 0 => fun t r=>(qarA25Sigma t r)⁻¹+qarA24V q 0 (s,t)*qarA25LogProfile 0 (qarA25Sigma t r)
+  | n+1 => fun t r=>qarA25Parametrix q s n t r+qarA24V q (n+1) (s,t)*qarA25LogProfile (n+1) (qarA25Sigma t r)
+
+theorem qar_a25_parametrix_C2 (q : ℝ→ℝ) (hq : SmoothR q) (s : ℝ) (N : ℕ) : qarA25OffConeC2 (qarA25Parametrix q s N) := by
+  induction N with
+  | zero => exact qar_a25_offcone_add_C2 _ _ qar_a25_pole_offcone_C2 (qar_a25_log_term_offcone_C2 q hq s 0)
+  | succ N ih => exact qar_a25_offcone_add_C2 _ _ ih (qar_a25_log_term_offcone_C2 q hq s (N+1))
+
+theorem qar_a25_parametrix_closed (q : ℝ→ℝ) (s : ℝ) (N : ℕ) (t r : ℝ) :
+    qarA25Parametrix q s N t r=(qarA25Sigma t r)⁻¹+qarA24FiniteV q N ((s,t),qarA25Sigma t r)*Real.log (qarA25Sigma t r) := by
+  induction N with
+  | zero => simp [qarA25Parametrix,qarA24FiniteV,qarA25LogProfile]
+  | succ N ih =>
+    simp only [qarA25Parametrix,ih,qarA24FiniteV,Finset.sum_range_succ,qarA25LogProfile]
+    ring
+
+theorem qar_a25_actual_parametrix_residual (q : ℝ→ℝ) (hq : SmoothR q) (s : ℝ) (N : ℕ) (t r : ℝ)
+    (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG q s (qarA25Parametrix q s N) t r=
+      Real.log (qarA25Sigma t r)*(qarA25Sigma t r)^N*qarA24P q (qarA24V q N) (s,t)+qarA24NonLog q N s t (qarA25Sigma t r) := by
+  induction N with
+  | zero =>
+    change qarA25RadialKG q s (fun t r=>(qarA25Sigma t r)⁻¹+qarA24V q 0 (s,t)*qarA25LogProfile 0 (qarA25Sigma t r)) t r=_
+    rw [qar_a25_actual_field_add q s _ _ qar_a25_pole_offcone_C2 (qar_a25_log_term_offcone_C2 q hq s 0) t r hs]
+    simp only [qar_a25_log_profile_zero,qar_a25_actual_first_pole_cancellation q hq s t r hs hr,pow_zero,qarA24NonLog,Finset.range_zero,Finset.sum_empty,add_zero,mul_comm]
+    ring
+  | succ N ih =>
+    change qarA25RadialKG q s (fun t r=>qarA25Parametrix q s N t r+qarA24V q (N+1) (s,t)*qarA25LogProfile (N+1) (qarA25Sigma t r)) t r=_
+    rw [qar_a25_actual_field_add q s _ _ (qar_a25_parametrix_C2 q hq s N) (qar_a25_log_term_offcone_C2 q hq s (N+1)) t r hs,ih,
+      qar_a25_actual_log_succ_cancel q hq N s t r hs hr]
+    unfold qarA24NonLog
+    rw [Finset.sum_range_succ]
+    ring
+
+theorem qar_a25_actual_residual_matches_A24 (q : ℝ→ℝ) (hq : SmoothR q) (s : ℝ) (N : ℕ) (t r : ℝ)
+    (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG q s (qarA25Parametrix q s N) t r=qarA24FiniteResidual q N s t (qarA25Sigma t r) := by
+  rw [qar_a25_actual_parametrix_residual q hq s N t r hs hr,qar_a24_finite_residual_normal_form q hq]
+  rw [Real.log_abs]
+
+end
+end A25FiniteActualResidual
+
+section A25ConformalResidual
+open Set Filter Topology MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+def qarA25ConformalPotential (a q : ℝ→ℝ) (s t : ℝ) : ℝ :=
+  -deriv (deriv a) t/(a t)^3-q (s+t)/(a t)^2
+
+theorem qar_a25_conformal_potential_smooth (a q : ℝ→ℝ) (ha : SmoothR a) (hq : SmoothR q)
+    (hn : ∀ t,a t≠0) (s : ℝ) : SmoothR (qarA25ConformalPotential a q s) := by
+  exact ((qar_a14_LSeries_smooth_deriv (qar_a14_LSeries_smooth_deriv ha)).neg.div (ha.pow 3) (fun t=>pow_ne_zero _ (hn t))).sub
+    ((hq.comp (contDiff_const.add contDiff_id)).div (ha.pow 2) (fun t=>pow_ne_zero _ (hn t)))
+
+theorem qar_a25_inv_scale_smooth (a : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ t,a t≠0) : SmoothR (fun t=>(a t)⁻¹) :=
+  ha.inv hn
+
+theorem qar_a25_inv_scale_deriv (a : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ t,a t≠0) (t : ℝ) :
+    HasDerivAt (fun u=>(a u)⁻¹) (-deriv a t/(a t)^2) t := by
+  have h := ((ha.differentiable (by simp) t).hasDerivAt).inv (hn t)
+  apply h.congr_deriv
+  ring
+
+theorem qar_a25_inv_scale_deriv_eq (a : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ t,a t≠0) :
+    deriv (fun u=>(a u)⁻¹)=fun t=>-deriv a t/(a t)^2 :=
+  funext (fun t=>(qar_a25_inv_scale_deriv a ha hn t).deriv)
+
+theorem qar_a25_inv_scale_second (a : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ t,a t≠0) (t : ℝ) :
+    deriv (deriv (fun u=>(a u)⁻¹)) t= -deriv (deriv a) t/(a t)^2+2*(deriv a t)^2/(a t)^3 := by
+  rw [qar_a25_inv_scale_deriv_eq a ha hn]
+  have h1 := ((qar_a14_LSeries_smooth_deriv ha).differentiable (by simp) t).hasDerivAt.neg
+  have h2 := ((ha.differentiable (by simp) t).hasDerivAt).pow 2
+  have h := (h1.div h2 (pow_ne_zero 2 (hn t))).deriv
+  change deriv (fun u=> -deriv a u/(a u)^2) t = _
+  change deriv (fun u=> -deriv a u/(a u)^2) t = _ at h
+  rw [h]
+  simp only [Pi.pow_apply, Pi.neg_apply]
+  field_simp [hn t]; ring
+
+-- Quotient jets for genuinely locally C2 slices (including the singular
+-- parametrix at points of its regular domain).
+theorem qar_a25_conformal_time_first (a : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ t,a t≠0)
+    (F : ℝ→ℝ→ℝ) (hF : qarA25OffConeC2 F) (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    deriv (fun u=>F u r/a u) t=deriv (fun u=>F u r) t/a t-F t r*deriv a t/(a t)^2 := by
+  have h := ((hF t r hs).1.hasDerivAt.div ((ha.differentiable (by simp) t).hasDerivAt) (hn t)).deriv
+  change deriv (fun u=>F u r/a u) t = _ at h
+  rw [h]
+  field_simp [hn t]
+
+theorem qar_a25_conformal_time_second (a : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ t,a t≠0)
+    (F : ℝ→ℝ→ℝ) (hF : qarA25OffConeC2 F) (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    jet2 (fun u=>F u r/a u) t=jet2 (fun u=>F u r) t/a t-2*deriv (fun u=>F u r) t*deriv a t/(a t)^2-
+      F t r*deriv (deriv a) t/(a t)^2+2*F t r*(deriv a t)^2/(a t)^3 := by
+  let b := fun u=>(a u)⁻¹
+  have hb := qar_a25_inv_scale_smooth a ha hn
+  have hne : ∀ᶠ u in 𝓝 t,qarA25Sigma u r≠0 := (isOpen_ne_fun (qar_a25_sigma_time_smooth r).continuous continuous_const).mem_nhds hs
+  have he : deriv (fun u=>F u r/a u) =ᶠ[𝓝 t] (fun u=>deriv (fun v=>F v r) u*b u+F u r*deriv b u) := by
+    filter_upwards [hne] with u hu
+    have hh := (((hF u r hu).1.hasDerivAt).mul ((hb.differentiable (by simp) u).hasDerivAt)).deriv
+    change deriv (fun v=>F v r * (a v)⁻¹) u = _ at hh
+    simpa only [div_eq_mul_inv,b] using hh
+  have h1 := ((hF t r hs).2.1.hasDerivAt).mul ((hb.differentiable (by simp) t).hasDerivAt)
+  have h2 := ((hF t r hs).1.hasDerivAt).mul (((qar_a14_LSeries_smooth_deriv hb).differentiable (by simp) t).hasDerivAt)
+  have h := ((h1.add h2).congr_of_eventuallyEq he).deriv
+  unfold jet2
+  rw [h]
+  change _ = _
+  have hd : deriv b t= -deriv a t/(a t)^2 := (qar_a25_inv_scale_deriv a ha hn t).deriv
+  have hd2 : deriv (deriv b) t= -deriv (deriv a) t/(a t)^2+2*(deriv a t)^2/(a t)^3 := qar_a25_inv_scale_second a ha hn t
+  rw [hd,hd2]
+  ring
+
+theorem qar_a25_conformal_space_first (a : ℝ→ℝ) (F : ℝ→ℝ→ℝ) (hF : qarA25OffConeC2 F)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) : deriv (fun u=>F t u/a t) r=deriv (F t) r/a t :=
+  ((hF t r hs).2.2.1.hasDerivAt.div_const (a t)).deriv
+
+theorem qar_a25_conformal_space_second (a : ℝ→ℝ) (F : ℝ→ℝ→ℝ) (hF : qarA25OffConeC2 F)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) : jet2 (fun u=>F t u/a t) r=jet2 (F t) r/a t := by
+  have hne : ∀ᶠ u in 𝓝 r,qarA25Sigma t u≠0 := (isOpen_ne_fun (qar_a25_sigma_space_smooth t).continuous continuous_const).mem_nhds hs
+  have he : deriv (fun u=>F t u/a t) =ᶠ[𝓝 r] (fun u=>deriv (F t) u/a t) := by
+    filter_upwards [hne] with u hu
+    exact qar_a25_conformal_space_first a F hF t u hu
+  exact ((((hF t r hs).2.2.2.hasDerivAt).div_const (a t)).congr_of_eventuallyEq he).deriv
+
+theorem qar_a25_actual_conformal_field (a q : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ t,a t≠0)
+    (s : ℝ) (F : ℝ→ℝ→ℝ) (hF : qarA25OffConeC2 F) (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    radialField a (qarA25ConformalPotential a q s) (fun t r=>F t r/a t) t r=
+      -qarA25RadialKG q s F t r/(a t)^3 := by
+  unfold radialField qarA25ConformalPotential qarA25RadialKG
+  rw [qar_a25_conformal_time_first a ha hn F hF t r hs,qar_a25_conformal_time_second a ha hn F hF t r hs,
+    qar_a25_conformal_space_first a F hF t r hs,qar_a25_conformal_space_second a F hF t r hs]
+  have h := ax103_conformal_jet_algebra (a t) (deriv a t) (deriv (deriv a) t) (F t r)
+    (deriv (fun u=>F u r) t) (jet2 (fun u=>F u r) t) (deriv (F t) r) (jet2 (F t) r) r (hn t)
+  -- Keep the potential multiplication separate; the coordinate box identity
+  -- is valid even at the totalized radial coordinate r=0.
+  calc
+    _ = (radialBox (a t) (deriv a t) r (deriv (fun u=>F u r) t/a t-F t r*deriv a t/(a t)^2)
+      (jet2 (fun u=>F u r) t/a t-2*deriv (fun u=>F u r) t*deriv a t/(a t)^2-F t r*deriv (deriv a) t/(a t)^2+2*F t r*(deriv a t)^2/(a t)^3)
+      (deriv (F t) r/a t) (jet2 (F t) r/a t)-deriv (deriv a) t/(a t)^3*(F t r/a t))-
+      q (s+t)/(a t)^2*(F t r/a t) := by ring
+    _ = _ := by rw [h]; field_simp [hn t]; ring
+
+theorem qar_a25_actual_conformal_parametrix (a q : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ t,a t≠0)
+    (hq : SmoothR q) (s : ℝ) (N : ℕ) (t r : ℝ) (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    radialField a (qarA25ConformalPotential a q s) (fun t r=>qarA25Parametrix q s N t r/a t) t r=
+      -qarA24FiniteResidual q N s t (qarA25Sigma t r)/(a t)^3 := by
+  rw [qar_a25_actual_conformal_field a q ha hn s _ (qar_a25_parametrix_C2 q hq s N) t r hs,
+    qar_a25_actual_residual_matches_A24 q hq s N t r hs hr]
+
+end
+end A25ConformalResidual
+
+section A28ScalarTransport
+open Filter Topology Set MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 30000000
+set_option synthInstance.maxHeartbeats 4000000
+
+def qarA28ScalarField (a v w q : ℝ → ℝ) (F : Field) (p : RadialChart) : ℝ :=
+  curvedField a v w F p - q p.1.1/(a p.1.1)^2*F p
+
+theorem qar_a28_scalar_field_smooth (a v w q : ℝ → ℝ) (F : Field)
+    (ha : ContDiff ℝ smOrder a) (hv : ContDiff ℝ smOrder v) (hw : ContDiff ℝ smOrder w)
+    (hq : ContDiff ℝ smOrder q) (hp : ∀ t,0<a t) (hF : ContDiff ℝ smOrder F) :
+    ContDiff ℝ smOrder (qarA28ScalarField a v w q F) := by
+  have hA := ha.comp (contDiff_fst.fst : ContDiff ℝ smOrder (fun p : RadialChart => p.1.1))
+  have hQ := hq.comp (contDiff_fst.fst : ContDiff ℝ smOrder (fun p : RadialChart => p.1.1))
+  unfold qarA28ScalarField
+  exact (ax122_curvedField_smooth a v w F ha hv hw hp hF).sub
+    ((hQ.div (hA.pow 2) (fun p => pow_ne_zero _ (hp p.1.1).ne')).mul hF)
+
+theorem qar_a28_scalar_field_germ (a v w q : ℝ → ℝ) (F G : Field) (p : RadialChart)
+    (h : F =ᶠ[𝓝 p] G) : qarA28ScalarField a v w q F p=qarA28ScalarField a v w q G p := by
+  unfold qarA28ScalarField
+  rw [ax122_curvedField_germ a v w F G p h,h.eq_of_nhds]
+
+theorem qar_a28_scalar_field_sub (a v w q : ℝ → ℝ) (F G : Field)
+    (hF : ContDiff ℝ smOrder F) (hG : ContDiff ℝ smOrder G) (p : RadialChart) :
+    qarA28ScalarField a v w q (fun z => F z-G z) p =
+      qarA28ScalarField a v w q F p-qarA28ScalarField a v w q G p := by
+  unfold qarA28ScalarField
+  rw [ax122_curvedField_sub a v w F G hF hG]
+  ring
+
+theorem qar_a28_scalar_field_zero (a v w : ℝ → ℝ) (F : Field) (p : RadialChart) :
+    qarA28ScalarField a v w (fun _ => 0) F p=curvedField a v w F p := by
+  simp [qarA28ScalarField]
+
+def qarA28ChartSource (a v w q : ℝ → ℝ) (C J : RadialChart → RadialChart) (F : Field) : Field :=
+  qarA28ScalarField a v w q (F ∘ J) ∘ C
+
+def qarA28GeometricAmpSource (a v w q : ℝ → ℝ) (G : Field) (C : RadialChart → RadialChart) : Field :=
+  fun z => -qarA28ScalarField a v w q (extendedU a G) (C z)
+
+def qarA28CanonicalAux (a v w q : ℝ → ℝ) (G : Field) (C J : RadialChart → RadialChart) (B U : Field) : ℕ → Field
+  | 0 => fullAuxSolve 0 B (terminalScale a C) U (qarA28GeometricAmpSource a v w q G C)
+  | n+1 => fullAuxSolve (n+1) B (terminalScale a C) U
+      (fun z => -qarA28ChartSource a v w q C J (qarA28CanonicalAux a v w q G C J B U n) z/((n:ℝ)+1))
+
+def qarA28CanonicalCoeff (a v w q : ℝ → ℝ) (G : Field) (C J : RadialChart → RadialChart) (B U : Field) (n : ℕ) : Field :=
+  qarA28CanonicalAux a v w q G C J B U n ∘ J
+
+section A28ScalarNormal
+variable {a v w : ℝ → ℝ} {G : Field} {x : ℝ}
+variable {C J : RadialChart → RadialChart} {B U : Field}
+
+theorem qar_a28_chart_source_smooth (q : ℝ → ℝ) (hq : ContDiff ℝ smOrder q) (h : NormalData a v w G x C J B U) (F : Field) (hF : ContDiff ℝ smOrder F) :
+    ContDiff ℝ smOrder (qarA28ChartSource a v w q C J F) :=
+  (qar_a28_scalar_field_smooth a v w q (F ∘ J) h.geom.ha h.geom.hv h.geom.hw hq h.geom.hp (hF.comp h.js)).comp h.cs
+
+theorem qar_a28_geometric_amp_source_smooth (q : ℝ → ℝ) (hq : ContDiff ℝ smOrder q) (h : NormalData a v w G x C J B U) :
+    ContDiff ℝ smOrder (qarA28GeometricAmpSource a v w q G C) :=
+  ((qar_a28_scalar_field_smooth a v w q (extendedU a G) h.geom.ha h.geom.hv h.geom.hw hq h.geom.hp (normal_amp_smooth h)).comp h.cs).neg
+
+theorem qar_a28_canonical_aux_smooth (q : ℝ → ℝ) (hq : ContDiff ℝ smOrder q) (h : NormalData a v w G x C J B U) :
+    ∀ n,ContDiff ℝ smOrder (qarA28CanonicalAux a v w q G C J B U n) := by
+  intro n
+  induction n with
+  | zero =>
+    change ContDiff ℝ smOrder (fullAuxSolve 0 B (terminalScale a C) U (qarA28GeometricAmpSource a v w q G C))
+    exact full_aux_smooth 0 B (terminalScale a C) U _ h.bs (normal_terminal_smooth h) h.us
+      (qar_a28_geometric_amp_source_smooth q hq h) (normal_b_nonzero h) (normal_u_nonzero h)
+  | succ n ih =>
+    change ContDiff ℝ smOrder (fullAuxSolve (n+1) B (terminalScale a C) U
+      (fun z => -qarA28ChartSource a v w q C J (qarA28CanonicalAux a v w q G C J B U n) z/((n:ℝ)+1)))
+    exact full_aux_smooth (n+1) B (terminalScale a C) U _ h.bs (normal_terminal_smooth h) h.us
+      ((qar_a28_chart_source_smooth q hq h _ ih).neg.div_const _) (normal_b_nonzero h) (normal_u_nonzero h)
+
+theorem qar_a28_canonical_coeff_smooth (q : ℝ → ℝ) (hq : ContDiff ℝ smOrder q) (h : NormalData a v w G x C J B U) (n : ℕ) :
+    ContDiff ℝ smOrder (qarA28CanonicalCoeff a v w q G C J B U n) := (qar_a28_canonical_aux_smooth q hq h n).comp h.js
+
+theorem qar_a28_full_aux_hierarchy_transport (q : ℝ → ℝ) (hq : ContDiff ℝ smOrder q) (h : NormalData a v w G x C J B U) :
+    ∀ᶠ z : AuxState in 𝓝 ((x,0),0),
+      fullAuxTransport 0 B (terminalScale a C) (boxField a v (world G) ∘ C)
+        (qarA28CanonicalAux a v w q G C J B U 0) z=qarA28GeometricAmpSource a v w q G C z ∧
+      ∀ n,fullAuxTransport (n+1) B (terminalScale a C) (boxField a v (world G) ∘ C)
+        (qarA28CanonicalAux a v w q G C J B U (n+1)) z= -qarA28ChartSource a v w q C J (qarA28CanonicalAux a v w q G C J B U n) z/((n:ℝ)+1) := by
+  filter_upwards [h.clock,normal_amplitude_transport h] with z hc ht
+  constructor
+  · exact full_aux_equation 0 B (terminalScale a C) _ U _ h.bs (normal_terminal_smooth h) h.us
+      (qar_a28_geometric_amp_source_smooth q hq h) (normal_b_nonzero h) (normal_u_nonzero h) z (normal_terminal_nonzero h z) hc ht
+  · intro n
+    exact full_aux_equation (n+1) B (terminalScale a C) _ U _ h.bs (normal_terminal_smooth h) h.us
+      ((qar_a28_chart_source_smooth q hq h _ (qar_a28_canonical_aux_smooth q hq h n)).neg.div_const _)
+      (normal_b_nonzero h) (normal_u_nonzero h) z (normal_terminal_nonzero h z) hc ht
+
+theorem qar_a28_canonical_physical_recursion (q : ℝ → ℝ) (hq : ContDiff ℝ smOrder q) (h : NormalData a v w G x C J B U) :
+    ∀ᶠ p in 𝓝 (coincidence x),
+      physicalTransport a v (world G) 0 (qarA28CanonicalCoeff a v w q G C J B U 0) p= -qarA28ScalarField a v w q (extendedU a G) p ∧
+      ∀ n,physicalTransport a v (world G) (n+1) (qarA28CanonicalCoeff a v w q G C J B U (n+1)) p=
+        -qarA28ScalarField a v w q (qarA28CanonicalCoeff a v w q G C J B U n) p/((n:ℝ)+1) := by
+  have ht := (normal_jtendsto h).eventually (qar_a28_full_aux_hierarchy_transport q hq h)
+  have hl := (normal_jtendsto h).eventually (eventually_near_eq _ _ _ h.left)
+  have hg := (normal_jtendsto h).eventually h.grad
+  filter_upwards [ht,hl,hg,h.right] with p hp hl hg hr
+  change C (J p)=p at hr
+  constructor
+  · have H := transport_pullback_point h _ (qar_a28_canonical_aux_smooth q hq h 0) 0 (J p) hl hg
+    rw [hr] at H
+    change physicalTransport a v (world G) 0 (qarA28CanonicalCoeff a v w q G C J B U 0) p=_ at H
+    rw [H,hp.1]
+    unfold qarA28GeometricAmpSource
+    rw [hr]
+  · intro n
+    have H := transport_pullback_point h _ (qar_a28_canonical_aux_smooth q hq h (n+1)) (n+1) (J p) hl hg
+    rw [hr] at H
+    change physicalTransport a v (world G) (n+1) (qarA28CanonicalCoeff a v w q G C J B U (n+1)) p=_ at H
+    rw [H,hp.2 n]
+    change -qarA28ScalarField a v w q (qarA28CanonicalCoeff a v w q G C J B U n) (C (J p))/((n:ℝ)+1)=_
+    rw [hr]
+
+theorem qar_a28_canonical_first_coincidence (q : ℝ → ℝ) (_hq : ContDiff ℝ smOrder q) (h : NormalData a v w G x C J B U) :
+    qarA28CanonicalCoeff a v w q G C J B U 0 (coincidence x)= -qarA28ScalarField a v w q (extendedU a G) (coincidence x)/2 := by
+  unfold qarA28CanonicalCoeff
+  rw [Function.comp_apply,h.j0]
+  change fullAuxSolve 0 B (terminalScale a C) U (qarA28GeometricAmpSource a v w q G C) ((x,0),0)=_
+  rw [full_aux_coincidence 0 B (terminalScale a C) U _ x (normal_b_nonzero h _) (normal_clock_origin h).symm (normal_u_nonzero h _)]
+  unfold qarA28GeometricAmpSource
+  rw [h.c0]
+  norm_num
+
+theorem qar_a28_canonical_next_coincidence (q : ℝ → ℝ) (_hq : ContDiff ℝ smOrder q) (h : NormalData a v w G x C J B U) (n : ℕ) :
+    qarA28CanonicalCoeff a v w q G C J B U (n+1) (coincidence x)=
+      -qarA28ScalarField a v w q (qarA28CanonicalCoeff a v w q G C J B U n) (coincidence x)/(2*((n:ℝ)+1)*((n:ℝ)+2)) := by
+  unfold qarA28CanonicalCoeff
+  rw [Function.comp_apply,h.j0]
+  change fullAuxSolve (n+1) B (terminalScale a C) U
+    (fun z => -qarA28ChartSource a v w q C J (qarA28CanonicalAux a v w q G C J B U n) z/((n:ℝ)+1)) ((x,0),0)=_
+  rw [full_aux_coincidence (n+1) B (terminalScale a C) U _ x (normal_b_nonzero h _) (normal_clock_origin h).symm (normal_u_nonzero h _)]
+  unfold qarA28ChartSource
+  rw [Function.comp_apply,h.c0]
+  change (-qarA28ScalarField a v w q (qarA28CanonicalCoeff a v w q G C J B U n) (coincidence x)/((n:ℝ)+1)) /
+    (2*((↑(n+1):ℝ)+1)) = _
+  have hn : (↑(n+1):ℝ)+1=(n:ℝ)+2 := by push_cast; ring
+  rw [div_div,hn]
+  rw [show ((n:ℝ)+1)*(2*((n:ℝ)+2))=2*((n:ℝ)+1)*((n:ℝ)+2) by ring]
+  rfl
+
+theorem qar_a28_canonical_recursion_unique (q : ℝ → ℝ) (hq : ContDiff ℝ smOrder q) (h : NormalData a v w G x C J B U) (V : ℕ → Field)
+    (hs : ∀ n,ContDiff ℝ smOrder (V n))
+    (he : ∀ᶠ p in 𝓝 (coincidence x),
+      physicalTransport a v (world G) 0 (V 0) p= -qarA28ScalarField a v w q (extendedU a G) p ∧
+      ∀ n,physicalTransport a v (world G) (n+1) (V (n+1)) p= -qarA28ScalarField a v w q (V n) p/((n:ℝ)+1)) :
+    ∀ n,V n=ᶠ[𝓝 (coincidence x)] qarA28CanonicalCoeff a v w q G C J B U n := by
+  intro n
+  induction n with
+  | zero =>
+    apply physical_transport_unique h 0 _ _ (hs 0) (qar_a28_canonical_coeff_smooth q hq h 0)
+    filter_upwards [he,qar_a28_canonical_physical_recursion q hq h] with p h1 h2
+    exact h1.1.trans h2.1.symm
+  | succ n ih =>
+    apply physical_transport_unique h (n+1) _ _ (hs (n+1)) (qar_a28_canonical_coeff_smooth q hq h (n+1))
+    filter_upwards [he,qar_a28_canonical_physical_recursion q hq h,eventually_near_eq _ _ _ ih] with p h1 h2 h3
+    rw [h1.2 n,h2.2 n,qar_a28_scalar_field_germ a v w q _ _ p h3]
+
+/-- Actual first logarithmic coefficient with independent reduced potential. -/
+theorem qar_a28_scalar_first_value (q : ℝ → ℝ) (hq : ContDiff ℝ smOrder q)
+    (h : NormalData a v w G x C J B U) :
+    qarA28CanonicalCoeff a v w q G C J B U 0 (coincidence x)=q x/(2*(a x)^2) := by
+  rw [qar_a28_canonical_first_coincidence q hq h]
+  have H := (ax123_source (geometry_of_eikonal h.geom)).eq_of_nhds
+  change curvedField a v w (extendedU a G) (coincidence x)=
+    -2*world G (coincidence x)*curvedField a v w (refKernel a G x) (coincidence x) at H
+  have hz : curvedField a v w (extendedU a G) (coincidence x)=0 := by
+    rw [H]
+    simp [world,coincidence,chartGap,coneGraph]
+  have hu : extendedU a G (coincidence x)=1 := by
+    exact base_amp a G x (h.geom.hp x).ne' h.geom.hf
+  unfold qarA28ScalarField
+  rw [hz,hu]
+  simp only [coincidence,zero_sub,mul_one,neg_neg]; ring
+
+end A28ScalarNormal
+
+theorem qar_a28_actual_hadamard_canonical (K l : ℝ) (a v w q : ℝ → ℝ) (x : ℝ)
+    (ha : ContDiff ℝ smOrder a) (hv : ContDiff ℝ smOrder v) (hw : ContDiff ℝ smOrder w) (hq : ContDiff ℝ smOrder q)
+    (hax : ContDiffAt ℝ (⊤ : WithTop ENat) a x) (hvx : ContDiffAt ℝ (⊤ : WithTop ENat) v x)
+    (hA : ∀ t,HasDerivAt a (v t) t) (hV : ∀ t,HasDerivAt v (w t) t)
+    (hB : ∀ᶠ t in 𝓝 x,HasDerivAt v (-K*a t-2*l*(a t)^3) t) (hp : ∀ t,0<a t) :
+    ∃ (G : Field) (V : ℕ → Field), EikonalGeometry a v w G x ∧ EvenNear (world G) x ∧
+      (∀ n,ContDiff ℝ smOrder (V n)) ∧
+      (∀ᶠ p in 𝓝 (coincidence x),physicalTransport a v (world G) 0 (V 0) p= -qarA28ScalarField a v w q (extendedU a G) p ∧
+        ∀ n,physicalTransport a v (world G) (n+1) (V (n+1)) p= -qarA28ScalarField a v w q (V n) p/((n:ℝ)+1)) ∧
+      (∀ (H : ℕ → Field), (∀ n,ContDiff ℝ smOrder (H n)) →
+        (∀ᶠ p in 𝓝 (coincidence x),physicalTransport a v (world G) 0 (H 0) p= -qarA28ScalarField a v w q (extendedU a G) p ∧
+          ∀ n,physicalTransport a v (world G) (n+1) (H (n+1)) p= -qarA28ScalarField a v w q (H n) p/((n:ℝ)+1)) →
+        ∀ n,H n=ᶠ[𝓝 (coincidence x)] V n) := by
+  obtain ⟨G,C,J,B,U,h,hR⟩ := actual_normal_data K l a v w x ha hv hw hax hvx hA hV hB hp
+  exact ⟨G,qarA28CanonicalCoeff a v w q G C J B U,h.geom,hR,qar_a28_canonical_coeff_smooth q hq h,
+    qar_a28_canonical_physical_recursion q hq h,qar_a28_canonical_recursion_unique q hq h⟩
+
+end
+end A28ScalarTransport
+
+end EBP.AX136
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_affine_jets
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_param_mon_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_param_value_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_param_flow_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_param_linear_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_param_linear_coeff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_param_mon_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_param_mon_top
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_param_value_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_param_top_factor
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_gd_grade
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_iter_grade
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_iter_length_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_param_flow_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_zero_sum_mon
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_one_sum_mon
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_dmon_length
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_top_sum_append
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_top_sum_mapped
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_top_sum_diff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_param_flow_top0
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_param_flow_top1
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_parameter_lenard
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_pure_coefficient_initial
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_pure_coefficient_recurrence
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a4_pure_coefficient_nonzero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_independent_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_independent_pivot
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_independent_elimination
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_eliminate_relation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_eliminate_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_eliminate_top
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_eliminate_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_polynomial_rank_certificate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_polynomial_root_finite
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_primitive_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_primitive_coeff
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_primitive_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_leading_independent
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_column_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_column_top
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_column_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_column_independent
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_affine_rank_certificate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_flow_independent_of_certificate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_stationary_relation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_stationary_order_certificate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_stationary_order_finite
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_stationary_parameters_countable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_real_range_infinite
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_negcast_range_infinite
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_bounded_order_certificate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_bounded_order_finite
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_bounded_order_infinite_rigidity
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_interval_map_mem
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_interval_map_injective
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a5_interval_uncountable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_poly_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_poly_jet_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_poly_jet_top
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_poly_jet_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_jet_mon_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_jet_value_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_jet_flow_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_jet_mon_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_jet_mon_top
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_jet_value_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_jet_value_top
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_jet_flow_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_jet_flow_top0
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_jet_flow_top1
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_jet_column_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_jet_column_top
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_jet_column_eval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_jet_rank_certificate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_jet_flow_independent
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_jet_stationary_certificate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_poly_stationary_certificate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_poly_stationary_finite
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_poly_stationary_countable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_rank_bound_formula
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_rank_certificate_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_jet_rank_certificate_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_jet_stationary_certificate_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_poly_stationary_degree
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_root_cover
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_poly_order_card_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_poly_order_sample_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_poly_bounded_order_cover
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a6_poly_bounded_order_sample_bound
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.affine_real_stationary_countable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.affine_real_stationary_no_interval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.polynomial_real_stationary_countable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.polynomial_real_stationary_no_interval
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a14_LSeries_smooth_deriv
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_moment
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_transport_diagonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_transport_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_transport_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_transport_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_transport_const
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_transport_monomial
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_transport_primitive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_weighted_transport_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_transport_equation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_transport_solution_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_transport_joint_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_transport_joint_slice
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_transport_joint_diagonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_transport_joint_equation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_hierarchy_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_hierarchy_equation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_hierarchy_diagonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_hierarchy_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_transport_product_rate
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_transport_physical_equation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_transport_physical_diagonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_ray_operator_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_ray_hierarchy_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a23_ray_hierarchy_equation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_time_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_q_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_P_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_last_const
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_P_const
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_P_slice
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_V_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_transport_last
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_V0_equation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_V_succ_equation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_V0_diagonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_V_succ_diagonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_joint_transport_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_V0_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_V_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_transport_deriv
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_RJet_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_RJet_transport
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_RJet_transport_diagonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_LastJet_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_LastJet_slice
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_LastJet_transport
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_LastJet_transport_diagonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_last_q
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_LastJet_q
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_last_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_LastJet_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_V0_all_diagonal_jets
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_V0_first_diagonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_V0_second_diagonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_PV0_diagonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_V1_diagonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_V_succ_all_diagonal_jets
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_V_constant
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_constantV_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_V_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_constantV_closed
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_V_constant_closed
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_V0_primitive_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_V0_primitive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_log_transport_cancel
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_log_residual_top
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_pole_residual_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_finite_residual_normal_form
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_finite_V_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_finite_V_cone
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a24_finite_V_diagonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_sigma_time
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_sigma_space
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_sigma_time_deriv
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_sigma_space_deriv
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_sigma_time_second
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_sigma_space_second
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_sigma_eikonal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_sigma_box
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_sigma_swap
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_sigma_cone
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_local_jet_product
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_local_jet_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_local_jet_const
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_local_jet_id
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_local_jet_inv
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_local_jet_log
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_local_jet_power
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_comp_second
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_sigma_time_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_sigma_space_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_composite_time
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_composite_space
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_composite_time_second
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_composite_space_second
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_composite_box
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_pole_box
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_log_box
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_time_product_second
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_space_product_first
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_space_product_second
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_actual_profile_field
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_actual_V_profile_field
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_actual_pole_field
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_actual_V0_log_field
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_actual_first_pole_cancellation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_pow_div_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_log_profile_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_log_D_derivative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_log_profile_jet
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_log_profile_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_log_D_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_log_DD_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_log_D_succ
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_log_box_succ
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_actual_log_succ_field
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_actual_log_succ_cancel
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_profile_offcone_C2
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_offcone_add_C2
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_actual_field_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_pole_offcone_C2
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_log_term_offcone_C2
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_parametrix_C2
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_parametrix_closed
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_actual_parametrix_residual
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_actual_residual_matches_A24
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_conformal_potential_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_inv_scale_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_inv_scale_deriv
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_inv_scale_deriv_eq
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_inv_scale_second
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_conformal_time_first
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_conformal_time_second
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_conformal_space_first
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_conformal_space_second
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_actual_conformal_field
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a25_actual_conformal_parametrix
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a28_scalar_field_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a28_scalar_field_germ
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a28_scalar_field_sub
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a28_scalar_field_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a28_chart_source_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a28_geometric_amp_source_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a28_canonical_aux_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a28_canonical_coeff_smooth
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a28_full_aux_hierarchy_transport
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a28_canonical_physical_recursion
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a28_canonical_first_coincidence
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a28_canonical_next_coincidence
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a28_canonical_recursion_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a28_scalar_first_value
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX136.qar_a28_actual_hadamard_canonical
