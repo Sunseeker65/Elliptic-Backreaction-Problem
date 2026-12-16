@@ -69193,7 +69193,8 @@ theorem qar_a14_Adiabatic_norm_square_derivative (x y z : ℝ → ℝ) (t dx dy 
     funext u
     ring
   rw [he]
-  convert h using 1 ; ring
+  apply h.congr_deriv
+  ring
 
 theorem qar_a14_Adiabatic_exact_bloch_norm_derivative (x y z m : ℝ → ℝ) (t k : ℝ)
     (hx : HasDerivAt x (-2*k*y t) t)
@@ -69311,13 +69312,13 @@ theorem qar_a14_Analytic_nearest_transfer {E : Type*} [NormedAddCommGroup E]
 theorem qar_a14_Analytic_union_bound {X : Type*} [MeasurableSpace X] (μ : Measure X)
     (S : ℕ → Set X) (b : ℕ → ℝ≥0∞) (h : ∀ n, μ (S n) ≤ b n) :
     μ (⋃ n, S n) ≤ ∑' n, b n := by
-  exact (measure_iUnion_le S).trans (tsum_le_tsum h)
+  exact (measure_iUnion_le S).trans (ENNReal.tsum_le_tsum h)
 
 theorem qar_a14_Analytic_null_limsup {X : Type*} [MeasurableSpace X] (μ : Measure X)
     (S : ℕ → Set X) (b : ℕ → ℝ≥0∞) (h : ∀ n, μ (S n) ≤ b n)
     (hb : (∑' n, b n) ≠ ⊤) : μ (Filter.limsup S atTop) = 0 := by
   apply measure_limsup_atTop_eq_zero
-  exact ne_of_lt ((tsum_le_tsum h).trans_lt (lt_top_iff_ne_top.mpr hb))
+  exact ne_of_lt ((ENNReal.tsum_le_tsum h).trans_lt (lt_top_iff_ne_top.mpr hb))
 
 theorem qar_a14_Analytic_simultaneous_null {X : Type*} [MeasurableSpace X] (μ : Measure X)
     (S : ℕ → ℕ → Set X) (h : ∀ j, (∑' n, μ (S j n)) ≠ ⊤) :
@@ -69352,7 +69353,7 @@ theorem qar_a14_Analytic_integral_shell_sum {X : Type*} [MeasurableSpace X]
     (h : ∀ n, (∫⁻ x, f x ∂(μ n)) ≤ b n) (hb : (∑' n, b n) ≠ ⊤) :
     (∫⁻ x, f x ∂(Measure.sum μ)) ≠ ⊤ := by
   rw [lintegral_sum_measure]
-  exact ne_of_lt ((tsum_le_tsum h).trans_lt (lt_top_iff_ne_top.mpr hb))
+  exact ne_of_lt ((ENNReal.tsum_le_tsum h).trans_lt (lt_top_iff_ne_top.mpr hb))
 
 -- Dyadic majorant: genuine infinite series, not just finite partial sums.
 theorem qar_a14_Analytic_summable_shell_majorant (a : ℕ → ℝ) (C D r t : ℝ)
@@ -69383,7 +69384,8 @@ theorem qar_a14_Evolution_inverse_product_constant (A U V : ℝ → E)
     V t * U t = V s * U s := by
   have hd : ∀ x : ℝ, HasDerivAt (fun u => V u * U u) 0 x := by
     intro x
-    convert (hV x).mul (hU x) using 1 ; noncomm_ring
+    apply ((hV x).mul (hU x)).congr_deriv
+    simp [neg_mul, mul_assoc]
   exact is_const_of_deriv_eq_zero (fun x => (hd x).differentiableAt)
     (fun x => (hd x).deriv) t s
 
@@ -69935,7 +69937,7 @@ theorem qar_a14_LSeries_smooth_sum {ι : Type*} (s : Finset ι) (f : ι → ℝ 
 theorem qar_a14_LSeries_smooth_coeff (M : ℝ → ℝ) (hM : qar_a14_LSeries_Smooth M) (n : ℕ) :
     qar_a14_LSeries_Smooth (qar_a14_LSeries_cx M n) ∧ qar_a14_LSeries_Smooth (qar_a14_LSeries_cy M n) ∧ qar_a14_LSeries_Smooth (qar_a14_LSeries_cz M n) := by
   induction n using Nat.strong_induction_on with
-  | ind n ih =>
+  | h n ih =>
     cases n with
     | zero =>
       obtain ⟨hx,hy,hz⟩ := qar_a14_LSeries_initial M
@@ -69970,7 +69972,7 @@ theorem qar_a14_LSeries_periodic_coeff (M : ℝ → ℝ) (hM : qar_a14_LSeries_S
     (hp : Function.Periodic M T) (n : ℕ) :
     Function.Periodic (qar_a14_LSeries_cx M n) T ∧ Function.Periodic (qar_a14_LSeries_cy M n) T ∧ Function.Periodic (qar_a14_LSeries_cz M n) T := by
   induction n using Nat.strong_induction_on with
-  | ind n ih =>
+  | h n ih =>
     cases n with
     | zero =>
       obtain ⟨hx,hy,hz⟩ := qar_a14_LSeries_initial M
@@ -70042,7 +70044,8 @@ theorem qar_a14_LSeries_dot_derivative (a b : qar_a14_LSeries_Coeff) (t : ℝ)
   have h2 := ((ha.2.1.differentiable (by simp) t).hasDerivAt.mul ((hb.2.1.differentiable (by simp) t).hasDerivAt))
   have h3 := ((ha.2.2.differentiable (by simp) t).hasDerivAt.mul ((hb.2.2.differentiable (by simp) t).hasDerivAt))
   unfold qar_a14_LSeries_dot qar_a14_LSeries_dotD
-  convert (h1.add h2).add h3 using 1 ; ring
+  apply ((h1.add h2).add h3).congr_deriv
+  ring
 
 theorem qar_a14_LSeries_normCoeff_derivative (M : ℝ → ℝ) (hM : qar_a14_LSeries_Smooth M) (j : ℕ) (t : ℝ) :
     (∑ i ∈ Finset.range (j+1), qar_a14_LSeries_dotD (qar_a14_LSeries_coeff M i) (qar_a14_LSeries_coeff M (j-i)) t) = 0 := by
@@ -70133,7 +70136,7 @@ theorem qar_a14_LSeries_longitudinal (M : ℝ → ℝ) (hM : qar_a14_LSeries_Smo
       _ = 0 := by rw [hd,h1,h2]; ring
   change dz j-2*M t*y j=0
   induction j using Nat.strong_induction_on with
-  | ind j ih =>
+  | h j ih =>
     exact (qar_a14_Adiabatic_all_components_at_order (M t) x y z dx dy dz j hx hy hz
       (fun i _ => ht i) ih (hc j)).2.2
 
@@ -70146,7 +70149,7 @@ theorem qar_a14_LSeries_germ_deriv {f g : ℝ → ℝ} (t : ℝ) (h : f =ᶠ[�
 theorem qar_a14_LSeries_germ_coeff (M L : ℝ → ℝ) (t : ℝ) (h : M =ᶠ[𝓝 t] L) (n : ℕ) :
     qar_a14_LSeries_cx M n =ᶠ[𝓝 t] qar_a14_LSeries_cx L n ∧ qar_a14_LSeries_cy M n =ᶠ[𝓝 t] qar_a14_LSeries_cy L n ∧ qar_a14_LSeries_cz M n =ᶠ[𝓝 t] qar_a14_LSeries_cz L n := by
   induction n using Nat.strong_induction_on with
-  | ind n ih =>
+  | h n ih =>
     cases n with
     | zero =>
       obtain ⟨a,b,c⟩ := qar_a14_LSeries_initial M
@@ -70427,11 +70430,14 @@ theorem qar_a14_LFinite_normalized_residual (M : ℝ → ℝ) (hM : qar_a14_LSer
   rw [hdz] at hz
   refine ⟨?_,?_,?_⟩
   · unfold qar_a14_LFinite_nx qar_a14_LFinite_ny qar_a14_LFinite_gx
-    convert hx.div hd hr0 using 1 ; field_simp [hr0] ; ring
+    apply (hx.div hd hr0).congr_deriv
+    field_simp [hr0] <;> ring
   · unfold qar_a14_LFinite_nx qar_a14_LFinite_ny qar_a14_LFinite_nz qar_a14_LFinite_gy
-    convert hy.div hd hr0 using 1 ; field_simp [hr0] ; ring
+    apply (hy.div hd hr0).congr_deriv
+    field_simp [hr0] <;> ring
   · unfold qar_a14_LFinite_ny qar_a14_LFinite_nz qar_a14_LFinite_gz
-    convert hz.div hd hr0 using 1; field_simp [hr0]; ring
+    apply (hz.div hd hr0).congr_deriv
+    field_simp [hr0] <;> ring
 
 end A14FHTLFinite
 
@@ -70736,7 +70742,7 @@ theorem qar_a14_LDifferentialPolynomial_coefficients_differential_polynomial (n 
     qar_a14_LDifferentialPolynomial_IsDP (fun M t => qar_a14_LSeries_cx M n t) ∧ qar_a14_LDifferentialPolynomial_IsDP (fun M t => qar_a14_LSeries_cy M n t) ∧
     qar_a14_LDifferentialPolynomial_IsDP (fun M t => qar_a14_LSeries_cz M n t) := by
   induction n using Nat.strong_induction_on with
-  | ind n ih =>
+  | h n ih =>
     cases n with
     | zero =>
       exact ⟨qar_a14_LDifferentialPolynomial_dp_congr (qar_a14_LDifferentialPolynomial_dp_constant 0) (fun M _ t => congrFun (qar_a14_LSeries_initial M).1 t),
@@ -71781,7 +71787,7 @@ theorem qar_a16_difference_kernel (W V : TemperedDistribution avPairSpace ℂ)
     (hm : Measurable (Function.uncurry F)) (hb : Integrable b volume) (hB : ∀ x p, ‖F x p‖≤b p)
     (hmode : ∀ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace → ℂ) →
       W f-V f=∫ p : avSpatial, ∫ x : avPairSpace, f x*F x p) :
-    SmoothDifference W V (fun x => ∫ p : avSpatial, F x p) := by
+    EBP.AX79.SmoothDifference W V (fun x => ∫ p : avSpatial, F x p) := by
   intro f hf
   rw [hmode f hf,qar_a16_pair_fubini F b hm hb hB]
 
@@ -71795,7 +71801,7 @@ theorem qar_a16_kernel_hadamard_transfer (W V : TemperedDistribution avPairSpace
     (i : I) (hmode : ∀ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace → ℂ) →
       W f-V f=∫ p : avSpatial, ∫ x : avPairSpace, f x*F i x p) :
     ax47Wavefront W=ax47Wavefront V := by
-  apply ax79_wavefront_local_smooth_transfer W V (qarA16Kernel volume F i)
+  apply EBP.AX79.ax79_wavefront_local_smooth_transfer W V (qarA16Kernel volume F i)
   · exact qar_a16_kernel_smooth volume F next lift b hs hb hB hd i
   · exact qar_a16_difference_kernel W V (F i) (b i) (hm i) (hb i) (hB i) hmode
 
@@ -73553,6 +73559,80 @@ theorem qar_a23_H4_conserved (H : ℝ→ℝ) (hH : SmoothR H) :
 end
 end A23Renormalization
 
+section AX137CompactIntegralCompatibility
+universe u
+variable {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
+variable {V : Type u} [NormedAddCommGroup V] [NormedSpace ℝ V]
+
+def ax137_compactIntegralDerivative (F : E × ℝ → V) (z : E × ℝ) : E →L[ℝ] V :=
+  (fderiv ℝ F z).comp (ContinuousLinearMap.inl ℝ E ℝ)
+
+omit [NormedSpace ℝ E] [NormedSpace ℝ V] in
+theorem ax137_ax106_integral_local_bound (G : E × ℝ → V) (hG : Continuous G) (p : E) :
+    ∃ (S : Set E) (B : ℝ), S ∈ 𝓝 p ∧ ∀ x ∈ S, ∀ t ∈ Icc (0:ℝ) 1, ‖G (x,t)‖ ≤ B := by
+  have hK : IsCompact ({p} ×ˢ Icc (0:ℝ) 1) := isCompact_singleton.prod isCompact_Icc
+  obtain ⟨C,hC⟩ := hK.exists_bound_of_continuousOn hG.continuousOn
+  let W : Set (E × ℝ) := {z | ‖G z‖ < C+1}
+  have hW : IsOpen W := isOpen_lt hG.norm continuous_const
+  have hKW : {p} ×ˢ Icc (0:ℝ) 1 ⊆ W := by
+    intro z hz
+    exact lt_of_le_of_lt (hC z hz) (by linarith)
+  obtain ⟨S,T,hSo,_hTo,hpS,hIT,hST⟩ := generalized_tube_lemma isCompact_singleton isCompact_Icc hW hKW
+  refine ⟨S,C+1,hSo.mem_nhds (hpS (by simp)),?_⟩
+  intro x hx t ht
+  exact le_of_lt (hST (show (x,t) ∈ S ×ˢ T from ⟨hx,hIT ht⟩))
+
+theorem ax137_ax106_integral_fderiv (F : E × ℝ → V) (hF : ContDiff ℝ 1 F) (p : E) :
+    HasFDerivAt (fun x : E => ∫ t in (0:ℝ)..1, F (x,t))
+      (∫ t in (0:ℝ)..1, ax137_compactIntegralDerivative F (p,t)) p := by
+  have hD : Continuous (ax137_compactIntegralDerivative F) := by
+    unfold ax137_compactIntegralDerivative
+    have h : ContDiff ℝ 0 (fderiv ℝ F) := hF.fderiv_right (by norm_num)
+    exact (((ContinuousLinearMap.compL ℝ E (E × ℝ) V).contDiff.comp h).clm_apply contDiff_const).continuous
+  have hslice (x : E) : Continuous (fun t : ℝ => F (x,t)) := hF.continuous.comp (continuous_const.prodMk continuous_id)
+  have hDs (x : E) : Continuous (fun t : ℝ => ax137_compactIntegralDerivative F (x,t)) := hD.comp (continuous_const.prodMk continuous_id)
+  obtain ⟨S,B,hS,hB⟩ := ax137_ax106_integral_local_bound _ hD p
+  apply intervalIntegral.hasFDerivAt_integral_of_dominated_of_fderiv_le
+    (F' := fun x t => ax137_compactIntegralDerivative F (x,t)) (bound := fun _ => B) hS
+  · exact Filter.Eventually.of_forall (fun x => (hslice x).aestronglyMeasurable)
+  · exact (hslice p).intervalIntegrable 0 1
+  · exact (hDs p).aestronglyMeasurable
+  · apply Filter.Eventually.of_forall
+    intro t ht x hx
+    rw [Set.uIoc_of_le (by norm_num : (0:ℝ) ≤ 1)] at ht
+    exact hB x hx t ⟨ht.1.le,ht.2⟩
+  · exact continuous_const.intervalIntegrable 0 1
+  · apply Filter.Eventually.of_forall
+    intro t _ht x _hx
+    have hl : HasFDerivAt (fun y : E => (y,t)) (ContinuousLinearMap.inl ℝ E ℝ) x :=
+      hasFDerivAt_prodMk_left x t
+    exact (hF.differentiable_one (x,t)).hasFDerivAt.comp x hl
+
+set_option maxHeartbeats 4000000 in
+theorem ax137_ax106_integral_finite (n : ℕ) : ∀ (W : Type u) [NormedAddCommGroup W] [NormedSpace ℝ W]
+    (F : E × ℝ → W), ContDiff ℝ n F → ContDiff ℝ n (fun x : E => ∫ t in (0:ℝ)..1, F (x,t)) := by
+  induction n with
+  | zero =>
+    intro W _ _ F hF
+    rw [Nat.cast_zero,contDiff_zero] at hF ⊢
+    apply intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' (μ := volume) _ 0 1
+    change Continuous F
+    exact hF
+  | succ n ih =>
+    intro W _ _ F hF
+    have hs : ContDiff ℝ ((n : WithTop ENat)+1) F := by simpa only [Nat.cast_succ] using hF
+    have h1 : ContDiff ℝ 1 F := hs.one_of_succ
+    have hd (x : E) := ax137_ax106_integral_fderiv F h1 x
+    have hD : ContDiff ℝ n (ax137_compactIntegralDerivative F) := by
+      unfold ax137_compactIntegralDerivative
+      have hh : ContDiff ℝ n (fderiv ℝ F) := hs.fderiv_right le_rfl
+      exact ((ContinuousLinearMap.compL ℝ E (E × ℝ) W).contDiff.comp hh).clm_apply contDiff_const
+    have hI := ih (E →L[ℝ] W) (ax137_compactIntegralDerivative F) hD
+    rw [Nat.cast_succ,contDiff_succ_iff_hasFDerivAt]
+    exact ⟨_,hI,hd⟩
+
+end AX137CompactIntegralCompatibility
+
 section A28BanachTransport
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
 def qarA28RadialInverse (n : ℕ) (F : ℝ → E) (r : ℝ) : E := ∫ u in (0:ℝ)..1, u^n • F (r*u)
@@ -73561,7 +73641,7 @@ omit [CompleteSpace E] in
 theorem qar_a28_radial_inverse_smooth (n : ℕ) (F : ℝ → E) (hF : ContDiff ℝ smOrder F) : ContDiff ℝ smOrder (qarA28RadialInverse n F) := by
   have h : ContDiff ℝ smOrder (fun z : ℝ×ℝ => z.2^n • F (z.1*z.2)) :=
     (contDiff_snd.pow n).smul (hF.comp (contDiff_fst.mul contDiff_snd))
-  exact h.parametric_intervalIntegral (μ:=volume) (a:=0) (b:=1)
+  exact contDiff_infty.mpr (fun j => ax137_ax106_integral_finite j E _ (contDiff_infty.mp h j))
 
 omit [CompleteSpace E] in
 theorem qar_a28_radial_inverse_continuous (n : ℕ) (F : ℝ → E) (hF : ContDiff ℝ smOrder F) : Continuous (qarA28RadialInverse n F) :=
@@ -73599,7 +73679,7 @@ theorem qar_a28_radial_inverse_exact (n : ℕ) (F : ℝ → E) (hF : Continuous 
 
 theorem qar_a28_radial_inverse_transport_nonzero (n : ℕ) (F : ℝ → E) (hF : ContDiff ℝ smOrder F) (r : ℝ) (hr : r≠0) :
     r • deriv (qarA28RadialInverse n F) r + ((n:ℝ)+1) • qarA28RadialInverse n F r = F r := by
-  have hd := vector_integrating_factor n (qarA28RadialInverse n F) r (qar_a28_radial_inverse_differentiable n F hF r)
+  have hd := EBP.AX114.vector_integrating_factor n (qarA28RadialInverse n F) r (qar_a28_radial_inverse_differentiable n F hF r)
   have hf : (fun s => s^(n+1) • qarA28RadialInverse n F s) =
       (fun s => ∫ u in (0:ℝ)..s, u^n • F u) := funext (qar_a28_radial_inverse_exact n F hF.continuous)
   rw [hf] at hd
@@ -73632,11 +73712,11 @@ theorem qar_a28_radial_inverse_transport (n : ℕ) (F : ℝ → E) (hF : ContDif
 
 theorem qar_a28_radial_inverse_coincidence (n : ℕ) (F : ℝ → E) (hF : ContDiff ℝ smOrder F) :
     qarA28RadialInverse n F 0 = (((n:ℝ)+1)⁻¹) • F 0 :=
-  vector_radial_coincidence n F _ (qar_a28_radial_inverse_transport n F hF)
+  EBP.AX114.vector_radial_coincidence n F _ (qar_a28_radial_inverse_transport n F hF)
 
 theorem qar_a28_radial_inverse_unique (n : ℕ) (F U : ℝ → E) (hF : ContDiff ℝ smOrder F) (hU : Differentiable ℝ U)
     (h : ∀ r, r • deriv U r+((n:ℝ)+1) • U r=F r) : U=qarA28RadialInverse n F :=
-  vector_radial_unique n F U _ hU (qar_a28_radial_inverse_differentiable n F hF) h (qar_a28_radial_inverse_transport n F hF)
+  EBP.AX114.vector_radial_unique n F U _ hU (qar_a28_radial_inverse_differentiable n F hF) h (qar_a28_radial_inverse_transport n F hF)
 
 theorem qar_a28_radial_inverse_exists_unique (n : ℕ) (F : ℝ → E) (hF : ContDiff ℝ smOrder F) :
     ∃! U : ℝ → E, ContDiff ℝ smOrder U ∧ ∀ r, r • deriv U r+((n:ℝ)+1) • U r=F r := by
