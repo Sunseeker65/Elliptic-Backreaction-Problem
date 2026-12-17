@@ -89836,3 +89836,1540 @@ set_option maxHeartbeats 50000000 in
 
 set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX147.channel_diagonal_obstruction
+
+
+namespace EBP.AX148
+open Filter Set MeasureTheory Topology
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 16000000
+open EBP.AX135 EBP.AX146 EBP.AX144
+/-! Higher normal boundary calculus and flat conformal shear channel.
+The improved free scalar stress tensor, quasifree Wick rule and Lorentzian boundary
+prescription must be connected to the physical curved model. Sphere moments are
+derived below from AX86 in the actual sphere measure.
+The finite-window limit below is a genuine regulator limit, not a postulated delta action.
+No full curved-spacetime Kubo or Hadamard theorem is asserted. -/
+
+def numerator0 (e x : ℝ) : ℝ := e
+def kernel0 (e x : ℝ) : ℝ := numerator0 e x/(x^2+e^2)^1
+
+def numerator1 (e x : ℝ) : ℝ := (-2)*x*e
+def kernel1 (e x : ℝ) : ℝ := numerator1 e x/(x^2+e^2)^2
+
+def numerator2 (e x : ℝ) : ℝ := 6*x^2*e + (-2)*e^3
+def kernel2 (e x : ℝ) : ℝ := numerator2 e x/(x^2+e^2)^3
+
+def numerator3 (e x : ℝ) : ℝ := (-24)*x^3*e + 24*x*e^3
+def kernel3 (e x : ℝ) : ℝ := numerator3 e x/(x^2+e^2)^4
+
+def numerator4 (e x : ℝ) : ℝ := 120*x^4*e + (-240)*x^2*e^3 + 24*e^5
+def kernel4 (e x : ℝ) : ℝ := numerator4 e x/(x^2+e^2)^5
+
+def numerator5 (e x : ℝ) : ℝ := (-720)*x^5*e + 2400*x^3*e^3 + (-720)*x*e^5
+def kernel5 (e x : ℝ) : ℝ := numerator5 e x/(x^2+e^2)^6
+
+theorem kernel0_eq (e x : ℝ) : kernel0 e x = normalDelta e x := by
+  simp [kernel0,numerator0,normalDelta]
+theorem kernel1_eq (e x : ℝ) : kernel1 e x = normalDeltaPrime e x := by
+  unfold kernel1 numerator1 normalDeltaPrime
+  ring
+
+theorem kernel0_continuous (e : ℝ) (he : 0<e) : Continuous (kernel0 e) := by
+  unfold kernel0 numerator0
+  apply Continuous.div (by fun_prop) (by fun_prop)
+  intro x
+  exact pow_ne_zero 1 (normal_denominator_positive e x he).ne'
+
+theorem kernel0_off_zero (v : ℕ → ℝ) (hv : Tendsto v atTop (𝓝 0)) (x : ℝ) (hx : x ≠ 0) :
+    Tendsto (fun n => kernel0 (v n) x) atTop (𝓝 0) := by
+  have hc : ContinuousAt (fun z : ℝ => numerator0 z x) 0 := by
+    unfold numerator0
+    fun_prop
+  have hd : ContinuousAt (fun z : ℝ => (x^2+z^2)^1) 0 := by fun_prop
+  have hn : ((fun z : ℝ => (x^2+z^2)^1) 0) ≠ 0 := by simp [hx]
+  have H := (hc.tendsto.comp hv).div (hd.tendsto.comp hv) hn
+  simpa [kernel0,numerator0,Function.comp_def] using H
+
+theorem kernel0_parity (e x : ℝ) : kernel0 e (-x) = kernel0 e x := by
+  simp [kernel0,numerator0,neg_sq]
+
+theorem kernel0_scaling (e x : ℝ) (he : e ≠ 0) :
+    kernel0 e (e*x) = kernel0 1 x/e^1 := by
+  have h : x^2+1^2 ≠ 0 := by positivity
+  have h' : (e*x)^2+e^2 ≠ 0 := by positivity
+  unfold kernel0 numerator0
+  field_simp [he,h,h']
+  all_goals ring
+
+theorem numerator0_derivative (e x : ℝ) :
+    HasDerivAt (numerator0 e) (0) x := by
+  exact hasDerivAt_const x e
+
+theorem kernel0_derivative (e x : ℝ) (he : 0<e) :
+    HasDerivAt (kernel0 e) (kernel1 e x) x := by
+  simpa only [kernel0_eq,kernel1_eq] using normal_delta_derivative e x he
+
+theorem kernel1_continuous (e : ℝ) (he : 0<e) : Continuous (kernel1 e) := by
+  unfold kernel1 numerator1
+  apply Continuous.div (by fun_prop) (by fun_prop)
+  intro x
+  exact pow_ne_zero 2 (normal_denominator_positive e x he).ne'
+
+theorem kernel1_off_zero (v : ℕ → ℝ) (hv : Tendsto v atTop (𝓝 0)) (x : ℝ) (hx : x ≠ 0) :
+    Tendsto (fun n => kernel1 (v n) x) atTop (𝓝 0) := by
+  have hc : ContinuousAt (fun z : ℝ => numerator1 z x) 0 := by
+    unfold numerator1
+    fun_prop
+  have hd : ContinuousAt (fun z : ℝ => (x^2+z^2)^2) 0 := by fun_prop
+  have hn : ((fun z : ℝ => (x^2+z^2)^2) 0) ≠ 0 := by simp [hx]
+  have H := (hc.tendsto.comp hv).div (hd.tendsto.comp hv) hn
+  simpa [kernel1,numerator1,Function.comp_def] using H
+
+theorem kernel1_parity (e x : ℝ) : kernel1 e (-x) = -kernel1 e x := by
+  unfold kernel1 numerator1
+  simp only [neg_sq]
+  all_goals ring
+
+theorem kernel1_scaling (e x : ℝ) (he : e ≠ 0) :
+    kernel1 e (e*x) = kernel1 1 x/e^2 := by
+  have h : x^2+1^2 ≠ 0 := by positivity
+  have h' : (e*x)^2+e^2 ≠ 0 := by positivity
+  unfold kernel1 numerator1
+  field_simp [he,h,h']
+  all_goals ring
+
+theorem numerator1_derivative (e x : ℝ) :
+    HasDerivAt (numerator1 e) ((-2)*e) x := by
+  have H := (((hasDerivAt_id x).pow 1).const_mul ((-2)*e:ℝ))
+  convert H using 1 <;> simp [numerator1,id_eq] <;> ring
+
+theorem kernel1_derivative (e x : ℝ) (he : 0<e) :
+    HasDerivAt (kernel1 e) (kernel2 e x) x := by
+  have H : HasDerivAt (fun t : ℝ => t^2+e^2) (2*x) x := by
+    simpa using (((hasDerivAt_id x).pow 2).add_const (e^2))
+  have J := (numerator1_derivative e x).div (H.pow 2)
+    (pow_ne_zero 2 (normal_denominator_positive e x he).ne')
+  unfold kernel1 kernel2
+  apply J.congr_deriv
+  simp only [numerator1,numerator2]
+  norm_num
+  field_simp [(normal_denominator_positive e x he).ne']
+  all_goals ring
+
+theorem kernel2_continuous (e : ℝ) (he : 0<e) : Continuous (kernel2 e) := by
+  unfold kernel2 numerator2
+  apply Continuous.div (by fun_prop) (by fun_prop)
+  intro x
+  exact pow_ne_zero 3 (normal_denominator_positive e x he).ne'
+
+theorem kernel2_off_zero (v : ℕ → ℝ) (hv : Tendsto v atTop (𝓝 0)) (x : ℝ) (hx : x ≠ 0) :
+    Tendsto (fun n => kernel2 (v n) x) atTop (𝓝 0) := by
+  have hc : ContinuousAt (fun z : ℝ => numerator2 z x) 0 := by
+    unfold numerator2
+    fun_prop
+  have hd : ContinuousAt (fun z : ℝ => (x^2+z^2)^3) 0 := by fun_prop
+  have hn : ((fun z : ℝ => (x^2+z^2)^3) 0) ≠ 0 := by simp [hx]
+  have H := (hc.tendsto.comp hv).div (hd.tendsto.comp hv) hn
+  simpa [kernel2,numerator2,Function.comp_def] using H
+
+theorem kernel2_parity (e x : ℝ) : kernel2 e (-x) = kernel2 e x := by
+  unfold kernel2 numerator2
+  simp only [neg_sq]
+  all_goals ring
+
+theorem kernel2_scaling (e x : ℝ) (he : e ≠ 0) :
+    kernel2 e (e*x) = kernel2 1 x/e^3 := by
+  have h : x^2+1^2 ≠ 0 := by positivity
+  have h' : (e*x)^2+e^2 ≠ 0 := by positivity
+  unfold kernel2 numerator2
+  field_simp [he,h,h']
+  all_goals ring
+
+theorem numerator2_derivative (e x : ℝ) :
+    HasDerivAt (numerator2 e) (12*x*e) x := by
+  have H := ((((hasDerivAt_id x).pow 2).const_mul (6*e:ℝ)).add (hasDerivAt_const x ((-2)*e^3:ℝ)))
+  convert H using 1 <;> simp [numerator2,id_eq] <;> ring
+
+theorem kernel2_derivative (e x : ℝ) (he : 0<e) :
+    HasDerivAt (kernel2 e) (kernel3 e x) x := by
+  have H : HasDerivAt (fun t : ℝ => t^2+e^2) (2*x) x := by
+    simpa using (((hasDerivAt_id x).pow 2).add_const (e^2))
+  have J := (numerator2_derivative e x).div (H.pow 3)
+    (pow_ne_zero 3 (normal_denominator_positive e x he).ne')
+  unfold kernel2 kernel3
+  apply J.congr_deriv
+  simp only [numerator2,numerator3]
+  norm_num
+  field_simp [(normal_denominator_positive e x he).ne']
+  all_goals ring
+
+theorem kernel3_continuous (e : ℝ) (he : 0<e) : Continuous (kernel3 e) := by
+  unfold kernel3 numerator3
+  apply Continuous.div (by fun_prop) (by fun_prop)
+  intro x
+  exact pow_ne_zero 4 (normal_denominator_positive e x he).ne'
+
+theorem kernel3_off_zero (v : ℕ → ℝ) (hv : Tendsto v atTop (𝓝 0)) (x : ℝ) (hx : x ≠ 0) :
+    Tendsto (fun n => kernel3 (v n) x) atTop (𝓝 0) := by
+  have hc : ContinuousAt (fun z : ℝ => numerator3 z x) 0 := by
+    unfold numerator3
+    fun_prop
+  have hd : ContinuousAt (fun z : ℝ => (x^2+z^2)^4) 0 := by fun_prop
+  have hn : ((fun z : ℝ => (x^2+z^2)^4) 0) ≠ 0 := by simp [hx]
+  have H := (hc.tendsto.comp hv).div (hd.tendsto.comp hv) hn
+  simpa [kernel3,numerator3,Function.comp_def] using H
+
+theorem kernel3_parity (e x : ℝ) : kernel3 e (-x) = -kernel3 e x := by
+  unfold kernel3 numerator3
+  simp only [neg_sq]
+  all_goals ring
+
+theorem kernel3_scaling (e x : ℝ) (he : e ≠ 0) :
+    kernel3 e (e*x) = kernel3 1 x/e^4 := by
+  have h : x^2+1^2 ≠ 0 := by positivity
+  have h' : (e*x)^2+e^2 ≠ 0 := by positivity
+  unfold kernel3 numerator3
+  field_simp [he,h,h']
+  all_goals ring
+
+theorem numerator3_derivative (e x : ℝ) :
+    HasDerivAt (numerator3 e) ((-72)*x^2*e + 24*e^3) x := by
+  have H := ((((hasDerivAt_id x).pow 3).const_mul ((-24)*e:ℝ)).add (((hasDerivAt_id x).pow 1).const_mul (24*e^3:ℝ)))
+  convert H using 1 <;> simp [numerator3,id_eq] <;> ring
+
+theorem kernel3_derivative (e x : ℝ) (he : 0<e) :
+    HasDerivAt (kernel3 e) (kernel4 e x) x := by
+  have H : HasDerivAt (fun t : ℝ => t^2+e^2) (2*x) x := by
+    simpa using (((hasDerivAt_id x).pow 2).add_const (e^2))
+  have J := (numerator3_derivative e x).div (H.pow 4)
+    (pow_ne_zero 4 (normal_denominator_positive e x he).ne')
+  unfold kernel3 kernel4
+  apply J.congr_deriv
+  simp only [numerator3,numerator4]
+  norm_num
+  field_simp [(normal_denominator_positive e x he).ne']
+  all_goals ring
+
+theorem kernel4_continuous (e : ℝ) (he : 0<e) : Continuous (kernel4 e) := by
+  unfold kernel4 numerator4
+  apply Continuous.div (by fun_prop) (by fun_prop)
+  intro x
+  exact pow_ne_zero 5 (normal_denominator_positive e x he).ne'
+
+theorem kernel4_off_zero (v : ℕ → ℝ) (hv : Tendsto v atTop (𝓝 0)) (x : ℝ) (hx : x ≠ 0) :
+    Tendsto (fun n => kernel4 (v n) x) atTop (𝓝 0) := by
+  have hc : ContinuousAt (fun z : ℝ => numerator4 z x) 0 := by
+    unfold numerator4
+    fun_prop
+  have hd : ContinuousAt (fun z : ℝ => (x^2+z^2)^5) 0 := by fun_prop
+  have hn : ((fun z : ℝ => (x^2+z^2)^5) 0) ≠ 0 := by simp [hx]
+  have H := (hc.tendsto.comp hv).div (hd.tendsto.comp hv) hn
+  simpa [kernel4,numerator4,Function.comp_def] using H
+
+theorem kernel4_parity (e x : ℝ) : kernel4 e (-x) = kernel4 e x := by
+  unfold kernel4 numerator4
+  simp only [neg_sq]
+  all_goals ring
+
+theorem kernel4_scaling (e x : ℝ) (he : e ≠ 0) :
+    kernel4 e (e*x) = kernel4 1 x/e^5 := by
+  have h : x^2+1^2 ≠ 0 := by positivity
+  have h' : (e*x)^2+e^2 ≠ 0 := by positivity
+  unfold kernel4 numerator4
+  field_simp [he,h,h']
+  all_goals ring
+
+theorem numerator4_derivative (e x : ℝ) :
+    HasDerivAt (numerator4 e) (480*x^3*e + (-480)*x*e^3) x := by
+  have H := (((((hasDerivAt_id x).pow 4).const_mul (120*e:ℝ)).add (((hasDerivAt_id x).pow 2).const_mul ((-240)*e^3:ℝ))).add (hasDerivAt_const x (24*e^5:ℝ)))
+  convert H using 1 <;> simp [numerator4,id_eq] <;> ring
+
+theorem kernel4_derivative (e x : ℝ) (he : 0<e) :
+    HasDerivAt (kernel4 e) (kernel5 e x) x := by
+  have H : HasDerivAt (fun t : ℝ => t^2+e^2) (2*x) x := by
+    simpa using (((hasDerivAt_id x).pow 2).add_const (e^2))
+  have J := (numerator4_derivative e x).div (H.pow 5)
+    (pow_ne_zero 5 (normal_denominator_positive e x he).ne')
+  unfold kernel4 kernel5
+  apply J.congr_deriv
+  simp only [numerator4,numerator5]
+  norm_num
+  field_simp [(normal_denominator_positive e x he).ne']
+  all_goals ring
+
+theorem kernel5_continuous (e : ℝ) (he : 0<e) : Continuous (kernel5 e) := by
+  unfold kernel5 numerator5
+  apply Continuous.div (by fun_prop) (by fun_prop)
+  intro x
+  exact pow_ne_zero 6 (normal_denominator_positive e x he).ne'
+
+theorem kernel5_off_zero (v : ℕ → ℝ) (hv : Tendsto v atTop (𝓝 0)) (x : ℝ) (hx : x ≠ 0) :
+    Tendsto (fun n => kernel5 (v n) x) atTop (𝓝 0) := by
+  have hc : ContinuousAt (fun z : ℝ => numerator5 z x) 0 := by
+    unfold numerator5
+    fun_prop
+  have hd : ContinuousAt (fun z : ℝ => (x^2+z^2)^6) 0 := by fun_prop
+  have hn : ((fun z : ℝ => (x^2+z^2)^6) 0) ≠ 0 := by simp [hx]
+  have H := (hc.tendsto.comp hv).div (hd.tendsto.comp hv) hn
+  simpa [kernel5,numerator5,Function.comp_def] using H
+
+theorem kernel5_parity (e x : ℝ) : kernel5 e (-x) = -kernel5 e x := by
+  unfold kernel5 numerator5
+  simp only [neg_sq]
+  all_goals ring
+
+theorem kernel5_scaling (e x : ℝ) (he : e ≠ 0) :
+    kernel5 e (e*x) = kernel5 1 x/e^6 := by
+  have h : x^2+1^2 ≠ 0 := by positivity
+  have h' : (e*x)^2+e^2 ≠ 0 := by positivity
+  unfold kernel5 numerator5
+  field_simp [he,h,h']
+  all_goals ring
+
+def highWindow (k : ℝ → ℝ → ℝ) (e l u : ℝ) (f : ℝ → ℝ) : ℝ :=
+  ∫ x in l..u, k e x*f x
+
+theorem high_window_ibp (k dk : ℝ → ℝ → ℝ) (e l u : ℝ) (hlu : l≤u)
+    (hk : Continuous (k e)) (hdk : Continuous (dk e))
+    (hkd : ∀ x, HasDerivAt (k e) (dk e x) x) (f df : ℝ → ℝ)
+    (hf : ContinuousOn f (Icc l u)) (hdf : ContinuousOn df (Icc l u))
+    (hd : ∀ x ∈ Icc l u, HasDerivAt f (df x) x) :
+    highWindow dk e l u f=k e u*f u-k e l*f l-highWindow k e l u df := by
+  have H := intervalIntegral.integral_deriv_mul_eq_sub
+    (u:=k e) (v:=f) (u':=dk e) (v':=df)
+    (fun x _ => hkd x) (fun x hx => hd x (by rwa [uIcc_of_le hlu] at hx))
+    (hdk.intervalIntegrable l u) (hdf.intervalIntegrable_of_Icc hlu)
+  have hc1 : ContinuousOn (fun x => dk e x*f x) (Icc l u) := hdk.continuousOn.mul hf
+  have hc2 : ContinuousOn (fun x => k e x*df x) (Icc l u) := hk.continuousOn.mul hdf
+  rw [intervalIntegral.integral_add (hc1.intervalIntegrable_of_Icc hlu) (hc2.intervalIntegrable_of_Icc hlu)] at H
+  unfold highWindow
+  linarith
+
+theorem high_window_step (k dk : ℝ → ℝ → ℝ) (v : ℕ → ℝ) (l u : ℝ)
+    (hlu : l≤u) (f df : ℝ → ℝ) (A : ℝ)
+    (hk : ∀ n, Continuous (k (v n))) (hdk : ∀ n, Continuous (dk (v n)))
+    (hkd : ∀ n x, HasDerivAt (k (v n)) (dk (v n) x) x)
+    (hf : ContinuousOn f (Icc l u)) (hdf : ContinuousOn df (Icc l u))
+    (hd : ∀ x ∈ Icc l u, HasDerivAt f (df x) x)
+    (hl : Tendsto (fun n => k (v n) l) atTop (𝓝 0))
+    (hu : Tendsto (fun n => k (v n) u) atTop (𝓝 0))
+    (hA : Tendsto (fun n => highWindow k (v n) l u df) atTop (𝓝 A)) :
+    Tendsto (fun n => highWindow dk (v n) l u f) atTop (𝓝 (-A)) := by
+  have H := ((hu.mul_const (f u)).sub (hl.mul_const (f l))).sub hA
+  simp only [zero_mul,sub_self,zero_sub] at H
+  exact H.congr' (Eventually.of_forall (fun n => (high_window_ibp k dk (v n) l u hlu f df
+    (hk n) (hdk n) (hkd n) hf hdf hd).symm))
+
+theorem kernel0_window_limit (v : ℕ → ℝ) (hv : ∀ n,0<v n) (hz : Tendsto v atTop (𝓝 0))
+    (l u : ℝ) (hl : l<0) (hu : 0<u) (f : ℝ → ℝ) (hm : Measurable f)
+    (h0 : ContinuousAt f 0) (hc : ContinuousOn f (Icc l u)) :
+    Tendsto (fun n => highWindow kernel0 (v n) l u f) atTop (𝓝 (Real.pi*f 0)) := by
+  simpa only [highWindow,kernel0_eq,normalWindow] using finite_delta_window_limit v hv hz l u hl hu f hm h0 hc
+
+theorem kernel1_window_limit (v : ℕ → ℝ) (hv : ∀ n,0<v n) (hz : Tendsto v atTop (𝓝 0))
+    (l u : ℝ) (hl : l<0) (hu : 0<u) (f0 f1 : ℝ → ℝ)
+    (hc0 : ContinuousOn f0 (Icc l u))
+    (hc1 : ContinuousOn f1 (Icc l u))
+    (hd0 : ∀ x ∈ Icc l u, HasDerivAt f0 (f1 x) x)
+    (hm : Measurable f1) (h0 : ContinuousAt f1 0) :
+    Tendsto (fun n => highWindow kernel1 (v n) l u f0) atTop (𝓝 (-(Real.pi*f1 0))) := by
+  have H := kernel0_window_limit v hv hz l u hl hu f1 hm h0 hc1
+  have J := high_window_step kernel0 kernel1 v l u (hl.trans hu).le f0 f1 ((Real.pi*f1 0))
+    (fun n => kernel0_continuous _ (hv n)) (fun n => kernel1_continuous _ (hv n))
+    (fun n x => kernel0_derivative _ x (hv n)) hc0 hc1 hd0
+    (kernel0_off_zero v hz l hl.ne) (kernel0_off_zero v hz u hu.ne') H
+  exact J
+
+theorem kernel2_window_limit (v : ℕ → ℝ) (hv : ∀ n,0<v n) (hz : Tendsto v atTop (𝓝 0))
+    (l u : ℝ) (hl : l<0) (hu : 0<u) (f0 f1 f2 : ℝ → ℝ)
+    (hc0 : ContinuousOn f0 (Icc l u))
+    (hc1 : ContinuousOn f1 (Icc l u))
+    (hc2 : ContinuousOn f2 (Icc l u))
+    (hd0 : ∀ x ∈ Icc l u, HasDerivAt f0 (f1 x) x)
+    (hd1 : ∀ x ∈ Icc l u, HasDerivAt f1 (f2 x) x)
+    (hm : Measurable f2) (h0 : ContinuousAt f2 0) :
+    Tendsto (fun n => highWindow kernel2 (v n) l u f0) atTop (𝓝 ((Real.pi*f2 0))) := by
+  have H := kernel1_window_limit v hv hz l u hl hu f1 f2 hc1 hc2 hd1 hm h0
+  have J := high_window_step kernel1 kernel2 v l u (hl.trans hu).le f0 f1 (-(Real.pi*f2 0))
+    (fun n => kernel1_continuous _ (hv n)) (fun n => kernel2_continuous _ (hv n))
+    (fun n x => kernel1_derivative _ x (hv n)) hc0 hc1 hd0
+    (kernel1_off_zero v hz l hl.ne) (kernel1_off_zero v hz u hu.ne') H
+  simpa only [neg_neg] using J
+
+theorem kernel3_window_limit (v : ℕ → ℝ) (hv : ∀ n,0<v n) (hz : Tendsto v atTop (𝓝 0))
+    (l u : ℝ) (hl : l<0) (hu : 0<u) (f0 f1 f2 f3 : ℝ → ℝ)
+    (hc0 : ContinuousOn f0 (Icc l u))
+    (hc1 : ContinuousOn f1 (Icc l u))
+    (hc2 : ContinuousOn f2 (Icc l u))
+    (hc3 : ContinuousOn f3 (Icc l u))
+    (hd0 : ∀ x ∈ Icc l u, HasDerivAt f0 (f1 x) x)
+    (hd1 : ∀ x ∈ Icc l u, HasDerivAt f1 (f2 x) x)
+    (hd2 : ∀ x ∈ Icc l u, HasDerivAt f2 (f3 x) x)
+    (hm : Measurable f3) (h0 : ContinuousAt f3 0) :
+    Tendsto (fun n => highWindow kernel3 (v n) l u f0) atTop (𝓝 (-(Real.pi*f3 0))) := by
+  have H := kernel2_window_limit v hv hz l u hl hu f1 f2 f3 hc1 hc2 hc3 hd1 hd2 hm h0
+  have J := high_window_step kernel2 kernel3 v l u (hl.trans hu).le f0 f1 ((Real.pi*f3 0))
+    (fun n => kernel2_continuous _ (hv n)) (fun n => kernel3_continuous _ (hv n))
+    (fun n x => kernel2_derivative _ x (hv n)) hc0 hc1 hd0
+    (kernel2_off_zero v hz l hl.ne) (kernel2_off_zero v hz u hu.ne') H
+  exact J
+
+theorem kernel4_window_limit (v : ℕ → ℝ) (hv : ∀ n,0<v n) (hz : Tendsto v atTop (𝓝 0))
+    (l u : ℝ) (hl : l<0) (hu : 0<u) (f0 f1 f2 f3 f4 : ℝ → ℝ)
+    (hc0 : ContinuousOn f0 (Icc l u))
+    (hc1 : ContinuousOn f1 (Icc l u))
+    (hc2 : ContinuousOn f2 (Icc l u))
+    (hc3 : ContinuousOn f3 (Icc l u))
+    (hc4 : ContinuousOn f4 (Icc l u))
+    (hd0 : ∀ x ∈ Icc l u, HasDerivAt f0 (f1 x) x)
+    (hd1 : ∀ x ∈ Icc l u, HasDerivAt f1 (f2 x) x)
+    (hd2 : ∀ x ∈ Icc l u, HasDerivAt f2 (f3 x) x)
+    (hd3 : ∀ x ∈ Icc l u, HasDerivAt f3 (f4 x) x)
+    (hm : Measurable f4) (h0 : ContinuousAt f4 0) :
+    Tendsto (fun n => highWindow kernel4 (v n) l u f0) atTop (𝓝 ((Real.pi*f4 0))) := by
+  have H := kernel3_window_limit v hv hz l u hl hu f1 f2 f3 f4 hc1 hc2 hc3 hc4 hd1 hd2 hd3 hm h0
+  have J := high_window_step kernel3 kernel4 v l u (hl.trans hu).le f0 f1 (-(Real.pi*f4 0))
+    (fun n => kernel3_continuous _ (hv n)) (fun n => kernel4_continuous _ (hv n))
+    (fun n x => kernel3_derivative _ x (hv n)) hc0 hc1 hd0
+    (kernel3_off_zero v hz l hl.ne) (kernel3_off_zero v hz u hu.ne') H
+  simpa only [neg_neg] using J
+
+theorem kernel5_window_limit (v : ℕ → ℝ) (hv : ∀ n,0<v n) (hz : Tendsto v atTop (𝓝 0))
+    (l u : ℝ) (hl : l<0) (hu : 0<u) (f0 f1 f2 f3 f4 f5 : ℝ → ℝ)
+    (hc0 : ContinuousOn f0 (Icc l u))
+    (hc1 : ContinuousOn f1 (Icc l u))
+    (hc2 : ContinuousOn f2 (Icc l u))
+    (hc3 : ContinuousOn f3 (Icc l u))
+    (hc4 : ContinuousOn f4 (Icc l u))
+    (hc5 : ContinuousOn f5 (Icc l u))
+    (hd0 : ∀ x ∈ Icc l u, HasDerivAt f0 (f1 x) x)
+    (hd1 : ∀ x ∈ Icc l u, HasDerivAt f1 (f2 x) x)
+    (hd2 : ∀ x ∈ Icc l u, HasDerivAt f2 (f3 x) x)
+    (hd3 : ∀ x ∈ Icc l u, HasDerivAt f3 (f4 x) x)
+    (hd4 : ∀ x ∈ Icc l u, HasDerivAt f4 (f5 x) x)
+    (hm : Measurable f5) (h0 : ContinuousAt f5 0) :
+    Tendsto (fun n => highWindow kernel5 (v n) l u f0) atTop (𝓝 (-(Real.pi*f5 0))) := by
+  have H := kernel4_window_limit v hv hz l u hl hu f1 f2 f3 f4 f5 hc1 hc2 hc3 hc4 hc5 hd1 hd2 hd3 hd4 hm h0
+  have J := high_window_step kernel4 kernel5 v l u (hl.trans hu).le f0 f1 ((Real.pi*f5 0))
+    (fun n => kernel4_continuous _ (hv n)) (fun n => kernel5_continuous _ (hv n))
+    (fun n x => kernel4_derivative _ x (hv n)) hc0 hc1 hd0
+    (kernel4_off_zero v hz l hl.ne) (kernel4_off_zero v hz u hu.ne') H
+  exact J
+
+def densityJet (c p r : ℝ) (x : ℝ) : ℝ := c*(r^2+x)^p
+
+theorem density_jet_derivative (c p r x : ℝ) (hx : 0<r^2+x) :
+    HasDerivAt (densityJet c p r) (densityJet (c*p) (p-1) r x) x := by
+  have H := Real.hasDerivAt_rpow_const (x:=r^2+x) (p:=p) (Or.inl hx.ne')
+  have hshift : HasDerivAt (fun y : ℝ => r^2+y) 1 x := by
+    simpa only [id_eq] using (hasDerivAt_id x).const_add (r^2)
+  have J := (H.comp x hshift).const_mul c
+  simpa only [densityJet,Function.comp_def,mul_one,mul_assoc] using J
+
+theorem density_jet_continuous_at (c p r x : ℝ) (hx : 0<r^2+x) :
+    ContinuousAt (densityJet c p r) x :=
+  (density_jet_derivative c p r x hx).continuousAt
+
+theorem density_jet_continuous_window (c p r l u : ℝ) (hl : 0<r^2+l) :
+    ContinuousOn (densityJet c p r) (Icc l u) := by
+  intro x hx
+  exact (density_jet_continuous_at c p r x (by linarith [hx.1])).continuousWithinAt
+
+theorem density_jet_measurable (c p r : ℝ) : Measurable (densityJet c p r) := by
+  unfold densityJet
+  fun_prop
+
+theorem shear_density3_window_limit (v : ℕ → ℝ) (hv : ∀ n,0<v n) (hz : Tendsto v atTop (𝓝 0))
+    (r l u : ℝ) (hr : 0<r) (hl : l<0) (hu : 0<u) (hw : 0<r^2+l) :
+    Tendsto (fun n => highWindow kernel3 (v n) l u (densityJet ((1/2):ℝ) ((1/2):ℝ) r)) atTop
+      (𝓝 (-(Real.pi*(densityJet ((3/16):ℝ) ((-5/2):ℝ) r) 0))) := by
+  apply kernel3_window_limit v hv hz l u hl hu (densityJet ((1/2):ℝ) ((1/2):ℝ) r) (densityJet ((1/4):ℝ) ((-1/2):ℝ) r) (densityJet ((-1/8):ℝ) ((-3/2):ℝ) r) (densityJet ((3/16):ℝ) ((-5/2):ℝ) r)
+  · exact density_jet_continuous_window _ _ _ _ _ hw
+  · exact density_jet_continuous_window _ _ _ _ _ hw
+  · exact density_jet_continuous_window _ _ _ _ _ hw
+  · exact density_jet_continuous_window _ _ _ _ _ hw
+  · intro x hx
+    have H := density_jet_derivative ((1/2):ℝ) ((1/2):ℝ) r x (by linarith [hx.1])
+    norm_num at H ⊢
+    exact H
+  · intro x hx
+    have H := density_jet_derivative ((1/4):ℝ) ((-1/2):ℝ) r x (by linarith [hx.1])
+    norm_num at H ⊢
+    exact H
+  · intro x hx
+    have H := density_jet_derivative ((-1/8):ℝ) ((-3/2):ℝ) r x (by linarith [hx.1])
+    norm_num at H ⊢
+    exact H
+  · exact density_jet_measurable _ _ _
+  · exact density_jet_continuous_at _ _ _ _ (by positivity)
+
+theorem shear_density4_window_limit (v : ℕ → ℝ) (hv : ∀ n,0<v n) (hz : Tendsto v atTop (𝓝 0))
+    (r l u : ℝ) (hr : 0<r) (hl : l<0) (hu : 0<u) (hw : 0<r^2+l) :
+    Tendsto (fun n => highWindow kernel4 (v n) l u (densityJet ((1/2):ℝ) ((3/2):ℝ) r)) atTop
+      (𝓝 ((Real.pi*(densityJet ((9/32):ℝ) ((-5/2):ℝ) r) 0))) := by
+  apply kernel4_window_limit v hv hz l u hl hu (densityJet ((1/2):ℝ) ((3/2):ℝ) r) (densityJet ((3/4):ℝ) ((1/2):ℝ) r) (densityJet ((3/8):ℝ) ((-1/2):ℝ) r) (densityJet ((-3/16):ℝ) ((-3/2):ℝ) r) (densityJet ((9/32):ℝ) ((-5/2):ℝ) r)
+  · exact density_jet_continuous_window _ _ _ _ _ hw
+  · exact density_jet_continuous_window _ _ _ _ _ hw
+  · exact density_jet_continuous_window _ _ _ _ _ hw
+  · exact density_jet_continuous_window _ _ _ _ _ hw
+  · exact density_jet_continuous_window _ _ _ _ _ hw
+  · intro x hx
+    have H := density_jet_derivative ((1/2):ℝ) ((3/2):ℝ) r x (by linarith [hx.1])
+    norm_num at H ⊢
+    exact H
+  · intro x hx
+    have H := density_jet_derivative ((3/4):ℝ) ((1/2):ℝ) r x (by linarith [hx.1])
+    norm_num at H ⊢
+    exact H
+  · intro x hx
+    have H := density_jet_derivative ((3/8):ℝ) ((-1/2):ℝ) r x (by linarith [hx.1])
+    norm_num at H ⊢
+    exact H
+  · intro x hx
+    have H := density_jet_derivative ((-3/16):ℝ) ((-3/2):ℝ) r x (by linarith [hx.1])
+    norm_num at H ⊢
+    exact H
+  · exact density_jet_measurable _ _ _
+  · exact density_jet_continuous_at _ _ _ _ (by positivity)
+
+theorem shear_density5_window_limit (v : ℕ → ℝ) (hv : ∀ n,0<v n) (hz : Tendsto v atTop (𝓝 0))
+    (r l u : ℝ) (hr : 0<r) (hl : l<0) (hu : 0<u) (hw : 0<r^2+l) :
+    Tendsto (fun n => highWindow kernel5 (v n) l u (densityJet ((1/2):ℝ) ((5/2):ℝ) r)) atTop
+      (𝓝 (-(Real.pi*(densityJet ((45/64):ℝ) ((-5/2):ℝ) r) 0))) := by
+  apply kernel5_window_limit v hv hz l u hl hu (densityJet ((1/2):ℝ) ((5/2):ℝ) r) (densityJet ((5/4):ℝ) ((3/2):ℝ) r) (densityJet ((15/8):ℝ) ((1/2):ℝ) r) (densityJet ((15/16):ℝ) ((-1/2):ℝ) r) (densityJet ((-15/32):ℝ) ((-3/2):ℝ) r) (densityJet ((45/64):ℝ) ((-5/2):ℝ) r)
+  · exact density_jet_continuous_window _ _ _ _ _ hw
+  · exact density_jet_continuous_window _ _ _ _ _ hw
+  · exact density_jet_continuous_window _ _ _ _ _ hw
+  · exact density_jet_continuous_window _ _ _ _ _ hw
+  · exact density_jet_continuous_window _ _ _ _ _ hw
+  · exact density_jet_continuous_window _ _ _ _ _ hw
+  · intro x hx
+    have H := density_jet_derivative ((1/2):ℝ) ((5/2):ℝ) r x (by linarith [hx.1])
+    norm_num at H ⊢
+    exact H
+  · intro x hx
+    have H := density_jet_derivative ((5/4):ℝ) ((3/2):ℝ) r x (by linarith [hx.1])
+    norm_num at H ⊢
+    exact H
+  · intro x hx
+    have H := density_jet_derivative ((15/8):ℝ) ((1/2):ℝ) r x (by linarith [hx.1])
+    norm_num at H ⊢
+    exact H
+  · intro x hx
+    have H := density_jet_derivative ((15/16):ℝ) ((-1/2):ℝ) r x (by linarith [hx.1])
+    norm_num at H ⊢
+    exact H
+  · intro x hx
+    have H := density_jet_derivative ((-15/32):ℝ) ((-3/2):ℝ) r x (by linarith [hx.1])
+    norm_num at H ⊢
+    exact H
+  · exact density_jet_measurable _ _ _
+  · exact density_jet_continuous_at _ _ _ _ (by positivity)
+
+section Shear
+-- Flat improved massless scalar off-diagonal stress: (2/3) d1 phi d2 phi - (1/3) phi d12 phi.
+-- Correlation jets are for W=1/z, z=|x-y|^2-(t-s-i0)^2; normalization restored later.
+def w0 (z : ℂ) : ℂ := 1/z
+def w1 (z x : ℂ) : ℂ := -2*x/z^2
+def w2diag (z x : ℂ) : ℂ := -2/z^2+8*x^2/z^3
+def w2mix (z x y : ℂ) : ℂ := 8*x*y/z^3
+def w3 (z x y : ℂ) : ℂ := 8*y/z^3-48*x^2*y/z^4
+def w4 (z x y : ℂ) : ℂ := 8/z^3-48*(x^2+y^2)/z^4+384*x^2*y^2/z^5
+
+def shearAA (z x y : ℂ) : ℂ := (4/9)*(w2diag z x*w2diag z y+(w2mix z x y)^2)
+def shearAB (z x y : ℂ) : ℂ := (-2/9)*(w1 z x*w3 z y x+w3 z x y*w1 z y)
+def shearBB (z x y : ℂ) : ℂ := (1/9)*(w0 z*w4 z x y+(w2mix z x y)^2)
+def shearWick (z x y : ℂ) : ℂ := shearAA z x y+2*shearAB z x y+shearBB z x y
+
+theorem shear_AA_exact (z x y : ℂ) (hz : z≠0) : shearAA z x y=
+    16/(9*z^4)-64*(x^2+y^2)/(9*z^5)+512*x^2*y^2/(9*z^6) := by
+  unfold shearAA w2diag w2mix
+  field_simp [hz]
+  all_goals ring
+
+theorem shear_AB_exact (z x y : ℂ) (hz : z≠0) : shearAB z x y=
+    32*(x^2+y^2)/(9*z^5)-128*x^2*y^2/(3*z^6) := by
+  unfold shearAB w1 w3
+  field_simp [hz]
+  all_goals ring
+
+theorem shear_BB_exact (z x y : ℂ) (hz : z≠0) : shearBB z x y=
+    8/(9*z^4)-16*(x^2+y^2)/(3*z^5)+448*x^2*y^2/(9*z^6) := by
+  unfold shearBB w0 w4 w2mix
+  field_simp [hz]
+  all_goals ring
+
+theorem shear_wick_exact (z x y : ℂ) (hz : z≠0) : shearWick z x y=
+    8/(3*z^4)-16*(x^2+y^2)/(3*z^5)+64*x^2*y^2/(3*z^6) := by
+  rw [shearWick,shear_AA_exact _ _ _ hz,shear_AB_exact _ _ _ hz,shear_BB_exact _ _ _ hz]
+  ring
+
+theorem shear_wick_scaling (z x y a : ℂ) (hz : z≠0) (ha : a≠0) :
+    shearWick (a^2*z) (a*x) (a*y)=shearWick z x y/a^8 := by
+  rw [shear_wick_exact _ _ _ (mul_ne_zero (pow_ne_zero 2 ha) hz),shear_wick_exact _ _ _ hz]
+  field_simp [hz,ha]
+  all_goals ring
+
+theorem shear_axis_value (z : ℂ) (hz : z≠0) : shearWick z 0 0=8/(3*z^4) := by
+  rw [shear_wick_exact _ _ _ hz]
+  simp
+
+theorem shear_axis_nonzero (z : ℂ) (hz : z≠0) : shearWick z 0 0≠0 := by
+  rw [shear_axis_value _ hz]
+  exact div_ne_zero (by norm_num) (mul_ne_zero (by norm_num) (pow_ne_zero 4 hz))
+
+theorem shear_wick_exchange (z x y : ℂ) (hz : z≠0) : shearWick z x y=shearWick z y x := by
+  rw [shear_wick_exact _ _ _ hz,shear_wick_exact _ _ _ hz]
+  ring
+end Shear
+
+-- The sphere moments are explicit parameters of this bridge; derived below.
+-- For the unit sphere with area measure: m0=4*pi, m2=8*pi/3, m4=4*pi/15.
+def shearMoment (m0 m2 m4 : ℝ) : ℝ :=
+  (8/3)*m0*(3/16)/6-(16/3)*m2*(9/32)/24+(64/3)*m4*(45/64)/120
+
+theorem shear_moment_normalized : shearMoment (4*Real.pi) (8*Real.pi/3) (4*Real.pi/15)=Real.pi/5 := by
+  unfold shearMoment
+  ring
+
+theorem shear_moment_positive : 0<shearMoment (4*Real.pi) (8*Real.pi/3) (4*Real.pi/15) := by
+  rw [shear_moment_normalized]
+  positivity
+
+def shearCoefficient (c : ℝ) : ℝ := -2*Real.pi*c^2*shearMoment (4*Real.pi) (8*Real.pi/3) (4*Real.pi/15)
+
+theorem shear_coefficient_exact (c : ℝ) : shearCoefficient c= -(2*Real.pi^2*c^2/5) := by
+  rw [shearCoefficient,shear_moment_normalized]
+  ring
+
+theorem shear_coefficient_negative (c : ℝ) (hc : c≠0) : shearCoefficient c<0 := by
+  rw [shear_coefficient_exact]
+  have H : 0<2*Real.pi^2*c^2/5 := by positivity
+  linarith
+
+theorem shear_coefficient_nonzero (c : ℝ) (hc : c≠0) : shearCoefficient c≠0 :=
+  ne_of_lt (shear_coefficient_negative c hc)
+
+theorem shear_canonical_normalization : shearCoefficient (1/(4*Real.pi^2))= -1/(40*Real.pi^2) := by
+  rw [shear_coefficient_exact]
+  field_simp [Real.pi_ne_zero]
+  all_goals ring
+
+def shearProjected (c r : ℝ) : ℝ := shearCoefficient c/r^5
+
+theorem shear_projected_scaled (c r : ℝ) (hr : r≠0) : r^5*shearProjected c r=shearCoefficient c := by
+  unfold shearProjected
+  field_simp [hr]
+
+theorem shear_projected_negative (c r : ℝ) (hc : c≠0) (hr : 0<r) : shearProjected c r<0 :=
+  div_neg_of_neg_of_pos (shear_coefficient_negative c hc) (pow_pos hr 5)
+
+def FifthPole (K : ℝ → ℝ) (a : ℝ) : Prop := Pole (fun r => r^4*K r) a
+
+theorem fifth_pole_exact (c : ℝ) : FifthPole (shearProjected c) (shearCoefficient c) := by
+  unfold FifthPole Pole
+  apply (tendsto_const_nhds (x:=shearCoefficient c)).congr'
+  filter_upwards [self_mem_nhdsWithin] with r hr
+  have h := shear_projected_scaled c r (ne_of_gt hr)
+  calc
+    shearCoefficient c = r^5*shearProjected c r := h.symm
+    _ = r*(r^4*shearProjected c r) := by ring
+
+theorem fifth_pole_add (K L : ℝ → ℝ) (a b : ℝ) (hK : FifthPole K a) (hL : FifthPole L b) :
+    FifthPole (fun r => K r+L r) (a+b) := by
+  unfold FifthPole at *
+  have H := pole_add _ _ _ _ hK hL
+  simpa only [mul_add] using H
+
+theorem fifth_pole_sub (K L : ℝ → ℝ) (a b : ℝ) (hK : FifthPole K a) (hL : FifthPole L b) :
+    FifthPole (fun r => K r-L r) (a-b) := by
+  unfold FifthPole at *
+  have H := pole_sub _ _ _ _ hK hL
+  simpa only [mul_sub] using H
+
+theorem fifth_pole_unique (K : ℝ → ℝ) (a b : ℝ) (ha : FifthPole K a) (hb : FifthPole K b) : a=b :=
+  pole_unique _ _ _ ha hb
+
+theorem fifth_pole_weight (K w : ℝ → ℝ) (a : ℝ) (hK : FifthPole K a) (hw : ContinuousAt w 0) :
+    FifthPole (fun r => w r*K r) (w 0*a) := by
+  unfold FifthPole at *
+  have H := pole_continuous_weight _ w a hK hw
+  apply pole_eventual_eq _ _ _ H
+  exact Eventually.of_forall (fun r => by ring)
+
+theorem fifth_pole_lower (K : ℝ → ℝ) (a : ℝ) (hK : FifthPole K a) (ha : a≠0) :
+    ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |a|/2≤r^5*|K r| := by
+  have H := pole_lower _ _ hK ha
+  filter_upwards [H,self_mem_nhdsWithin] with r h hr
+  rw [abs_mul,abs_of_nonneg (pow_nonneg hr.le 4)] at h
+  calc
+    |a|/2≤r*(r^4*|K r|) := h
+    _=r^5*|K r| := by ring
+
+theorem fifth_pole_unbounded (K : ℝ → ℝ) (a M : ℝ) (hK : FifthPole K a) (ha : a≠0) (hM : 0≤M) :
+    ¬ ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |K r|≤M := by
+  intro hb
+  have hsmall : ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, r<1 := by
+    exact (Iio_mem_nhds (by norm_num : (0:ℝ)<1)).filter_mono nhdsWithin_le_nhds
+  have H : ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |r^4*K r|≤M := by
+    filter_upwards [hb,hsmall,self_mem_nhdsWithin] with r hb hr hr0
+    rw [abs_mul,abs_of_nonneg (pow_nonneg hr0.le 4)]
+    have hp : r^4≤1 := by
+      calc
+        r^4 ≤ (1:ℝ)^4 := by gcongr
+        _ = 1 := by norm_num
+    exact (mul_le_mul_of_nonneg_left hb (pow_nonneg hr0.le 4)).trans (by nlinarith [mul_nonneg (sub_nonneg.mpr hp) hM])
+  exact ha (pole_bounded_zero _ _ _ hK hM H)
+
+theorem fifth_pole_contact (K C : ℝ → ℝ) (a : ℝ) (hK : FifthPole K a) (hc : ∀ r>0,C r=0) :
+    FifthPole (fun r => K r+C r) a := by
+  unfold FifthPole at *
+  apply pole_eventual_eq _ _ _ hK
+  filter_upwards [self_mem_nhdsWithin] with r hr
+  rw [hc r hr,add_zero]
+
+theorem fifth_pole_small_remainder (K R : ℝ → ℝ) (a : ℝ) (hK : FifthPole K a) (hR : FifthPole R 0) :
+    FifthPole (fun r => K r+R r) a := by
+  simpa only [add_zero] using fifth_pole_add K R a 0 hK hR
+
+theorem fifth_pole_from_first (K : ℝ → ℝ) (a : ℝ) (hK : Pole K a) : FifthPole K 0 := by
+  unfold FifthPole
+  have H := pole_continuous_weight K (fun r : ℝ => r^4) a hK (by fun_prop)
+  simpa only [zero_pow (by decide : (4:ℕ)≠0),zero_mul] using H
+
+theorem shear_physical_bridge (P R : ℝ → ℝ) (c : ℝ) (hR : FifthPole R 0)
+    (hP : ∀ r>0,P r=shearProjected c r+R r) : FifthPole P (shearCoefficient c) := by
+  have H := fifth_pole_small_remainder _ _ _ (fifth_pole_exact c) hR
+  unfold FifthPole at *
+  apply pole_eventual_eq _ _ _ H
+  filter_upwards [self_mem_nhdsWithin] with r hr
+  rw [hP r hr]
+
+theorem shear_physical_obstruction (P R : ℝ → ℝ) (c M : ℝ) (hc : c≠0) (hM : 0≤M)
+    (hR : FifthPole R 0) (hP : ∀ r>0,P r=shearProjected c r+R r) :
+    ¬ ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |P r|≤M :=
+  fifth_pole_unbounded P _ M (shear_physical_bridge P R c hR hP) (shear_coefficient_nonzero c hc) hM
+-- Exact boundary jump of inverse power 3, before any distribution limit.
+theorem normal_jump_order3 (e x : ℝ) (he : 0<e) :
+    1/(normalPlus e x)^3-1/(normalMinus e x)^3 =
+      (-1:ℂ)*Complex.I*(kernel2 e x:ℂ) := by
+  have hp := normal_plus_ne e x he.ne'
+  have hm := normal_minus_ne e x he.ne'
+  have H : (normalMinus e x)^3-(normalPlus e x)^3 =
+      (-1:ℂ)*Complex.I*(numerator2 e x:ℂ) := by
+    unfold normalMinus normalPlus numerator2
+    push_cast
+    linear_combination ((-2:ℂ)*(e:ℂ)^3*Complex.I)*Complex.I_sq
+  calc
+    _ = ((normalMinus e x)^3-(normalPlus e x)^3)/(normalPlus e x*normalMinus e x)^3 := by
+      field_simp [hp,hm]
+      all_goals ring
+    _ = _ := by
+      rw [H,normal_product]
+      unfold kernel2
+      push_cast
+      ring
+
+-- Exact boundary jump of inverse power 4, before any distribution limit.
+theorem normal_jump_order4 (e x : ℝ) (he : 0<e) :
+    1/(normalPlus e x)^4-1/(normalMinus e x)^4 =
+      (1/3:ℂ)*Complex.I*(kernel3 e x:ℂ) := by
+  have hp := normal_plus_ne e x he.ne'
+  have hm := normal_minus_ne e x he.ne'
+  have H : (normalMinus e x)^4-(normalPlus e x)^4 =
+      (1/3:ℂ)*Complex.I*(numerator3 e x:ℂ) := by
+    unfold normalMinus normalPlus numerator3
+    push_cast
+    linear_combination ((-8:ℂ)*(x:ℂ)*(e:ℂ)^3*Complex.I)*Complex.I_sq
+  calc
+    _ = ((normalMinus e x)^4-(normalPlus e x)^4)/(normalPlus e x*normalMinus e x)^4 := by
+      field_simp [hp,hm]
+      all_goals ring
+    _ = _ := by
+      rw [H,normal_product]
+      unfold kernel3
+      push_cast
+      ring
+
+-- Exact boundary jump of inverse power 5, before any distribution limit.
+theorem normal_jump_order5 (e x : ℝ) (he : 0<e) :
+    1/(normalPlus e x)^5-1/(normalMinus e x)^5 =
+      (-1/12:ℂ)*Complex.I*(kernel4 e x:ℂ) := by
+  have hp := normal_plus_ne e x he.ne'
+  have hm := normal_minus_ne e x he.ne'
+  have H : (normalMinus e x)^5-(normalPlus e x)^5 =
+      (-1/12:ℂ)*Complex.I*(numerator4 e x:ℂ) := by
+    unfold normalMinus normalPlus numerator4
+    push_cast
+    linear_combination ((-20:ℂ)*(x:ℂ)^2*(e:ℂ)^3*Complex.I+(-2:ℂ)*(e:ℂ)^5*Complex.I^3+(2:ℂ)*(e:ℂ)^5*Complex.I)*Complex.I_sq
+  calc
+    _ = ((normalMinus e x)^5-(normalPlus e x)^5)/(normalPlus e x*normalMinus e x)^5 := by
+      field_simp [hp,hm]
+      all_goals ring
+    _ = _ := by
+      rw [H,normal_product]
+      unfold kernel4
+      push_cast
+      ring
+
+-- Exact boundary jump of inverse power 6, before any distribution limit.
+theorem normal_jump_order6 (e x : ℝ) (he : 0<e) :
+    1/(normalPlus e x)^6-1/(normalMinus e x)^6 =
+      (1/60:ℂ)*Complex.I*(kernel5 e x:ℂ) := by
+  have hp := normal_plus_ne e x he.ne'
+  have hm := normal_minus_ne e x he.ne'
+  have H : (normalMinus e x)^6-(normalPlus e x)^6 =
+      (1/60:ℂ)*Complex.I*(numerator5 e x:ℂ) := by
+    unfold normalMinus normalPlus numerator5
+    push_cast
+    linear_combination ((-40:ℂ)*(x:ℂ)^3*(e:ℂ)^3*Complex.I+(-12:ℂ)*(x:ℂ)*(e:ℂ)^5*Complex.I^3+(12:ℂ)*(x:ℂ)*(e:ℂ)^5*Complex.I)*Complex.I_sq
+  calc
+    _ = ((normalMinus e x)^6-(normalPlus e x)^6)/(normalPlus e x*normalMinus e x)^6 := by
+      field_simp [hp,hm]
+      all_goals ring
+    _ = _ := by
+      rw [H,normal_product]
+      unfold kernel5
+      push_cast
+      ring
+
+-- Same sign convention as AX147: -i times upper-minus-lower boundary.
+def shearBoundary (e t x y : ℝ) : ℂ :=
+  -Complex.I*(shearWick (normalPlus e t) x y-shearWick (normalMinus e t) x y)
+
+theorem shear_boundary_exact (e t x y : ℝ) (he : 0<e) :
+    shearBoundary e t x y = ((8/9)*kernel3 e t+(4/9)*(x^2+y^2)*kernel4 e t+
+      (16/45)*x^2*y^2*kernel5 e t:ℝ) := by
+  unfold shearBoundary
+  rw [shear_wick_exact _ _ _ (normal_plus_ne e t he.ne'),
+    shear_wick_exact _ _ _ (normal_minus_ne e t he.ne')]
+  have h4 := normal_jump_order4 e t he
+  have h5 := normal_jump_order5 e t he
+  have h6 := normal_jump_order6 e t he
+  push_cast
+  calc
+    _ = -Complex.I*((8/3)*(1/(normalPlus e t)^4-1/(normalMinus e t)^4)-
+        (16/3)*((x:ℂ)^2+(y:ℂ)^2)*(1/(normalPlus e t)^5-1/(normalMinus e t)^5)+
+        (64/3)*(x:ℂ)^2*(y:ℂ)^2*(1/(normalPlus e t)^6-1/(normalMinus e t)^6)) := by ring
+    _ = _ := by
+      rw [h4,h5,h6]
+      linear_combination (-((8/9:ℂ)*(kernel3 e t:ℂ)+(4/9)*((x:ℂ)^2+(y:ℂ)^2)*(kernel4 e t:ℂ)+
+        (16/45)*(x:ℂ)^2*(y:ℂ)^2*(kernel5 e t:ℂ)))*Complex.I_sq
+
+-- A single common power after radial substitution, with actual derivatives.
+theorem shear_density_terminal_power (r : ℝ) (hr : 0<r) :
+    (r^2:ℝ)^((-5/2):ℝ)=1/r^5 := by
+  calc
+    _ = (r^((2:ℕ):ℝ))^((-5/2):ℝ) := by rw [Real.rpow_natCast]
+    _ = r^((2:ℝ)*(-5/2)) := (Real.rpow_mul hr.le _ _).symm
+    _ = r^(-((5:ℕ):ℝ)) := by norm_num
+    _ = 1/r^5 := by rw [Real.rpow_neg_natCast]; simp [one_div]
+
+-- Angular moment reduction: these are the integrated densities after spherical
+-- angular contraction. The spherical moment identities are subsequently derived from AX86.
+def shearNormalWindow (e r l u m0 m2 m4 c : ℝ) : ℝ := c^2*(
+    (8/9)*m0*highWindow kernel3 e l u (densityJet (1/2) (1/2) r)+
+    (4/9)*m2*highWindow kernel4 e l u (densityJet (1/2) (3/2) r)+
+    (16/45)*m4*highWindow kernel5 e l u (densityJet (1/2) (5/2) r))
+
+-- The coefficients 8/9,4/9,16/45 are the real Kubo boundary coefficients,
+-- including the sign of the differentiated boundary value.
+theorem shear_normal_window_limit (v : ℕ → ℝ) (hv : ∀ n,0<v n) (hz : Tendsto v atTop (𝓝 0))
+    (r l u c : ℝ) (hr : 0<r) (hl : l<0) (hu : 0<u) (hw : 0<r^2+l) :
+    Tendsto (fun n => shearNormalWindow (v n) r l u (4*Real.pi) (8*Real.pi/3) (4*Real.pi/15) c)
+      atTop (𝓝 (shearProjected c r)) := by
+  have h3 := (shear_density3_window_limit v hv hz r l u hr hl hu hw).const_mul ((8/9)*(4*Real.pi))
+  have h4 := (shear_density4_window_limit v hv hz r l u hr hl hu hw).const_mul ((4/9)*(8*Real.pi/3))
+  have h5 := (shear_density5_window_limit v hv hz r l u hr hl hu hw).const_mul ((16/45)*(4*Real.pi/15))
+  have H := ((h3.add h4).add h5).const_mul (c^2)
+  have he : c^2*((8/9)*(4*Real.pi)*(-(Real.pi*densityJet (3/16) (-5/2) r 0))+
+      (4/9)*(8*Real.pi/3)*(Real.pi*densityJet (9/32) (-5/2) r 0)+
+      (16/45)*(4*Real.pi/15)*(-(Real.pi*densityJet (45/64) (-5/2) r 0)))=shearProjected c r := by
+    unfold densityJet shearProjected
+    rw [shear_coefficient_exact]
+    simp only [add_zero,shear_density_terminal_power r hr]
+    ring
+  rw [he] at H
+  exact H
+
+-- All annuli with a window containing the cone and excluding the coordinate
+-- singularity have the same regulator limit; this is independent of the endpoints.
+theorem shear_normal_window_independent (v : ℕ → ℝ) (hv : ∀ n,0<v n) (hz : Tendsto v atTop (𝓝 0))
+    (r l u L U c : ℝ) (hr : 0<r) (hl : l<0) (hu : 0<u) (hw : 0<r^2+l)
+    (hL : L<0) (hU : 0<U) (hW : 0<r^2+L) :
+    Tendsto (fun n => shearNormalWindow (v n) r l u (4*Real.pi) (8*Real.pi/3) (4*Real.pi/15) c-
+      shearNormalWindow (v n) r L U (4*Real.pi) (8*Real.pi/3) (4*Real.pi/15) c) atTop (𝓝 0) := by
+  have H := (shear_normal_window_limit v hv hz r l u c hr hl hu hw).sub
+    (shear_normal_window_limit v hv hz r L U c hr hL hU hW)
+  simpa only [sub_self] using H
+
+-- Actual analytic derivatives of the flat rational two-point function, away from the pole.
+def shiftZ (z x t : ℂ) : ℂ := z+t^2-x^2
+
+theorem shift_z_value (z x : ℂ) : shiftZ z x x=z := by
+  unfold shiftZ
+  ring
+
+theorem shift_z_derivative (z x : ℂ) : HasDerivAt (shiftZ z x) (2*x) x := by
+  have H := (((hasDerivAt_id x).pow 2).const_add z).sub_const (x^2)
+  simpa [shiftZ,id_eq] using H
+
+def shiftedMonomial (z x c : ℂ) (a b : ℕ) (t : ℂ) : ℂ := c*t^a/(shiftZ z x t)^b
+
+theorem shifted_monomial_derivative (z x c : ℂ) (a b : ℕ) (hz : z≠0) :
+    HasDerivAt (shiftedMonomial z x c a b)
+      ((c*(a:ℂ)*x^(a-1)*z^b-c*x^a*((b:ℂ)*z^(b-1)*(2*x)))/(z^b)^2) x := by
+  have H := ((hasDerivAt_id x).pow a).const_mul c
+  have J := H.div ((shift_z_derivative z x).pow b)
+    (pow_ne_zero b (by rwa [shift_z_value]))
+  simpa [shiftedMonomial,shift_z_value,id_eq,mul_assoc] using J
+
+theorem w0_to_w1 (z x : ℂ) (hz : z≠0) :
+    HasDerivAt (fun t : ℂ => w0 (shiftZ z x t)) (w1 z x) x := by
+  have H := (shifted_monomial_derivative z x (1) 0 1 hz)
+  have hfun : (fun t : ℂ => shiftedMonomial z x (1) 0 1 t) = (fun t : ℂ => w0 (shiftZ z x t)) := by
+    funext t
+    unfold shiftedMonomial w0
+    simp only [pow_zero,pow_one,mul_one,one_mul]
+    all_goals ring
+  change HasDerivAt (fun t : ℂ => shiftedMonomial z x (1) 0 1 t) _ x at H
+  rw [hfun] at H
+  apply H.congr_deriv
+  unfold w1
+  norm_num
+  field_simp [hz]
+  all_goals ring
+
+theorem w1_to_w2diag (z x : ℂ) (hz : z≠0) :
+    HasDerivAt (fun t : ℂ => w1 (shiftZ z x t) t) (w2diag z x) x := by
+  have H := (shifted_monomial_derivative z x (-2) 1 2 hz)
+  have hfun : (fun t : ℂ => shiftedMonomial z x (-2) 1 2 t) = (fun t : ℂ => w1 (shiftZ z x t) t) := by
+    funext t
+    unfold shiftedMonomial w1
+    simp only [pow_zero,pow_one,mul_one,one_mul]
+    all_goals ring
+  change HasDerivAt (fun t : ℂ => shiftedMonomial z x (-2) 1 2 t) _ x at H
+  rw [hfun] at H
+  apply H.congr_deriv
+  unfold w2diag
+  norm_num
+  field_simp [hz]
+  all_goals ring
+
+theorem w1_cross_to_w2mix (z x y : ℂ) (hz : z≠0) :
+    HasDerivAt (fun t : ℂ => w1 (shiftZ z x t) y) (w2mix z x y) x := by
+  have H := (shifted_monomial_derivative z x (-2*y) 0 2 hz)
+  have hfun : (fun t : ℂ => shiftedMonomial z x (-2*y) 0 2 t) = (fun t : ℂ => w1 (shiftZ z x t) y) := by
+    funext t
+    unfold shiftedMonomial w1
+    simp only [pow_zero,pow_one,mul_one,one_mul]
+    all_goals ring
+  change HasDerivAt (fun t : ℂ => shiftedMonomial z x (-2*y) 0 2 t) _ x at H
+  rw [hfun] at H
+  apply H.congr_deriv
+  unfold w2mix
+  norm_num
+  field_simp [hz]
+  all_goals ring
+
+theorem w2diag_cross_to_w3 (z x y : ℂ) (hz : z≠0) :
+    HasDerivAt (fun t : ℂ => w2diag (shiftZ z x t) y) (w3 z y x) x := by
+  have H := ((shifted_monomial_derivative z x (-2) 0 2 hz).add (shifted_monomial_derivative z x (8*y^2) 0 3 hz))
+  have hfun : (fun t : ℂ => shiftedMonomial z x (-2) 0 2 t+shiftedMonomial z x (8*y^2) 0 3 t) = (fun t : ℂ => w2diag (shiftZ z x t) y) := by
+    funext t
+    unfold shiftedMonomial w2diag
+    simp only [pow_zero,pow_one,mul_one,one_mul]
+    all_goals ring
+  change HasDerivAt (fun t : ℂ => shiftedMonomial z x (-2) 0 2 t+shiftedMonomial z x (8*y^2) 0 3 t) _ x at H
+  rw [hfun] at H
+  apply H.congr_deriv
+  unfold w3
+  norm_num
+  field_simp [hz]
+  all_goals ring
+
+theorem w2mix_to_w3 (z x y : ℂ) (hz : z≠0) :
+    HasDerivAt (fun t : ℂ => w2mix (shiftZ z x t) t y) (w3 z x y) x := by
+  have H := (shifted_monomial_derivative z x (8*y) 1 3 hz)
+  have hfun : (fun t : ℂ => shiftedMonomial z x (8*y) 1 3 t) = (fun t : ℂ => w2mix (shiftZ z x t) t y) := by
+    funext t
+    unfold shiftedMonomial w2mix
+    simp only [pow_zero,pow_one,mul_one,one_mul]
+    all_goals ring
+  change HasDerivAt (fun t : ℂ => shiftedMonomial z x (8*y) 1 3 t) _ x at H
+  rw [hfun] at H
+  apply H.congr_deriv
+  unfold w3
+  norm_num
+  field_simp [hz]
+  all_goals ring
+
+theorem w3_cross_to_w4 (z x y : ℂ) (hz : z≠0) :
+    HasDerivAt (fun t : ℂ => w3 (shiftZ z x t) y t) (w4 z x y) x := by
+  have H := ((shifted_monomial_derivative z x (8) 1 3 hz).add (shifted_monomial_derivative z x (-48*y^2) 1 4 hz))
+  have hfun : (fun t : ℂ => shiftedMonomial z x (8) 1 3 t+shiftedMonomial z x (-48*y^2) 1 4 t) = (fun t : ℂ => w3 (shiftZ z x t) y t) := by
+    funext t
+    unfold shiftedMonomial w3
+    simp only [pow_zero,pow_one,mul_one,one_mul]
+    all_goals ring
+  change HasDerivAt (fun t : ℂ => shiftedMonomial z x (8) 1 3 t+shiftedMonomial z x (-48*y^2) 1 4 t) _ x at H
+  rw [hfun] at H
+  apply H.congr_deriv
+  unfold w4
+  norm_num
+  field_simp [hz]
+  all_goals ring
+
+-- Recover the actual geometric moments from AX86, not from an abstract angular ansatz.
+open EBP.AX85 EBP.AX86
+
+theorem shear_height_integral (p : EBP.UnitSphere) (F : ℝ → ℝ) (hF : Continuous F) :
+    (∫ u : EBP.UnitSphere, F (sphereHeight (p:EBP.avSpatial) u) ∂EBP.sphereMeasure)=
+      (2*Real.pi)*∫ t in (-1:ℝ)..1,F t := by
+  calc
+    _ = ∫ t : ℝ,F t ∂(EBP.sphereMeasure.map (sphereHeight (p:EBP.avSpatial))) :=
+      (integral_map (ax86_height_continuous _).measurable.aemeasurable hF.aestronglyMeasurable).symm
+    _ = _ := by
+      rw [ax86_height_law,integral_smul_measure,ENNReal.toReal_ofReal (by positivity : 0≤2*Real.pi),
+        integral_Icc_eq_integral_Ioc,← intervalIntegral.integral_of_le (by norm_num : (-1:ℝ)≤1)]
+      simp [smul_eq_mul]
+
+theorem shear_height_square (p : EBP.UnitSphere) :
+    (∫ u : EBP.UnitSphere,(sphereHeight (p:EBP.avSpatial) u)^2 ∂EBP.sphereMeasure)=4*Real.pi/3 := by
+  rw [shear_height_integral p (fun t => t^2) (continuous_id.pow 2),integral_pow]
+  norm_num
+  all_goals ring
+
+theorem shear_height_fourth (p : EBP.UnitSphere) :
+    (∫ u : EBP.UnitSphere,(sphereHeight (p:EBP.avSpatial) u)^4 ∂EBP.sphereMeasure)=4*Real.pi/5 := by
+  rw [shear_height_integral p (fun t => t^4) (continuous_id.pow 4),integral_pow]
+  norm_num
+  all_goals ring
+
+theorem shear_height_general_fourth (p : EBP.avSpatial) :
+    (∫ u : EBP.UnitSphere,(sphereHeight p u)^4 ∂EBP.sphereMeasure)=‖p‖^4*(4*Real.pi/5) := by
+  by_cases hp : p=0
+  · simp [hp,sphereHeight]
+  have he : (fun u : EBP.UnitSphere => (sphereHeight p u)^4)=
+      fun u : EBP.UnitSphere => ‖p‖^4*(sphereHeight (unitDirection p hp : EBP.avSpatial) u)^4 := by
+    funext u
+    change (inner ℝ p (u:EBP.avSpatial))^4= _
+    rw [ax86_height_factor p hp u,mul_pow]
+  rw [he,integral_const_mul,shear_height_fourth]
+
+theorem shear_height_integrable_power (p : EBP.avSpatial) (n : ℕ) :
+    Integrable (fun u : EBP.UnitSphere => (sphereHeight p u)^n) EBP.sphereMeasure := by
+  letI : IsFiniteMeasure EBP.sphereMeasure := by unfold EBP.sphereMeasure; infer_instance
+  have hC := (ax86_height_continuous p).pow n
+  apply (integrable_const (‖p‖^n : ℝ)).mono' hC.aestronglyMeasurable
+  exact Eventually.of_forall (fun u => by
+    rw [Real.norm_eq_abs,abs_pow]
+    have h := abs_real_inner_le_norm p (u:EBP.avSpatial)
+    rw [ax85_unit_norm u,mul_one] at h
+    exact pow_le_pow_left₀ (abs_nonneg _) h n)
+
+theorem shear_two_height_square (p q : EBP.UnitSphere) :
+    (∫ u : EBP.UnitSphere, (sphereHeight (p:EBP.avSpatial) u)^2+
+      (sphereHeight (q:EBP.avSpatial) u)^2 ∂EBP.sphereMeasure)=8*Real.pi/3 := by
+  rw [integral_add (shear_height_integrable_power _ 2) (shear_height_integrable_power _ 2),
+    shear_height_square,shear_height_square]
+  ring
+
+-- Orthogonal polarization identity gives the mixed fourth moment.
+theorem shear_orthogonal_norm_fourth (p q : EBP.UnitSphere)
+    (ho : inner ℝ (p:EBP.avSpatial) (q:EBP.avSpatial)=0) :
+    ‖(p:EBP.avSpatial)+(q:EBP.avSpatial)‖^4=4 ∧
+      ‖(p:EBP.avSpatial)-(q:EBP.avSpatial)‖^4=4 := by
+  have hq : inner ℝ (q:EBP.avSpatial) (p:EBP.avSpatial)=0 := by
+    rw [real_inner_comm,ho]
+  have h1 : ‖(p:EBP.avSpatial)+(q:EBP.avSpatial)‖^2=2 := by
+    rw [← real_inner_self_eq_norm_sq,inner_add_left,inner_add_right,inner_add_right,
+      ho,hq,real_inner_self_eq_norm_sq,real_inner_self_eq_norm_sq,ax85_unit_norm,ax85_unit_norm]
+    norm_num
+  have h2 : ‖(p:EBP.avSpatial)-(q:EBP.avSpatial)‖^2=2 := by
+    rw [← real_inner_self_eq_norm_sq,inner_sub_left,inner_sub_right,inner_sub_right,
+      ho,hq,real_inner_self_eq_norm_sq,real_inner_self_eq_norm_sq,ax85_unit_norm,ax85_unit_norm]
+    norm_num
+  constructor
+  · nlinarith [congrArg (fun t : ℝ => t^2) h1]
+  · nlinarith [congrArg (fun t : ℝ => t^2) h2]
+
+theorem shear_mixed_height_integrable (p q : EBP.UnitSphere) :
+    Integrable (fun u : EBP.UnitSphere => (sphereHeight (p:EBP.avSpatial) u)^2*
+      (sphereHeight (q:EBP.avSpatial) u)^2) EBP.sphereMeasure := by
+  letI : IsFiniteMeasure EBP.sphereMeasure := by unfold EBP.sphereMeasure; infer_instance
+  have hC := ((ax86_height_continuous (p:EBP.avSpatial)).pow 2).mul ((ax86_height_continuous (q:EBP.avSpatial)).pow 2)
+  apply (integrable_const (1:ℝ)).mono' hC.aestronglyMeasurable
+  exact Eventually.of_forall (fun u => by
+    rw [Real.norm_eq_abs,abs_mul,abs_pow,abs_pow]
+    have hp := pow_le_pow_left₀ (abs_nonneg _) (ax86_height_bound p u) 2
+    have hq := pow_le_pow_left₀ (abs_nonneg _) (ax86_height_bound q u) 2
+    norm_num at hp hq
+    exact (mul_le_mul hp hq (sq_nonneg _) (by norm_num : (0:ℝ)≤1)).trans (by norm_num))
+
+theorem shear_mixed_height_fourth (p q : EBP.UnitSphere)
+    (ho : inner ℝ (p:EBP.avSpatial) (q:EBP.avSpatial)=0) :
+    (∫ u : EBP.UnitSphere,(sphereHeight (p:EBP.avSpatial) u)^2*
+      (sphereHeight (q:EBP.avSpatial) u)^2 ∂EBP.sphereMeasure)=4*Real.pi/15 := by
+  have H := shear_orthogonal_norm_fourth p q ho
+  have ha := shear_height_general_fourth ((p:EBP.avSpatial)+(q:EBP.avSpatial))
+  have hb := shear_height_general_fourth ((p:EBP.avSpatial)-(q:EBP.avSpatial))
+  rw [H.1] at ha
+  rw [H.2] at hb
+  have hp := shear_height_fourth p
+  have hq := shear_height_fourth q
+  have he : (fun u : EBP.UnitSphere => (sphereHeight ((p:EBP.avSpatial)+(q:EBP.avSpatial)) u)^4+
+      (sphereHeight ((p:EBP.avSpatial)-(q:EBP.avSpatial)) u)^4) =
+    fun u : EBP.UnitSphere => 2*(sphereHeight (p:EBP.avSpatial) u)^4+
+      2*(sphereHeight (q:EBP.avSpatial) u)^4+12*((sphereHeight (p:EBP.avSpatial) u)^2*(sphereHeight (q:EBP.avSpatial) u)^2) := by
+    funext u
+    unfold sphereHeight
+    rw [inner_add_left,inner_sub_left]
+    ring
+  have hi := congrArg (fun f : EBP.UnitSphere → ℝ => ∫ u,f u ∂EBP.sphereMeasure) he
+  rw [integral_add (shear_height_integrable_power _ 4) (shear_height_integrable_power _ 4)] at hi
+  have hpi := (shear_height_integrable_power (p:EBP.avSpatial) 4).const_mul 2
+  have hqi := (shear_height_integrable_power (q:EBP.avSpatial) 4).const_mul 2
+  rw [integral_add (hpi.add hqi) ((shear_mixed_height_integrable p q).const_mul 12),
+    integral_add ((shear_height_integrable_power (p:EBP.avSpatial) 4).const_mul 2) ((shear_height_integrable_power (q:EBP.avSpatial) 4).const_mul 2),
+    integral_const_mul,integral_const_mul,integral_const_mul,ha,hb,hp,hq] at hi
+  linarith
+
+-- The normal-window limit may now be written with actual spherical moments.
+theorem shear_geometric_moment_window_limit (v : ℕ → ℝ) (hv : ∀ n,0<v n) (hz : Tendsto v atTop (𝓝 0))
+    (p q : EBP.UnitSphere) (ho : inner ℝ (p:EBP.avSpatial) (q:EBP.avSpatial)=0)
+    (r l u c : ℝ) (hr : 0<r) (hl : l<0) (hu : 0<u) (hw : 0<r^2+l) :
+    Tendsto (fun n => shearNormalWindow (v n) r l u
+      (∫ _ : EBP.UnitSphere,(1:ℝ) ∂EBP.sphereMeasure)
+      (∫ w : EBP.UnitSphere,(sphereHeight (p:EBP.avSpatial) w)^2+(sphereHeight (q:EBP.avSpatial) w)^2 ∂EBP.sphereMeasure)
+      (∫ w : EBP.UnitSphere,(sphereHeight (p:EBP.avSpatial) w)^2*(sphereHeight (q:EBP.avSpatial) w)^2 ∂EBP.sphereMeasure) c)
+      atTop (𝓝 (shearProjected c r)) := by
+  rw [sphere_integral_constant,mul_one,shear_two_height_square,shear_mixed_height_fourth p q ho]
+  exact shear_normal_window_limit v hv hz r l u c hr hl hu hw
+
+end
+end EBP.AX148
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel0_eq
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel1_eq
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel0_continuous
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel0_off_zero
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel0_parity
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel0_scaling
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.numerator0_derivative
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel0_derivative
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel1_continuous
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel1_off_zero
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel1_parity
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel1_scaling
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.numerator1_derivative
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel1_derivative
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel2_continuous
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel2_off_zero
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel2_parity
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel2_scaling
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.numerator2_derivative
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel2_derivative
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel3_continuous
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel3_off_zero
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel3_parity
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel3_scaling
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.numerator3_derivative
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel3_derivative
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel4_continuous
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel4_off_zero
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel4_parity
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel4_scaling
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.numerator4_derivative
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel4_derivative
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel5_continuous
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel5_off_zero
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel5_parity
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel5_scaling
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.high_window_ibp
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.high_window_step
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel0_window_limit
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel1_window_limit
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel2_window_limit
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel3_window_limit
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel4_window_limit
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.kernel5_window_limit
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.density_jet_derivative
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.density_jet_continuous_at
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.density_jet_continuous_window
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.density_jet_measurable
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_density3_window_limit
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_density4_window_limit
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_density5_window_limit
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_AA_exact
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_AB_exact
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_BB_exact
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_wick_exact
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_wick_scaling
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_axis_value
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_axis_nonzero
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_wick_exchange
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_moment_normalized
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_moment_positive
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_coefficient_exact
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_coefficient_negative
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_coefficient_nonzero
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_canonical_normalization
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_projected_scaled
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_projected_negative
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.fifth_pole_exact
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.fifth_pole_add
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.fifth_pole_sub
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.fifth_pole_unique
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.fifth_pole_weight
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.fifth_pole_lower
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.fifth_pole_unbounded
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.fifth_pole_contact
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.fifth_pole_small_remainder
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.fifth_pole_from_first
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_physical_bridge
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_physical_obstruction
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.normal_jump_order3
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.normal_jump_order4
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.normal_jump_order5
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.normal_jump_order6
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_boundary_exact
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_density_terminal_power
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_normal_window_limit
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_normal_window_independent
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shift_z_value
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shift_z_derivative
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shifted_monomial_derivative
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.w0_to_w1
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.w1_to_w2diag
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.w1_cross_to_w2mix
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.w2diag_cross_to_w3
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.w2mix_to_w3
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.w3_cross_to_w4
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_height_integral
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_height_square
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_height_fourth
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_height_general_fourth
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_height_integrable_power
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_two_height_square
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_orthogonal_norm_fourth
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_mixed_height_integrable
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_mixed_height_fourth
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX148.shear_geometric_moment_window_limit
