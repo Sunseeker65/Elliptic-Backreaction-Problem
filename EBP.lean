@@ -87897,3 +87897,423 @@ set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX144.nonseparable_principal_limit
 set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX144.identified_response_obstruction
+
+/-! AX145: quantitative angular domination, L1 stability, and diagonal response limits.
+The physical distributional extension and stress tensor identification remain explicit obligations.
+The estimates below do not assert that a full curved-space kernel satisfies them. -/
+namespace EBP.AX145
+open Filter Set MeasureTheory Topology
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 16000000
+open EBP.AX144
+
+-- A uniform scaled error controls the physical pole even for a moving regulator.
+theorem scaled_error_limit (K L : ℕ → ℝ) (a : ℝ)
+    (hK : Tendsto K atTop (𝓝 a)) (hE : Tendsto (fun n => L n-K n) atTop (𝓝 0)) :
+    Tendsto L atTop (𝓝 a) := by
+  have hh := hE.add hK
+  simpa only [zero_add, sub_add_cancel] using hh
+
+theorem scaled_bound_zero (r K : ℕ → ℝ) (M : ℝ) (hr : Tendsto r atTop (𝓝 0))
+    (_hM : 0≤M) (hb : ∀ n, |K n|≤M) : Tendsto (fun n => r n*K n) atTop (𝓝 0) := by
+  have hh : Tendsto (fun n => |r n|*M) atTop (𝓝 0) := by
+    simpa using hr.abs.mul (tendsto_const_nhds (x:=M))
+  apply squeeze_zero_norm (fun n => ?_) hh
+  rw [Real.norm_eq_abs, abs_mul]
+  exact mul_le_mul_of_nonneg_left (hb n) (abs_nonneg _)
+
+theorem sequence_obstruction (r K : ℕ → ℝ) (a M : ℝ) (hr : Tendsto r atTop (𝓝 0))
+    (hM : 0≤M) (ha : a≠0) (hK : Tendsto (fun n => r n*K n) atTop (𝓝 a))
+    (hb : ∀ n, |K n|≤M) : False :=
+  ha (tendsto_nhds_unique hK (scaled_bound_zero r K M hr hM hb))
+
+theorem sequence_lower (r K : ℕ → ℝ) (a : ℝ) (ha : a≠0)
+    (h : Tendsto (fun n => r n*K n) atTop (𝓝 a)) :
+    ∀ᶠ n in atTop, |a|/2 ≤ |r n|*|K n| := by
+  have he := h.eventually (Metric.ball_mem_nhds a (show 0 < |a|/2 by positivity))
+  filter_upwards [he] with n hn
+  have hd := Metric.mem_ball.mp hn
+  rw [Real.dist_eq] at hd
+  have ht : |a| ≤ |a-r n*K n|+|r n*K n| := by
+    calc
+      |a| = |(a-r n*K n)+r n*K n| := by rw [sub_add_cancel]
+      _ ≤ _ := abs_add_le _ _
+  rw [abs_sub_comm a (r n*K n),abs_mul] at ht
+  linarith
+
+theorem scaled_contact_sequence (r K C : ℕ → ℝ) (a : ℝ)
+    (h : Tendsto (fun n => r n*K n) atTop (𝓝 a))
+    (hc : ∀ᶠ n in atTop, C n=0) : Tendsto (fun n => r n*(K n+C n)) atTop (𝓝 a) := by
+  apply h.congr'
+  filter_upwards [hc] with n hn
+  rw [hn,add_zero]
+
+section Angular
+variable {X : Type*} [MeasurableSpace X] (μ : Measure X)
+
+-- An L1 bound is derived from coefficientwise envelopes, not assumed for the answer.
+theorem integrated_envelope (f g : X → ℝ) (c : ℝ)
+    (hf : Integrable f μ) (hg : Integrable g μ)
+    (hb : ∀ᵐ x ∂μ, |f x|≤c*g x) :
+    |∫ x,f x ∂μ|≤c*(∫ x,g x ∂μ) := by
+  calc
+    |∫ x,f x ∂μ| = ‖∫ x,f x ∂μ‖ := (Real.norm_eq_abs _).symm
+    _ ≤ ∫ x,‖f x‖ ∂μ := norm_integral_le_integral_norm _
+    _ ≤ ∫ x,c*g x ∂μ := by
+      apply integral_mono_ae hf.norm (hg.const_mul c)
+      simpa only [Real.norm_eq_abs] using hb
+    _ = _ := integral_const_mul _ _
+
+theorem integrated_difference_envelope (f h g : X → ℝ) (c : ℝ)
+    (hf : Integrable f μ) (hh : Integrable h μ) (hg : Integrable g μ)
+    (hb : ∀ᵐ x ∂μ, |f x-h x|≤c*g x) :
+    |(∫ x,f x ∂μ)-(∫ x,h x ∂μ)|≤c*(∫ x,g x ∂μ) := by
+  rw [← integral_sub hf hh]
+  exact integrated_envelope μ _ g c (hf.sub hh) hg hb
+
+theorem integrated_L1_limit (f : ℕ → X → ℝ) (A g : X → ℝ) (e : ℕ → ℝ)
+    (hf : ∀ n, Integrable (f n) μ) (hA : Integrable A μ) (hg : Integrable g μ)
+    (he : Tendsto e atTop (𝓝 0)) (hb : ∀ n, ∀ᵐ x ∂μ, |f n x-A x|≤e n*g x) :
+    Tendsto (fun n => ∫ x,f n x ∂μ) atTop (𝓝 (∫ x,A x ∂μ)) := by
+  have ht : Tendsto (fun n => e n*(∫ x,g x ∂μ)) atTop (𝓝 0) := by
+    simpa only [zero_mul] using he.mul (tendsto_const_nhds (x:=∫ x,g x ∂μ))
+  have hz : Tendsto (fun n => (∫ x,f n x ∂μ)-(∫ x,A x ∂μ)) atTop (𝓝 0) := by
+    apply squeeze_zero_norm (fun n => ?_) ht
+    rw [Real.norm_eq_abs]
+    exact integrated_difference_envelope μ _ _ _ _ (hf n) hA hg (hb n)
+  have hh := hz.add (tendsto_const_nhds (x:=∫ x,A x ∂μ))
+  simpa only [zero_add,sub_add_cancel] using hh
+
+-- Exact scaled cone coefficient, including the derivative of the density.
+theorem scaled_principal_exact (q dq : ℝ → ℝ) (r : ℝ) (hr : r≠0) :
+    r*principal q dq r= -(Real.pi*(q r+r*dq r)/4) := by
+  unfold principal EBP.AX134.coneDouble
+  field_simp [hr]
+
+theorem scaled_principal_envelope (q dq : ℝ → ℝ) (r Q D : ℝ)
+    (hr : r≠0) (hsmall : |r|≤1) (hq : |q r|≤Q) (hd : |dq r|≤D) :
+    |r*principal q dq r|≤Real.pi*(Q+D)/4 := by
+  have hD : 0≤D := le_trans (abs_nonneg _) hd
+  have hprod : |r|*|dq r|≤D := by
+    calc
+      _ ≤ 1*|dq r| := mul_le_mul_of_nonneg_right hsmall (abs_nonneg _)
+      _ ≤ D := by simpa using hd
+  have hs : |q r+r*dq r|≤Q+D := by
+    calc
+      _ ≤ |q r|+|r*dq r| := abs_add_le _ _
+      _ ≤ _ := by rw [abs_mul]; linarith
+  rw [scaled_principal_exact q dq r hr,abs_neg,abs_div,abs_mul,abs_of_pos Real.pi_pos,abs_of_pos (by norm_num : (0:ℝ)<4)]
+  exact div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left hs Real.pi_pos.le) (by norm_num)
+
+theorem scaled_principal_error (q dq : ℝ → ℝ) (r L D : ℝ)
+    (hr : r≠0) (hq : |q r-q 0|≤L*|r|) (hd : |dq r|≤D) :
+    |r*principal q dq r-(-(Real.pi*(q 0/4)))|≤Real.pi*(L+D)*|r|/4 := by
+  rw [scaled_principal_exact q dq r hr]
+  have he : -(Real.pi*(q r+r*dq r)/4)-(-(Real.pi*(q 0/4))) =
+      -(Real.pi*((q r-q 0)+r*dq r)/4) := by ring
+  rw [he,abs_neg,abs_div,abs_mul,abs_of_pos Real.pi_pos,abs_of_pos (by norm_num : (0:ℝ)<4)]
+  have hh : |q r-q 0+r*dq r|≤(L+D)*|r| := by
+    calc
+      _ ≤ |q r-q 0|+|r*dq r| := abs_add_le _ _
+      _ ≤ _ := by
+        rw [abs_mul]
+        have hp := mul_le_mul_of_nonneg_left hd (abs_nonneg r)
+        linarith
+  apply div_le_div_of_nonneg_right _ (by norm_num)
+  nlinarith only [mul_le_mul_of_nonneg_left hh Real.pi_pos.le]
+
+theorem angular_envelope_integrable (Q D : X → ℝ) (hQ : Integrable Q μ) (hD : Integrable D μ) :
+    Integrable (fun x => Real.pi*(Q x+D x)/4) μ := by
+  apply ((hQ.add hD).const_mul (Real.pi/4)).congr
+  exact Eventually.of_forall (fun x => by change Real.pi/4*(Q x+D x)=_; ring)
+
+theorem angular_principal_dominated (r : ℕ → ℝ) (q dq : X → ℝ → ℝ) (Q D : X → ℝ)
+    (hr : ∀ n,r n≠0) (hs : ∀ n, |r n|≤1)
+    (hq : ∀ n, ∀ᵐ x ∂μ, |q x (r n)|≤Q x)
+    (hd : ∀ n, ∀ᵐ x ∂μ, |dq x (r n)|≤D x) :
+    ∀ n, ∀ᵐ x ∂μ, ‖r n*principal (q x) (dq x) (r n)‖≤Real.pi*(Q x+D x)/4 := by
+  intro n
+  filter_upwards [hq n,hd n] with x hqx hdx
+  rw [Real.norm_eq_abs]
+  exact scaled_principal_envelope _ _ _ _ _ (hr n) (hs n) hqx hdx
+
+theorem angular_principal_limit (r : ℕ → ℝ) (q dq : X → ℝ → ℝ) (Q D : X → ℝ)
+    (hr : ∀ n,r n≠0) (hs : ∀ n, |r n|≤1) (hQ : Integrable Q μ) (hD : Integrable D μ)
+    (hq : ∀ n, ∀ᵐ x ∂μ, |q x (r n)|≤Q x)
+    (hd : ∀ n, ∀ᵐ x ∂μ, |dq x (r n)|≤D x)
+    (hm : ∀ n, AEStronglyMeasurable (fun x => r n*principal (q x) (dq x) (r n)) μ)
+    (hl : ∀ᵐ x ∂μ, Tendsto (fun n => q x (r n)+r n*dq x (r n)) atTop (𝓝 (q x 0))) :
+    Tendsto (fun n => r n*(∫ x,principal (q x) (dq x) (r n) ∂μ)) atTop
+      (𝓝 (∫ x,-(Real.pi*(q x 0/4)) ∂μ)) :=
+  nonseparable_principal_limit μ r q dq _ hr (angular_envelope_integrable μ Q D hQ hD) hm
+    (angular_principal_dominated μ r q dq Q D hr hs hq hd) hl
+
+theorem angular_coefficient_exact (q : X → ℝ → ℝ) :
+    (∫ x,-(Real.pi*(q x 0/4)) ∂μ)= -(Real.pi/4)*(∫ x,q x 0 ∂μ) := by
+  calc
+    _ = ∫ x,(-(Real.pi/4))*q x 0 ∂μ := by
+      apply integral_congr_ae
+      exact Eventually.of_forall (fun x => by ring)
+    _ = _ := integral_const_mul _ _
+
+theorem angular_coefficient_nonzero (q : X → ℝ → ℝ) (hq : (∫ x,q x 0 ∂μ)≠0) :
+    (∫ x,-(Real.pi*(q x 0/4)) ∂μ)≠0 := by
+  rw [angular_coefficient_exact]
+  exact mul_ne_zero (neg_ne_zero.mpr (div_ne_zero Real.pi_pos.ne' (by norm_num))) hq
+
+theorem angular_projected_obstruction (r : ℕ → ℝ) (q dq : X → ℝ → ℝ) (Q D : X → ℝ) (M : ℝ)
+    (hr : ∀ n,r n≠0) (hs : ∀ n, |r n|≤1) (hzero : Tendsto r atTop (𝓝 0))
+    (hQ : Integrable Q μ) (hD : Integrable D μ) (hM : 0≤M)
+    (hq : ∀ n, ∀ᵐ x ∂μ, |q x (r n)|≤Q x) (hd : ∀ n, ∀ᵐ x ∂μ, |dq x (r n)|≤D x)
+    (hm : ∀ n, AEStronglyMeasurable (fun x => r n*principal (q x) (dq x) (r n)) μ)
+    (hl : ∀ᵐ x ∂μ, Tendsto (fun n => q x (r n)+r n*dq x (r n)) atTop (𝓝 (q x 0)))
+    (hn : (∫ x,q x 0 ∂μ)≠0)
+    (hb : ∀ n, |∫ x,principal (q x) (dq x) (r n) ∂μ|≤M) : False :=
+  sequence_obstruction r _ _ M hzero hM (angular_coefficient_nonzero μ q hn)
+    (angular_principal_limit μ r q dq Q D hr hs hQ hD hq hd hm hl) hb
+
+end Angular
+
+-- Regulator removal along a diagonal: a uniform quadratic/cubic estimate
+-- permits the regulator and the geometric lag to tend to zero together.
+theorem diagonal_quadratic_error (e Q C : ℕ → ℝ) (M N : ℝ)
+    (he : Tendsto e atTop (𝓝 0)) (hQ : ∀ n, |Q n|≤M) (hC : ∀ n, |C n|≤N) :
+    Tendsto (fun n => e n*Q n+e n^2*C n) atTop (𝓝 0) := by
+  have h1 := scaled_bound_zero e Q M he (le_trans (abs_nonneg _) (hQ 0)) hQ
+  have he2 : Tendsto (fun n => e n^2) atTop (𝓝 0) := by simpa using he.pow 2
+  have h2 := scaled_bound_zero (fun n => e n^2) C N he2 (le_trans (abs_nonneg _) (hC 0)) hC
+  simpa only [add_zero] using h1.add h2
+
+theorem diagonal_response_limit (e L Q C : ℕ → ℝ) (a M N : ℝ)
+    (he : Tendsto e atTop (𝓝 0)) (hL : Tendsto L atTop (𝓝 a))
+    (hQ : ∀ n, |Q n|≤M) (hC : ∀ n, |C n|≤N) :
+    Tendsto (fun n => L n+e n*Q n+e n^2*C n) atTop (𝓝 a) := by
+  have hh := hL.add (diagonal_quadratic_error e Q C M N he hQ hC)
+  simpa only [add_zero,add_assoc] using hh
+
+theorem diagonal_response_quotient (e B L Q C : ℝ) (he : e≠0) :
+    (B+e*L+e^2*Q+e^3*C-B)/e=L+e*Q+e^2*C := by
+  field_simp [he]
+  ring
+
+theorem diagonal_quotient_limit (e B L Q C : ℕ → ℝ) (a M N : ℝ)
+    (he : Tendsto e atTop (𝓝 0)) (hne : ∀ n,e n≠0) (hL : Tendsto L atTop (𝓝 a))
+    (hQ : ∀ n, |Q n|≤M) (hC : ∀ n, |C n|≤N) :
+    Tendsto (fun n => (B n+e n*L n+e n^2*Q n+e n^3*C n-B n)/e n) atTop (𝓝 a) := by
+  apply (diagonal_response_limit e L Q C a M N he hL hQ hC).congr'
+  exact Eventually.of_forall (fun n => (diagonal_response_quotient _ _ _ _ _ (hne n)).symm)
+
+theorem diagonal_scaled_response (r e L Q C : ℕ → ℝ) (a M N : ℝ)
+    (he : Tendsto e atTop (𝓝 0)) (hL : Tendsto (fun n => r n*L n) atTop (𝓝 a))
+    (hQ : ∀ n, |r n*Q n|≤M) (hC : ∀ n, |r n*C n|≤N) :
+    Tendsto (fun n => r n*(L n+e n*Q n+e n^2*C n)) atTop (𝓝 a) := by
+  apply (diagonal_response_limit e (fun n => r n*L n) (fun n => r n*Q n)
+    (fun n => r n*C n) a M N he hL hQ hC).congr'
+  exact Eventually.of_forall (fun n => by ring)
+
+theorem diagonal_scaled_obstruction (r e L Q C : ℕ → ℝ) (a M N B : ℝ)
+    (hr : Tendsto r atTop (𝓝 0)) (he : Tendsto e atTop (𝓝 0))
+    (ha : a≠0) (hB : 0≤B) (hL : Tendsto (fun n => r n*L n) atTop (𝓝 a))
+    (hQ : ∀ n, |r n*Q n|≤M) (hC : ∀ n, |r n*C n|≤N)
+    (hb : ∀ n, |L n+e n*Q n+e n^2*C n|≤B) : False :=
+  sequence_obstruction r _ a B hr hB ha (diagonal_scaled_response r e L Q C a M N he hL hQ hC) hb
+
+section IntegratedDiagonal
+variable {X : Type*} [MeasurableSpace X] (μ : Measure X)
+
+theorem scaled_integrated_envelope (r : ℕ → ℝ) (K : ℕ → X → ℝ) (g : X → ℝ)
+    (hK : ∀ n, Integrable (K n) μ) (hg : Integrable g μ)
+    (hb : ∀ n, ∀ᵐ x ∂μ, |r n*K n x|≤g x) :
+    ∀ n, |r n*(∫ x,K n x ∂μ)|≤∫ x,g x ∂μ := by
+  intro n
+  have hh := integrated_envelope μ (fun x => r n*K n x) g 1 ((hK n).const_mul _) hg (by
+    simpa only [one_mul] using hb n)
+  rw [integral_const_mul,one_mul] at hh
+  exact hh
+
+theorem integrated_diagonal_response (r e : ℕ → ℝ) (L Q C : ℕ → X → ℝ) (a : ℝ) (g h : X → ℝ)
+    (he : Tendsto e atTop (𝓝 0))
+    (hL : Tendsto (fun n => r n*(∫ x,L n x ∂μ)) atTop (𝓝 a))
+    (hQi : ∀ n, Integrable (Q n) μ) (hCi : ∀ n, Integrable (C n) μ)
+    (hg : Integrable g μ) (hh : Integrable h μ)
+    (hQ : ∀ n, ∀ᵐ x ∂μ, |r n*Q n x|≤g x) (hC : ∀ n, ∀ᵐ x ∂μ, |r n*C n x|≤h x) :
+    Tendsto (fun n => r n*((∫ x,L n x ∂μ)+e n*(∫ x,Q n x ∂μ)+e n^2*(∫ x,C n x ∂μ))) atTop (𝓝 a) :=
+  diagonal_scaled_response r e _ _ _ a _ _ he hL
+    (scaled_integrated_envelope μ r Q g hQi hg hQ)
+    (scaled_integrated_envelope μ r C h hCi hh hC)
+
+theorem integrated_diagonal_linearity (L Q C : X → ℝ) (e : ℝ)
+    (hL : Integrable L μ) (hQ : Integrable Q μ) (hC : Integrable C μ) :
+    (∫ x,L x+e*Q x+e^2*C x ∂μ)=(∫ x,L x ∂μ)+e*(∫ x,Q x ∂μ)+e^2*(∫ x,C x ∂μ) := by
+  have hLQ : Integrable (fun x => L x+e*Q x) μ := hL.add (hQ.const_mul e)
+  calc
+    _ = (∫ x,L x+e*Q x ∂μ)+(∫ x,e^2*C x ∂μ) := integral_add hLQ (hC.const_mul _)
+    _ = _ := by
+      rw [show (∫ x,L x+e*Q x ∂μ)=(∫ x,L x ∂μ)+(∫ x,e*Q x ∂μ) from integral_add hL (hQ.const_mul e)]
+      simp only [integral_const_mul]
+
+theorem integrated_diagonal_kernel (r e : ℕ → ℝ) (L Q C : ℕ → X → ℝ) (a : ℝ) (g h : X → ℝ)
+    (he : Tendsto e atTop (𝓝 0))
+    (hL : Tendsto (fun n => r n*(∫ x,L n x ∂μ)) atTop (𝓝 a))
+    (hLi : ∀ n, Integrable (L n) μ) (hQi : ∀ n, Integrable (Q n) μ) (hCi : ∀ n, Integrable (C n) μ)
+    (hg : Integrable g μ) (hh : Integrable h μ)
+    (hQ : ∀ n, ∀ᵐ x ∂μ, |r n*Q n x|≤g x) (hC : ∀ n, ∀ᵐ x ∂μ, |r n*C n x|≤h x) :
+    Tendsto (fun n => r n*(∫ x,L n x+e n*Q n x+e n^2*C n x ∂μ)) atTop (𝓝 a) := by
+  apply (integrated_diagonal_response μ r e L Q C a g h he hL hQi hCi hg hh hQ hC).congr'
+  exact Eventually.of_forall (fun n => by rw [integrated_diagonal_linearity μ _ _ _ _ (hLi n) (hQi n) (hCi n)])
+
+-- Pairing with a bounded test multiplier: the envelope transforms with its norm.
+theorem tested_envelope (f g w : X → ℝ) (B : ℝ)
+    (hB : 0≤B) (hf : ∀ᵐ x ∂μ, |f x|≤g x) (hw : ∀ᵐ x ∂μ, |w x|≤B) :
+    ∀ᵐ x ∂μ, |w x*f x|≤B*g x := by
+  filter_upwards [hf,hw] with x hx hxw
+  rw [abs_mul]
+  exact (mul_le_mul_of_nonneg_right hxw (abs_nonneg _)).trans (mul_le_mul_of_nonneg_left hx hB)
+
+theorem tested_spatial_limit (r : ℕ → ℝ) (K : ℕ → X → ℝ) (A g w : X → ℝ) (B : ℝ)
+    (hB : 0≤B) (hg : Integrable g μ) (hw : ∀ᵐ x ∂μ, |w x|≤B)
+    (hm : ∀ n, AEStronglyMeasurable (fun x => r n*(w x*K n x)) μ)
+    (hb : ∀ n, ∀ᵐ x ∂μ, ‖r n*K n x‖≤g x)
+    (hl : ∀ᵐ x ∂μ, Tendsto (fun n => r n*K n x) atTop (𝓝 (A x))) :
+    Tendsto (fun n => r n*(∫ x,w x*K n x ∂μ)) atTop (𝓝 (∫ x,w x*A x ∂μ)) := by
+  apply spatial_scaled_dct μ r (fun n x => w x*K n x) (fun x => w x*A x) (fun x => B*g x) (hg.const_mul B) hm
+  · intro n
+    have h := tested_envelope μ (fun x => r n*K n x) g w B hB (by simpa only [Real.norm_eq_abs] using hb n) hw
+    filter_upwards [h] with x hx
+    rw [Real.norm_eq_abs,show r n*(w x*K n x)=w x*(r n*K n x) by ring]
+    exact hx
+  · filter_upwards [hl] with x hx
+    apply (hx.const_mul (w x)).congr'
+    exact Eventually.of_forall (fun n => by ring)
+
+end IntegratedDiagonal
+
+-- Interior contributions may grow as r^{-p}; a scaled estimate still suffices
+-- if the resulting volume bound tends to zero. No boundedness of the density
+-- itself is inferred here.
+theorem interior_scaled_general (I : ℝ → ℝ) (b : ℝ → ℝ)
+    (hb : Tendsto b (𝓝[Ioi (0:ℝ)] 0) (𝓝 0))
+    (hI : ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |r*I r|≤b r) : Pole I 0 := by
+  unfold Pole
+  apply squeeze_zero_norm' _ hb
+  simpa only [Real.norm_eq_abs] using hI
+
+theorem interior_scaled_power (I : ℝ → ℝ) (M : ℝ) (k : ℕ) (hk : k≠0)
+    (hI : ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |r*I r|≤M*r^k) : Pole I 0 := by
+  apply interior_scaled_general I (fun r => M*r^k) _ hI
+  have h : ContinuousAt (fun r : ℝ => M*r^k) 0 := by fun_prop
+  simpa only [zero_pow hk,mul_zero] using h.tendsto.mono_left (nhdsWithin_le_nhds : 𝓝[Ioi (0:ℝ)] 0 ≤ 𝓝 0)
+
+-- A genuine identification error may be nonzero; only its scaled limit matters.
+theorem approximate_physical_pole (P K : ℝ → ℝ) (a : ℝ) (hK : Pole K a)
+    (hE : Pole (fun r => P r-K r) 0) : Pole P a := by
+  have hh := pole_add _ K 0 a hE hK
+  simpa only [zero_add,sub_add_cancel] using hh
+
+theorem approximate_physical_obstruction (P K : ℝ → ℝ) (a M : ℝ) (ha : a≠0) (hM : 0≤M)
+    (hK : Pole K a) (hE : Pole (fun r => P r-K r) 0)
+    (hb : ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |P r|≤M) : False :=
+  ha (pole_bounded_zero P a M (approximate_physical_pole P K a hK hE) hM hb)
+
+end
+end EBP.AX145
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.scaled_error_limit
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.scaled_bound_zero
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.sequence_obstruction
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.sequence_lower
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.scaled_contact_sequence
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.integrated_envelope
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.integrated_difference_envelope
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.integrated_L1_limit
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.scaled_principal_exact
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.scaled_principal_envelope
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.scaled_principal_error
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.angular_envelope_integrable
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.angular_principal_dominated
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.angular_principal_limit
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.angular_coefficient_exact
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.angular_coefficient_nonzero
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.angular_projected_obstruction
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.diagonal_quadratic_error
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.diagonal_response_limit
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.diagonal_response_quotient
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.diagonal_quotient_limit
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.diagonal_scaled_response
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.diagonal_scaled_obstruction
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.scaled_integrated_envelope
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.integrated_diagonal_response
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.integrated_diagonal_linearity
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.integrated_diagonal_kernel
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.tested_envelope
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.tested_spatial_limit
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.interior_scaled_general
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.interior_scaled_power
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.approximate_physical_pole
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX145.approximate_physical_obstruction
