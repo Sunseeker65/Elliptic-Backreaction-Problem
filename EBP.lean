@@ -81716,8 +81716,17 @@ theorem meromorphic_real_axis_identity (F : ℂ → ℂ) (hm : ∀ p, Meromorphi
   have ho : meromorphicOrderAt F 0=⊤ := meromorphicOrderAt_eq_top_iff.mpr h0
   have hall : MeromorphicOn F Set.univ := fun x _ => hm x
   apply meromorphicOrderAt_eq_top_iff.mp
-  exact hall.meromorphicOrderAt_eq_top_of_isPreconnected isPreconnected_univ
-    (Set.mem_univ (0:ℂ)) (Set.mem_univ p) ho
+  first
+  | exact MeromorphicOn.meromorphicOrderAt_eq_top_of_isPreconnected hall isPreconnected_univ
+      (Set.mem_univ (0:ℂ)) (Set.mem_univ p) ho
+  | by_contra hn
+    have hfinite := MeromorphicOn.meromorphicOrderAt_ne_top_of_isPreconnected hall isPreconnected_univ
+      (Set.mem_univ p) (Set.mem_univ (0:ℂ)) hn
+    first
+    | exact hfinite ho
+    | obtain ⟨n, hn'⟩ := hfinite
+      rw [ho] at hn'
+      simp at hn'
 
 /-- Removal of AX140's explicit external identity assumption. -/
 theorem stationary_continue_independent (V : ℂ → ℂ) (hm : ∀ p, MeromorphicAt V p)
@@ -82381,12 +82390,19 @@ theorem qar_a18_instant_det (a b E : ℝ) :
   unfold qarA8Det; dsimp only; ring
 
 
-def qarA18SLE (M : QARModelA18) := qarA17Minimizer M.q M.b M.w M.L M.hL M.hq M.hp
+structure QARSampleModelA18 extends EBP.AX138.QARModelA18 where
+  b : ℝ → ℝ
+  w : ℝ → ℝ
+  T : ℝ
+  hS : tsupport w ⊆ Icc (-T) T
+  hJ : 0 < ∫ t, w t
+
+def qarA18SLE (M : QARSampleModelA18) := qarA17Minimizer M.q M.b M.w M.L M.hL M.hq M.hp
 
 -- No unproved equality of integrals over different domains.
 
 
-theorem qar_a18_weighted_restrict (M : QARModelA18) (f : ℝ → ℝ) :
+theorem qar_a18_weighted_restrict (M : QARSampleModelA18) (f : ℝ → ℝ) :
     (∫ t in Icc (-M.T) M.T,M.w t*f t)=∫ t,M.w t*f t := by
   rw [← integral_indicator measurableSet_Icc]
   apply integral_congr_ae
@@ -82399,14 +82415,14 @@ theorem qar_a18_weighted_restrict (M : QARModelA18) (f : ℝ → ℝ) :
     simp [h]
 
 
-theorem qar_a18_sample_mass (M : QARModelA18) : 0<∫ t in Icc (-M.T) M.T,M.w t := by
+theorem qar_a18_sample_mass (M : QARSampleModelA18) : 0<∫ t in Icc (-M.T) M.T,M.w t := by
   have h := qar_a18_weighted_restrict M (fun _ => 1)
   simp only [mul_one] at h
   rw [h]
   exact M.hJ
 
 
-theorem qar_a18_sample_restrict (M : QARModelA18) (K : ℝ → ℝ×ℝ×ℝ) :
+theorem qar_a18_sample_restrict (M : QARSampleModelA18) (K : ℝ → ℝ×ℝ×ℝ) :
     qarA15Sample volume Set.univ M.w K=qarA15Sample volume (Icc (-M.T) M.T) M.w K := by
   unfold qarA15Sample qarA10IntegratedObservable qarA15Scale
   simp only [setIntegral_univ]
@@ -82453,7 +82469,15 @@ theorem qar_a18_referenceC_measurable (M : QARModelA18) : Measurable (qarA18Refe
   change Measurable (fun k => qarA18U M k 0) at hu
   change Measurable (fun k => qarA18V M k 0) at hv
   unfold qarA18ReferenceC qarA17Covariance
-  fun_prop
+  change Measurable (fun k => ((qarA18U M k 0).re^2+(qarA18U M k 0).im^2,
+    (qarA18U M k 0).re*(qarA18V M k 0).re+(qarA18U M k 0).im*(qarA18V M k 0).im,
+    (qarA18V M k 0).re^2+(qarA18V M k 0).im^2))
+  have hur := Complex.continuous_re.measurable.comp hu
+  have hui := Complex.continuous_im.measurable.comp hu
+  have hvr := Complex.continuous_re.measurable.comp hv
+  have hvi := Complex.continuous_im.measurable.comp hv
+  exact ((hur.pow_const 2).add (hui.pow_const 2)).prodMk
+    (((hur.mul hvr).add (hui.mul hvi)).prodMk ((hvr.pow_const 2).add (hvi.pow_const 2)))
 
 
 theorem qar_a18_referenceC_initial (M : QARModelA18) (k : ℝ) :
@@ -82524,18 +82548,25 @@ theorem qar_a18_jet_linear (q : ℝ → ℝ) (k a b : ℝ) (y p z r : ℝ → �
   unfold qarA18Jet; ring
 
 
-def qarA18FirstJet (M : QARModelA18) (k : ℝ) (n : ℕ) := qarA18Jet M.q k (qarA18F M k).y (qarA18F M k).p n
+def qarA18ComplexJet (q : ℝ → ℝ) (k : ℝ) (y p : ℝ → ℂ) (n : ℕ) (t : ℝ) : ℂ :=
+  ((qarA18JetCoeffs q n).1 (k,t):ℂ)*y t+((qarA18JetCoeffs q n).2 (k,t):ℂ)*p t
+
+def qarA18FirstJet (M : QARModelA18) (k : ℝ) (n : ℕ) := qarA18ComplexJet M.q k (qarA18F M k).y (qarA18F M k).p n
 
 
-def qarA18SecondJet (M : QARModelA18) (k : ℝ) (n : ℕ) := qarA18Jet M.q k (qarA18F M k).z (qarA18F M k).r n
+def qarA18SecondJet (M : QARModelA18) (k : ℝ) (n : ℕ) := qarA18ComplexJet M.q k (qarA18F M k).z (qarA18F M k).r n
 
 
 theorem qar_a18_first_jet_zero (M : QARModelA18) (k : ℝ) : qarA18FirstJet M k 0=(qarA18F M k).y :=
-  qar_a18_jet_zero _ _ _ _
+  by
+    funext t
+    simp [qarA18FirstJet,qarA18SecondJet,qarA18ComplexJet,qarA18JetCoeffs]
 
 
 theorem qar_a18_second_jet_zero (M : QARModelA18) (k : ℝ) : qarA18SecondJet M k 0=(qarA18F M k).z :=
-  qar_a18_jet_zero _ _ _ _
+  by
+    funext t
+    simp [qarA18FirstJet,qarA18SecondJet,qarA18ComplexJet,qarA18JetCoeffs]
 
 
 def qarA18Sub (C D : ℝ×ℝ×ℝ) : ℝ×ℝ×ℝ := (C.1-D.1,C.2.1-D.2.1,C.2.2-D.2.2)
@@ -82565,10 +82596,14 @@ theorem qar_a18_jet_one (q : ℝ→ℝ) (k : ℝ) (y p : ℝ→ℝ) : qarA18Jet 
   simp [qarA18Jet,qarA18JetCoeffs,qarA18TimeD,qarA16IBP_D]
 
 
-theorem qar_a18_first_jet_one (M : QARModelA18) (k : ℝ) : qarA18FirstJet M k 1=(qarA18F M k).p := qar_a18_jet_one _ _ _ _
+theorem qar_a18_first_jet_one (M : QARModelA18) (k : ℝ) : qarA18FirstJet M k 1=(qarA18F M k).p := by
+  funext t
+  simp [qarA18FirstJet,qarA18SecondJet,qarA18ComplexJet,qarA18JetCoeffs,qarA18TimeD,qarA16IBP_D]
 
 
-theorem qar_a18_second_jet_one (M : QARModelA18) (k : ℝ) : qarA18SecondJet M k 1=(qarA18F M k).r := qar_a18_jet_one _ _ _ _
+theorem qar_a18_second_jet_one (M : QARModelA18) (k : ℝ) : qarA18SecondJet M k 1=(qarA18F M k).r := by
+  funext t
+  simp [qarA18FirstJet,qarA18SecondJet,qarA18ComplexJet,qarA18JetCoeffs,qarA18TimeD,qarA16IBP_D]
 
 
 private theorem qar_a19_bilinear_fderiv_aux {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
@@ -84136,12 +84171,12 @@ theorem qar_a7_clear_zero_top_sum (m : ℕ) (H : ℝ → ℂ) (p : ajPoly) (N n 
     change a.1*qarA7RegMon m H a.2 0*(↑(0:ℝ):ℂ)^(N-qarA7Weight m a.2)+qarA4TopSum p n*M=
       ((if a.2.length=n then a.1 else 0)+qarA4TopSum p n)*M
     by_cases hl : a.2.length=n
-    · rw [(he a List.mem_cons_self).mpr hl,Nat.sub_self,pow_zero,mul_one,hm a List.mem_cons_self hl,ite_eq_left hl]
+    · rw [(he a List.mem_cons_self).mpr hl,Nat.sub_self,pow_zero,mul_one,hm a List.mem_cons_self hl,if_pos hl]
       ring
     · have hn : qarA7Weight m a.2≠N := fun h => hl ((he a List.mem_cons_self).mp h)
       have hlt : qarA7Weight m a.2 < N := lt_of_le_of_ne (hb a List.mem_cons_self) hn
       have hsub : N-qarA7Weight m a.2≠0 := by omega
-      rw [Complex.ofReal_zero,zero_pow hsub,mul_zero,ite_eq_right hl]
+      rw [Complex.ofReal_zero,zero_pow hsub,mul_zero,if_neg hl]
       ring
 
 
@@ -84414,7 +84449,7 @@ theorem qar_a29_obs_of_principal (V : ℂ → ℂ) (p a : ℂ) (h : PrincipalPar
   classical
   unfold qarA29Obs
   have he : ∃ b : ℂ, PrincipalPart V p b := ⟨a,h⟩
-  rw [dite_eq_left he,principalPart_unique (Classical.choose_spec he) h]
+  rw [dif_pos he,principalPart_unique (Classical.choose_spec he) h]
 
 
 theorem qar_a29_constant_principal (b p : ℂ) : PrincipalPart (fun _ => b) p 0 :=
@@ -84460,7 +84495,7 @@ theorem qar_a29_regjet_first_derivative (H : ℝ → ℂ) (hH : atSmooth H) :
       norm_num
     rw [hfun]
     convert h using 1
-    simp
+    try simp
     ring
   exact h'.deriv
 
@@ -84518,7 +84553,7 @@ theorem qar_a29_flow_first_step (V H : ℝ → ℂ) (hH : atSmooth H)
     ((qar_a29_smooth_hasDeriv F hF 0).const_mul ((2*n+j:ℕ):ℂ))
   have hd' : HasDerivAt G ((1-((2*n+j:ℕ):ℂ))*deriv F 0) 0 := by
     convert hd using 1
-    simp
+    try simp
     ring
   exact hd'.deriv
 
@@ -84773,7 +84808,13 @@ theorem qar_a29_cleared_residue (V F : ℂ → ℂ) (p : ℂ)
 
 theorem qar_a29_dslope_analytic (F : ℂ → ℂ) (p : ℂ) (hF : AnalyticAt ℂ F p) :
     AnalyticAt ℂ (dslope F p) p := by
-  exact hF.dslope p
+  first
+  | exact hF.dslope p
+  | have hn : ∀ᶠ z in 𝓝 p, AnalyticAt ℂ F z := hF.eventually_analyticAt
+    obtain ⟨r,hr,hball⟩ := Metric.mem_nhds_iff.mp hn
+    have hb : DifferentiableOn ℂ F (Metric.ball p r) := fun z hz => (hball hz).differentiableAt.differentiableWithinAt
+    have hd := (Complex.differentiableOn_dslope (f := F) (Metric.ball_mem_nhds p hr)).2 hb
+    exact DifferentiableOn.analyticAt hd (Metric.ball_mem_nhds p hr)
 
 
 theorem qar_a29_analytic_double_division (F : ℂ → ℂ) (p : ℂ)
@@ -85097,7 +85138,7 @@ theorem qar_a32_constant_quadratic (q : ℝ → ℝ) (h : ∀ t, q t=q 0) : qarA
   constructor
   · rw [he]; exact hasDerivAt_const t _
   · rw [h t]
-    convert hasDerivAt_const t (0:ℝ) using 1; ring
+    convert hasDerivAt_const t (0:ℝ) using 1 <;> try ring
 
 
 theorem qar_a32_quadratic_shift (q : ℝ → ℝ) (s : ℝ) (h : qarA32QuadraticODE q) :
@@ -85129,7 +85170,7 @@ theorem qar_a32_quadratic_translate (q : ℝ → ℝ) (s : ℝ) (h : qarA32Quadr
 
 
 theorem qar_a32_monic_cubic (P : ℝ[X]) (hm : P.Monic) (hd : P.natDegree=3) :
-    P = X^3+C (P.coeff 2)*X^2+C (P.coeff 1)*X+C (P.coeff 0) := by
+    P = Polynomial.X^3+Polynomial.C (P.coeff 2)*Polynomial.X^2+Polynomial.C (P.coeff 1)*Polynomial.X+Polynomial.C (P.coeff 0) := by
   ext n
   have h3 : P.coeff 3=1 := by rw [← hd]; exact hm.coeff_natDegree
   by_cases hn : n<4
@@ -85166,7 +85207,7 @@ theorem qar_a32_poly_zero_on_range (g : ℝ → ℝ) (hg : Continuous g)
 
 theorem qar_a32_quadratic_coeff_vanish (g : ℝ → ℝ) (hg : Continuous g)
     (hn : ¬ ∀ t, g t=g 0) (a b c : ℝ) (he : ∀ t, a*(g t)^2+b*g t+c=0) : a=0 := by
-  let P : ℝ[X] := C a*X^2+C b*X+C c
+  let P : ℝ[X] := Polynomial.C a*Polynomial.X^2+Polynomial.C b*Polynomial.X+Polynomial.C c
   have hz : P=0 := qar_a32_poly_zero_on_range g hg hn P (fun t => by simpa [P] using he t)
   have hh := congrArg (fun P : ℝ[X] => P.coeff 2) hz
   simpa [P,Polynomial.coeff_add,Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,Polynomial.coeff_X] using hh
@@ -85175,7 +85216,7 @@ theorem qar_a32_quadratic_coeff_vanish (g : ℝ → ℝ) (hg : Continuous g)
 theorem qar_a32_quartic_coeff_vanish (g : ℝ → ℝ) (hg : Continuous g)
     (hn : ¬ ∀ t, g t=g 0) (a b c d e : ℝ)
     (he : ∀ t, a*(g t)^4+b*(g t)^3+c*(g t)^2+d*g t+e=0) : a=0 := by
-  let P : ℝ[X] := C a*X^4+C b*X^3+C c*X^2+C d*X+C e
+  let P : ℝ[X] := Polynomial.C a*Polynomial.X^4+Polynomial.C b*Polynomial.X^3+Polynomial.C c*Polynomial.X^2+Polynomial.C d*Polynomial.X+Polynomial.C e
   have hz : P=0 := qar_a32_poly_zero_on_range g hg hn P (fun t => by simpa [P] using he t)
   have hh := congrArg (fun P : ℝ[X] => P.coeff 4) hz
   simpa [P,Polynomial.coeff_add,Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,Polynomial.coeff_X] using hh
@@ -85190,7 +85231,7 @@ theorem qar_a32_cubic_energy (g v : ℝ → ℝ) (a b c d : ℝ)
     have hp := ((((hg t).pow 4).const_mul (a/2)).add (((hg t).pow 3).const_mul (2*b/3))).add
       (((hg t).pow 2).const_mul c)
     have hq := hp.add ((hg t).const_mul (2*d))
-    convert ((hv t).pow 2).sub hq using 1 ; ring
+    convert ((hv t).pow 2).sub hq using 1  <;> try ring
   refine ⟨F 0,?_⟩
   intro t
   have he := is_const_of_deriv_eq_zero (fun s => (hF s).differentiableAt) (fun s => (hF s).deriv) t 0
@@ -85212,7 +85253,7 @@ theorem qar_a32_quadratic_profile_obstruction (q w g v : ℝ → ℝ)
     have hh := ((((hgd t).pow 2).const_mul A).add ((hgd t).const_mul B)).add_const C
     have hh' : HasDerivAt q ((2*A*g t+B)*v t) t := by
       rw [hqf]
-      convert hh using 1 ; ring
+      convert hh using 1  <;> try ring
     exact (hqd t).unique hh'
   have hwf : w=fun t => (2*A*g t+B)*v t := funext hw
   obtain ⟨K,hK⟩ := qar_a32_cubic_energy g v f3 f2 f1 f0 hgd hvd
@@ -85221,7 +85262,7 @@ theorem qar_a32_quadratic_profile_obstruction (q w g v : ℝ → ℝ)
     have hh := (((hgd t).const_mul (2*A)).add_const B).mul (hvd t)
     have hh' : HasDerivAt w (2*A*(v t)^2+(2*A*g t+B)*(f3*(g t)^3+f2*(g t)^2+f1*g t+f0)) t := by
       rw [hwf]
-      convert hh using 1 ; ring
+      convert hh using 1  <;> try ring
     exact (hwd t).unique hh'
   apply qar_a32_quartic_coeff_vanish g
     (continuous_iff_continuousAt.mpr (fun t => (hgd t).continuousAt)) hn
@@ -86011,7 +86052,7 @@ theorem qar_a33_trajectory_three_independent (w : ℝ → ℂ) (hw : atSmooth w)
     linear_combination hh
   have hf (t : ℝ) : F t=F 0 := is_const_of_deriv_eq_zero
     (fun s => (hd s).differentiableAt) (fun s => (hd s).deriv) t 0
-  let P : ℂ[X] := Polynomial.C A*X+Polynomial.C (B/2)*X^2+Polynomial.C (C/3)*X^3-Polynomial.C (F 0)
+  let P : ℂ[X] := Polynomial.C A*Polynomial.X+Polynomial.C (B/2)*Polynomial.X^2+Polynomial.C (C/3)*Polynomial.X^3-Polynomial.C (F 0)
   have hr : {x : ℂ | P.IsRoot x}.Infinite := by
     apply hi.mono
     rintro x ⟨t,rfl⟩
@@ -86140,7 +86181,7 @@ theorem qar_a33_irrational_ratio_excluded (r : ℝ) (h : NoIntRatio r) : ¬ qarA
 
 
 theorem qar_a33_two_trace_polynomial (s p : ℝ) :
-    X*(X^2-C s*X+C p)^2=X^5+C (-2*s)*X^4+C (s^2+2*p)*X^3+C (-2*s*p)*X^2+C (p^2)*X := by
+    Polynomial.X*(Polynomial.X^2-Polynomial.C s*Polynomial.X+Polynomial.C p)^2=Polynomial.X^5+Polynomial.C (-2*s)*Polynomial.X^4+Polynomial.C (s^2+2*p)*Polynomial.X^3+Polynomial.C (-2*s*p)*Polynomial.X^2+Polynomial.C (p^2)*Polynomial.X := by
   simp only [map_add,map_mul,map_neg,map_pow,map_ofNat]
   ring
 
@@ -86164,12 +86205,12 @@ noncomputable def qarA34ReducedOne (g : ℝ → ℂ) (t : ℝ) : ℂ[X] :=
 
 
 noncomputable def qarA34ReducedTwo (g : ℝ → ℂ) (t : ℝ) : ℂ[X] :=
-  C (-2*agActual g 3 t)+C (12*g t*agActual g 1 t)*X
+  Polynomial.C (-2*agActual g 3 t)+Polynomial.C (12*g t*agActual g 1 t)*Polynomial.X
 
 
 noncomputable def qarA34ReducedThree (g : ℝ → ℂ) (t : ℝ) : ℂ[X] :=
-  C (-2*agActual g 5 t)+C (20*g t*agActual g 3 t+40*agActual g 1 t*agActual g 2 t)*X+
-    C (-60*(g t)^2*agActual g 1 t)*X^2
+  Polynomial.C (-2*agActual g 5 t)+Polynomial.C (20*g t*agActual g 3 t+40*agActual g 1 t*agActual g 2 t)*Polynomial.X+
+    Polynomial.C (-60*(g t)^2*agActual g 1 t)*Polynomial.X^2
 
 
 theorem qar_a34_reduced_one_degree (g : ℝ → ℂ) (t : ℝ) :
@@ -86312,7 +86353,7 @@ theorem qar_a34_nonzero_scale_cover (g : ℝ → ℂ) (hg : atSmooth g) (hi : (S
 
 
 theorem qar_a34_monic_quintic (R : ℝ[X]) (hm : R.Monic) (hd : R.natDegree=5) :
-    R=X^5+C (R.coeff 4)*X^4+C (R.coeff 3)*X^3+C (R.coeff 2)*X^2+C (R.coeff 1)*X+C (R.coeff 0) := by
+    R=Polynomial.X^5+Polynomial.C (R.coeff 4)*Polynomial.X^4+Polynomial.C (R.coeff 3)*Polynomial.X^3+Polynomial.C (R.coeff 2)*Polynomial.X^2+Polynomial.C (R.coeff 1)*Polynomial.X+Polynomial.C (R.coeff 0) := by
   ext n
   have h5 : R.coeff 5=1 := by rw [← hd]; exact hm.coeff_natDegree
   by_cases hn : n<6
@@ -86370,7 +86411,7 @@ theorem radial_pairing_add (f g w : ℝ → ℝ)
     (hg : Integrable (fun x => g x*w x) volume) :
     (∫ x, (f x+g x)*w x) = (∫ x, f x*w x)+(∫ x, g x*w x) := by
   simp only [add_mul]
-  exact integral_add hf hg
+  exact MeasureTheory.integral_add hf hg
 
 /-- A regular bounded contribution over a ball is negligible compared to
 an inverse-radius pole, after the radial Jacobian has been included. -/
