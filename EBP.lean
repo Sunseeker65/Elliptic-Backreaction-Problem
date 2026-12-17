@@ -89903,7 +89903,7 @@ theorem kernel0_scaling (e x : ℝ) (he : e ≠ 0) :
   have h : x^2+1^2 ≠ 0 := by positivity
   have h' : (e*x)^2+e^2 ≠ 0 := by positivity
   unfold kernel0 numerator0
-  field_simp [he,h,h'] <;> ring
+  field_simp [he,h,h']
 
 theorem numerator0_derivative (e x : ℝ) :
     HasDerivAt (numerator0 e) (0) x := by
@@ -89945,12 +89945,18 @@ theorem kernel1_scaling (e x : ℝ) (he : e ≠ 0) :
   have h : x^2+1^2 ≠ 0 := by positivity
   have h' : (e*x)^2+e^2 ≠ 0 := by positivity
   unfold kernel1 numerator1
-  field_simp [he,h,h'] <;> ring
+  field_simp [he,h,h']
 
 theorem numerator1_derivative (e x : ℝ) :
     HasDerivAt (numerator1 e) ((-2)*e) x := by
   have H := (((hasDerivAt_id x).pow 1).const_mul ((-2)*e:ℝ))
-  convert H using 1 <;> (try simp [numerator1,id_eq]) <;> ring
+  have hf : numerator1 e = (fun t : ℝ => (-2)*e*t^1) := by
+    funext t
+    unfold numerator1
+    ring
+  rw [hf]
+  apply H.congr_deriv
+  dsimp [id] <;> ring
 
 theorem kernel1_derivative (e x : ℝ) (he : 0<e) :
     HasDerivAt (kernel1 e) (kernel2 e x) x := by
@@ -89988,19 +89994,24 @@ theorem kernel2_off_zero (v : ℕ → ℝ) (hv : Tendsto v atTop (𝓝 0)) (x : 
 theorem kernel2_parity (e x : ℝ) : kernel2 e (-x) = kernel2 e x := by
   unfold kernel2 numerator2
   simp only [neg_sq]
-  all_goals ring
 
 theorem kernel2_scaling (e x : ℝ) (he : e ≠ 0) :
     kernel2 e (e*x) = kernel2 1 x/e^3 := by
   have h : x^2+1^2 ≠ 0 := by positivity
   have h' : (e*x)^2+e^2 ≠ 0 := by positivity
   unfold kernel2 numerator2
-  field_simp [he,h,h'] <;> ring
+  field_simp [he,h,h']
 
 theorem numerator2_derivative (e x : ℝ) :
     HasDerivAt (numerator2 e) (12*x*e) x := by
   have H := ((((hasDerivAt_id x).pow 2).const_mul (6*e:ℝ)).add (hasDerivAt_const x ((-2)*e^3:ℝ)))
-  convert H using 1 <;> (try simp [numerator2,id_eq]) <;> ring
+  have hf : numerator2 e = (fun t : ℝ => 6*e*t^2+(-2)*e^3) := by
+    funext t
+    unfold numerator2
+    ring
+  rw [hf]
+  apply H.congr_deriv
+  dsimp [id] <;> ring
 
 theorem kernel2_derivative (e x : ℝ) (he : 0<e) :
     HasDerivAt (kernel2 e) (kernel3 e x) x := by
@@ -90045,12 +90056,18 @@ theorem kernel3_scaling (e x : ℝ) (he : e ≠ 0) :
   have h : x^2+1^2 ≠ 0 := by positivity
   have h' : (e*x)^2+e^2 ≠ 0 := by positivity
   unfold kernel3 numerator3
-  field_simp [he,h,h'] <;> ring
+  field_simp [he,h,h']
 
 theorem numerator3_derivative (e x : ℝ) :
     HasDerivAt (numerator3 e) ((-72)*x^2*e + 24*e^3) x := by
   have H := ((((hasDerivAt_id x).pow 3).const_mul ((-24)*e:ℝ)).add (((hasDerivAt_id x).pow 1).const_mul (24*e^3:ℝ)))
-  convert H using 1 <;> (try simp [numerator3,id_eq]) <;> ring
+  have hf : numerator3 e = (fun t : ℝ => (-24)*e*t^3+24*e^3*t^1) := by
+    funext t
+    unfold numerator3
+    ring
+  rw [hf]
+  apply H.congr_deriv
+  dsimp [id] <;> ring
 
 theorem kernel3_derivative (e x : ℝ) (he : 0<e) :
     HasDerivAt (kernel3 e) (kernel4 e x) x := by
@@ -90095,12 +90112,18 @@ theorem kernel4_scaling (e x : ℝ) (he : e ≠ 0) :
   have h : x^2+1^2 ≠ 0 := by positivity
   have h' : (e*x)^2+e^2 ≠ 0 := by positivity
   unfold kernel4 numerator4
-  field_simp [he,h,h'] <;> ring
+  field_simp [he,h,h']
 
 theorem numerator4_derivative (e x : ℝ) :
     HasDerivAt (numerator4 e) (480*x^3*e + (-480)*x*e^3) x := by
   have H := (((((hasDerivAt_id x).pow 4).const_mul (120*e:ℝ)).add (((hasDerivAt_id x).pow 2).const_mul ((-240)*e^3:ℝ))).add (hasDerivAt_const x (24*e^5:ℝ)))
-  convert H using 1 <;> (try simp [numerator4,id_eq]) <;> ring
+  have hf : numerator4 e = (fun t : ℝ => 120*e*t^4+(-240)*e^3*t^2+24*e^5) := by
+    funext t
+    unfold numerator4
+    ring
+  rw [hf]
+  apply H.congr_deriv
+  dsimp [id] <;> ring
 
 theorem kernel4_derivative (e x : ℝ) (he : 0<e) :
     HasDerivAt (kernel4 e) (kernel5 e x) x := by
@@ -90145,7 +90168,7 @@ theorem kernel5_scaling (e x : ℝ) (he : e ≠ 0) :
   have h : x^2+1^2 ≠ 0 := by positivity
   have h' : (e*x)^2+e^2 ≠ 0 := by positivity
   unfold kernel5 numerator5
-  field_simp [he,h,h'] <;> ring
+  field_simp [he,h,h']
 
 def highWindow (k : ℝ → ℝ → ℝ) (e l u : ℝ) (f : ℝ → ℝ) : ℝ :=
   ∫ x in l..u, k e x*f x
@@ -90433,7 +90456,6 @@ theorem shear_wick_scaling (z x y a : ℂ) (hz : z≠0) (ha : a≠0) :
     shearWick (a^2*z) (a*x) (a*y)=shearWick z x y/a^8 := by
   rw [shear_wick_exact _ _ _ (mul_ne_zero (pow_ne_zero 2 ha) hz),shear_wick_exact _ _ _ hz]
   field_simp [hz,ha]
-  all_goals ring
 
 theorem shear_axis_value (z : ℂ) (hz : z≠0) : shearWick z 0 0=8/(3*z^4) := by
   rw [shear_wick_exact _ _ _ hz]
@@ -90736,7 +90758,10 @@ theorem shift_z_value (z x : ℂ) : shiftZ z x x=z := by
 theorem shift_z_derivative (z x : ℂ) : HasDerivAt (shiftZ z x) (2*x) x := by
   have H := (((hasDerivAt_id x).pow 2).const_add z).sub_const (x^2)
   change HasDerivAt (fun t : ℂ => z+t^2-x^2) _ x
-  convert H using 1 <;> (try simp [id_eq]) <;> ring
+  have hf : (fun t : ℂ => z+t^2-x^2) = (fun t : ℂ => z+(id t)^2-x^2) := rfl
+  rw [hf]
+  apply H.congr_deriv
+  dsimp [id] <;> ring
 
 def shiftedMonomial (z x c : ℂ) (a b : ℕ) (t : ℂ) : ℂ := c*t^a/(shiftZ z x t)^b
 
@@ -90745,7 +90770,7 @@ theorem shifted_monomial_derivative (z x c : ℂ) (a b : ℕ) (hz : z≠0) :
       ((c*(a:ℂ)*x^(a-1)*z^b-c*x^a*((b:ℂ)*z^(b-1)*(2*x)))/(z^b)^2) x := by
   have H := ((hasDerivAt_id x).pow a).const_mul c
   have J := H.div ((shift_z_derivative z x).pow b)
-    (pow_ne_zero b (by rwa [shift_z_value]))
+    (show (shiftZ z x x)^b ≠ 0 from pow_ne_zero b (by rw [shift_z_value]; exact hz))
   change HasDerivAt (fun t : ℂ => c*t^a/(shiftZ z x t)^b) _ x
   apply J.congr_deriv
   simp only [shift_z_value,id_eq]
@@ -90762,7 +90787,7 @@ theorem w0_to_w1 (z x : ℂ) (hz : z≠0) :
   rw [hfun] at H
   apply H.congr_deriv
   unfold w1
-  norm_num <;> field_simp [hz] <;> ring
+  norm_num
 
 theorem w1_to_w2diag (z x : ℂ) (hz : z≠0) :
     HasDerivAt (fun t : ℂ => w1 (shiftZ z x t) t) (w2diag z x) x := by
@@ -90775,7 +90800,9 @@ theorem w1_to_w2diag (z x : ℂ) (hz : z≠0) :
   rw [hfun] at H
   apply H.congr_deriv
   unfold w2diag
-  norm_num <;> field_simp [hz] <;> ring
+  norm_num
+  field_simp [hz]
+  ring
 
 theorem w1_cross_to_w2mix (z x y : ℂ) (hz : z≠0) :
     HasDerivAt (fun t : ℂ => w1 (shiftZ z x t) y) (w2mix z x y) x := by
@@ -90788,7 +90815,9 @@ theorem w1_cross_to_w2mix (z x y : ℂ) (hz : z≠0) :
   rw [hfun] at H
   apply H.congr_deriv
   unfold w2mix
-  norm_num <;> field_simp [hz] <;> ring
+  norm_num
+  field_simp [hz]
+  ring
 
 theorem w2diag_cross_to_w3 (z x y : ℂ) (hz : z≠0) :
     HasDerivAt (fun t : ℂ => w2diag (shiftZ z x t) y) (w3 z y x) x := by
@@ -90801,7 +90830,9 @@ theorem w2diag_cross_to_w3 (z x y : ℂ) (hz : z≠0) :
   rw [hfun] at H
   apply H.congr_deriv
   unfold w3
-  norm_num <;> field_simp [hz] <;> ring
+  norm_num
+  field_simp [hz]
+  ring
 
 theorem w2mix_to_w3 (z x y : ℂ) (hz : z≠0) :
     HasDerivAt (fun t : ℂ => w2mix (shiftZ z x t) t y) (w3 z x y) x := by
@@ -90814,7 +90845,9 @@ theorem w2mix_to_w3 (z x y : ℂ) (hz : z≠0) :
   rw [hfun] at H
   apply H.congr_deriv
   unfold w3
-  norm_num <;> field_simp [hz] <;> ring
+  norm_num
+  field_simp [hz]
+  ring
 
 theorem w3_cross_to_w4 (z x y : ℂ) (hz : z≠0) :
     HasDerivAt (fun t : ℂ => w3 (shiftZ z x t) y t) (w4 z x y) x := by
@@ -90827,7 +90860,9 @@ theorem w3_cross_to_w4 (z x y : ℂ) (hz : z≠0) :
   rw [hfun] at H
   apply H.congr_deriv
   unfold w4
-  norm_num <;> field_simp [hz] <;> ring
+  norm_num
+  field_simp [hz]
+  ring
 
 -- Recover the actual geometric moments from AX86, not from an abstract angular ansatz.
 open EBP.AX84 EBP.AX85 EBP.AX85B EBP.AX86
@@ -90873,6 +90908,7 @@ theorem shear_height_integrable_power (p : EBP.avSpatial) (n : ℕ) :
   have hC := (ax86_height_continuous p).pow n
   apply (integrable_const (‖p‖^n : ℝ)).mono' hC.aestronglyMeasurable
   exact Eventually.of_forall (fun u => by
+    change ‖(sphereHeight p u)^n‖ ≤ ‖p‖^n
     rw [Real.norm_eq_abs,abs_pow]
     have h := abs_real_inner_le_norm p (u:EBP.avSpatial)
     rw [ax85_unit_norm u,mul_one] at h
@@ -90911,6 +90947,7 @@ theorem shear_mixed_height_integrable (p q : EBP.AX84.UnitSphere) :
   have hC := ((ax86_height_continuous (p:EBP.avSpatial)).pow 2).mul ((ax86_height_continuous (q:EBP.avSpatial)).pow 2)
   apply (integrable_const (1:ℝ)).mono' hC.aestronglyMeasurable
   exact Eventually.of_forall (fun u => by
+    change ‖(sphereHeight (p:EBP.avSpatial) u)^2 * (sphereHeight (q:EBP.avSpatial) u)^2‖ ≤ (1:ℝ)
     rw [Real.norm_eq_abs,abs_mul,abs_pow,abs_pow]
     have hp := pow_le_pow_left₀ (abs_nonneg _) (ax86_height_bound p u) 2
     have hq := pow_le_pow_left₀ (abs_nonneg _) (ax86_height_bound q u) 2
@@ -90937,6 +90974,10 @@ theorem shear_mixed_height_fourth (p q : EBP.AX84.UnitSphere)
     rw [inner_add_left,inner_sub_left]
     ring
   have hi := congrArg (fun f : EBP.AX84.UnitSphere → ℝ => ∫ u,f u ∂EBP.AX84.sphereMeasure) he
+  change (∫ u : EBP.AX84.UnitSphere, (sphereHeight ((p:EBP.avSpatial)+(q:EBP.avSpatial)) u)^4 +
+      (sphereHeight ((p:EBP.avSpatial)-(q:EBP.avSpatial)) u)^4 ∂EBP.AX84.sphereMeasure) =
+    (∫ u : EBP.AX84.UnitSphere, 2*(sphereHeight (p:EBP.avSpatial) u)^4+
+      2*(sphereHeight (q:EBP.avSpatial) u)^4+12*((sphereHeight (p:EBP.avSpatial) u)^2*(sphereHeight (q:EBP.avSpatial) u)^2) ∂EBP.AX84.sphereMeasure) at hi
   rw [integral_add (shear_height_integrable_power _ 4) (shear_height_integrable_power _ 4)] at hi
   have hpi := (shear_height_integrable_power (p:EBP.avSpatial) 4).const_mul 2
   have hqi := (shear_height_integrable_power (q:EBP.avSpatial) 4).const_mul 2
