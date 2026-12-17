@@ -87253,7 +87253,7 @@ def Pole (K : ℝ → ℝ) (a : ℝ) : Prop :=
   Tendsto (fun r => r*K r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 a)
 
 theorem pole_zero : Pole (fun _ => 0) 0 := by
-  simpa [Pole] using (tendsto_const_nhds : Tendsto (fun _ : ℝ => (0:ℝ)) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0))
+  simp [Pole]
 
 theorem pole_add (K L : ℝ → ℝ) (a b : ℝ) (hK : Pole K a) (hL : Pole L b) :
     Pole (fun r => K r+L r) (a+b) := by
@@ -87305,9 +87305,9 @@ theorem pole_bounded_zero (K : ℝ → ℝ) (a M : ℝ) (h : Pole K a) (hM : 0�
 
 theorem pole_lower (K : ℝ → ℝ) (a : ℝ) (ha : Pole K a) (hn : a≠0) :
     ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |a|/2 ≤ r*|K r| := by
-  have hp : 0<|a| := abs_pos.mpr hn
+  have hp : 0 < |a| := abs_pos.mpr hn
   unfold Pole at ha
-  have he := ha.eventually (Metric.ball_mem_nhds a (show 0<|a|/2 by positivity))
+  have he := ha.eventually (Metric.ball_mem_nhds a (show 0 < |a|/2 by positivity))
   filter_upwards [he,self_mem_nhdsWithin] with r hr hrpos
   have hpos : 0<r := hrpos
   have hd := Metric.mem_ball.mp hr
@@ -87447,8 +87447,14 @@ theorem spatial_coefficient_negative (A w : X → ℝ) (c : ℝ) (hc : 0<c)
     (hA : Integrable A μ) (hw : Integrable w μ) (hwpos : 0<∫ x,w x ∂μ)
     (h : ∀ᵐ x ∂μ, A x≤ -(c*w x)) : (∫ x,A x ∂μ)<0 := by
   have hh := integral_mono_ae hA (hw.const_mul c).neg h
-  rw [integral_neg,integral_const_mul] at hh
-  exact lt_of_le_of_lt hh (neg_lt_zero.mpr (mul_pos hc hwpos))
+  have he : (∫ x, -(c*w x) ∂μ) = -(c*(∫ x,w x ∂μ)) := by
+    calc
+      _ = -(∫ x,c*w x ∂μ) := by
+        simpa only [Pi.neg_apply] using (MeasureTheory.integral_neg (fun x : X => c*w x))
+      _ = _ := by rw [integral_const_mul]
+  have hh' : (∫ x,A x ∂μ) ≤ ∫ x,-(c*w x) ∂μ := hh
+  rw [he] at hh'
+  exact lt_of_le_of_lt hh' (neg_lt_zero.mpr (mul_pos hc hwpos))
 
 theorem spatial_contact_exact (K C : ℝ → X → ℝ) (r : ℝ) (hr : 0<r)
     (hc : ∀ r>0, ∀ᵐ x ∂μ, C r x=0) :
@@ -87508,7 +87514,11 @@ theorem variation_integral_exact (F B : X → ℂ) (e : ℂ) (hF : Integrable F 
     _ = ∫ x, e⁻¹*(F x-B x) ∂μ := by
       apply integral_congr_ae
       exact Eventually.of_forall (fun x => by rw [div_eq_mul_inv,mul_comm])
-    _ = _ := by rw [integral_const_mul,MeasureTheory.integral_sub hF hB,div_eq_mul_inv,mul_comm]
+    _ = e⁻¹*(∫ x,F x-B x ∂μ) := integral_const_mul _ _
+    _ = e⁻¹*((∫ x,F x ∂μ)-(∫ x,B x ∂μ)) := by
+      congr 1
+      exact MeasureTheory.integral_sub hF hB
+    _ = _ := by rw [div_eq_mul_inv, mul_comm]
 
 theorem variation_integral_dct (F : ℕ → X → ℂ) (B D : X → ℂ) (e : ℕ → ℂ) (g : X → ℝ)
     (hF : ∀ n, Integrable (F n) μ) (hB : Integrable B μ) (hg : Integrable g μ)
@@ -87547,16 +87557,19 @@ end IntegratedVariation
 section AlgebraicVariation
 variable {A : Type*} [Ring A] [Algebra ℂ A]
 
+omit [Algebra ℂ A] in
 theorem commutator_product_left (B C X : A) :
     EBP.AX129.comm (B*C) X=B*EBP.AX129.comm C X+EBP.AX129.comm B X*C := by
   unfold EBP.AX129.comm
   noncomm_ring
 
+omit [Algebra ℂ A] in
 theorem commutator_product_right (B X Y : A) :
     EBP.AX129.comm B (X*Y)=EBP.AX129.comm B X*Y+X*EBP.AX129.comm B Y := by
   unfold EBP.AX129.comm
   noncomm_ring
 
+omit [Algebra ℂ A] in
 theorem commutator_jacobi (B C X : A) :
     EBP.AX129.comm B (EBP.AX129.comm C X)-EBP.AX129.comm C (EBP.AX129.comm B X)=
       EBP.AX129.comm (EBP.AX129.comm B C) X := by
@@ -87614,10 +87627,18 @@ theorem response_poly_integral (B L Q C : X → ℂ) (e : ℂ)
     (∫ x,responsePoly B L Q C e x ∂μ)=(∫ x,B x ∂μ)+e*(∫ x,L x ∂μ)+
       e^2*(∫ x,Q x ∂μ)+e^3*(∫ x,C x ∂μ) := by
   unfold responsePoly
-  rw [MeasureTheory.integral_add ((hB.add (hL.const_mul e)).add (hQ.const_mul (e^2))) (hC.const_mul (e^3)),
-    MeasureTheory.integral_add (hB.add (hL.const_mul e)) (hQ.const_mul (e^2)),
-    MeasureTheory.integral_add hB (hL.const_mul e)]
-  simp only [integral_const_mul]
+  have hBL : Integrable (fun x => B x+e*L x) μ := hB.add (hL.const_mul e)
+  have hBLQ : Integrable (fun x => B x+e*L x+e^2*Q x) μ := hBL.add (hQ.const_mul (e^2))
+  calc
+    _ = (∫ x,B x+e*L x+e^2*Q x ∂μ)+(∫ x,e^3*C x ∂μ) :=
+      MeasureTheory.integral_add hBLQ (hC.const_mul (e^3))
+    _ = ((∫ x,B x+e*L x ∂μ)+(∫ x,e^2*Q x ∂μ))+(∫ x,e^3*C x ∂μ) := by
+      rw [show (∫ x,B x+e*L x+e^2*Q x ∂μ) = (∫ x,B x+e*L x ∂μ)+(∫ x,e^2*Q x ∂μ) from
+        MeasureTheory.integral_add hBL (hQ.const_mul (e^2))]
+    _ = _ := by
+      rw [show (∫ x,B x+e*L x ∂μ) = (∫ x,B x ∂μ)+(∫ x,e*L x ∂μ) from
+        MeasureTheory.integral_add hB (hL.const_mul e)]
+      simp only [integral_const_mul]
 
 theorem response_poly_quotient (B L Q C : X → ℂ) (e : ℂ) (he : e≠0)
     (hB : Integrable B μ) (hL : Integrable L μ) (hQ : Integrable Q μ) (hC : Integrable C μ) :
@@ -87730,7 +87751,6 @@ theorem nonseparable_principal_limit {X : Type*} [MeasurableSpace X] (μ : Measu
   intro n
   unfold principal EBP.AX134.coneDouble
   field_simp [hr n]
-  all_goals ring
 
 -- The projected physical response must be identified on positive lags;
 -- this theorem consumes that identification rather than assuming its conclusion.
