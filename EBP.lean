@@ -88483,8 +88483,10 @@ theorem normal_density_actual_derivative (q dq : ℝ → ℝ) (r x : ℝ)
   rw [hs2] at H
   have hshift : HasDerivAt (fun y : ℝ => r^2+y) 1 x := by
     simpa only [id_eq] using (hasDerivAt_id x).const_add (r^2)
-  have J := H.comp x hshift
-  simpa only [normalDensity,normalDensityDeriv,s,Function.comp_def,mul_one] using J
+  have H' : HasDerivAt (coneDensity q) (coneDouble q dq s) (r^2+x) := H
+  have J := H'.comp x hshift
+  change HasDerivAt (fun y : ℝ => coneDensity q (r^2+y)) (coneDouble q dq s) x
+  simpa only [Function.comp_def, Function.comp_apply, mul_one, one_mul] using J
 
 theorem normal_density_deriv_on_window (q dq : ℝ → ℝ) (r l u : ℝ)
     (hl : 0 < r^2+l) (hq : Continuous q) (hdq : Continuous dq) :
@@ -88892,7 +88894,6 @@ theorem angular_ball_slice (k : ℝ → ℝ) (F : avSpatial → ℝ) (r R : ℝ)
           change (Metric.closedBall (0:avSpatial) R).indicator
             (fun x : avSpatial => F x*k (‖x‖^2-r^2)) ((s:ℝ) • (u:avSpatial)) = _
           rw [indicator_of_mem hm]
-          change F ((s:ℝ) • (u:avSpatial))*k (‖(s:ℝ) • (u:avSpatial)‖^2-r^2) = _
           rw [ax85_sphere_radial_norm s u])
       _ = _ := integral_mul_const _ _
   · rw [indicator_of_notMem (show (s:ℝ) ∉ Iic R from hs)]
