@@ -81722,11 +81722,7 @@ theorem meromorphic_real_axis_identity (F : ℂ → ℂ) (hm : ∀ p, Meromorphi
   | by_contra hn
     have hfinite := MeromorphicOn.meromorphicOrderAt_ne_top_of_isPreconnected hall isPreconnected_univ
       (Set.mem_univ p) (Set.mem_univ (0:ℂ)) hn
-    first
-    | exact hfinite ho
-    | obtain ⟨n, hn'⟩ := hfinite
-      rw [ho] at hn'
-      simp at hn'
+    exact hfinite ho
 
 /-- Removal of AX140's explicit external identity assumption. -/
 theorem stationary_continue_independent (V : ℂ → ℂ) (hm : ∀ p, MeromorphicAt V p)
@@ -82560,13 +82556,13 @@ def qarA18SecondJet (M : QARModelA18) (k : ℝ) (n : ℕ) := qarA18ComplexJet M.
 theorem qar_a18_first_jet_zero (M : QARModelA18) (k : ℝ) : qarA18FirstJet M k 0=(qarA18F M k).y :=
   by
     funext t
-    simp [qarA18FirstJet,qarA18SecondJet,qarA18ComplexJet,qarA18JetCoeffs]
+    simp [qarA18FirstJet,qarA18ComplexJet,qarA18JetCoeffs]
 
 
 theorem qar_a18_second_jet_zero (M : QARModelA18) (k : ℝ) : qarA18SecondJet M k 0=(qarA18F M k).z :=
   by
     funext t
-    simp [qarA18FirstJet,qarA18SecondJet,qarA18ComplexJet,qarA18JetCoeffs]
+    simp [qarA18SecondJet,qarA18ComplexJet,qarA18JetCoeffs]
 
 
 def qarA18Sub (C D : ℝ×ℝ×ℝ) : ℝ×ℝ×ℝ := (C.1-D.1,C.2.1-D.2.1,C.2.2-D.2.2)
@@ -82598,12 +82594,12 @@ theorem qar_a18_jet_one (q : ℝ→ℝ) (k : ℝ) (y p : ℝ→ℝ) : qarA18Jet 
 
 theorem qar_a18_first_jet_one (M : QARModelA18) (k : ℝ) : qarA18FirstJet M k 1=(qarA18F M k).p := by
   funext t
-  simp [qarA18FirstJet,qarA18SecondJet,qarA18ComplexJet,qarA18JetCoeffs,qarA18TimeD,qarA16IBP_D]
+  simp [qarA18FirstJet,qarA18ComplexJet,qarA18JetCoeffs,qarA18TimeD,qarA16IBP_D]
 
 
 theorem qar_a18_second_jet_one (M : QARModelA18) (k : ℝ) : qarA18SecondJet M k 1=(qarA18F M k).r := by
   funext t
-  simp [qarA18FirstJet,qarA18SecondJet,qarA18ComplexJet,qarA18JetCoeffs,qarA18TimeD,qarA16IBP_D]
+  simp [qarA18SecondJet,qarA18ComplexJet,qarA18JetCoeffs,qarA18TimeD,qarA16IBP_D]
 
 
 private theorem qar_a19_bilinear_fderiv_aux {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
@@ -84494,9 +84490,8 @@ theorem qar_a29_regjet_first_derivative (H : ℝ → ℂ) (hH : atSmooth H) :
       change (t:ℂ)*deriv H t-((2+0:ℕ):ℂ)*H t = (t:ℂ)*deriv H t-2*H t
       norm_num
     rw [hfun]
-    convert h using 1
-    try simp
-    ring
+    apply h.congr_deriv
+    norm_num [Pi.mul_apply] <;> ring
   exact h'.deriv
 
 
@@ -84552,9 +84547,9 @@ theorem qar_a29_flow_first_step (V H : ℝ → ℂ) (hH : atSmooth H)
   have hd := ((qar_a7_realcast_derivative 0).mul (qar_a29_smooth_hasDeriv (deriv F) (at_smooth_deriv _ hF) 0)).sub
     ((qar_a29_smooth_hasDeriv F hF 0).const_mul ((2*n+j:ℕ):ℂ))
   have hd' : HasDerivAt G ((1-((2*n+j:ℕ):ℂ))*deriv F 0) 0 := by
-    convert hd using 1
-    try simp
-    ring
+    change HasDerivAt G _ 0 at hd
+    apply hd.congr_deriv
+    norm_num [Pi.mul_apply] <;> ring
   exact hd'.deriv
 
 
@@ -85137,8 +85132,11 @@ theorem qar_a32_constant_quadratic (q : ℝ → ℝ) (h : ∀ t, q t=q 0) : qarA
   intro t
   constructor
   · rw [he]; exact hasDerivAt_const t _
-  · rw [h t]
-    convert hasDerivAt_const t (0:ℝ) using 1 <;> try ring
+  · have hz : -3*(q t)^2+0*q t+3*(q 0)^2=0 := by
+      rw [h t]
+      ring
+    rw [hz]
+    exact hasDerivAt_const t (0:ℝ)
 
 
 theorem qar_a32_quadratic_shift (q : ℝ → ℝ) (s : ℝ) (h : qarA32QuadraticODE q) :
@@ -85231,7 +85229,10 @@ theorem qar_a32_cubic_energy (g v : ℝ → ℝ) (a b c d : ℝ)
     have hp := ((((hg t).pow 4).const_mul (a/2)).add (((hg t).pow 3).const_mul (2*b/3))).add
       (((hg t).pow 2).const_mul c)
     have hq := hp.add ((hg t).const_mul (2*d))
-    convert ((hv t).pow 2).sub hq using 1  <;> try ring
+    have hh := ((hv t).pow 2).sub hq
+    change HasDerivAt F _ t at hh
+    apply hh.congr_deriv
+    norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.sub_apply] <;> ring
   refine ⟨F 0,?_⟩
   intro t
   have he := is_const_of_deriv_eq_zero (fun s => (hF s).differentiableAt) (fun s => (hF s).deriv) t 0
@@ -85253,7 +85254,9 @@ theorem qar_a32_quadratic_profile_obstruction (q w g v : ℝ → ℝ)
     have hh := ((((hgd t).pow 2).const_mul A).add ((hgd t).const_mul B)).add_const C
     have hh' : HasDerivAt q ((2*A*g t+B)*v t) t := by
       rw [hqf]
-      convert hh using 1  <;> try ring
+      change HasDerivAt (fun s => A*(g s)^2+B*g s+C) _ t at hh
+      apply hh.congr_deriv
+      norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply] <;> ring
     exact (hqd t).unique hh'
   have hwf : w=fun t => (2*A*g t+B)*v t := funext hw
   obtain ⟨K,hK⟩ := qar_a32_cubic_energy g v f3 f2 f1 f0 hgd hvd
@@ -85262,7 +85265,9 @@ theorem qar_a32_quadratic_profile_obstruction (q w g v : ℝ → ℝ)
     have hh := (((hgd t).const_mul (2*A)).add_const B).mul (hvd t)
     have hh' : HasDerivAt w (2*A*(v t)^2+(2*A*g t+B)*(f3*(g t)^3+f2*(g t)^2+f1*g t+f0)) t := by
       rw [hwf]
-      convert hh using 1  <;> try ring
+      change HasDerivAt (fun s => (2*A*g s+B)*v s) _ t at hh
+      apply hh.congr_deriv
+      norm_num [Pi.mul_apply, Pi.add_apply] <;> ring
     exact (hwd t).unique hh'
   apply qar_a32_quartic_coeff_vanish g
     (continuous_iff_continuousAt.mpr (fun t => (hgd t).continuousAt)) hn
@@ -86448,7 +86453,7 @@ theorem projected_contact_invariance (K C : ℝ → ℝ) (A : ℝ)
 /-- Nonzero pole coefficient rules out a locally bounded kernel at positive
 lags. This is a local singularity obstruction, not a physical Kubo premise. -/
 theorem projected_nonzero_pole_unbounded (K : ℝ → ℝ) (A M : ℝ)
-    (hA : A≠0) (hM : 0≤M)
+    (hA : A≠0) (_hM : 0≤M)
     (h : Tendsto (fun r => r*K r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 A))
     (hb : ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |K r|≤M) : False := by
   have hr : Tendsto (fun r : ℝ => r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) :=
