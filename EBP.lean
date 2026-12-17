@@ -88321,3 +88321,956 @@ set_option maxHeartbeats 50000000 in
 
 set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX145.approximate_physical_obstruction
+
+
+/-! AX146: actual localized spatial pushforward of the normal simple and
+ double pole boundary values. The finite radial interval is integrated before
+ taking the regulator limit; its Jacobian is proved by substitution, not
+ supplied as a marginal hypothesis. Angular averaging and finite-measure
+ distributional pushforward are independent components. No assertion is made
+ that the full curved-space stress commutator is exhausted by this sector. -/
+namespace EBP.AX146
+open Filter Set MeasureTheory Topology
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 16000000
+open EBP.AX134 EBP.AX135 EBP.AX138 EBP.AX144 EBP.AX145
+
+-- Normal coordinate finite windows: localization is performed before the limit.
+def normalWindow (e l u : ℝ) (f : ℝ → ℝ) : ℝ :=
+  ∫ x in l..u, normalDelta e x * f x
+
+def primeWindow (e l u : ℝ) (f : ℝ → ℝ) : ℝ :=
+  ∫ x in l..u, normalDeltaPrime e x * f x
+
+theorem window_indicator_identity (e l u : ℝ) (f : ℝ → ℝ) (h : l ≤ u) :
+    normalWindow e l u f = normalTest e ((Ioc l u).indicator f) := by
+  unfold normalWindow normalTest
+  rw [intervalIntegral.integral_of_le h, ← integral_indicator measurableSet_Ioc]
+  apply integral_congr_ae
+  exact Eventually.of_forall (fun x => by
+    by_cases hx : x ∈ Ioc l u
+    · simp only [indicator_of_mem hx]
+    · simp only [indicator_of_notMem hx,mul_zero])
+
+theorem window_indicator_measurable (l u : ℝ) (f : ℝ → ℝ) (hf : Measurable f) :
+    Measurable ((Ioc l u).indicator f) := hf.indicator measurableSet_Ioc
+
+theorem window_indicator_at_zero (l u : ℝ) (f : ℝ → ℝ) (hl : l < 0) (hu : 0 < u) :
+    ((Ioc l u).indicator f) 0 = f 0 := indicator_of_mem ⟨hl,hu.le⟩ _
+
+theorem window_indicator_continuous_zero (l u : ℝ) (f : ℝ → ℝ) (hl : l < 0) (hu : 0 < u)
+    (hf : ContinuousAt f 0) : ContinuousAt ((Ioc l u).indicator f) 0 := by
+  change Tendsto ((Ioc l u).indicator f) (𝓝 0) (𝓝 (((Ioc l u).indicator f) 0))
+  rw [window_indicator_at_zero l u f hl hu]
+  apply hf.tendsto.congr'
+  filter_upwards [Ioo_mem_nhds hl hu] with x hx
+  exact (indicator_of_mem (show x ∈ Ioc l u from ⟨hx.1,hx.2.le⟩) f).symm
+
+theorem window_indicator_bound (l u B : ℝ) (f : ℝ → ℝ) (hB : 0 ≤ B)
+    (hb : ∀ x ∈ Icc l u, |f x| ≤ B) : ∀ x, |((Ioc l u).indicator f) x| ≤ B := by
+  intro x
+  by_cases hx : x ∈ Ioc l u
+  · rw [indicator_of_mem hx]; exact hb x ⟨hx.1.le,hx.2⟩
+  · rw [indicator_of_notMem hx,abs_zero]; exact hB
+
+theorem window_compact_bound (l u : ℝ) (f : ℝ → ℝ) (hf : ContinuousOn f (Icc l u)) :
+    ∃ B : ℝ, 0 ≤ B ∧ ∀ x ∈ Icc l u, |f x| ≤ B := by
+  obtain ⟨B,hB⟩ := isCompact_Icc.exists_bound_of_continuousOn hf
+  refine ⟨max 0 B,le_max_left _ _,?_⟩
+  intro x hx
+  exact (by simpa only [Real.norm_eq_abs] using hB x hx : |f x| ≤ B).trans (le_max_right _ _)
+
+theorem finite_delta_window_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (hz : Tendsto e atTop (𝓝 0))
+    (l u : ℝ) (hl : l < 0) (hu : 0 < u) (f : ℝ → ℝ) (hf : Measurable f)
+    (h0 : ContinuousAt f 0) (hc : ContinuousOn f (Icc l u)) :
+    Tendsto (fun n => normalWindow (e n) l u f) atTop (𝓝 (Real.pi*f 0)) := by
+  obtain ⟨B,hB,hb⟩ := window_compact_bound l u f hc
+  have H := normal_test_tendsto e he hz ((Ioc l u).indicator f)
+    (window_indicator_measurable l u f hf) (window_indicator_continuous_zero l u f hl hu h0)
+    B hB (window_indicator_bound l u B f hB hb)
+  rw [window_indicator_at_zero l u f hl hu] at H
+  exact H.congr' (Eventually.of_forall (fun n => (window_indicator_identity (e n) l u f (hl.trans hu).le).symm))
+
+theorem delta_fixed_off_zero (e : ℕ → ℝ) (_he : ∀ n, 0 < e n) (hz : Tendsto e atTop (𝓝 0))
+    (x : ℝ) (hx : x ≠ 0) : Tendsto (fun n => normalDelta (e n) x) atTop (𝓝 0) := by
+  have H : Tendsto (fun n => e n/(x^2+(e n)^2)) atTop (𝓝 (0/(x^2+(0:ℝ)^2))) :=
+    hz.div ((tendsto_const_nhds (x:=x^2)).add (hz.pow 2)) (by simp [hx])
+  simpa only [normalDelta,zero_div] using H
+
+theorem delta_fixed_boundary_product (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (hz : Tendsto e atTop (𝓝 0))
+    (x c : ℝ) (hx : x ≠ 0) : Tendsto (fun n => normalDelta (e n) x*c) atTop (𝓝 0) := by
+  simpa only [zero_mul] using (delta_fixed_off_zero e he hz x hx).mul_const c
+
+theorem prime_window_ibp (e l u : ℝ) (he : 0 < e) (hlu : l ≤ u) (f df : ℝ → ℝ)
+    (hf : ContinuousOn f (Icc l u)) (hdf : ContinuousOn df (Icc l u))
+    (hd : ∀ x ∈ Icc l u, HasDerivAt f (df x) x) :
+    primeWindow e l u f = normalDelta e u*f u-normalDelta e l*f l-normalWindow e l u df := by
+  have h1 : IntervalIntegrable (normalDeltaPrime e) volume l u := (normal_prime_continuous e he).intervalIntegrable _ _
+  have h2 : IntervalIntegrable df volume l u := hdf.intervalIntegrable_of_Icc hlu
+  have H := intervalIntegral.integral_deriv_mul_eq_sub
+    (u:=normalDelta e) (v:=f) (u':=normalDeltaPrime e) (v':=df)
+    (fun x _ => normal_delta_derivative e x he) (fun x hx => hd x (by rwa [uIcc_of_le hlu] at hx)) h1 h2
+  have hc1 : ContinuousOn (fun x => normalDeltaPrime e x*f x) (Icc l u) :=
+    (normal_prime_continuous e he).continuousOn.mul hf
+  have hc2 : ContinuousOn (fun x => normalDelta e x*df x) (Icc l u) :=
+    (normal_delta_continuous e he).continuousOn.mul hdf
+  rw [intervalIntegral.integral_add (hc1.intervalIntegrable_of_Icc hlu) (hc2.intervalIntegrable_of_Icc hlu)] at H
+  unfold primeWindow normalWindow
+  linarith
+
+theorem finite_prime_window_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (hz : Tendsto e atTop (𝓝 0))
+    (l u : ℝ) (hl : l < 0) (hu : 0 < u) (f df : ℝ → ℝ)
+    (hf : ContinuousOn f (Icc l u)) (hdf : ContinuousOn df (Icc l u))
+    (hd : ∀ x ∈ Icc l u, HasDerivAt f (df x) x) (hm : Measurable df) (h0 : ContinuousAt df 0) :
+    Tendsto (fun n => primeWindow (e n) l u f) atTop (𝓝 (-(Real.pi*df 0))) := by
+  have H := (delta_fixed_boundary_product e he hz u (f u) hu.ne').sub
+    (delta_fixed_boundary_product e he hz l (f l) hl.ne)
+  have J := H.sub (finite_delta_window_limit e he hz l u hl hu df hm h0 hdf)
+  simp only [sub_self,zero_sub] at J
+  exact J.congr' (Eventually.of_forall (fun n => (prime_window_ibp (e n) l u (he n) (hl.trans hu).le f df hf hdf hd).symm))
+
+-- Exact radial substitution (squared radius, including the Jacobian).
+def normalDensity (q : ℝ → ℝ) (r x : ℝ) : ℝ := coneDensity q (r^2+x)
+
+def normalDensityDeriv (q dq : ℝ → ℝ) (r x : ℝ) : ℝ := coneDouble q dq (Real.sqrt (r^2+x))
+
+def radialWindow (k : ℝ → ℝ) (q : ℝ → ℝ) (r a b : ℝ) : ℝ :=
+  ∫ s in a..b, s^2*q s*k (s^2-r^2)
+
+theorem normal_density_continuous (q : ℝ → ℝ) (r : ℝ) (hq : Continuous q) :
+    Continuous (normalDensity q r) := by
+  unfold normalDensity coneDensity
+  fun_prop
+
+theorem normal_density_square (q : ℝ → ℝ) (r s : ℝ) (hs : 0 ≤ s) :
+    normalDensity q r (s^2-r^2)=s*q s/2 := by
+  unfold normalDensity
+  simpa only [show r^2+(s^2-r^2)=s^2 by ring,cone_density_square q s hs,coneSimple]
+
+theorem normal_density_zero (q : ℝ → ℝ) (r : ℝ) (hr : 0 ≤ r) :
+    normalDensity q r 0=coneSimple q r := by
+  unfold normalDensity
+  rw [add_zero,cone_density_square q r hr]
+
+theorem normal_density_deriv_zero (q dq : ℝ → ℝ) (r : ℝ) (hr : 0 ≤ r) :
+    normalDensityDeriv q dq r 0=coneDouble q dq r := by
+  unfold normalDensityDeriv
+  rw [add_zero,Real.sqrt_sq hr]
+
+theorem normal_density_deriv_measurable (q dq : ℝ → ℝ) (r : ℝ)
+    (hq : Measurable q) (hdq : Measurable dq) : Measurable (normalDensityDeriv q dq r) := by
+  unfold normalDensityDeriv coneDouble
+  fun_prop
+
+theorem normal_density_deriv_continuous_at (q dq : ℝ → ℝ) (r x : ℝ)
+    (hq : Continuous q) (hdq : Continuous dq) (hx : 0 < r^2+x) :
+    ContinuousAt (normalDensityDeriv q dq r) x := by
+  let S := fun y : ℝ => Real.sqrt (r^2+y)
+  have hS : Continuous S := by dsimp [S]; fun_prop
+  have hN : S x ≠ 0 := (Real.sqrt_pos.2 hx).ne'
+  change ContinuousAt (fun y => (q (S y)+S y*dq (S y))/(4*S y)) x
+  exact (((hq.comp hS).add (hS.mul (hdq.comp hS))).continuousAt).div
+    (continuous_const.mul hS).continuousAt (mul_ne_zero (by norm_num) hN)
+
+theorem normal_density_actual_derivative (q dq : ℝ → ℝ) (r x : ℝ)
+    (hx : 0 < r^2+x) (hd : ∀ s, HasDerivAt q (dq s) s) :
+    HasDerivAt (normalDensity q r) (normalDensityDeriv q dq r x) x := by
+  let s := Real.sqrt (r^2+x)
+  have hs : 0 < s := Real.sqrt_pos.2 hx
+  have hs2 : s^2=r^2+x := Real.sq_sqrt hx.le
+  have H := cone_density_derivative q dq s hs (hd s)
+  rw [hs2] at H
+  have J := H.comp x ((hasDerivAt_id x).const_add (r^2))
+  simpa only [normalDensity,normalDensityDeriv,s,Function.comp_def,mul_one] using J
+
+theorem normal_density_deriv_on_window (q dq : ℝ → ℝ) (r l u : ℝ)
+    (hl : 0 < r^2+l) (hq : Continuous q) (hdq : Continuous dq) :
+    ContinuousOn (normalDensityDeriv q dq r) (Icc l u) := by
+  intro x hx
+  exact (normal_density_deriv_continuous_at q dq r x hq hdq (by linarith [hx.1])).continuousWithinAt
+
+theorem radial_change_variables (k q : ℝ → ℝ) (r a b : ℝ) (ha : 0 ≤ a) (hab : a ≤ b)
+    (hk : Continuous k) (hq : Continuous q) :
+    radialWindow k q r a b = ∫ x in a^2-r^2..b^2-r^2, k x*normalDensity q r x := by
+  let F := fun s : ℝ => s^2-r^2
+  let G := fun x : ℝ => k x*normalDensity q r x
+  have hF (s : ℝ) (_hs : s ∈ uIcc a b) : HasDerivAt F (2*s) s := by
+    simpa [F] using ((hasDerivAt_id s).pow 2).sub_const (r^2)
+  have hF' : ContinuousOn (fun s : ℝ => 2*s) (uIcc a b) := (continuous_const.mul continuous_id).continuousOn
+  have hG : Continuous G := hk.mul (normal_density_continuous q r hq)
+  have H := intervalIntegral.integral_comp_mul_deriv hF hF' hG
+  unfold radialWindow
+  rw [← H]
+  apply intervalIntegral.integral_congr
+  intro s hs
+  rw [uIcc_of_le hab] at hs
+  change s^2*q s*k (s^2-r^2) = (k (s^2-r^2)*normalDensity q r (s^2-r^2))*(2*s)
+  rw [normal_density_square q r s (ha.trans hs.1)]
+  ring
+
+theorem radial_delta_change (e r a b : ℝ) (q : ℝ → ℝ) (he : 0 < e) (ha : 0 ≤ a) (hab : a ≤ b)
+    (hq : Continuous q) : radialWindow (normalDelta e) q r a b =
+      normalWindow e (a^2-r^2) (b^2-r^2) (normalDensity q r) :=
+  radial_change_variables _ q r a b ha hab (normal_delta_continuous e he) hq
+
+theorem radial_prime_change (e r a b : ℝ) (q : ℝ → ℝ) (he : 0 < e) (ha : 0 ≤ a) (hab : a ≤ b)
+    (hq : Continuous q) : radialWindow (normalDeltaPrime e) q r a b =
+      primeWindow e (a^2-r^2) (b^2-r^2) (normalDensity q r) :=
+  radial_change_variables _ q r a b ha hab (normal_prime_continuous e he) hq
+
+theorem radial_delta_window_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (hz : Tendsto e atTop (𝓝 0))
+    (q : ℝ → ℝ) (r a b : ℝ) (ha : 0 ≤ a) (har : a < r) (hrb : r < b) (hq : Continuous q) :
+    Tendsto (fun n => radialWindow (normalDelta (e n)) q r a b) atTop (𝓝 (Real.pi*coneSimple q r)) := by
+  have hl : a^2-r^2 < 0 := by nlinarith [mul_pos (sub_pos.mpr har) (show 0 < r+a by linarith)]
+  have hu : 0 < b^2-r^2 := by nlinarith [mul_pos (sub_pos.mpr hrb) (show 0 < b+r by linarith)]
+  have hc := normal_density_continuous q r hq
+  have H := finite_delta_window_limit e he hz _ _ hl hu (normalDensity q r) hc.measurable hc.continuousAt hc.continuousOn
+  rw [normal_density_zero q r (ha.trans har.le)] at H
+  exact H.congr' (Eventually.of_forall (fun n => (radial_delta_change (e n) r a b q (he n) ha (har.trans hrb).le hq).symm))
+
+theorem radial_prime_annulus_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (hz : Tendsto e atTop (𝓝 0))
+    (q dq : ℝ → ℝ) (r a b : ℝ) (ha : 0 < a) (har : a < r) (hrb : r < b)
+    (hq : Continuous q) (hdq : Continuous dq) (hd : ∀ s, HasDerivAt q (dq s) s) :
+    Tendsto (fun n => radialWindow (normalDeltaPrime (e n)) q r a b) atTop (𝓝 (-(Real.pi*coneDouble q dq r))) := by
+  have hl : a^2-r^2 < 0 := by nlinarith [mul_pos (sub_pos.mpr har) (show 0 < r+a by linarith)]
+  have hu : 0 < b^2-r^2 := by nlinarith [mul_pos (sub_pos.mpr hrb) (show 0 < b+r by linarith)]
+  have hp : 0 < r^2+(a^2-r^2) := by nlinarith [sq_pos_of_ne_zero ha.ne']
+  have hr : 0 < r := ha.trans har
+  have hc := normal_density_continuous q r hq
+  have H := finite_prime_window_limit e he hz _ _ hl hu (normalDensity q r) (normalDensityDeriv q dq r)
+    hc.continuousOn (normal_density_deriv_on_window q dq r _ _ hp hq hdq)
+    (fun x hx => normal_density_actual_derivative q dq r x (by linarith [hx.1]) hd)
+    (normal_density_deriv_measurable q dq r hq.measurable hdq.measurable)
+    (normal_density_deriv_continuous_at q dq r 0 hq hdq (by positivity))
+  rw [normal_density_deriv_zero q dq r hr.le] at H
+  exact H.congr' (Eventually.of_forall (fun n => (radial_prime_change (e n) r a b q (he n) ha.le (har.trans hrb).le hq).symm))
+
+-- Off-cone regulator tail; permits extending the annulus all the way to
+-- the radial origin without assuming a smooth squared-radius density there.
+theorem prime_tail_bounded (e x δ M : ℝ) (he : 0 < e) (hδ : 0 < δ)
+    (hlo : δ ≤ |x|) (hhi : |x| ≤ M) : |normalDeltaPrime e x| ≤ 2*e*M/δ^4 := by
+  have hs : δ^2 ≤ x^2 := by nlinarith [sq_abs x,mul_nonneg (sub_nonneg.mpr hlo) (add_nonneg hδ.le (abs_nonneg x))]
+  have hden : δ^4 ≤ (x^2+e^2)^2 := by
+    have h : δ^2 ≤ x^2+e^2 := by linarith [sq_nonneg e]
+    nlinarith [mul_nonneg (sub_nonneg.mpr h) (show 0 ≤ x^2+e^2+δ^2 by positivity)]
+  have hM : 0 ≤ M := (abs_nonneg x).trans hhi
+  unfold normalDeltaPrime
+  rw [abs_div,abs_mul,abs_mul,abs_of_nonneg (sq_nonneg (x^2+e^2)),abs_of_nonneg he.le]
+  norm_num
+  apply (div_le_div_iff₀ (by positivity : 0 < (x^2+e^2)^2) (by positivity : 0 < δ^4)).2
+  have hn : 2*e*|x| ≤ 2*e*M := mul_le_mul_of_nonneg_left hhi (by positivity)
+  exact (mul_le_mul_of_nonneg_right hn (by positivity : 0 ≤ δ^4)).trans
+    (mul_le_mul_of_nonneg_left hden (by positivity : 0 ≤ 2*e*M))
+
+theorem radial_inner_gap (r s : ℝ) (hr : 0 < r) (hs : s ∈ Icc 0 (r/2)) :
+    r^2/2 ≤ |s^2-r^2| ∧ |s^2-r^2| ≤ r^2 := by
+  have hs2 : s^2 ≤ (r/2)^2 := by nlinarith [mul_nonneg (sub_nonneg.mpr hs.2) (show 0 ≤ r/2+s by linarith [hs.1])]
+  rw [abs_of_nonpos (by nlinarith : s^2-r^2 ≤ 0)]
+  constructor <;> nlinarith [sq_nonneg s]
+
+theorem radial_inner_tail_bound (e r : ℝ) (q : ℝ → ℝ) (B : ℝ)
+    (he : 0 < e) (hr : 0 < r) (hB : 0 ≤ B) (hb : ∀ s ∈ Icc 0 (r/2), |s^2*q s| ≤ B) :
+    |radialWindow (normalDeltaPrime e) q r 0 (r/2)| ≤ B*(2*e*r^2/(r^2/2)^4)*(r/2) := by
+  unfold radialWindow
+  have H : ∀ s ∈ uIoc (0:ℝ) (r/2), ‖s^2*q s*normalDeltaPrime e (s^2-r^2)‖ ≤ B*(2*e*r^2/(r^2/2)^4) := by
+    intro s hs
+    rw [uIoc_of_le (by positivity : 0 ≤ r/2)] at hs
+    have hm : s ∈ Icc 0 (r/2) := ⟨hs.1.le,hs.2⟩
+    rw [Real.norm_eq_abs,abs_mul]
+    exact mul_le_mul (hb s hm) (prime_tail_bounded e (s^2-r^2) (r^2/2) (r^2) he (by positivity)
+      (radial_inner_gap r s hr hm).1 (radial_inner_gap r s hr hm).2) (abs_nonneg _) hB
+  simpa only [Real.norm_eq_abs,sub_zero,abs_of_nonneg (by positivity : 0 ≤ r/2)] using intervalIntegral.norm_integral_le_of_norm_le_const H
+
+theorem radial_inner_tail_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (hz : Tendsto e atTop (𝓝 0))
+    (q : ℝ → ℝ) (r : ℝ) (hr : 0 < r) (hq : Continuous q) :
+    Tendsto (fun n => radialWindow (normalDeltaPrime (e n)) q r 0 (r/2)) atTop (𝓝 0) := by
+  have hc : Continuous (fun s : ℝ => s^2*q s) := (continuous_id.pow 2).mul hq
+  obtain ⟨B,hB,hb⟩ := window_compact_bound 0 (r/2) _ hc.continuousOn
+  have H : Tendsto (fun n => B*(2*e n*r^2/(r^2/2)^4)*(r/2)) atTop (𝓝 0) := by
+    have H' := ((((hz.const_mul 2).mul_const (r^2)).div_const ((r^2/2)^4)).const_mul B).mul_const (r/2)
+    simpa only [mul_zero,zero_mul,zero_div] using H'
+  apply squeeze_zero_norm (fun n => ?_) H
+  rw [Real.norm_eq_abs]
+  exact radial_inner_tail_bound (e n) r q B (he n) hr hB hb
+
+theorem radial_window_split (k q : ℝ → ℝ) (r a b c : ℝ) (hk : Continuous k) (hq : Continuous q) :
+    radialWindow k q r a c + radialWindow k q r c b = radialWindow k q r a b := by
+  have H : Continuous (fun s : ℝ => s^2*q s*k (s^2-r^2)) := by fun_prop
+  exact intervalIntegral.integral_add_adjacent_intervals (H.intervalIntegrable a c) (H.intervalIntegrable c b)
+
+/-- Actual finite-ball radial prime pushforward, including the origin.
+    Unlike AX138 the localized normal test is not an externally supplied germ. -/
+theorem radial_prime_ball_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (hz : Tendsto e atTop (𝓝 0))
+    (q dq : ℝ → ℝ) (r R : ℝ) (hr : 0 < r) (hR : r < R)
+    (hq : Continuous q) (hdq : Continuous dq) (hd : ∀ s, HasDerivAt q (dq s) s) :
+    Tendsto (fun n => radialWindow (normalDeltaPrime (e n)) q r 0 R) atTop (𝓝 (-(Real.pi*coneDouble q dq r))) := by
+  have H := (radial_inner_tail_limit e he hz q r hr hq).add
+    (radial_prime_annulus_limit e he hz q dq r (r/2) R (by positivity) (by linarith) hR hq hdq hd)
+  rw [zero_add] at H
+  exact H.congr' (Eventually.of_forall (fun n => radial_window_split (normalDeltaPrime (e n)) q r 0 R (r/2)
+    (normal_prime_continuous (e n) (he n)) hq))
+
+-- Sharp coefficients and actual limits of a simple/double normal combination.
+theorem radial_delta_ball_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (hz : Tendsto e atTop (𝓝 0))
+    (q : ℝ → ℝ) (r R : ℝ) (hr : 0 < r) (hR : r < R) (hq : Continuous q) :
+    Tendsto (fun n => radialWindow (normalDelta (e n)) q r 0 R) atTop (𝓝 (Real.pi*coneSimple q r)) :=
+  radial_delta_window_limit e he hz q r 0 R le_rfl hr hR hq
+
+theorem radial_window_add_kernel (k l q : ℝ → ℝ) (r a b : ℝ) (hk : Continuous k) (hl : Continuous l) (hq : Continuous q) :
+    radialWindow (fun x => k x+l x) q r a b = radialWindow k q r a b+radialWindow l q r a b := by
+  have H : Continuous (fun s : ℝ => s^2*q s*k (s^2-r^2)) := by fun_prop
+  have J : Continuous (fun s : ℝ => s^2*q s*l (s^2-r^2)) := by fun_prop
+  unfold radialWindow
+  rw [← intervalIntegral.integral_add (H.intervalIntegrable a b) (J.intervalIntegrable a b)]
+  apply intervalIntegral.integral_congr
+  intro s _
+  ring
+
+theorem radial_window_scale_kernel (k q : ℝ → ℝ) (c r a b : ℝ) :
+    radialWindow (fun x => c*k x) q r a b = c*radialWindow k q r a b := by
+  unfold radialWindow
+  rw [← intervalIntegral.integral_const_mul]
+  apply intervalIntegral.integral_congr
+  intro s _
+  ring
+
+theorem radial_window_add_density (k q p : ℝ → ℝ) (r a b : ℝ) (hk : Continuous k) (hq : Continuous q) (hp : Continuous p) :
+    radialWindow k (fun x => q x+p x) r a b = radialWindow k q r a b+radialWindow k p r a b := by
+  have H : Continuous (fun s : ℝ => s^2*q s*k (s^2-r^2)) := by fun_prop
+  have J : Continuous (fun s : ℝ => s^2*p s*k (s^2-r^2)) := by fun_prop
+  unfold radialWindow
+  rw [← intervalIntegral.integral_add (H.intervalIntegrable a b) (J.intervalIntegrable a b)]
+  apply intervalIntegral.integral_congr
+  intro s _
+  ring
+
+theorem radial_window_scale_density (k q : ℝ → ℝ) (c r a b : ℝ) :
+    radialWindow k (fun x => c*q x) r a b = c*radialWindow k q r a b := by
+  unfold radialWindow
+  rw [← intervalIntegral.integral_const_mul]
+  apply intervalIntegral.integral_congr
+  intro s _
+  ring
+
+theorem radial_mixed_ball_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (hz : Tendsto e atTop (𝓝 0))
+    (q dq p : ℝ → ℝ) (r R : ℝ) (hr : 0 < r) (hR : r < R)
+    (hq : Continuous q) (hdq : Continuous dq) (hd : ∀ s, HasDerivAt q (dq s) s) (hp : Continuous p) :
+    Tendsto (fun n => radialWindow (normalDeltaPrime (e n)) q r 0 R+
+      radialWindow (normalDelta (e n)) p r 0 R) atTop
+      (𝓝 (-(Real.pi*coneDouble q dq r)+Real.pi*coneSimple p r)) :=
+  (radial_prime_ball_limit e he hz q dq r R hr hR hq hdq hd).add (radial_delta_ball_limit e he hz p r R hr hR hp)
+
+section ActualSpatial
+open EBP.AX83 EBP.AX84 EBP.AX85 EBP.AX85B
+
+-- Real-valued polar formula, derived from the same Haar polar measure as AX84.
+theorem real_polar_full_integral (F : avSpatial → ℝ) :
+    (∫ p : avSpatial, F p) = ∫ z : UnitSphere × PositiveRadius,
+      F ((z.2:ℝ) • (z.1:avSpatial)) ∂(sphereMeasure.prod radiusMeasure) := by
+  let H := homeomorphUnitSphereProd avSpatial
+  let G : UnitSphere × PositiveRadius → ℝ := fun z => F ((H.symm z : ({0}ᶜ : Set avSpatial)):avSpatial)
+  have h := ax83_polar_measure.integral_comp H.measurableEmbedding G
+  have h1 : (fun p : ({0}ᶜ : Set avSpatial) => G (H p)) = fun p : ({0}ᶜ : Set avSpatial) => F (p:avSpatial) := by
+    funext p
+    simp [G]
+  change (∫ p : ({0}ᶜ : Set avSpatial), G (H p) ∂(Measure.comap Subtype.val volume)) =
+    ∫ z, G z ∂(sphereMeasure.prod radiusMeasure) at h
+  rw [h1,integral_subtype_comap (measurableSet_singleton (0:avSpatial)).compl F,ax84_punctured_volume] at h
+  simpa only [G,H,homeomorphUnitSphereProd_symm_apply_coe] using h
+
+theorem real_polar_integrable (F : avSpatial → ℝ) (hF : Integrable F) :
+    Integrable (fun z : UnitSphere × PositiveRadius => F ((z.2:ℝ) • (z.1:avSpatial))) (sphereMeasure.prod radiusMeasure) := by
+  let H := homeomorphUnitSphereProd avSpatial
+  let G : UnitSphere × PositiveRadius → ℝ := fun z => F ((H.symm z : ({0}ᶜ : Set avSpatial)):avSpatial)
+  have h1 : (fun p : ({0}ᶜ : Set avSpatial) => G (H p)) = fun p : ({0}ᶜ : Set avSpatial) => F (p:avSpatial) := by
+    funext p
+    simp [G]
+  have h2 : IntegrableOn F ({0}ᶜ : Set avSpatial) := hF.integrableOn
+  rw [integrableOn_iff_comap_subtypeVal (measurableSet_singleton (0:avSpatial)).compl] at h2
+  change Integrable (fun p : ({0}ᶜ : Set avSpatial) => F (p:avSpatial)) (Measure.comap Subtype.val volume) at h2
+  rw [← h1] at h2
+  have h3 : Integrable G (sphereMeasure.prod radiusMeasure) :=
+    (show Integrable (G ∘ H) (Measure.comap Subtype.val (volume : Measure avSpatial)) ↔
+        Integrable G (sphereMeasure.prod radiusMeasure) from ax83_polar_measure.integrable_comp_emb H.measurableEmbedding).mp h2
+  simpa only [G,H,homeomorphUnitSphereProd_symm_apply_coe] using h3
+
+theorem real_polar_iterated (F : avSpatial → ℝ) (hF : Integrable F) :
+    (∫ p : avSpatial,F p)=∫ r : PositiveRadius,(∫ u : UnitSphere,F ((r:ℝ) • (u:avSpatial)) ∂sphereMeasure) ∂radiusMeasure := by
+  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  letI : SigmaFinite radiusMeasure := by unfold radiusMeasure; infer_instance
+  rw [real_polar_full_integral F]
+  exact integral_prod_symm _ (real_polar_integrable F hF)
+
+theorem real_radius_density (F : ℝ → ℝ) :
+    (∫ r : PositiveRadius,F (r:ℝ) ∂radiusMeasure)=∫ r in Ioi (0:ℝ),r^2*F r := by
+  unfold radiusMeasure Measure.volumeIoiPow
+  rw [integral_withDensity_eq_integral_toReal_smul
+    ((measurable_subtype_coe.pow_const 2).ennreal_ofReal) (Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
+  have hh : (fun r : PositiveRadius => (ENNReal.ofReal ((r:ℝ)^2)).toReal • F (r:ℝ)) =
+      fun r : PositiveRadius => (r:ℝ)^2*F (r:ℝ) := by
+    funext r
+    rw [ENNReal.toReal_ofReal (sq_nonneg (r:ℝ)),smul_eq_mul]
+  rw [hh]
+  exact integral_subtype_comap measurableSet_Ioi (fun r : ℝ => r^2*F r)
+
+-- An angular density is a genuine sphere integral of a nonradial test.
+def angularDensity (F : avSpatial → ℝ) (r : ℝ) : ℝ :=
+  ∫ u : UnitSphere,F (r • (u:avSpatial)) ∂sphereMeasure
+
+def angularJet (F : avSpatial → ℝ) (r : ℝ) : ℝ :=
+  ∫ u : UnitSphere,fderiv ℝ F (r • (u:avSpatial)) (u:avSpatial) ∂sphereMeasure
+
+theorem sphere_integral_constant (c : ℝ) :
+    (∫ _u : UnitSphere,c ∂sphereMeasure)=(4*Real.pi)*c := by
+  rw [integral_const,ax85b_sphere_mass_real,smul_eq_mul]
+
+theorem angular_density_zero (F : avSpatial → ℝ) : angularDensity F 0=(4*Real.pi)*F 0 := by
+  unfold angularDensity
+  simp only [zero_smul,sphere_integral_constant]
+
+theorem angular_density_nonzero (F : avSpatial → ℝ) (h : F 0≠0) : angularDensity F 0≠0 := by
+  rw [angular_density_zero]
+  exact mul_ne_zero (by positivity) h
+
+theorem angular_ray_continuous (F : avSpatial → ℝ) (r : ℝ) (hF : Continuous F) :
+    Continuous (fun u : UnitSphere => F (r • (u:avSpatial))) := by fun_prop
+
+theorem angular_jet_continuous_sphere (F : avSpatial → ℝ) (r : ℝ)
+    (hF : Continuous (fderiv ℝ F)) : Continuous (fun u : UnitSphere => fderiv ℝ F (r • (u:avSpatial)) (u:avSpatial)) := by
+  exact (hF.comp (continuous_const.smul continuous_subtype_val)).clm_apply continuous_subtype_val
+
+theorem angular_jet_continuous_radius (F : avSpatial → ℝ) (u : UnitSphere)
+    (hF : Continuous (fderiv ℝ F)) : Continuous (fun r : ℝ => fderiv ℝ F (r • (u:avSpatial)) (u:avSpatial)) :=
+  (hF.comp (continuous_id.smul continuous_const)).clm_apply continuous_const
+
+theorem compact_continuous_global_norm {E V : Type*} [TopologicalSpace E] [NormedAddCommGroup V]
+    (F : E → V) (hF : Continuous F) (hc : HasCompactSupport F) :
+    ∃ B : ℝ,0 ≤ B ∧ ∀ x,‖F x‖ ≤ B := by
+  have hK : IsCompact (tsupport F) := hc
+  obtain ⟨B,hB⟩ := hK.exists_bound_of_continuousOn hF.continuousOn
+  refine ⟨max 0 B,le_max_left _ _,?_⟩
+  intro x
+  by_cases hx : x ∈ tsupport F
+  · exact (hB x hx).trans (le_max_right _ _)
+  · rw [image_eq_zero_of_notMem_tsupport hx,norm_zero]
+    exact le_max_left _ _
+
+theorem spatial_gradient_continuous (F : avSpatial → ℝ) (hF : ContDiff ℝ 1 F) :
+    Continuous (fderiv ℝ F) := by
+  have H : ContDiff ℝ 0 (fderiv ℝ F) := hF.fderiv_right (by norm_num)
+  exact H.continuous
+
+theorem spatial_gradient_bound (F : avSpatial → ℝ) (hF : ContDiff ℝ 1 F) (hc : HasCompactSupport F) :
+    ∃ B : ℝ,0 ≤ B ∧ ∀ p,‖fderiv ℝ F p‖≤B :=
+  compact_continuous_global_norm _ (spatial_gradient_continuous F hF) (hc.fderiv ℝ)
+
+theorem angular_directional_bound (F : avSpatial → ℝ) (B r : ℝ) (u : UnitSphere)
+    (hb : ∀ p,‖fderiv ℝ F p‖≤B) : ‖fderiv ℝ F (r • (u:avSpatial)) (u:avSpatial)‖≤B := by
+  calc
+    _ ≤ ‖fderiv ℝ F (r • (u:avSpatial))‖ * ‖(u:avSpatial)‖ := ContinuousLinearMap.le_opNorm _ _
+    _ = ‖fderiv ℝ F (r • (u:avSpatial))‖ := by rw [ax85_unit_norm u,mul_one]
+    _ ≤ B := hb _
+
+theorem angular_ray_derivative (F : avSpatial → ℝ) (hF : ContDiff ℝ 1 F) (u : UnitSphere) (r : ℝ) :
+    HasDerivAt (fun s : ℝ => F (s • (u:avSpatial))) (fderiv ℝ F (r • (u:avSpatial)) (u:avSpatial)) r := by
+  have H : HasDerivAt (fun s : ℝ => s • (u:avSpatial)) (u:avSpatial) r := by
+    simpa only [one_smul] using (hasDerivAt_id r).smul_const (u:avSpatial)
+  exact ((hF.differentiable_one (r • (u:avSpatial))).hasFDerivAt.comp_hasDerivAt r H)
+
+theorem angular_integrable_slice (F : avSpatial → ℝ) (hF : Continuous F) (hc : HasCompactSupport F) (r : ℝ) :
+    Integrable (fun u : UnitSphere => F (r • (u:avSpatial))) sphereMeasure := by
+  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  obtain ⟨B,_,hb⟩ := compact_continuous_global_norm F hF hc
+  exact (integrable_const B).mono' (angular_ray_continuous F r hF).aestronglyMeasurable (Eventually.of_forall (fun u => hb _))
+
+theorem angular_jet_integrable (F : avSpatial → ℝ) (hF : ContDiff ℝ 1 F) (hc : HasCompactSupport F) (r : ℝ) :
+    Integrable (fun u : UnitSphere => fderiv ℝ F (r • (u:avSpatial)) (u:avSpatial)) sphereMeasure := by
+  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  obtain ⟨B,_,hb⟩ := spatial_gradient_bound F hF hc
+  exact (integrable_const B).mono' (angular_jet_continuous_sphere F r (spatial_gradient_continuous F hF)).aestronglyMeasurable
+    (Eventually.of_forall (fun u => angular_directional_bound F B r u hb))
+
+theorem angular_density_continuous (F : avSpatial → ℝ) (hF : Continuous F) (hc : HasCompactSupport F) :
+    Continuous (angularDensity F) := by
+  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  obtain ⟨B,_,hb⟩ := compact_continuous_global_norm F hF hc
+  unfold angularDensity
+  apply continuous_of_dominated (bound := fun _ : UnitSphere => B)
+  · intro r; exact (angular_ray_continuous F r hF).aestronglyMeasurable
+  · intro r; exact Eventually.of_forall (fun u => hb _)
+  · exact integrable_const B
+  · exact Eventually.of_forall (fun u => hF.comp (continuous_id.smul continuous_const))
+
+theorem angular_jet_continuous (F : avSpatial → ℝ) (hF : ContDiff ℝ 1 F) (hc : HasCompactSupport F) :
+    Continuous (angularJet F) := by
+  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  obtain ⟨B,_,hb⟩ := spatial_gradient_bound F hF hc
+  unfold angularJet
+  apply continuous_of_dominated (bound := fun _ : UnitSphere => B)
+  · intro r; exact (angular_jet_continuous_sphere F r (spatial_gradient_continuous F hF)).aestronglyMeasurable
+  · intro r; exact Eventually.of_forall (fun u => angular_directional_bound F B r u hb)
+  · exact integrable_const B
+  · exact Eventually.of_forall (fun u => angular_jet_continuous_radius F u (spatial_gradient_continuous F hF))
+
+theorem angular_density_derivative (F : avSpatial → ℝ) (hF : ContDiff ℝ 1 F) (hc : HasCompactSupport F) (r : ℝ) :
+    HasDerivAt (angularDensity F) (angularJet F r) r := by
+  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  obtain ⟨B,_,hb⟩ := spatial_gradient_bound F hF hc
+  have H := hasDerivAt_integral_of_dominated_loc_of_deriv_le
+    (μ:=sphereMeasure) (F:=fun s (u : UnitSphere) => F (s • (u:avSpatial)))
+    (F':=fun s (u : UnitSphere) => fderiv ℝ F (s • (u:avSpatial)) (u:avSpatial))
+    (bound:=fun _ : UnitSphere => B) (x₀:=r) (s:=Set.univ)
+    Filter.univ_mem
+    (Eventually.of_forall (fun s => (angular_ray_continuous F s hF.continuous).aestronglyMeasurable))
+    (angular_integrable_slice F hF.continuous hc r)
+    (angular_jet_continuous_sphere F r (spatial_gradient_continuous F hF)).aestronglyMeasurable
+    (Eventually.of_forall (fun u s _ => angular_directional_bound F B s u hb))
+    (integrable_const B) (Eventually.of_forall (fun u s _ => angular_ray_derivative F hF u s))
+  exact H.2
+
+theorem angular_density_deriv_eq (F : avSpatial → ℝ) (hF : ContDiff ℝ 1 F) (hc : HasCompactSupport F) :
+    deriv (angularDensity F)=angularJet F := funext (fun r => (angular_density_derivative F hF hc r).deriv)
+
+theorem angular_density_bound (F : avSpatial → ℝ) (B r : ℝ)
+    (hF : Continuous F) (hc : HasCompactSupport F) (hb : ∀ x,‖F x‖≤B) :
+    |angularDensity F r|≤(4*Real.pi)*B := by
+  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  unfold angularDensity
+  rw [← Real.norm_eq_abs]
+  calc
+    _ ≤ ∫ u : UnitSphere,‖F (r • (u:avSpatial))‖ ∂sphereMeasure := norm_integral_le_integral_norm _
+    _ ≤ ∫ _u : UnitSphere,B ∂sphereMeasure := integral_mono (angular_integrable_slice F hF hc r).norm (integrable_const B) (fun u => hb _)
+    _ = _ := sphere_integral_constant B
+
+theorem angular_jet_bound (F : avSpatial → ℝ) (B r : ℝ) (hF : ContDiff ℝ 1 F)
+    (hc : HasCompactSupport F) (hb : ∀ x,‖fderiv ℝ F x‖≤B) :
+    |angularJet F r|≤(4*Real.pi)*B := by
+  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  unfold angularJet
+  rw [← Real.norm_eq_abs]
+  calc
+    _ ≤ ∫ u : UnitSphere,‖fderiv ℝ F (r • (u:avSpatial)) (u:avSpatial)‖ ∂sphereMeasure := norm_integral_le_integral_norm _
+    _ ≤ ∫ _u : UnitSphere,B ∂sphereMeasure := integral_mono (angular_jet_integrable F hF hc r).norm (integrable_const B)
+      (fun u => angular_directional_bound F B r u hb)
+    _ = _ := sphere_integral_constant B
+
+-- The actual spatial integral over a ball, not a postulated radial marginal.
+def spatialBall (k : ℝ → ℝ) (F : avSpatial → ℝ) (r R : ℝ) : ℝ :=
+  ∫ x in Metric.closedBall (0:avSpatial) R, F x*k (‖x‖^2-r^2)
+
+theorem spatial_ball_integrable (k : ℝ → ℝ) (F : avSpatial → ℝ) (r R : ℝ)
+    (hk : Continuous k) (hF : Continuous F) :
+    Integrable ((Metric.closedBall (0:avSpatial) R).indicator (fun x => F x*k (‖x‖^2-r^2))) volume := by
+  rw [integrable_indicator_iff Metric.isClosed_closedBall.measurableSet]
+  have h : Continuous (fun x : avSpatial => F x*k (‖x‖^2-r^2)) := by fun_prop
+  exact h.locallyIntegrable.integrableOn_isCompact (isCompact_closedBall _ _)
+
+theorem positive_radius_ball_norm (s : PositiveRadius) (u : UnitSphere) (R : ℝ) :
+    ((s:ℝ) • (u:avSpatial)) ∈ Metric.closedBall (0:avSpatial) R ↔ (s:ℝ) ≤ R := by
+  rw [Metric.mem_closedBall,dist_zero_right,ax85_sphere_radial_norm]
+
+theorem angular_ball_slice (k : ℝ → ℝ) (F : avSpatial → ℝ) (r R : ℝ) (s : PositiveRadius) :
+    (∫ u : UnitSphere, (Metric.closedBall (0:avSpatial) R).indicator
+      (fun x => F x*k (‖x‖^2-r^2)) ((s:ℝ) • (u:avSpatial)) ∂sphereMeasure) =
+      (Iic R).indicator (fun t => angularDensity F t*k (t^2-r^2)) (s:ℝ) := by
+  by_cases hs : (s:ℝ) ≤ R
+  · rw [indicator_of_mem (show (s:ℝ) ∈ Iic R from hs)]
+    unfold angularDensity
+    calc
+      _ = ∫ u : UnitSphere,F ((s:ℝ) • (u:avSpatial))*k ((s:ℝ)^2-r^2) ∂sphereMeasure := by
+        apply integral_congr_ae
+        exact Eventually.of_forall (fun u => by rw [indicator_of_mem ((positive_radius_ball_norm s u R).2 hs),ax85_sphere_radial_norm])
+      _ = _ := integral_mul_const _ _
+  · rw [indicator_of_notMem (show (s:ℝ) ∉ Iic R from hs)]
+    calc
+      _ = ∫ _u : UnitSphere,(0:ℝ) ∂sphereMeasure := by
+        apply integral_congr_ae
+        exact Eventually.of_forall (fun u => indicator_of_notMem (fun hu => hs ((positive_radius_ball_norm s u R).1 hu)) _)
+      _ = 0 := integral_zero _ _
+
+theorem radial_indicator_reduce (g : ℝ → ℝ) (R : ℝ) (hR : 0 ≤ R) :
+    (∫ s in Ioi (0:ℝ),s^2*((Iic R).indicator g) s)=∫ s in 0..R,s^2*g s := by
+  rw [intervalIntegral.integral_of_le hR]
+  rw [← integral_indicator measurableSet_Ioc,← integral_indicator measurableSet_Ioi]
+  apply integral_congr_ae
+  exact Eventually.of_forall (fun s => by
+    by_cases h0 : 0 < s
+    · by_cases h1 : s ≤ R
+      · simp only [indicator_of_mem (show s∈Ioi (0:ℝ) from h0),indicator_of_mem (show s∈Iic R from h1),indicator_of_mem (show s∈Ioc 0 R from ⟨h0,h1⟩)]
+      · simp only [indicator_of_mem (show s∈Ioi (0:ℝ) from h0),indicator_of_notMem (show s∉Iic R from h1),indicator_of_notMem (show s∉Ioc 0 R from fun h => h1 h.2),mul_zero]
+    · simp only [indicator_of_notMem (show s∉Ioi (0:ℝ) from h0),indicator_of_notMem (show s∉Ioc 0 R from fun h => h0 h.1)])
+
+/-- The spatial projection is exactly the radial integral of the derived
+ angular density, with no radial symmetry hypothesis on F. -/
+theorem spatial_ball_radial_exact (k : ℝ → ℝ) (F : avSpatial → ℝ) (r R : ℝ) (hR : 0 ≤ R)
+    (hk : Continuous k) (hF : Continuous F) :
+    spatialBall k F r R=radialWindow k (angularDensity F) r 0 R := by
+  unfold spatialBall radialWindow
+  rw [← integral_indicator Metric.isClosed_closedBall.measurableSet,
+    real_polar_iterated _ (spatial_ball_integrable k F r R hk hF)]
+  have H : (fun s : PositiveRadius => ∫ u : UnitSphere, (Metric.closedBall (0:avSpatial) R).indicator
+      (fun x => F x*k (‖x‖^2-r^2)) ((s:ℝ) • (u:avSpatial)) ∂sphereMeasure) =
+      fun s : PositiveRadius => (Iic R).indicator (fun t => angularDensity F t*k (t^2-r^2)) (s:ℝ) :=
+    funext (angular_ball_slice k F r R)
+  rw [H,real_radius_density,radial_indicator_reduce _ R hR]
+  apply intervalIntegral.integral_congr
+  intro s _
+  ring
+
+/-- Principal result: actual three-dimensional regulated delta-prime
+ integration over a ball converges for every compactly supported C1 test.
+ The angular density and its derivative are derived from F, not postulated. -/
+theorem spatial_prime_ball_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (hz : Tendsto e atTop (𝓝 0))
+    (F : avSpatial → ℝ) (hF : ContDiff ℝ 1 F) (hc : HasCompactSupport F) (r R : ℝ) (hr : 0 < r) (hR : r < R) :
+    Tendsto (fun n => spatialBall (normalDeltaPrime (e n)) F r R) atTop
+      (𝓝 (-(Real.pi*coneDouble (angularDensity F) (angularJet F) r))) := by
+  have H := radial_prime_ball_limit e he hz (angularDensity F) (angularJet F) r R hr hR
+    (angular_density_continuous F hF.continuous hc) (angular_jet_continuous F hF hc) (angular_density_derivative F hF hc)
+  exact H.congr' (Eventually.of_forall (fun n => (spatial_ball_radial_exact (normalDeltaPrime (e n)) F r R (hr.trans hR).le
+    (normal_prime_continuous (e n) (he n)) hF.continuous).symm))
+
+theorem spatial_delta_ball_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (hz : Tendsto e atTop (𝓝 0))
+    (F : avSpatial → ℝ) (hF : Continuous F) (hc : HasCompactSupport F) (r R : ℝ) (hr : 0 < r) (hR : r < R) :
+    Tendsto (fun n => spatialBall (normalDelta (e n)) F r R) atTop
+      (𝓝 (Real.pi*coneSimple (angularDensity F) r)) := by
+  have H := radial_delta_ball_limit e he hz (angularDensity F) r R hr hR (angular_density_continuous F hF hc)
+  exact H.congr' (Eventually.of_forall (fun n => (spatial_ball_radial_exact (normalDelta (e n)) F r R (hr.trans hR).le
+    (normal_delta_continuous (e n) (he n)) hF).symm))
+
+def spatialPrincipal (F : avSpatial → ℝ) : ℝ → ℝ := EBP.AX144.principal (angularDensity F) (angularJet F)
+
+def spatialSimple (F : avSpatial → ℝ) (r : ℝ) : ℝ := Real.pi*coneSimple (angularDensity F) r
+
+theorem spatial_principal_exact_scaled (F : avSpatial → ℝ) (r : ℝ) (hr : r≠0) :
+    r*spatialPrincipal F r= -(Real.pi*(angularDensity F r+r*angularJet F r)/4) :=
+  scaled_principal_exact (angularDensity F) (angularJet F) r hr
+
+theorem spatial_principal_pole (F : avSpatial → ℝ) (hF : ContDiff ℝ 1 F) (hc : HasCompactSupport F) :
+    Pole (spatialPrincipal F) (-(Real.pi^2*F 0)) := by
+  have H := principal_pole (angularDensity F) (angularJet F)
+    (angular_density_continuous F hF.continuous hc).continuousAt (angular_jet_continuous F hF hc).continuousAt
+  rw [angular_density_zero] at H
+  have he : -(Real.pi*((4*Real.pi)*F 0/4))= -(Real.pi^2*F 0) := by ring
+  rw [he] at H
+  exact H
+
+theorem spatial_principal_coefficient_nonzero (F : avSpatial → ℝ) (h : F 0≠0) : -(Real.pi^2*F 0)≠0 :=
+  neg_ne_zero.mpr (mul_ne_zero (pow_ne_zero _ Real.pi_ne_zero) h)
+
+theorem spatial_principal_lower (F : avSpatial → ℝ) (hF : ContDiff ℝ 1 F) (hc : HasCompactSupport F) (h : F 0≠0) :
+    ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |-(Real.pi^2*F 0)|/(2*r)≤|spatialPrincipal F r| :=
+  pole_inverse_lower _ _ (spatial_principal_pole F hF hc) (spatial_principal_coefficient_nonzero F h)
+
+theorem spatial_principal_unbounded (F : avSpatial → ℝ) (hF : ContDiff ℝ 1 F) (hc : HasCompactSupport F) (h : F 0≠0) (M : ℝ) (hM : 0≤M) :
+    ¬ ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |spatialPrincipal F r|≤M := by
+  intro hb
+  exact spatial_principal_coefficient_nonzero F h (pole_bounded_zero _ _ M (spatial_principal_pole F hF hc) hM hb)
+
+theorem spatial_simple_continuous (F : avSpatial → ℝ) (hF : Continuous F) (hc : HasCompactSupport F) : Continuous (spatialSimple F) := by
+  unfold spatialSimple coneSimple
+  exact continuous_const.mul ((continuous_id.mul (angular_density_continuous F hF hc)).div_const 2)
+
+theorem spatial_simple_zero_pole (F : avSpatial → ℝ) (hF : Continuous F) (hc : HasCompactSupport F) : Pole (spatialSimple F) 0 :=
+  pole_regular _ (spatial_simple_continuous F hF hc).continuousAt
+
+theorem spatial_mixed_pole (F G : avSpatial → ℝ) (hF : ContDiff ℝ 1 F) (hcF : HasCompactSupport F)
+    (hG : Continuous G) (hcG : HasCompactSupport G) :
+    Pole (fun r => spatialPrincipal F r+spatialSimple G r) (-(Real.pi^2*F 0)) :=
+  pole_perturbation _ _ _ (spatial_principal_pole F hF hcF) (spatial_simple_zero_pole G hG hcG)
+
+theorem spatial_mixed_ball_limit (e : ℕ → ℝ) (he : ∀ n, 0 < e n) (hz : Tendsto e atTop (𝓝 0))
+    (F G : avSpatial → ℝ) (hF : ContDiff ℝ 1 F) (hcF : HasCompactSupport F) (hG : Continuous G) (hcG : HasCompactSupport G)
+    (r R : ℝ) (hr : 0 < r) (hR : r < R) :
+    Tendsto (fun n => spatialBall (normalDeltaPrime (e n)) F r R+spatialBall (normalDelta (e n)) G r R) atTop
+      (𝓝 (spatialPrincipal F r+spatialSimple G r)) :=
+  (spatial_prime_ball_limit e he hz F hF hcF r R hr hR).add (spatial_delta_ball_limit e he hz G hG hcG r R hr hR)
+
+end ActualSpatial
+
+section DistributionBridge
+open EBP.AX132
+
+def principalWeight (F : avSpatial → ℝ) (r : ℝ) : ℂ :=
+  (Real.pi/8*(angularDensity F r+r*angularJet F r):ℝ)
+
+def principalDistribution (F : avSpatial → ℝ) : TemperedDistribution ℝ ℂ :=
+  TemperedDistribution.smulLeftCLM ℂ (principalWeight F) (awRetardedBare 0)
+
+theorem principal_weight_algebra (F : avSpatial → ℝ) (r : ℝ) :
+    principalWeight F r*(xBareKernel 0 r:ℂ)=(spatialPrincipal F r:ℂ) := by
+  unfold principalWeight spatialPrincipal EBP.AX144.principal coneDouble xBareKernel
+  simp only [zero_mul,Real.cos_zero,mul_one]
+  push_cast
+  ring
+
+theorem principal_distribution_causal (F : avSpatial → ℝ)
+    (hw : Function.HasTemperateGrowth (principalWeight F)) : awCausal (principalDistribution F) :=
+  aw_causal_multiplier _ hw _ (aw_retarded_bare_causal 0)
+
+theorem principal_distribution_represents (F : avSpatial → ℝ)
+    (hw : Function.HasTemperateGrowth (principalWeight F)) (T : ℝ) :
+    scalarRepresents (principalDistribution F) (spatialPrincipal F) T := by
+  intro u v hu huv _hv f hf
+  have H := aw_represents_multiplier _ _ (principalWeight F) u v hw (aw_retarded_bare_represents 0 u v hu huv)
+  unfold principalDistribution
+  rw [H f hf]
+  apply intervalIntegral.integral_congr
+  intro r _
+  exact congrArg (fun z : ℂ => z*f r) (principal_weight_algebra F r)
+
+theorem principal_distribution_pair (F : avSpatial → ℝ)
+    (hw : Function.HasTemperateGrowth (principalWeight F)) (u v : ℝ) (hu : 0<u) (huv : u<v)
+    (f : SchwartzMap ℝ ℂ) (hf : tsupport (f : ℝ → ℂ) ⊆ Ioo u v) :
+    principalDistribution F f=∫ r in u..v,(spatialPrincipal F r:ℂ)*f r :=
+  principal_distribution_represents F hw (v+1) u v hu huv (by linarith) f hf
+
+theorem principal_contact_pair (F : avSpatial → ℝ) (C : TemperedDistribution ℝ ℂ)
+    (hC : EBP.AX97.germLocal C) (d : ℝ) (hd : 0<d) (i : ℕ) :
+    (principalDistribution F+C : TemperedDistribution ℝ ℂ) (EBP.AX130.historyPulse d hd i i)=
+    principalDistribution F (EBP.AX130.historyPulse d hd i i) :=
+  scalar_contact_diagonal d hd _ C hC i
+
+end DistributionBridge
+end
+end EBP.AX146
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.window_indicator_identity
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.window_indicator_measurable
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.window_indicator_at_zero
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.window_indicator_continuous_zero
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.window_indicator_bound
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.window_compact_bound
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.finite_delta_window_limit
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.delta_fixed_off_zero
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.delta_fixed_boundary_product
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.prime_window_ibp
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.finite_prime_window_limit
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.normal_density_continuous
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.normal_density_square
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.normal_density_zero
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.normal_density_deriv_zero
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.normal_density_deriv_measurable
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.normal_density_deriv_continuous_at
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.normal_density_actual_derivative
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.normal_density_deriv_on_window
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.radial_change_variables
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.radial_delta_change
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.radial_prime_change
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.radial_delta_window_limit
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.radial_prime_annulus_limit
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.prime_tail_bounded
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.radial_inner_gap
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.radial_inner_tail_bound
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.radial_inner_tail_limit
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.radial_window_split
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.radial_prime_ball_limit
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.radial_delta_ball_limit
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.radial_window_add_kernel
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.radial_window_scale_kernel
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.radial_window_add_density
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.radial_window_scale_density
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.radial_mixed_ball_limit
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.real_polar_full_integral
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.real_polar_integrable
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.real_polar_iterated
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.real_radius_density
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.sphere_integral_constant
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.angular_density_zero
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.angular_density_nonzero
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.angular_ray_continuous
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.angular_jet_continuous_sphere
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.angular_jet_continuous_radius
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.compact_continuous_global_norm
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.spatial_gradient_continuous
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.spatial_gradient_bound
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.angular_directional_bound
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.angular_ray_derivative
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.angular_integrable_slice
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.angular_jet_integrable
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.angular_density_continuous
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.angular_jet_continuous
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.angular_density_derivative
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.angular_density_deriv_eq
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.angular_density_bound
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.angular_jet_bound
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.spatial_ball_integrable
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.positive_radius_ball_norm
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.angular_ball_slice
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.radial_indicator_reduce
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.spatial_ball_radial_exact
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.spatial_prime_ball_limit
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.spatial_delta_ball_limit
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.spatial_principal_exact_scaled
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.spatial_principal_pole
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.spatial_principal_coefficient_nonzero
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.spatial_principal_lower
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.spatial_principal_unbounded
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.spatial_simple_continuous
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.spatial_simple_zero_pole
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.spatial_mixed_pole
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.spatial_mixed_ball_limit
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.principal_weight_algebra
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.principal_distribution_causal
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.principal_distribution_represents
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.principal_distribution_pair
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX146.principal_contact_pair
