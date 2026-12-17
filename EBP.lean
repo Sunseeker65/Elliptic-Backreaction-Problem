@@ -89529,8 +89529,8 @@ def ballKubo (e : ℝ) (F G : EBP.avSpatial → ℝ) (r R : ℝ) : ℝ :=
 theorem ball_kubo_split (e : ℝ) (he : 0<e) (F G : EBP.avSpatial → ℝ)
     (hF : Continuous F) (hG : Continuous G) (r R : ℝ) :
     ballKubo e F G r R=spatialBall (normalDeltaPrime e) F r R+spatialBall (normalDelta e) G r R := by
-  have h₁ := spatial_ball_integrable (normalDeltaPrime e) F r R (normal_prime_continuous e he) hF
-  have h₂ := spatial_ball_integrable (normalDelta e) G r R (normal_delta_continuous e he) hG
+  have h₁ := spatial_ball_integrable (normalDeltaPrime e) F r R (EBP.AX138.normal_prime_continuous e he) hF
+  have h₂ := spatial_ball_integrable (normalDelta e) G r R (EBP.AX138.normal_delta_continuous e he) hG
   rw [integrable_indicator_iff Metric.isClosed_closedBall.measurableSet] at h₁ h₂
   unfold ballKubo spatialBall
   exact integral_add h₁ h₂
