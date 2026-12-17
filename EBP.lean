@@ -91537,7 +91537,6 @@ theorem frame_weight_from_covariant (a : ℝ) (ha : a ≠ 0) :
     covWeight a * covWeight a = frameWeight a := by
   unfold covWeight frameWeight
   field_simp [ha]
-  <;> ring
 
 theorem cov_weight_positive (a : ℝ) (ha : 0 < a) : 0 < covWeight a := by
   unfold covWeight
@@ -91560,7 +91559,6 @@ theorem frame_pair_weight (a b : ℝ) (ha : a ≠ 0) (hb : b ≠ 0) :
     frameWeight a * frameWeight b = frameWeight (a*b) := by
   unfold frameWeight
   field_simp [ha,hb]
-  <;> ring
 
 theorem frame_weight_continuous (a : ℝ → ℝ) (ha : ContinuousAt a 0) (hn : a 0 ≠ 0) :
     ContinuousAt (fun r => frameWeight (a r)) 0 := by
@@ -91658,14 +91656,14 @@ theorem lag_exact (q : ℝ → ℝ) (c r : ℝ) :
   by_cases hq : q r = 0
   · simp [hq]
   field_simp [hr,hq]
-  <;> ring
 
 theorem lag_pole (q : ℝ → ℝ) (c : ℝ) (hq : ContinuousAt q 0) (hn : q 0 ≠ 0) :
     FifthPole (fun r => shearProjected c (r*q r)) (lagWeight q 0*shearCoefficient c) := by
   have H := fifth_pole_weight (shearProjected c) (lagWeight q) _ (fifth_pole_exact c)
     (lag_weight_continuous q hq hn)
   unfold FifthPole at *
-  exact pole_eventual_eq _ _ _ H (Eventually.of_forall (fun r => (lag_exact q c r).symm))
+  apply pole_eventual_eq _ _ _ H
+  exact Eventually.of_forall (fun r => congrArg (fun x : ℝ => r^4*x) (lag_exact q c r).symm)
 
 theorem lag_transported_obstruction (P R C w q : ℝ → ℝ) (c M : ℝ)
     (hc : c ≠ 0) (hw : ContinuousAt w 0) (hw0 : w 0 ≠ 0)
@@ -91673,7 +91671,7 @@ theorem lag_transported_obstruction (P R C w q : ℝ → ℝ) (c M : ℝ)
     (hC : ∀ r > 0, C r = 0) (hM : 0 ≤ M)
     (hP : ∀ r > 0, P r = w r*shearProjected c (r*q r)+R r+C r) :
     ¬ ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |P r| ≤ M :=
-  transported_obstruction P _ R C w _ (lag_pole q c hq hq0)
+  transported_obstruction P _ R C w _ M (lag_pole q c hq hq0)
     (mul_ne_zero (lag_weight_nonzero q hq0) (shear_coefficient_nonzero c hc)) hw hw0 hR hC hP hM
 
 -- In proper time the source measure is a^3, not a^4.
@@ -91681,9 +91679,12 @@ def properWeight (a b : ℝ) : ℝ := frameWeight a / b
 
 theorem proper_source_cancellation (a b K : ℝ) (hb : b ≠ 0) :
     b^3*(frameWeight a*frameWeight b*K) = properWeight a b*K := by
-  unfold frameWeight properWeight
-  field_simp [hb]
-  <;> ring
+  have h : b^3 * frameWeight b = 1/b := by
+    unfold frameWeight
+    field_simp [hb]
+  calc
+    _ = frameWeight a * (b^3 * frameWeight b) * K := by ring
+    _ = _ := by rw [h, properWeight]; ring
 
 theorem proper_weight_continuous (a : ℝ) (b : ℝ → ℝ)
     (hb : ContinuousAt b 0) (hn : b 0 ≠ 0) :
@@ -91698,7 +91699,6 @@ theorem proper_coefficient_cancellation (a : ℝ) (ha : a ≠ 0) :
     properWeight a a * (1/(1/a)^5) = 1 := by
   unfold properWeight frameWeight
   field_simp [ha]
-  <;> ring
 
 theorem proper_time_pole (P R C b q : ℝ → ℝ) (a c : ℝ)
     (ha : a ≠ 0) (hb : ContinuousAt b 0) (hb0 : b 0=a)
@@ -91736,7 +91736,7 @@ theorem spatial_block_first (a p q x y : ℝ) :
     unfold spatialBlock EBP.AX129.ttVertex
     ring
   rw [he]
-  exact H
+  simpa only [id_eq, one_mul] using H
 
 theorem pure_shear_nonzero (a q : ℝ) (ha : a ≠ 0) (hq : q ≠ 0) :
     a^2*EBP.AX129.ttVertex 0 q 1 1 ≠ 0 := by
