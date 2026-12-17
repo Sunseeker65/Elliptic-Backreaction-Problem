@@ -87513,12 +87513,12 @@ theorem variation_integral_exact (F B : X → ℂ) (e : ℂ) (hF : Integrable F 
   calc
     _ = ∫ x, e⁻¹*(F x-B x) ∂μ := by
       apply integral_congr_ae
-      exact Eventually.of_forall (fun x => by rw [div_eq_mul_inv,mul_comm])
+      exact Eventually.of_forall (fun x => by simp only [div_eq_mul_inv, mul_comm])
     _ = e⁻¹*(∫ x,F x-B x ∂μ) := integral_const_mul _ _
     _ = e⁻¹*((∫ x,F x ∂μ)-(∫ x,B x ∂μ)) := by
       congr 1
       exact MeasureTheory.integral_sub hF hB
-    _ = _ := by rw [div_eq_mul_inv, mul_comm]
+    _ = _ := by simp only [div_eq_mul_inv, mul_comm]
 
 theorem variation_integral_dct (F : ℕ → X → ℂ) (B D : X → ℂ) (e : ℕ → ℂ) (g : X → ℝ)
     (hF : ∀ n, Integrable (F n) μ) (hB : Integrable B μ) (hg : Integrable g μ)
