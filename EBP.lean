@@ -90781,7 +90781,7 @@ theorem shifted_monomial_derivative (z x c : ℂ) (a b : ℕ) (hz : z≠0) :
   have D : HasDerivAt (fun t : ℂ => (shiftZ z x t)^b)
       ((b:ℂ)*z^(b-1)*(2*x)) x := by
     apply ((shift_z_derivative z x).pow b).congr_deriv
-    simp only [shift_z_value]; ring
+    simp only [shift_z_value]
   have hn : (shiftZ z x x)^b ≠ 0 := by
     rw [shift_z_value]
     exact pow_ne_zero b hz
