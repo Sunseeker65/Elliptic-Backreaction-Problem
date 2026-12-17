@@ -87917,7 +87917,7 @@ theorem scaled_error_limit (K L : ℕ → ℝ) (a : ℝ)
 
 theorem scaled_bound_zero (r K : ℕ → ℝ) (M : ℝ) (hr : Tendsto r atTop (𝓝 0))
     (_hM : 0≤M) (hb : ∀ n, |K n|≤M) : Tendsto (fun n => r n*K n) atTop (𝓝 0) := by
-  have hh : Tendsto (fun n => |r n|*M) atTop (𝓝 0) := by
+  have hh : Tendsto (fun n => |r n| * M) atTop (𝓝 0) := by
     simpa using hr.abs.mul (tendsto_const_nhds (x:=M))
   apply squeeze_zero_norm (fun n => ?_) hh
   rw [Real.norm_eq_abs, abs_mul]
@@ -87930,7 +87930,7 @@ theorem sequence_obstruction (r K : ℕ → ℝ) (a M : ℝ) (hr : Tendsto r atT
 
 theorem sequence_lower (r K : ℕ → ℝ) (a : ℝ) (ha : a≠0)
     (h : Tendsto (fun n => r n*K n) atTop (𝓝 a)) :
-    ∀ᶠ n in atTop, |a|/2 ≤ |r n|*|K n| := by
+    ∀ᶠ n in atTop, |a|/2 ≤ |r n| * |K n| := by
   have he := h.eventually (Metric.ball_mem_nhds a (show 0 < |a|/2 by positivity))
   filter_upwards [he] with n hn
   have hd := Metric.mem_ball.mp hn
@@ -87962,7 +87962,10 @@ theorem integrated_envelope (f g : X → ℝ) (c : ℝ)
     _ ≤ ∫ x,‖f x‖ ∂μ := norm_integral_le_integral_norm _
     _ ≤ ∫ x,c*g x ∂μ := by
       apply integral_mono_ae hf.norm (hg.const_mul c)
-      simpa only [Real.norm_eq_abs] using hb
+      filter_upwards [hb] with x hx
+      change ‖f x‖ ≤ c * g x
+      rw [Real.norm_eq_abs]
+      exact hx
     _ = _ := integral_const_mul _ _
 
 theorem integrated_difference_envelope (f h g : X → ℝ) (c : ℝ)
@@ -87987,15 +87990,15 @@ theorem integrated_L1_limit (f : ℕ → X → ℝ) (A g : X → ℝ) (e : ℕ �
 
 -- Exact scaled cone coefficient, including the derivative of the density.
 theorem scaled_principal_exact (q dq : ℝ → ℝ) (r : ℝ) (hr : r≠0) :
-    r*principal q dq r= -(Real.pi*(q r+r*dq r)/4) := by
-  unfold principal EBP.AX134.coneDouble
+    r*EBP.AX144.principal q dq r= -(Real.pi*(q r+r*dq r)/4) := by
+  unfold EBP.AX144.principal EBP.AX134.coneDouble
   field_simp [hr]
 
 theorem scaled_principal_envelope (q dq : ℝ → ℝ) (r Q D : ℝ)
     (hr : r≠0) (hsmall : |r|≤1) (hq : |q r|≤Q) (hd : |dq r|≤D) :
-    |r*principal q dq r|≤Real.pi*(Q+D)/4 := by
+    |r*EBP.AX144.principal q dq r|≤Real.pi*(Q+D)/4 := by
   have hD : 0≤D := le_trans (abs_nonneg _) hd
-  have hprod : |r|*|dq r|≤D := by
+  have hprod : |r| * |dq r|≤D := by
     calc
       _ ≤ 1*|dq r| := mul_le_mul_of_nonneg_right hsmall (abs_nonneg _)
       _ ≤ D := by simpa using hd
@@ -88008,7 +88011,7 @@ theorem scaled_principal_envelope (q dq : ℝ → ℝ) (r Q D : ℝ)
 
 theorem scaled_principal_error (q dq : ℝ → ℝ) (r L D : ℝ)
     (hr : r≠0) (hq : |q r-q 0|≤L*|r|) (hd : |dq r|≤D) :
-    |r*principal q dq r-(-(Real.pi*(q 0/4)))|≤Real.pi*(L+D)*|r|/4 := by
+    |r*EBP.AX144.principal q dq r-(-(Real.pi*(q 0/4)))|≤Real.pi*(L+D)*|r|/4 := by
   rw [scaled_principal_exact q dq r hr]
   have he : -(Real.pi*(q r+r*dq r)/4)-(-(Real.pi*(q 0/4))) =
       -(Real.pi*((q r-q 0)+r*dq r)/4) := by ring
@@ -88032,7 +88035,7 @@ theorem angular_principal_dominated (r : ℕ → ℝ) (q dq : X → ℝ → ℝ)
     (hr : ∀ n,r n≠0) (hs : ∀ n, |r n|≤1)
     (hq : ∀ n, ∀ᵐ x ∂μ, |q x (r n)|≤Q x)
     (hd : ∀ n, ∀ᵐ x ∂μ, |dq x (r n)|≤D x) :
-    ∀ n, ∀ᵐ x ∂μ, ‖r n*principal (q x) (dq x) (r n)‖≤Real.pi*(Q x+D x)/4 := by
+    ∀ n, ∀ᵐ x ∂μ, ‖r n*EBP.AX144.principal (q x) (dq x) (r n)‖≤Real.pi*(Q x+D x)/4 := by
   intro n
   filter_upwards [hq n,hd n] with x hqx hdx
   rw [Real.norm_eq_abs]
@@ -88042,9 +88045,9 @@ theorem angular_principal_limit (r : ℕ → ℝ) (q dq : X → ℝ → ℝ) (Q 
     (hr : ∀ n,r n≠0) (hs : ∀ n, |r n|≤1) (hQ : Integrable Q μ) (hD : Integrable D μ)
     (hq : ∀ n, ∀ᵐ x ∂μ, |q x (r n)|≤Q x)
     (hd : ∀ n, ∀ᵐ x ∂μ, |dq x (r n)|≤D x)
-    (hm : ∀ n, AEStronglyMeasurable (fun x => r n*principal (q x) (dq x) (r n)) μ)
+    (hm : ∀ n, AEStronglyMeasurable (fun x => r n*EBP.AX144.principal (q x) (dq x) (r n)) μ)
     (hl : ∀ᵐ x ∂μ, Tendsto (fun n => q x (r n)+r n*dq x (r n)) atTop (𝓝 (q x 0))) :
-    Tendsto (fun n => r n*(∫ x,principal (q x) (dq x) (r n) ∂μ)) atTop
+    Tendsto (fun n => r n*(∫ x,EBP.AX144.principal (q x) (dq x) (r n) ∂μ)) atTop
       (𝓝 (∫ x,-(Real.pi*(q x 0/4)) ∂μ)) :=
   nonseparable_principal_limit μ r q dq _ hr (angular_envelope_integrable μ Q D hQ hD) hm
     (angular_principal_dominated μ r q dq Q D hr hs hq hd) hl
@@ -88066,10 +88069,10 @@ theorem angular_projected_obstruction (r : ℕ → ℝ) (q dq : X → ℝ → �
     (hr : ∀ n,r n≠0) (hs : ∀ n, |r n|≤1) (hzero : Tendsto r atTop (𝓝 0))
     (hQ : Integrable Q μ) (hD : Integrable D μ) (hM : 0≤M)
     (hq : ∀ n, ∀ᵐ x ∂μ, |q x (r n)|≤Q x) (hd : ∀ n, ∀ᵐ x ∂μ, |dq x (r n)|≤D x)
-    (hm : ∀ n, AEStronglyMeasurable (fun x => r n*principal (q x) (dq x) (r n)) μ)
+    (hm : ∀ n, AEStronglyMeasurable (fun x => r n*EBP.AX144.principal (q x) (dq x) (r n)) μ)
     (hl : ∀ᵐ x ∂μ, Tendsto (fun n => q x (r n)+r n*dq x (r n)) atTop (𝓝 (q x 0)))
     (hn : (∫ x,q x 0 ∂μ)≠0)
-    (hb : ∀ n, |∫ x,principal (q x) (dq x) (r n) ∂μ|≤M) : False :=
+    (hb : ∀ n, |∫ x,EBP.AX144.principal (q x) (dq x) (r n) ∂μ|≤M) : False :=
   sequence_obstruction r _ _ M hzero hM (angular_coefficient_nonzero μ q hn)
     (angular_principal_limit μ r q dq Q D hr hs hQ hD hq hd hm hl) hb
 
@@ -88161,7 +88164,8 @@ theorem integrated_diagonal_kernel (r e : ℕ → ℝ) (L Q C : ℕ → X → �
     (hQ : ∀ n, ∀ᵐ x ∂μ, |r n*Q n x|≤g x) (hC : ∀ n, ∀ᵐ x ∂μ, |r n*C n x|≤h x) :
     Tendsto (fun n => r n*(∫ x,L n x+e n*Q n x+e n^2*C n x ∂μ)) atTop (𝓝 a) := by
   apply (integrated_diagonal_response μ r e L Q C a g h he hL hQi hCi hg hh hQ hC).congr'
-  exact Eventually.of_forall (fun n => by rw [integrated_diagonal_linearity μ _ _ _ _ (hLi n) (hQi n) (hCi n)])
+  exact Eventually.of_forall (fun n => congrArg (fun z : ℝ => r n * z)
+    (integrated_diagonal_linearity μ (L n) (Q n) (C n) (e n) (hLi n) (hQi n) (hCi n)).symm)
 
 -- Pairing with a bounded test multiplier: the envelope transforms with its norm.
 theorem tested_envelope (f g w : X → ℝ) (B : ℝ)
