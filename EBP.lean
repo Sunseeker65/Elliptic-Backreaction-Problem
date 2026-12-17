@@ -89956,7 +89956,8 @@ theorem numerator1_derivative (e x : ℝ) :
     ring
   rw [hf]
   apply H.congr_deriv
-  dsimp [id] <;> ring
+  dsimp [id]
+  ring
 
 theorem kernel1_derivative (e x : ℝ) (he : 0<e) :
     HasDerivAt (kernel1 e) (kernel2 e x) x := by
@@ -90011,7 +90012,8 @@ theorem numerator2_derivative (e x : ℝ) :
     ring
   rw [hf]
   apply H.congr_deriv
-  dsimp [id] <;> ring
+  dsimp [id]
+  ring
 
 theorem kernel2_derivative (e x : ℝ) (he : 0<e) :
     HasDerivAt (kernel2 e) (kernel3 e x) x := by
@@ -90067,7 +90069,8 @@ theorem numerator3_derivative (e x : ℝ) :
     ring
   rw [hf]
   apply H.congr_deriv
-  dsimp [id] <;> ring
+  dsimp [id]
+  ring
 
 theorem kernel3_derivative (e x : ℝ) (he : 0<e) :
     HasDerivAt (kernel3 e) (kernel4 e x) x := by
@@ -90123,7 +90126,8 @@ theorem numerator4_derivative (e x : ℝ) :
     ring
   rw [hf]
   apply H.congr_deriv
-  dsimp [id] <;> ring
+  dsimp [id]
+  ring
 
 theorem kernel4_derivative (e x : ℝ) (he : 0<e) :
     HasDerivAt (kernel4 e) (kernel5 e x) x := by
@@ -90761,20 +90765,26 @@ theorem shift_z_derivative (z x : ℂ) : HasDerivAt (shiftZ z x) (2*x) x := by
   have hf : (fun t : ℂ => z+t^2-x^2) = (fun t : ℂ => z+(id t)^2-x^2) := rfl
   rw [hf]
   apply H.congr_deriv
-  dsimp [id] <;> ring
+  dsimp [id]
+  ring
 
 def shiftedMonomial (z x c : ℂ) (a b : ℕ) (t : ℂ) : ℂ := c*t^a/(shiftZ z x t)^b
 
 theorem shifted_monomial_derivative (z x c : ℂ) (a b : ℕ) (hz : z≠0) :
     HasDerivAt (shiftedMonomial z x c a b)
       ((c*(a:ℂ)*x^(a-1)*z^b-c*x^a*((b:ℂ)*z^(b-1)*(2*x)))/(z^b)^2) x := by
-  have H := ((hasDerivAt_id x).pow a).const_mul c
-  have J := H.div ((shift_z_derivative z x).pow b)
-    (show (shiftZ z x x)^b ≠ 0 from pow_ne_zero b (by rw [shift_z_value]; exact hz))
+  have hpow : HasDerivAt (fun t : ℂ => t^a) ((a:ℂ)*x^(a-1)) x := by
+    simpa only [id_eq,mul_one] using ((hasDerivAt_id x).pow a)
+  have H : HasDerivAt (fun t : ℂ => c*t^a) (c*((a:ℂ)*x^(a-1))) x := hpow.const_mul c
+  have D : HasDerivAt (fun t : ℂ => (shiftZ z x t)^b)
+      ((b:ℂ)*z^(b-1)*(2*x)) x := by
+    simpa only [shift_z_value] using ((shift_z_derivative z x).pow b)
+  have hn : (shiftZ z x x)^b ≠ 0 := by
+    rw [shift_z_value]
+    exact pow_ne_zero b hz
+  have J := H.div D hn
   change HasDerivAt (fun t : ℂ => c*t^a/(shiftZ z x t)^b) _ x
-  apply J.congr_deriv
-  simp only [shift_z_value,id_eq]
-  ring
+  simpa only [shift_z_value,mul_assoc] using J
 
 theorem w0_to_w1 (z x : ℂ) (hz : z≠0) :
     HasDerivAt (fun t : ℂ => w0 (shiftZ z x t)) (w1 z x) x := by
@@ -90949,10 +90959,13 @@ theorem shear_mixed_height_integrable (p q : EBP.AX84.UnitSphere) :
   exact Eventually.of_forall (fun u => by
     change ‖(sphereHeight (p:EBP.avSpatial) u)^2 * (sphereHeight (q:EBP.avSpatial) u)^2‖ ≤ (1:ℝ)
     rw [Real.norm_eq_abs,abs_mul,abs_pow,abs_pow]
-    have hp := pow_le_pow_left₀ (abs_nonneg _) (ax86_height_bound p u) 2
-    have hq := pow_le_pow_left₀ (abs_nonneg _) (ax86_height_bound q u) 2
-    norm_num at hp hq
-    exact (mul_le_mul hp hq (sq_nonneg _) (by norm_num : (0:ℝ)≤1)).trans (by norm_num))
+    have hp : |sphereHeight (p:EBP.avSpatial) u|^2 ≤ (1:ℝ)^2 :=
+      pow_le_pow_left₀ (abs_nonneg _) (ax86_height_bound p u) 2
+    have hq : |sphereHeight (q:EBP.avSpatial) u|^2 ≤ (1:ℝ)^2 :=
+      pow_le_pow_left₀ (abs_nonneg _) (ax86_height_bound q u) 2
+    calc
+      _ ≤ (1:ℝ)^2 * 1^2 := mul_le_mul hp hq (sq_nonneg _) (sq_nonneg _)
+      _ = 1 := by norm_num)
 
 theorem shear_mixed_height_fourth (p q : EBP.AX84.UnitSphere)
     (ho : inner ℝ (p:EBP.avSpatial) (q:EBP.avSpatial)=0) :
@@ -90978,12 +90991,37 @@ theorem shear_mixed_height_fourth (p q : EBP.AX84.UnitSphere)
       (sphereHeight ((p:EBP.avSpatial)-(q:EBP.avSpatial)) u)^4 ∂EBP.AX84.sphereMeasure) =
     (∫ u : EBP.AX84.UnitSphere, 2*(sphereHeight (p:EBP.avSpatial) u)^4+
       2*(sphereHeight (q:EBP.avSpatial) u)^4+12*((sphereHeight (p:EBP.avSpatial) u)^2*(sphereHeight (q:EBP.avSpatial) u)^2) ∂EBP.AX84.sphereMeasure) at hi
-  rw [integral_add (shear_height_integrable_power _ 4) (shear_height_integrable_power _ 4)] at hi
-  have hpi := (shear_height_integrable_power (p:EBP.avSpatial) 4).const_mul 2
-  have hqi := (shear_height_integrable_power (q:EBP.avSpatial) 4).const_mul 2
-  rw [integral_add (hpi.add hqi) ((shear_mixed_height_integrable p q).const_mul 12),
-    integral_add ((shear_height_integrable_power (p:EBP.avSpatial) 4).const_mul 2) ((shear_height_integrable_power (q:EBP.avSpatial) 4).const_mul 2),
-    integral_const_mul,integral_const_mul,integral_const_mul,ha,hb,hp,hq] at hi
+  let P : EBP.AX84.UnitSphere → ℝ := fun u => (sphereHeight (p:EBP.avSpatial) u)^4
+  let Q : EBP.AX84.UnitSphere → ℝ := fun u => (sphereHeight (q:EBP.avSpatial) u)^4
+  let M : EBP.AX84.UnitSphere → ℝ := fun u => (sphereHeight (p:EBP.avSpatial) u)^2*(sphereHeight (q:EBP.avSpatial) u)^2
+  let A : EBP.AX84.UnitSphere → ℝ := fun u => (sphereHeight ((p:EBP.avSpatial)+(q:EBP.avSpatial)) u)^4
+  let B : EBP.AX84.UnitSphere → ℝ := fun u => (sphereHeight ((p:EBP.avSpatial)-(q:EBP.avSpatial)) u)^4
+  let μ := EBP.AX84.sphereMeasure
+  have hAi : Integrable A μ := shear_height_integrable_power _ 4
+  have hBi : Integrable B μ := shear_height_integrable_power _ 4
+  have hPi : Integrable P μ := shear_height_integrable_power _ 4
+  have hQi : Integrable Q μ := shear_height_integrable_power _ 4
+  have hMi : Integrable M μ := shear_mixed_height_integrable p q
+  have h2P : Integrable (fun u => 2*P u) μ := hPi.const_mul 2
+  have h2Q : Integrable (fun u => 2*Q u) μ := hQi.const_mul 2
+  have h12M : Integrable (fun u => 12*M u) μ := hMi.const_mul 12
+  have h2PQ : Integrable (fun u => 2*P u+2*Q u) μ := h2P.add h2Q
+  have hleft : (∫ u,A u+B u ∂μ)=(∫ u,A u ∂μ)+(∫ u,B u ∂μ) := integral_add hAi hBi
+  have hright : (∫ u,2*P u+2*Q u+12*M u ∂μ)=
+      2*(∫ u,P u ∂μ)+2*(∫ u,Q u ∂μ)+12*(∫ u,M u ∂μ) := by
+    calc
+      _ = (∫ u,2*P u+2*Q u ∂μ)+(∫ u,12*M u ∂μ) := integral_add h2PQ h12M
+      _ = ((∫ u,2*P u ∂μ)+(∫ u,2*Q u ∂μ))+(∫ u,12*M u ∂μ) := by
+        rw [show (∫ u,2*P u+2*Q u ∂μ)=(∫ u,2*P u ∂μ)+(∫ u,2*Q u ∂μ) from integral_add h2P h2Q]
+      _ = _ := by simp only [integral_const_mul]
+  change (∫ u,A u+B u ∂μ)=(∫ u,2*P u+2*Q u+12*M u ∂μ) at hi
+  rw [hleft,hright] at hi
+  change (∫ u,A u ∂μ)=4*(4*Real.pi/5) at ha
+  change (∫ u,B u ∂μ)=4*(4*Real.pi/5) at hb
+  change (∫ u,P u ∂μ)=4*Real.pi/5 at hp
+  change (∫ u,Q u ∂μ)=4*Real.pi/5 at hq
+  rw [ha,hb,hp,hq] at hi
+  change (∫ u,M u ∂μ)=4*Real.pi/15
   linarith
 
 -- The normal-window limit may now be written with actual spherical moments.
