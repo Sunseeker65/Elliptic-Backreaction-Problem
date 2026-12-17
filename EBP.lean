@@ -91465,3 +91465,492 @@ set_option maxHeartbeats 50000000 in
 
 set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX148.shear_geometric_moment_window_limit
+
+namespace EBP.AX149
+open Filter Set Topology MeasureTheory
+open scoped Topology
+open EBP.AX148 EBP.AX144
+noncomputable section
+set_option maxHeartbeats 16000000
+/-! AX149: conformal transport of the projected shear channel.
+External physical input: conformal covariance of the renormalized stress
+operator up to a central local tensor, in conformally related states
+(cf. arXiv:1603.06206). This is not an operator-valued distribution theorem
+in Lean. The pointwise kernel identification away from coincidence is an
+explicit premise. Restriction to the isotropic metric ansatz is not a TT
+perturbation, and the two conclusions are intentionally separated. -/
+
+-- Main theorem first: a nonvanishing conformal weight preserves the pole.
+theorem transported_pole (P K R C w : ℝ → ℝ) (b : ℝ)
+    (hK : FifthPole K b) (hw : ContinuousAt w 0) (hR : FifthPole R 0)
+    (hC : ∀ r > 0, C r = 0)
+    (hP : ∀ r > 0, P r = w r * K r + R r + C r) :
+    FifthPole P (w 0 * b) := by
+  have h₁ := fifth_pole_weight K w b hK hw
+  have h₂ := fifth_pole_small_remainder _ R _ h₁ hR
+  have h₃ := fifth_pole_contact _ C _ h₂ hC
+  unfold FifthPole at *
+  apply pole_eventual_eq _ _ _ h₃
+  filter_upwards [self_mem_nhdsWithin] with r hr
+  rw [hP r hr]
+
+theorem transported_obstruction (P K R C w : ℝ → ℝ) (b M : ℝ)
+    (hK : FifthPole K b) (hb : b ≠ 0) (hw : ContinuousAt w 0)
+    (hw0 : w 0 ≠ 0) (hR : FifthPole R 0) (hC : ∀ r > 0, C r = 0)
+    (hP : ∀ r > 0, P r = w r * K r + R r + C r) (hM : 0 ≤ M) :
+    ¬ ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |P r| ≤ M :=
+  fifth_pole_unbounded P _ M (transported_pole P K R C w b hK hw hR hC hP)
+    (mul_ne_zero hw0 hb) hM
+
+theorem transported_lower (P K R C w : ℝ → ℝ) (b : ℝ)
+    (hK : FifthPole K b) (hb : b ≠ 0) (hw : ContinuousAt w 0)
+    (hw0 : w 0 ≠ 0) (hR : FifthPole R 0) (hC : ∀ r > 0, C r = 0)
+    (hP : ∀ r > 0, P r = w r * K r + R r + C r) :
+    ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |w 0*b|/2 ≤ r^5*|P r| :=
+  fifth_pole_lower P _ (transported_pole P K R C w b hK hw hR hC hP)
+    (mul_ne_zero hw0 hb)
+
+-- Central anomaly terms cancel at the algebraic, two-endpoint level.
+theorem central_shift_commutator {A : Type*} [Ring A] (X Y U V : A)
+    (hU : ∀ Z : A, U*Z = Z*U) (hV : ∀ Z : A, V*Z = Z*V) :
+    (X+U)*(Y+V)-(Y+V)*(X+U)=X*Y-Y*X := by
+  simp only [add_mul,mul_add,hU Y,hV X,hU V]
+  abel
+
+theorem scaled_shift_commutator {A : Type*} [Ring A] (X Y a b U V : A)
+    (ha : ∀ Z : A, a*Z = Z*a) (hb : ∀ Z : A, b*Z = Z*b)
+    (hU : ∀ Z : A, U*Z = Z*U) (hV : ∀ Z : A, V*Z = Z*V) :
+    (a*X+U)*(b*Y+V)-(b*Y+V)*(a*X+U)=a*b*(X*Y-Y*X) := by
+  rw [central_shift_commutator _ _ U V hU hV]
+  calc
+    _ = a*(X*b)*Y-b*(Y*a)*X := by noncomm_ring
+    _ = a*(b*X)*Y-b*(a*Y)*X := by rw [hb X,ha Y]
+    _ = a*b*(X*Y)-b*a*(Y*X) := by noncomm_ring
+    _ = _ := by rw [hb a]; noncomm_ring
+
+-- Lower covariant stress components have weight a^-2, orthonormal ones a^-4.
+def covWeight (a : ℝ) : ℝ := 1/a^2
+def frameWeight (a : ℝ) : ℝ := 1/a^4
+def sourceVolume (a : ℝ) : ℝ := a^4
+
+theorem frame_weight_from_covariant (a : ℝ) (ha : a ≠ 0) :
+    covWeight a * covWeight a = frameWeight a := by
+  unfold covWeight frameWeight
+  field_simp [ha]
+  <;> ring
+
+theorem cov_weight_positive (a : ℝ) (ha : 0 < a) : 0 < covWeight a := by
+  unfold covWeight
+  positivity
+
+theorem frame_weight_positive (a : ℝ) (ha : 0 < a) : 0 < frameWeight a := by
+  unfold frameWeight
+  positivity
+
+theorem frame_weight_ne (a : ℝ) (ha : a ≠ 0) : frameWeight a ≠ 0 := by
+  unfold frameWeight
+  exact div_ne_zero one_ne_zero (pow_ne_zero 4 ha)
+
+theorem source_weight_cancellation (a : ℝ) (ha : a ≠ 0) :
+    sourceVolume a * frameWeight a = 1 := by
+  unfold sourceVolume frameWeight
+  field_simp [ha]
+
+theorem frame_pair_weight (a b : ℝ) (ha : a ≠ 0) (hb : b ≠ 0) :
+    frameWeight a * frameWeight b = frameWeight (a*b) := by
+  unfold frameWeight
+  field_simp [ha,hb]
+  <;> ring
+
+theorem frame_weight_continuous (a : ℝ → ℝ) (ha : ContinuousAt a 0) (hn : a 0 ≠ 0) :
+    ContinuousAt (fun r => frameWeight (a r)) 0 := by
+  unfold frameWeight
+  exact continuousAt_const.div (ha.pow 4) (pow_ne_zero 4 hn)
+
+theorem dimensionless_source_cancellation (a b K : ℝ) (hb : b ≠ 0) :
+    sourceVolume b * (frameWeight a * frameWeight b * K) = frameWeight a * K := by
+  calc
+    _ = (sourceVolume b * frameWeight b)*(frameWeight a*K) := by ring
+    _ = _ := by rw [source_weight_cancellation b hb,one_mul]
+
+theorem dimensionless_source_with_remainder (a b K R : ℝ) (hb : b ≠ 0) :
+    sourceVolume b * (frameWeight a * frameWeight b * K + R) =
+      frameWeight a * K + sourceVolume b * R := by
+  rw [mul_add,dimensionless_source_cancellation a b K hb]
+
+-- Genuine fourth-or-lower scaling is sufficient; no pointwise vanishing needed.
+theorem fourth_scaled_remainder (R : ℝ → ℝ) (L : ℝ)
+    (h : Tendsto (fun r => r^4*R r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 L)) : FifthPole R 0 := by
+  have hr : Tendsto (fun r : ℝ => r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) :=
+    tendsto_id.mono_left nhdsWithin_le_nhds
+  unfold FifthPole Pole
+  simpa only [zero_mul] using hr.mul h
+
+theorem continuous_remainder (R : ℝ → ℝ) (hR : ContinuousAt R 0) : FifthPole R 0 :=
+  fifth_pole_from_first R 0 (pole_regular R hR)
+
+theorem weighted_remainder (R w : ℝ → ℝ) (hR : FifthPole R 0) (hw : ContinuousAt w 0) :
+    FifthPole (fun r => w r*R r) 0 := by
+  simpa only [mul_zero] using fifth_pole_weight R w 0 hR hw
+
+theorem remainder_add (R S : ℝ → ℝ) (hR : FifthPole R 0) (hS : FifthPole S 0) :
+    FifthPole (fun r => R r+S r) 0 := by
+  simpa only [add_zero] using fifth_pole_add R S 0 0 hR hS
+
+theorem remainder_sub (R S : ℝ → ℝ) (hR : FifthPole R 0) (hS : FifthPole S 0) :
+    FifthPole (fun r => R r-S r) 0 := by
+  simpa only [sub_zero] using fifth_pole_sub R S 0 0 hR hS
+
+-- Inverse powers with continuous amplitudes through degree four are lower order.
+theorem inverse_power_remainder (f : ℝ → ℝ) (n m : ℕ) (hm : 0 < m)
+    (hnm : n+m=5) (hf : ContinuousAt f 0) : FifthPole (fun r => f r/r^n) 0 := by
+  have H : ContinuousAt (fun r : ℝ => r^m*f r) 0 := by fun_prop
+  have hlim := H.tendsto.mono_left (nhdsWithin_le_nhds : 𝓝[Ioi (0:ℝ)] 0 ≤ 𝓝 0)
+  have hm0 : m ≠ 0 := Nat.ne_of_gt hm
+  have hz : (0:ℝ)^m*f 0 = 0 := by rw [zero_pow hm0,zero_mul]
+  change Tendsto (fun r : ℝ => r^m*f r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 ((0:ℝ)^m*f 0)) at hlim
+  rw [hz] at hlim
+  unfold FifthPole Pole
+  apply hlim.congr'
+  filter_upwards [self_mem_nhdsWithin] with r hr
+  have hr0 : r ≠ 0 := ne_of_gt hr
+  calc
+    r^m*f r = (r^n*r^m)*f r/r^n := by field_simp [hr0]
+    _ = r*(r^4*(f r/r^n)) := by rw [← pow_add,hnm]; ring
+
+theorem inverse_four_remainder (f : ℝ → ℝ) (hf : ContinuousAt f 0) :
+    FifthPole (fun r => f r/r^4) 0 := inverse_power_remainder f 4 1 (by decide) (by decide) hf
+
+theorem inverse_three_remainder (f : ℝ → ℝ) (hf : ContinuousAt f 0) :
+    FifthPole (fun r => f r/r^3) 0 := inverse_power_remainder f 3 2 (by decide) (by decide) hf
+
+theorem inverse_two_remainder (f : ℝ → ℝ) (hf : ContinuousAt f 0) :
+    FifthPole (fun r => f r/r^2) 0 := inverse_power_remainder f 2 3 (by decide) (by decide) hf
+
+theorem inverse_one_remainder (f : ℝ → ℝ) (hf : ContinuousAt f 0) :
+    FifthPole (fun r => f r/r) 0 := by
+  simpa only [pow_one] using inverse_power_remainder f 1 4 (by decide) (by decide) hf
+
+-- Logarithmic and general remainders are allowed when their scaled limit is supplied.
+theorem scaled_remainder (R : ℝ → ℝ)
+    (h : Tendsto (fun r => r^5*R r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0)) : FifthPole R 0 := by
+  unfold FifthPole Pole
+  exact h.congr' (Eventually.of_forall (fun r => by ring))
+
+-- A regular change of time coordinate r ↦ r*q(r) can be treated exactly.
+def lagWeight (q : ℝ → ℝ) (r : ℝ) : ℝ := 1/(q r)^5
+
+theorem lag_weight_continuous (q : ℝ → ℝ) (hq : ContinuousAt q 0) (hn : q 0 ≠ 0) :
+    ContinuousAt (lagWeight q) 0 := by
+  unfold lagWeight
+  exact continuousAt_const.div (hq.pow 5) (pow_ne_zero 5 hn)
+
+theorem lag_weight_nonzero (q : ℝ → ℝ) (hn : q 0 ≠ 0) : lagWeight q 0 ≠ 0 := by
+  unfold lagWeight
+  exact div_ne_zero one_ne_zero (pow_ne_zero 5 hn)
+
+theorem lag_exact (q : ℝ → ℝ) (c r : ℝ) :
+    shearProjected c (r*q r) = lagWeight q r * shearProjected c r := by
+  unfold shearProjected lagWeight
+  rw [mul_pow]
+  by_cases hr : r = 0
+  · simp [hr]
+  by_cases hq : q r = 0
+  · simp [hq]
+  field_simp [hr,hq]
+  <;> ring
+
+theorem lag_pole (q : ℝ → ℝ) (c : ℝ) (hq : ContinuousAt q 0) (hn : q 0 ≠ 0) :
+    FifthPole (fun r => shearProjected c (r*q r)) (lagWeight q 0*shearCoefficient c) := by
+  have H := fifth_pole_weight (shearProjected c) (lagWeight q) _ (fifth_pole_exact c)
+    (lag_weight_continuous q hq hn)
+  unfold FifthPole at *
+  exact pole_eventual_eq _ _ _ H (Eventually.of_forall (fun r => (lag_exact q c r).symm))
+
+theorem lag_transported_obstruction (P R C w q : ℝ → ℝ) (c M : ℝ)
+    (hc : c ≠ 0) (hw : ContinuousAt w 0) (hw0 : w 0 ≠ 0)
+    (hq : ContinuousAt q 0) (hq0 : q 0 ≠ 0) (hR : FifthPole R 0)
+    (hC : ∀ r > 0, C r = 0) (hM : 0 ≤ M)
+    (hP : ∀ r > 0, P r = w r*shearProjected c (r*q r)+R r+C r) :
+    ¬ ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |P r| ≤ M :=
+  transported_obstruction P _ R C w _ (lag_pole q c hq hq0)
+    (mul_ne_zero (lag_weight_nonzero q hq0) (shear_coefficient_nonzero c hc)) hw hw0 hR hC hP hM
+
+-- In proper time the source measure is a^3, not a^4.
+def properWeight (a b : ℝ) : ℝ := frameWeight a / b
+
+theorem proper_source_cancellation (a b K : ℝ) (hb : b ≠ 0) :
+    b^3*(frameWeight a*frameWeight b*K) = properWeight a b*K := by
+  unfold frameWeight properWeight
+  field_simp [hb]
+  <;> ring
+
+theorem proper_weight_continuous (a : ℝ) (b : ℝ → ℝ)
+    (hb : ContinuousAt b 0) (hn : b 0 ≠ 0) :
+    ContinuousAt (fun r => properWeight a (b r)) 0 := by
+  unfold properWeight
+  exact continuousAt_const.div hb hn
+
+theorem proper_weight_ne (a b : ℝ) (ha : a ≠ 0) (hb : b ≠ 0) : properWeight a b ≠ 0 :=
+  div_ne_zero (frame_weight_ne a ha) hb
+
+theorem proper_coefficient_cancellation (a : ℝ) (ha : a ≠ 0) :
+    properWeight a a * (1/(1/a)^5) = 1 := by
+  unfold properWeight frameWeight
+  field_simp [ha]
+  <;> ring
+
+theorem proper_time_pole (P R C b q : ℝ → ℝ) (a c : ℝ)
+    (ha : a ≠ 0) (hb : ContinuousAt b 0) (hb0 : b 0=a)
+    (hq : ContinuousAt q 0) (hq0 : q 0=1/a) (hR : FifthPole R 0)
+    (hC : ∀ r > 0, C r=0)
+    (hP : ∀ r > 0, P r=properWeight a (b r)*shearProjected c (r*q r)+R r+C r) :
+    FifthPole P (shearCoefficient c) := by
+  have hbn : b 0 ≠ 0 := by rw [hb0]; exact ha
+  have hqn : q 0 ≠ 0 := by rw [hq0]; exact div_ne_zero one_ne_zero ha
+  have H := transported_pole P _ R C (fun r => properWeight a (b r)) _
+    (lag_pole q c hq hqn) (proper_weight_continuous a b hb hbn) hR hC hP
+  have Hcoef : properWeight a (b 0)*(lagWeight q 0*shearCoefficient c)=shearCoefficient c := by
+    rw [hb0,lagWeight,hq0,← mul_assoc,proper_coefficient_cancellation a ha,one_mul]
+  rw [Hcoef] at H
+  exact H
+
+theorem proper_time_obstruction (P R C b q : ℝ → ℝ) (a c M : ℝ)
+    (ha : a ≠ 0) (hc : c ≠ 0) (hb : ContinuousAt b 0) (hb0 : b 0=a)
+    (hq : ContinuousAt q 0) (hq0 : q 0=1/a) (hR : FifthPole R 0)
+    (hC : ∀ r > 0, C r=0) (hM : 0 ≤ M)
+    (hP : ∀ r > 0, P r=properWeight a (b r)*shearProjected c (r*q r)+R r+C r) :
+    ¬ ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |P r|≤M :=
+  fifth_pole_unbounded P _ M (proper_time_pole P R C b q a c ha hb hb0 hq hq0 hR hC hP)
+    (shear_coefficient_nonzero c hc) hM
+
+-- The local metric block is a genuine non-isotropic transverse shear.
+def spatialBlock (a p q e x y : ℝ) : ℝ := a^2*((1+e*p)*x^2+2*e*q*x*y+(1-e*p)*y^2)
+
+theorem spatial_block_first (a p q x y : ℝ) :
+    HasDerivAt (fun e => spatialBlock a p q e x y) (a^2*EBP.AX129.ttVertex p q x y) 0 := by
+  have H := ((hasDerivAt_id (0:ℝ)).mul_const (a^2*EBP.AX129.ttVertex p q x y)).const_add (a^2*(x^2+y^2))
+  have he : (fun e : ℝ => spatialBlock a p q e x y) =
+      (fun e : ℝ => a^2*(x^2+y^2)+e*(a^2*EBP.AX129.ttVertex p q x y)) := by
+    funext e
+    unfold spatialBlock EBP.AX129.ttVertex
+    ring
+  rw [he]
+  exact H
+
+theorem pure_shear_nonzero (a q : ℝ) (ha : a ≠ 0) (hq : q ≠ 0) :
+    a^2*EBP.AX129.ttVertex 0 q 1 1 ≠ 0 := by
+  have H : a^2*EBP.AX129.ttVertex 0 q 1 1 = a^2*(2*q) := by unfold EBP.AX129.ttVertex; ring
+  rw [H]
+  exact mul_ne_zero (pow_ne_zero 2 ha) (mul_ne_zero (by norm_num) hq)
+
+theorem shear_trace_free (a p q : ℝ) :
+    a^2*EBP.AX129.ttVertex p q 1 0 + a^2*EBP.AX129.ttVertex p q 0 1=0 := by
+  rw [← mul_add,EBP.AX129.tt_vertex_trace_free,mul_zero]
+
+theorem isotropic_block_has_no_shear (a e x y : ℝ) :
+    spatialBlock a 0 0 e x y=a^2*(x^2+y^2) := by unfold spatialBlock; ring
+
+theorem isotropic_excludes_nonzero_shear (a p q s : ℝ) (ha : a ≠ 0)
+    (h : ∀ x y : ℝ, a^2*EBP.AX129.ttVertex p q x y=s*(x^2+y^2)) : p=0 ∧ q=0 ∧ s=0 := by
+  have h₁ := h 1 0
+  have h₂ := h 0 1
+  have h₃ := h 1 1
+  norm_num [EBP.AX129.ttVertex] at h₁ h₂ h₃
+  have hs : s=0 := by linarith
+  have hp : a^2*p=0 := by linarith
+  have hq : a^2*q=0 := by nlinarith
+  exact ⟨(mul_eq_zero.mp hp).resolve_left (pow_ne_zero 2 ha),
+    (mul_eq_zero.mp hq).resolve_left (pow_ne_zero 2 ha),hs⟩
+
+
+-- Quantitative domination: an actual estimate of the scaled remainder suffices.
+theorem dominated_remainder (R B : ℝ → ℝ)
+    (hB : Tendsto B (𝓝[Ioi (0:ℝ)] 0) (𝓝 0))
+    (hR : ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |r^5*R r| ≤ B r) : FifthPole R 0 := by
+  apply scaled_remainder
+  apply squeeze_zero_norm' _ hB
+  simpa only [Real.norm_eq_abs] using hR
+
+theorem dominated_remainder_power (R : ℝ → ℝ) (M : ℝ) (k : ℕ) (hk : k ≠ 0)
+    (hR : ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |r^5*R r| ≤ M*r^k) : FifthPole R 0 := by
+  apply dominated_remainder R (fun r => M*r^k) _ hR
+  have h : ContinuousAt (fun r : ℝ => M*r^k) 0 := by fun_prop
+  simpa only [zero_pow hk,mul_zero] using h.tendsto.mono_left (nhdsWithin_le_nhds : 𝓝[Ioi (0:ℝ)] 0 ≤ 𝓝 0)
+
+-- The conformal factor can be extracted before the regulator limit.
+-- This uses an actual Bochner integral over the spatial measure.
+theorem spatial_source_transport {X : Type*} [MeasurableSpace X]
+    (μ : MeasureTheory.Measure X) (a b : ℝ) (F : X → ℝ) (hb : b ≠ 0) :
+    (∫ x, sourceVolume b*(frameWeight a*frameWeight b*F x) ∂μ) =
+      frameWeight a*(∫ x, F x ∂μ) := by
+  have H : (fun x => sourceVolume b*(frameWeight a*frameWeight b*F x)) =
+      (fun x => frameWeight a*F x) := funext (fun x => dimensionless_source_cancellation a b (F x) hb)
+  rw [H,MeasureTheory.integral_const_mul]
+
+theorem proper_spatial_transport {X : Type*} [MeasurableSpace X]
+    (μ : MeasureTheory.Measure X) (a b : ℝ) (F : X → ℝ) (hb : b ≠ 0) :
+    (∫ x, b^3*(frameWeight a*frameWeight b*F x) ∂μ) =
+      properWeight a b*(∫ x, F x ∂μ) := by
+  have H : (fun x => b^3*(frameWeight a*frameWeight b*F x)) =
+      (fun x => properWeight a b*F x) := funext (fun x => proper_source_cancellation a b (F x) hb)
+  rw [H,MeasureTheory.integral_const_mul]
+
+theorem spatial_regulator_transport {X : Type*} [MeasurableSpace X]
+    (μ : MeasureTheory.Measure X) (a b : ℝ) (F : ℕ → X → ℝ) (L : ℝ) (hb : b ≠ 0)
+    (h : Tendsto (fun n => ∫ x, F n x ∂μ) atTop (𝓝 L)) :
+    Tendsto (fun n => ∫ x, sourceVolume b*(frameWeight a*frameWeight b*F n x) ∂μ)
+      atTop (𝓝 (frameWeight a*L)) := by
+  have H := h.const_mul (frameWeight a)
+  apply H.congr'
+  exact Eventually.of_forall (fun n => (spatial_source_transport μ a b (F n) hb).symm)
+
+-- Exact decoupling of the two channels in the existing massless trace algebra.
+theorem massless_trace_channel_zero {A : Type*} [Ring A] [Algebra ℂ A]
+    (Q S : A) (u v : ℂ) :
+    EBP.AX129.comm (EBP.AX132.traceObservable 0 Q u) (EBP.AX132.traceObservable 0 S v)=0 :=
+  EBP.AX132.trace_commutator_massless Q S u v
+
+end
+end EBP.AX149
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.transported_pole
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.transported_obstruction
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.transported_lower
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.central_shift_commutator
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.scaled_shift_commutator
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.frame_weight_from_covariant
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.cov_weight_positive
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.frame_weight_positive
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.frame_weight_ne
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.source_weight_cancellation
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.frame_pair_weight
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.frame_weight_continuous
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.dimensionless_source_cancellation
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.dimensionless_source_with_remainder
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.fourth_scaled_remainder
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.continuous_remainder
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.weighted_remainder
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.remainder_add
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.remainder_sub
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.inverse_power_remainder
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.inverse_four_remainder
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.inverse_three_remainder
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.inverse_two_remainder
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.inverse_one_remainder
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.scaled_remainder
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.lag_weight_continuous
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.lag_weight_nonzero
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.lag_exact
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.lag_pole
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.lag_transported_obstruction
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.proper_source_cancellation
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.proper_weight_continuous
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.proper_weight_ne
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.proper_coefficient_cancellation
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.proper_time_pole
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.proper_time_obstruction
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.spatial_block_first
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.pure_shear_nonzero
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.shear_trace_free
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.isotropic_block_has_no_shear
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.isotropic_excludes_nonzero_shear
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.dominated_remainder
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.dominated_remainder_power
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.spatial_source_transport
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.proper_spatial_transport
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.spatial_regulator_transport
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX149.massless_trace_channel_zero
