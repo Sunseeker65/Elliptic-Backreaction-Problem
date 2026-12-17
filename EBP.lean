@@ -90774,17 +90774,21 @@ theorem shifted_monomial_derivative (z x c : ℂ) (a b : ℕ) (hz : z≠0) :
     HasDerivAt (shiftedMonomial z x c a b)
       ((c*(a:ℂ)*x^(a-1)*z^b-c*x^a*((b:ℂ)*z^(b-1)*(2*x)))/(z^b)^2) x := by
   have hpow : HasDerivAt (fun t : ℂ => t^a) ((a:ℂ)*x^(a-1)) x := by
-    simpa only [id_eq,mul_one] using ((hasDerivAt_id x).pow a)
+    apply ((hasDerivAt_id x).pow a).congr_deriv
+    dsimp [id]
+    ring
   have H : HasDerivAt (fun t : ℂ => c*t^a) (c*((a:ℂ)*x^(a-1))) x := hpow.const_mul c
   have D : HasDerivAt (fun t : ℂ => (shiftZ z x t)^b)
       ((b:ℂ)*z^(b-1)*(2*x)) x := by
-    simpa only [shift_z_value] using ((shift_z_derivative z x).pow b)
+    apply ((shift_z_derivative z x).pow b).congr_deriv
+    simp only [shift_z_value]; ring
   have hn : (shiftZ z x x)^b ≠ 0 := by
     rw [shift_z_value]
     exact pow_ne_zero b hz
   have J := H.div D hn
   change HasDerivAt (fun t : ℂ => c*t^a/(shiftZ z x t)^b) _ x
-  simpa only [shift_z_value,mul_assoc] using J
+  apply J.congr_deriv
+  simp only [shift_z_value]; ring
 
 theorem w0_to_w1 (z x : ℂ) (hz : z≠0) :
     HasDerivAt (fun t : ℂ => w0 (shiftZ z x t)) (w1 z x) x := by
