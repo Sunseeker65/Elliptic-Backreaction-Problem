@@ -89288,3 +89288,551 @@ set_option maxHeartbeats 50000000 in
 
 set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX146.principal_contact_pair
+
+
+
+/-! AX147: finite quadratic CCR Kubo identification, normal-channel contraction,
+ spatial pushforward and noncancellation. The actual curved-spacetime stress
+ tensor's regulated two-point jet expansion is NOT asserted here. In particular
+ derivative jets can carry higher poles; the real simple-pole sector below
+ does not exhaust the full stress response. -/
+namespace EBP.AX147
+open Filter Set MeasureTheory Topology
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 16000000
+open EBP.AX144 EBP.AX146 EBP.AX135
+
+section CCR
+variable {A : Type*} [Ring A] [Algebra ℂ A]
+
+def quadraticVertex {ι : Type*} (s : Finset ι) (a b : ι → A) (u : ι → ℂ) : A :=
+  ∑ i ∈ s, u i • (a i*b i)
+
+def wickJump (a b c d ar br cr dr : ℂ) : ℂ := a*d+b*c-ar*dr-br*cr
+
+theorem vertex_wick_exact {ι κ : Type*} (s : Finset ι) (t : Finset κ)
+    (ω : A →ₗ[ℂ] ℂ) (hω : ω 1=1) (a b : ι → A) (c d : κ → A)
+    (u : ι → ℂ) (v : κ → ℂ) (ac ad bc bd : ι → κ → ℂ)
+    (hac : ∀ i∈s,∀ j∈t, EBP.AX129.comm (a i) (c j)=ac i j • (1:A))
+    (had : ∀ i∈s,∀ j∈t, EBP.AX129.comm (a i) (d j)=ad i j • (1:A))
+    (hbc : ∀ i∈s,∀ j∈t, EBP.AX129.comm (b i) (c j)=bc i j • (1:A))
+    (hbd : ∀ i∈s,∀ j∈t, EBP.AX129.comm (b i) (d j)=bd i j • (1:A)) :
+    ω (EBP.AX129.comm (quadraticVertex s a b u) (quadraticVertex t c d v)) =
+      ∑ i∈s,∑ j∈t,(u i*v j)*wickJump (ω (a i*c j)) (ω (a i*d j)) (ω (b i*c j)) (ω (b i*d j))
+       (ω (c j*a i)) (ω (d j*a i)) (ω (c j*b i)) (ω (d j*b i)) := by
+  unfold quadraticVertex
+  rw [EBP.AX130.quadratic_vertex_commutator]
+  simp only [map_sum,map_smul,smul_eq_mul]
+  apply Finset.sum_congr rfl
+  intro i hi
+  apply Finset.sum_congr rfl
+  intro j hj
+  rw [EBP.AX130.quadratic_wick_difference ω hω (a i) (b i) (c j) (d j)
+    (ac i j) (ad i j) (bc i j) (bd i j) (hac i hi j hj) (had i hi j hj) (hbc i hi j hj) (hbd i hi j hj)]
+  unfold wickJump
+  ring
+
+theorem kubo_slope_orientation (ω : A →ₗ[ℂ] ℂ) (X B Y : A) :
+    EBP.AX129.vertexSlope ω (Complex.I • B) X Y=ω Y-Complex.I*ω (EBP.AX129.comm X B) := by
+  rw [EBP.AX129.slope_metric_vertex]
+  simp only [EBP.AX129.comm,map_sub]
+  ring
+
+theorem kubo_variation_ccr (ω : A →ₗ[ℂ] ℂ) (X B Y : A) :
+    Tendsto (fun e : ℝ => (EBP.AX129.regulatedExpectation ω (Complex.I • B) X Y e-ω X)/(e:ℂ))
+      (𝓝[≠] (0:ℝ)) (𝓝 (ω Y-Complex.I*ω (EBP.AX129.comm X B))) := by
+  rw [← kubo_slope_orientation]
+  exact EBP.AX129.expectation_first_variation ω (Complex.I • B) X Y
+
+theorem kubo_central_left (ω : A →ₗ[ℂ] ℂ) (X B Y : A) (z : ℂ) :
+    EBP.AX129.vertexSlope ω (Complex.I • B) (X+z • (1:A)) Y=
+    EBP.AX129.vertexSlope ω (Complex.I • B) X Y := by
+  rw [kubo_slope_orientation,kubo_slope_orientation]
+  rw [EBP.AX129.comm_add_left, EBP.AX130.comm_smul_left]
+  simp [EBP.AX129.comm]
+
+theorem kubo_central_right (ω : A →ₗ[ℂ] ℂ) (X B Y : A) (z : ℂ) :
+    EBP.AX129.vertexSlope ω (Complex.I • (B+z • (1:A))) X Y=
+    EBP.AX129.vertexSlope ω (Complex.I • B) X Y := by
+  rw [kubo_slope_orientation,kubo_slope_orientation]
+  rw [EBP.AX129.comm_add_right, EBP.AX130.comm_smul_right]
+  simp [EBP.AX129.comm]
+
+theorem kubo_contact_difference (ω : A →ₗ[ℂ] ℂ) (X B Y Z : A) :
+    EBP.AX129.vertexSlope ω (Complex.I • B) X (Y+Z)-
+      EBP.AX129.vertexSlope ω (Complex.I • B) X Y=ω Z :=
+  EBP.AX129.slope_contact ω (Complex.I • B) X Y Z
+
+theorem kubo_local_zero (ω : A →ₗ[ℂ] ℂ) (X B : A) (h : EBP.AX129.comm X B=0) :
+    EBP.AX129.vertexSlope ω (Complex.I • B) X 0=0 := by
+  rw [kubo_slope_orientation,h]
+  simp
+
+end CCR
+
+section NormalContraction
+open EBP.AX135
+
+def normalPair (z a b : ℂ) : ℂ := a/z+b
+
+theorem normal_pair_product (z a b c d : ℂ) (hz : z≠0) :
+    normalPair z a b*normalPair z c d=a*c/z^2+(a*d+b*c)/z+b*d := by
+  unfold normalPair
+  (field_simp [hz]; ring)
+
+theorem mixed_pair_jump (e x : ℝ) (a b c d : ℂ) (he : 0<e) :
+    normalPair (normalPlus e x) a b*normalPair (normalPlus e x) c d-
+    normalPair (normalMinus e x) a b*normalPair (normalMinus e x) c d=
+      2*Complex.I*(a*c*(normalDeltaPrime e x:ℂ)-(a*d+b*c)*(normalDelta e x:ℂ)) := by
+  rw [normal_pair_product _ _ _ _ _ (normal_plus_ne e x he.ne'),
+      normal_pair_product _ _ _ _ _ (normal_minus_ne e x he.ne')]
+  calc
+    _=a*c*(1/(normalPlus e x)^2-1/(normalMinus e x)^2)+
+      (a*d+b*c)*(1/normalPlus e x-1/normalMinus e x) := by ring
+    _=_ := by rw [normal_double_jump e x he,normal_simple_jump e x he]; ring
+
+def doubleCoefficient (a b c d : ℝ) : ℝ := 2*(a*d+b*c)
+def simpleCoefficient (a b c d A B C D : ℝ) : ℝ := -2*(a*D+A*d+b*C+B*c)
+
+theorem normal_wick_kubo_exact (e x a b c d A B C D : ℝ) (he : 0<e) :
+    -Complex.I*wickJump
+      (normalPair (normalPlus e x) a A) (normalPair (normalPlus e x) b B)
+      (normalPair (normalPlus e x) c C) (normalPair (normalPlus e x) d D)
+      (normalPair (normalMinus e x) a A) (normalPair (normalMinus e x) b B)
+      (normalPair (normalMinus e x) c C) (normalPair (normalMinus e x) d D) =
+      ((doubleCoefficient a b c d*normalDeltaPrime e x+
+        simpleCoefficient a b c d A B C D*normalDelta e x:ℝ):ℂ) := by
+  unfold wickJump doubleCoefficient simpleCoefficient
+  have h₁ := mixed_pair_jump e x (a:ℂ) A d D he
+  have h₂ := mixed_pair_jump e x (b:ℂ) B c C he
+  push_cast
+  linear_combination -Complex.I*h₁-Complex.I*h₂ -
+    (2*((a:ℂ)*d+b*c)*(normalDeltaPrime e x:ℂ)-2*((a:ℂ)*D+A*d+b*C+B*c)*(normalDelta e x:ℂ))*Complex.I_sq
+
+-- Explicit finite real residue contractions and independent regular jets.
+def residueTensor {ι : Type*} (s : Finset ι) (w a b c d : ι → ℝ) : ℝ :=
+  ∑ i∈s,w i*doubleCoefficient (a i) (b i) (c i) (d i)
+
+def regularTensor {ι : Type*} (s : Finset ι) (w a b c d A B C D : ι → ℝ) : ℝ :=
+  ∑ i∈s,w i*simpleCoefficient (a i) (b i) (c i) (d i) (A i) (B i) (C i) (D i)
+
+theorem residue_tensor_regular_independent {ι : Type*} (s : Finset ι) (w a b c d : ι → ℝ)
+    (A B C D E F G H : ι → ℝ) :
+    regularTensor s w a b c d (fun i => A i+E i) (fun i => B i+F i) (fun i => C i+G i) (fun i => D i+H i)=
+      regularTensor s w a b c d A B C D+regularTensor s w a b c d E F G H := by
+  unfold regularTensor
+  rw [← Finset.sum_add_distrib]
+  apply Finset.sum_congr rfl
+  intro i _
+  unfold simpleCoefficient
+  ring
+
+theorem normal_tensor_contraction {ι : Type*} (s : Finset ι) (w a b c d A B C D : ι → ℝ) (e x : ℝ) :
+    (∑ i∈s,w i*(doubleCoefficient (a i) (b i) (c i) (d i)*normalDeltaPrime e x+
+      simpleCoefficient (a i) (b i) (c i) (d i) (A i) (B i) (C i) (D i)*normalDelta e x))=
+    residueTensor s w a b c d*normalDeltaPrime e x+regularTensor s w a b c d A B C D*normalDelta e x := by
+  unfold residueTensor regularTensor
+  simp only [Finset.sum_mul,← Finset.sum_add_distrib]
+  apply Finset.sum_congr rfl
+  intro i _
+  ring
+
+theorem double_coefficient_exchange (a b c d : ℝ) : doubleCoefficient a b c d=doubleCoefficient d c b a := by
+  unfold doubleCoefficient
+  ring
+
+theorem double_coefficient_diagonal (a b : ℝ) : doubleCoefficient a b b a=2*(a^2+b^2) := by
+  unfold doubleCoefficient
+  ring
+
+theorem double_coefficient_diagonal_nonnegative (a b : ℝ) : 0≤doubleCoefficient a b b a := by
+  rw [double_coefficient_diagonal]
+  positivity
+
+theorem double_coefficient_diagonal_positive (a b : ℝ) (h : a≠0 ∨ b≠0) : 0<doubleCoefficient a b b a := by
+  rw [double_coefficient_diagonal]
+  rcases h with h | h
+  · nlinarith [sq_pos_of_ne_zero h,sq_nonneg b]
+  · nlinarith [sq_pos_of_ne_zero h,sq_nonneg a]
+
+theorem residue_diagonal_nonnegative {ι : Type*} (s : Finset ι) (w a b : ι → ℝ) (hw : ∀ i∈s,0≤w i) :
+    0≤residueTensor s w a b b a := by
+  unfold residueTensor
+  exact Finset.sum_nonneg (fun i hi => mul_nonneg (hw i hi) (double_coefficient_diagonal_nonnegative _ _))
+
+theorem residue_diagonal_positive {ι : Type*} (s : Finset ι) (w a b : ι → ℝ) (hw : ∀ i∈s,0≤w i)
+    (j : ι) (hj : j∈s) (hwj : 0<w j) (h : a j≠0 ∨ b j≠0) : 0<residueTensor s w a b b a := by
+  unfold residueTensor
+  exact lt_of_lt_of_le (mul_pos hwj (double_coefficient_diagonal_positive _ _ h))
+    (Finset.single_le_sum (fun i hi => mul_nonneg (hw i hi) (double_coefficient_diagonal_nonnegative _ _)) hj)
+
+end NormalContraction
+
+
+section ProjectedKubo
+-- F and G are the actual contracted real coefficients of the normal model.
+-- No assertion of the full derivative-field stress-tensor expansion is made.
+def projectedKubo (F G : EBP.avSpatial → ℝ) (r : ℝ) : ℝ :=
+  spatialPrincipal F r+spatialSimple G r
+
+theorem projected_kubo_pole (F G : EBP.avSpatial → ℝ) (hF : ContDiff ℝ 1 F)
+    (hcF : HasCompactSupport F) (hG : Continuous G) (hcG : HasCompactSupport G) :
+    Pole (projectedKubo F G) (-(Real.pi^2*F 0)) :=
+  spatial_mixed_pole F G hF hcF hG hcG
+
+theorem projected_kubo_lower (F G : EBP.avSpatial → ℝ) (hF : ContDiff ℝ 1 F)
+    (hcF : HasCompactSupport F) (hG : Continuous G) (hcG : HasCompactSupport G) (hn : F 0≠0) :
+    ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |-(Real.pi^2*F 0)|/(2*r)≤|projectedKubo F G r| :=
+  pole_inverse_lower _ _ (projected_kubo_pole F G hF hcF hG hcG)
+    (spatial_principal_coefficient_nonzero F hn)
+
+theorem projected_kubo_unbounded (F G : EBP.avSpatial → ℝ) (hF : ContDiff ℝ 1 F)
+    (hcF : HasCompactSupport F) (hG : Continuous G) (hcG : HasCompactSupport G) (hn : F 0≠0)
+    (M : ℝ) (hM : 0≤M) : ¬ ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |projectedKubo F G r|≤M := by
+  intro hb
+  exact spatial_principal_coefficient_nonzero F hn
+    (pole_bounded_zero _ _ M (projected_kubo_pole F G hF hcF hG hcG) hM hb)
+
+theorem projected_kubo_regular_independence (F G H : EBP.avSpatial → ℝ) (hF : ContDiff ℝ 1 F)
+    (hcF : HasCompactSupport F) (hG : Continuous G) (hcG : HasCompactSupport G)
+    (hH : Continuous H) (hcH : HasCompactSupport H) :
+    Pole (fun r => projectedKubo F G r-projectedKubo F H r) 0 :=
+  pole_difference_zero _ _ _ (projected_kubo_pole F G hF hcF hG hcG)
+    (projected_kubo_pole F H hF hcF hH hcH)
+
+theorem projected_kubo_contact (F G : EBP.avSpatial → ℝ) (C : ℝ → ℝ)
+    (hF : ContDiff ℝ 1 F) (hcF : HasCompactSupport F) (hG : Continuous G)
+    (hcG : HasCompactSupport G) (hC : ∀ r>0,C r=0) :
+    Pole (fun r => projectedKubo F G r+C r) (-(Real.pi^2*F 0)) :=
+  pole_contact _ _ _ (projected_kubo_pole F G hF hcF hG hcG) hC
+
+theorem projected_kubo_identification (F G : EBP.avSpatial → ℝ) (P : ℝ → ℝ)
+    (hF : ContDiff ℝ 1 F) (hcF : HasCompactSupport F) (hG : Continuous G)
+    (hcG : HasCompactSupport G) (hE : Pole (fun r => P r-projectedKubo F G r) 0) :
+    Pole P (-(Real.pi^2*F 0)) :=
+  EBP.AX145.approximate_physical_pole P _ _ (projected_kubo_pole F G hF hcF hG hcG) hE
+
+theorem projected_kubo_identification_obstruction (F G : EBP.avSpatial → ℝ) (P : ℝ → ℝ)
+    (hF : ContDiff ℝ 1 F) (hcF : HasCompactSupport F) (hG : Continuous G)
+    (hcG : HasCompactSupport G) (hE : Pole (fun r => P r-projectedKubo F G r) 0)
+    (hn : F 0≠0) (M : ℝ) (hM : 0≤M) : ¬ ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |P r|≤M := by
+  intro hb
+  exact spatial_principal_coefficient_nonzero F hn
+    (pole_bounded_zero P _ M (projected_kubo_identification F G P hF hcF hG hcG hE) hM hb)
+
+-- Exact regulator identity after pointwise contraction, prior to the limit.
+def ballKubo (e : ℝ) (F G : EBP.avSpatial → ℝ) (r R : ℝ) : ℝ :=
+  ∫ x in Metric.closedBall (0:EBP.avSpatial) R,
+    (F x*normalDeltaPrime e (‖x‖^2-r^2)+G x*normalDelta e (‖x‖^2-r^2))
+
+theorem ball_kubo_split (e : ℝ) (he : 0<e) (F G : EBP.avSpatial → ℝ)
+    (hF : Continuous F) (hG : Continuous G) (r R : ℝ) :
+    ballKubo e F G r R=spatialBall (normalDeltaPrime e) F r R+spatialBall (normalDelta e) G r R := by
+  have h₁ := spatial_ball_integrable (normalDeltaPrime e) F r R (normal_prime_continuous e he) hF
+  have h₂ := spatial_ball_integrable (normalDelta e) G r R (normal_delta_continuous e he) hG
+  rw [integrable_indicator_iff Metric.isClosed_closedBall.measurableSet] at h₁ h₂
+  unfold ballKubo spatialBall
+  exact integral_add h₁ h₂
+
+theorem ball_kubo_limit (e : ℕ → ℝ) (he : ∀ n,0<e n) (hz : Tendsto e atTop (𝓝 0))
+    (F G : EBP.avSpatial → ℝ) (hF : ContDiff ℝ 1 F) (hcF : HasCompactSupport F)
+    (hG : Continuous G) (hcG : HasCompactSupport G) (r R : ℝ) (hr : 0<r) (hR : r<R) :
+    Tendsto (fun n => ballKubo (e n) F G r R) atTop (𝓝 (projectedKubo F G r)) := by
+  have h := spatial_mixed_ball_limit e he hz F G hF hcF hG hcG r R hr hR
+  apply h.congr'
+  exact Eventually.of_forall (fun n => (ball_kubo_split (e n) (he n) F G hF.continuous hG r R).symm)
+
+-- A real normal Wick channel, with spatially varying residues and regular jets.
+def wickDensity (e : ℝ) (a b c d A B C D : EBP.avSpatial → ℝ) (r : ℝ) (x : EBP.avSpatial) : ℝ :=
+  (-Complex.I*wickJump
+    (normalPair (normalPlus e (‖x‖^2-r^2)) (a x) (A x))
+    (normalPair (normalPlus e (‖x‖^2-r^2)) (b x) (B x))
+    (normalPair (normalPlus e (‖x‖^2-r^2)) (c x) (C x))
+    (normalPair (normalPlus e (‖x‖^2-r^2)) (d x) (D x))
+    (normalPair (normalMinus e (‖x‖^2-r^2)) (a x) (A x))
+    (normalPair (normalMinus e (‖x‖^2-r^2)) (b x) (B x))
+    (normalPair (normalMinus e (‖x‖^2-r^2)) (c x) (C x))
+    (normalPair (normalMinus e (‖x‖^2-r^2)) (d x) (D x))).re
+
+def wickF (a b c d : EBP.avSpatial → ℝ) (x : EBP.avSpatial) : ℝ :=
+  doubleCoefficient (a x) (b x) (c x) (d x)
+def wickG (a b c d A B C D : EBP.avSpatial → ℝ) (x : EBP.avSpatial) : ℝ :=
+  simpleCoefficient (a x) (b x) (c x) (d x) (A x) (B x) (C x) (D x)
+
+theorem wick_density_exact (e : ℝ) (he : 0<e) (a b c d A B C D : EBP.avSpatial → ℝ)
+    (r : ℝ) (x : EBP.avSpatial) :
+    wickDensity e a b c d A B C D r x=
+      wickF a b c d x*normalDeltaPrime e (‖x‖^2-r^2)+
+      wickG a b c d A B C D x*normalDelta e (‖x‖^2-r^2) := by
+  unfold wickDensity wickF wickG
+  simp only [normal_wick_kubo_exact _ _ _ _ _ _ _ _ _ _ he, Complex.ofReal_re]
+
+theorem wick_ball_exact (e : ℝ) (he : 0<e) (a b c d A B C D : EBP.avSpatial → ℝ) (r R : ℝ) :
+    (∫ x in Metric.closedBall (0:EBP.avSpatial) R, wickDensity e a b c d A B C D r x)=
+      ballKubo e (wickF a b c d) (wickG a b c d A B C D) r R := by
+  unfold ballKubo
+  apply integral_congr_ae
+  exact Eventually.of_forall (wick_density_exact e he a b c d A B C D r)
+
+theorem wickF_smooth (a b c d : EBP.avSpatial → ℝ) (ha : ContDiff ℝ 1 a) (hb : ContDiff ℝ 1 b)
+    (hc : ContDiff ℝ 1 c) (hd : ContDiff ℝ 1 d) : ContDiff ℝ 1 (wickF a b c d) := by
+  unfold wickF doubleCoefficient
+  exact contDiff_const.mul ((ha.mul hd).add (hb.mul hc))
+
+theorem wickG_continuous (a b c d A B C D : EBP.avSpatial → ℝ)
+    (ha : Continuous a) (hb : Continuous b) (hc : Continuous c) (hd : Continuous d)
+    (hA : Continuous A) (hB : Continuous B) (hC : Continuous C) (hD : Continuous D) :
+    Continuous (wickG a b c d A B C D) := by
+  unfold wickG simpleCoefficient
+  exact continuous_const.mul ((((ha.mul hD).add (hA.mul hd)).add (hb.mul hC)).add (hB.mul hc))
+
+theorem wick_ball_limit (e : ℕ → ℝ) (he : ∀ n,0<e n) (hz : Tendsto e atTop (𝓝 0))
+    (a b c d A B C D : EBP.avSpatial → ℝ)
+    (hF : ContDiff ℝ 1 (wickF a b c d)) (hcF : HasCompactSupport (wickF a b c d))
+    (hG : Continuous (wickG a b c d A B C D)) (hcG : HasCompactSupport (wickG a b c d A B C D))
+    (r R : ℝ) (hr : 0<r) (hR : r<R) :
+    Tendsto (fun n => ∫ x in Metric.closedBall (0:EBP.avSpatial) R,
+      wickDensity (e n) a b c d A B C D r x) atTop
+      (𝓝 (projectedKubo (wickF a b c d) (wickG a b c d A B C D) r)) := by
+  apply (ball_kubo_limit e he hz _ _ hF hcF hG hcG r R hr hR).congr'
+  exact Eventually.of_forall (fun n => (wick_ball_exact (e n) (he n) a b c d A B C D r R).symm)
+
+theorem wick_diagonal_origin (a b : EBP.avSpatial → ℝ) :
+    wickF a b b a 0=2*(a 0^2+b 0^2) := double_coefficient_diagonal _ _
+
+theorem wick_diagonal_nonzero (a b : EBP.avSpatial → ℝ) (h : a 0≠0 ∨ b 0≠0) :
+    wickF a b b a 0≠0 := ne_of_gt (double_coefficient_diagonal_positive _ _ h)
+
+theorem wick_diagonal_pole (a b A B C D : EBP.avSpatial → ℝ)
+    (hF : ContDiff ℝ 1 (wickF a b b a)) (hcF : HasCompactSupport (wickF a b b a))
+    (hG : Continuous (wickG a b b a A B C D)) (hcG : HasCompactSupport (wickG a b b a A B C D)) :
+    Pole (projectedKubo (wickF a b b a) (wickG a b b a A B C D))
+      (-(Real.pi^2*(2*(a 0^2+b 0^2)))) := by
+  simpa only [wick_diagonal_origin] using projected_kubo_pole _ _ hF hcF hG hcG
+
+theorem wick_diagonal_obstruction (a b A B C D : EBP.avSpatial → ℝ)
+    (hF : ContDiff ℝ 1 (wickF a b b a)) (hcF : HasCompactSupport (wickF a b b a))
+    (hG : Continuous (wickG a b b a A B C D)) (hcG : HasCompactSupport (wickG a b b a A B C D))
+    (hn : a 0≠0 ∨ b 0≠0) (M : ℝ) (hM : 0≤M) :
+    ¬ ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |projectedKubo (wickF a b b a) (wickG a b b a A B C D) r|≤M :=
+  projected_kubo_unbounded _ _ hF hcF hG hcG (wick_diagonal_nonzero a b hn) M hM
+
+-- Positive finite channel contraction; sign assumptions are explicit.
+def channelF {ι : Type*} (s : Finset ι) (w a b c d : ι → EBP.avSpatial → ℝ) (x : EBP.avSpatial) : ℝ :=
+  residueTensor s (fun i => w i x) (fun i => a i x) (fun i => b i x) (fun i => c i x) (fun i => d i x)
+
+def channelG {ι : Type*} (s : Finset ι) (w a b c d A B C D : ι → EBP.avSpatial → ℝ) (x : EBP.avSpatial) : ℝ :=
+  regularTensor s (fun i => w i x) (fun i => a i x) (fun i => b i x) (fun i => c i x) (fun i => d i x)
+    (fun i => A i x) (fun i => B i x) (fun i => C i x) (fun i => D i x)
+
+theorem channel_density_exact {ι : Type*} (s : Finset ι) (e : ℝ) (he : 0<e)
+    (w a b c d A B C D : ι → EBP.avSpatial → ℝ) (r : ℝ) (x : EBP.avSpatial) :
+    (∑ i∈s,w i x*wickDensity e (a i) (b i) (c i) (d i) (A i) (B i) (C i) (D i) r x)=
+      channelF s w a b c d x*normalDeltaPrime e (‖x‖^2-r^2)+
+      channelG s w a b c d A B C D x*normalDelta e (‖x‖^2-r^2) := by
+  simpa only [wick_density_exact e he,wickF,wickG,channelF,channelG] using
+    normal_tensor_contraction s (fun i => w i x) (fun i => a i x) (fun i => b i x)
+    (fun i => c i x) (fun i => d i x) (fun i => A i x) (fun i => B i x)
+    (fun i => C i x) (fun i => D i x) e (‖x‖^2-r^2)
+
+theorem channel_ball_exact {ι : Type*} (s : Finset ι) (e : ℝ) (he : 0<e)
+    (w a b c d A B C D : ι → EBP.avSpatial → ℝ) (r R : ℝ) :
+    (∫ x in Metric.closedBall (0:EBP.avSpatial) R,
+      ∑ i∈s,w i x*wickDensity e (a i) (b i) (c i) (d i) (A i) (B i) (C i) (D i) r x)=
+      ballKubo e (channelF s w a b c d) (channelG s w a b c d A B C D) r R := by
+  unfold ballKubo
+  apply integral_congr_ae
+  exact Eventually.of_forall (channel_density_exact s e he w a b c d A B C D r)
+
+theorem channel_ball_limit {ι : Type*} (s : Finset ι) (e : ℕ → ℝ) (he : ∀ n,0<e n)
+    (hz : Tendsto e atTop (𝓝 0)) (w a b c d A B C D : ι → EBP.avSpatial → ℝ)
+    (hF : ContDiff ℝ 1 (channelF s w a b c d)) (hcF : HasCompactSupport (channelF s w a b c d))
+    (hG : Continuous (channelG s w a b c d A B C D)) (hcG : HasCompactSupport (channelG s w a b c d A B C D))
+    (r R : ℝ) (hr : 0<r) (hR : r<R) :
+    Tendsto (fun n => ∫ x in Metric.closedBall (0:EBP.avSpatial) R,
+      ∑ i∈s,w i x*wickDensity (e n) (a i) (b i) (c i) (d i) (A i) (B i) (C i) (D i) r x) atTop
+      (𝓝 (projectedKubo (channelF s w a b c d) (channelG s w a b c d A B C D) r)) := by
+  apply (ball_kubo_limit e he hz _ _ hF hcF hG hcG r R hr hR).congr'
+  exact Eventually.of_forall (fun n => (channel_ball_exact s (e n) (he n) w a b c d A B C D r R).symm)
+
+theorem channel_diagonal_origin_positive {ι : Type*} (s : Finset ι) (w a b : ι → EBP.avSpatial → ℝ)
+    (hw : ∀ i∈s,0≤w i 0) (j : ι) (hj : j∈s) (hwj : 0<w j 0) (hn : a j 0≠0 ∨ b j 0≠0) :
+    0<channelF s w a b b a 0 :=
+  residue_diagonal_positive s _ _ _ hw j hj hwj hn
+
+theorem channel_diagonal_obstruction {ι : Type*} (s : Finset ι) (w a b A B C D : ι → EBP.avSpatial → ℝ)
+    (hF : ContDiff ℝ 1 (channelF s w a b b a)) (hcF : HasCompactSupport (channelF s w a b b a))
+    (hG : Continuous (channelG s w a b b a A B C D)) (hcG : HasCompactSupport (channelG s w a b b a A B C D))
+    (hw : ∀ i∈s,0≤w i 0) (j : ι) (hj : j∈s) (hwj : 0<w j 0) (hn : a j 0≠0 ∨ b j 0≠0)
+    (P : ℝ → ℝ) (hE : Pole (fun r => P r-projectedKubo (channelF s w a b b a) (channelG s w a b b a A B C D) r) 0)
+    (M : ℝ) (hM : 0≤M) : ¬ ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |P r|≤M :=
+  projected_kubo_identification_obstruction _ _ P hF hcF hG hcG hE
+    (ne_of_gt (channel_diagonal_origin_positive s w a b hw j hj hwj hn)) M hM
+
+end ProjectedKubo
+end
+end EBP.AX147
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.vertex_wick_exact
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.kubo_slope_orientation
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.kubo_variation_ccr
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.kubo_central_left
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.kubo_central_right
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.kubo_contact_difference
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.kubo_local_zero
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.normal_pair_product
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.mixed_pair_jump
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.normal_wick_kubo_exact
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.residue_tensor_regular_independent
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.normal_tensor_contraction
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.double_coefficient_exchange
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.double_coefficient_diagonal
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.double_coefficient_diagonal_nonnegative
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.double_coefficient_diagonal_positive
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.residue_diagonal_nonnegative
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.residue_diagonal_positive
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.projected_kubo_pole
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.projected_kubo_lower
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.projected_kubo_unbounded
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.projected_kubo_regular_independence
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.projected_kubo_contact
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.projected_kubo_identification
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.projected_kubo_identification_obstruction
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.ball_kubo_split
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.ball_kubo_limit
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.wick_density_exact
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.wick_ball_exact
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.wickF_smooth
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.wickG_continuous
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.wick_ball_limit
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.wick_diagonal_origin
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.wick_diagonal_nonzero
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.wick_diagonal_pole
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.wick_diagonal_obstruction
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.channel_density_exact
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.channel_ball_exact
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.channel_ball_limit
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.channel_diagonal_origin_positive
+
+
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX147.channel_diagonal_obstruction
