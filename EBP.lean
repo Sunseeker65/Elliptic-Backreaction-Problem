@@ -84491,7 +84491,7 @@ theorem qar_a29_regjet_first_derivative (H : ℝ → ℂ) (hH : atSmooth H) :
       norm_num
     rw [hfun]
     apply h.congr_deriv
-    norm_num [Pi.mul_apply] <;> ring
+    norm_num [Pi.mul_apply]; ring
   exact h'.deriv
 
 
@@ -84549,7 +84549,7 @@ theorem qar_a29_flow_first_step (V H : ℝ → ℂ) (hH : atSmooth H)
   have hd' : HasDerivAt G ((1-((2*n+j:ℕ):ℂ))*deriv F 0) 0 := by
     change HasDerivAt G _ 0 at hd
     apply hd.congr_deriv
-    norm_num [Pi.mul_apply] <;> ring
+    norm_num [Pi.mul_apply]; ring
   exact hd'.deriv
 
 
@@ -85232,7 +85232,7 @@ theorem qar_a32_cubic_energy (g v : ℝ → ℝ) (a b c d : ℝ)
     have hh := ((hv t).pow 2).sub hq
     change HasDerivAt F _ t at hh
     apply hh.congr_deriv
-    norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.sub_apply] <;> ring
+    norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.sub_apply]; ring
   refine ⟨F 0,?_⟩
   intro t
   have he := is_const_of_deriv_eq_zero (fun s => (hF s).differentiableAt) (fun s => (hF s).deriv) t 0
@@ -85256,7 +85256,7 @@ theorem qar_a32_quadratic_profile_obstruction (q w g v : ℝ → ℝ)
       rw [hqf]
       change HasDerivAt (fun s => A*(g s)^2+B*g s+C) _ t at hh
       apply hh.congr_deriv
-      norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply] <;> ring
+      norm_num [Pi.pow_apply, Pi.mul_apply, Pi.add_apply]; ring
     exact (hqd t).unique hh'
   have hwf : w=fun t => (2*A*g t+B)*v t := funext hw
   obtain ⟨K,hK⟩ := qar_a32_cubic_energy g v f3 f2 f1 f0 hgd hvd
@@ -85267,7 +85267,7 @@ theorem qar_a32_quadratic_profile_obstruction (q w g v : ℝ → ℝ)
       rw [hwf]
       change HasDerivAt (fun s => (2*A*g s+B)*v s) _ t at hh
       apply hh.congr_deriv
-      norm_num [Pi.mul_apply, Pi.add_apply] <;> ring
+      norm_num [Pi.mul_apply, Pi.add_apply]; ring
     exact (hwd t).unique hh'
   apply qar_a32_quartic_coeff_vanish g
     (continuous_iff_continuousAt.mpr (fun t => (hgd t).continuousAt)) hn
@@ -87238,3 +87238,642 @@ set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX143.projected_contact_invariance
 set_option maxHeartbeats 50000000 in
 #print axioms EBP.AX143.projected_nonzero_pole_unbounded
+
+/-! AX144: integrated response and quantitative noncancellation.
+The measure, domination and physical response identification are explicit.
+No assertion of the curved-spacetime in-in identity is made by definition. -/
+namespace EBP.AX144
+open Filter Set MeasureTheory Topology
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 16000000
+
+-- The scaled response is the invariant used throughout this package.
+def Pole (K : ℝ → ℝ) (a : ℝ) : Prop :=
+  Tendsto (fun r => r*K r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 a)
+
+theorem pole_zero : Pole (fun _ => 0) 0 := by
+  simpa [Pole] using (tendsto_const_nhds : Tendsto (fun _ : ℝ => (0:ℝ)) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0))
+
+theorem pole_add (K L : ℝ → ℝ) (a b : ℝ) (hK : Pole K a) (hL : Pole L b) :
+    Pole (fun r => K r+L r) (a+b) := by
+  unfold Pole at *
+  simpa only [mul_add] using hK.add hL
+
+theorem pole_sub (K L : ℝ → ℝ) (a b : ℝ) (hK : Pole K a) (hL : Pole L b) :
+    Pole (fun r => K r-L r) (a-b) := by
+  unfold Pole at *
+  simpa only [mul_sub] using hK.sub hL
+
+theorem pole_scale (K : ℝ → ℝ) (a c : ℝ) (hK : Pole K a) :
+    Pole (fun r => c*K r) (c*a) := by
+  unfold Pole at *
+  exact (hK.const_mul c).congr' (Eventually.of_forall (fun r => by ring))
+
+theorem pole_variable_weight (K w : ℝ → ℝ) (a b : ℝ) (hK : Pole K a)
+    (hw : Tendsto w (𝓝[Ioi (0:ℝ)] 0) (𝓝 b)) : Pole (fun r => w r*K r) (b*a) := by
+  unfold Pole at *
+  exact (hw.mul hK).congr' (Eventually.of_forall (fun r => by ring))
+
+theorem pole_continuous_weight (K w : ℝ → ℝ) (a : ℝ) (hK : Pole K a)
+    (hw : ContinuousAt w 0) : Pole (fun r => w r*K r) (w 0*a) :=
+  pole_variable_weight K w a (w 0) hK (hw.tendsto.mono_left nhdsWithin_le_nhds)
+
+theorem pole_regular (K : ℝ → ℝ) (hK : ContinuousAt K 0) : Pole K 0 := by
+  have hr : Tendsto (fun r : ℝ => r) (𝓝[Ioi (0:ℝ)] 0) (𝓝 0) :=
+    tendsto_id.mono_left nhdsWithin_le_nhds
+  unfold Pole
+  simpa only [zero_mul] using hr.mul (hK.tendsto.mono_left nhdsWithin_le_nhds)
+
+theorem pole_eventual_eq (K L : ℝ → ℝ) (a : ℝ) (hK : Pole K a)
+    (he : K =ᶠ[𝓝[Ioi (0:ℝ)] 0] L) : Pole L a := by
+  unfold Pole at *
+  apply hK.congr'
+  filter_upwards [he] with r hr
+  rw [hr]
+
+theorem pole_unique (K : ℝ → ℝ) (a b : ℝ) (ha : Pole K a) (hb : Pole K b) : a=b :=
+  EBP.AX143.projected_leading_unique K a b ha hb
+
+theorem pole_contact (K C : ℝ → ℝ) (a : ℝ) (ha : Pole K a) (hc : ∀ r>0, C r=0) :
+    Pole (fun r => K r+C r) a := EBP.AX143.projected_contact_invariance K C a hc ha
+
+theorem pole_bounded_zero (K : ℝ → ℝ) (a M : ℝ) (h : Pole K a) (hM : 0≤M)
+    (hb : ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |K r|≤M) : a=0 := by
+  by_contra hn
+  exact EBP.AX143.projected_nonzero_pole_unbounded K a M hn hM h hb
+
+theorem pole_lower (K : ℝ → ℝ) (a : ℝ) (ha : Pole K a) (hn : a≠0) :
+    ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |a|/2 ≤ r*|K r| := by
+  have hp : 0<|a| := abs_pos.mpr hn
+  unfold Pole at ha
+  have he := ha.eventually (Metric.ball_mem_nhds a (show 0<|a|/2 by positivity))
+  filter_upwards [he,self_mem_nhdsWithin] with r hr hrpos
+  have hpos : 0<r := hrpos
+  have hd := Metric.mem_ball.mp hr
+  rw [Real.dist_eq] at hd
+  have hh : |a| ≤ |r*K r-a|+|r*K r| := by
+    calc
+      |a| = |(a-r*K r)+r*K r| := by rw [sub_add_cancel]
+      _ ≤ |a-r*K r|+|r*K r| := abs_add_le _ _
+      _ = _ := by rw [abs_sub_comm]
+  rw [abs_mul,abs_of_pos hpos] at hh
+  linarith
+
+theorem pole_inverse_lower (K : ℝ → ℝ) (a : ℝ) (ha : Pole K a) (hn : a≠0) :
+    ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |a|/(2*r) ≤ |K r| := by
+  filter_upwards [pole_lower K a ha hn,self_mem_nhdsWithin] with r hr hrpos
+  have hp : 0<r := hrpos
+  apply (div_le_iff₀ (show 0<2*r by positivity)).2
+  linarith
+
+theorem pole_perturbation (K R : ℝ → ℝ) (a : ℝ) (hK : Pole K a) (hR : Pole R 0) :
+    Pole (fun r => K r+R r) a := by
+  simpa only [add_zero] using pole_add K R a 0 hK hR
+
+theorem pole_difference_zero (K L : ℝ → ℝ) (a : ℝ) (hK : Pole K a) (hL : Pole L a) :
+    Pole (fun r => K r-L r) 0 := by
+  simpa only [sub_self] using pole_sub K L a a hK hL
+
+theorem pole_equal_of_regular_difference (K L : ℝ → ℝ) (a b : ℝ)
+    (hK : Pole K a) (hL : Pole L b) (hR : ContinuousAt (fun r => K r-L r) 0) : a=b := by
+  have hz := pole_unique _ _ _ (pole_sub K L a b hK hL) (pole_regular _ hR)
+  exact sub_eq_zero.mp hz
+
+theorem pole_finite_sum {ι : Type*} (s : Finset ι) (K : ι → ℝ → ℝ) (a : ι → ℝ)
+    (h : ∀ i ∈ s, Pole (K i) (a i)) : Pole (fun r => ∑ i ∈ s, K i r) (∑ i ∈ s, a i) := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simpa using pole_zero
+  | @insert i s hi ih =>
+    simp only [Finset.sum_insert hi]
+    exact pole_add _ _ _ _ (h i (Finset.mem_insert_self i s))
+      (ih (fun j hj => h j (Finset.mem_insert_of_mem hj)))
+
+theorem pole_finite_weighted {ι : Type*} (s : Finset ι) (K : ι → ℝ → ℝ) (a c : ι → ℝ)
+    (h : ∀ i ∈ s, Pole (K i) (a i)) :
+    Pole (fun r => ∑ i ∈ s, c i*K i r) (∑ i ∈ s, c i*a i) :=
+  pole_finite_sum s _ _ (fun i hi => pole_scale _ _ _ (h i hi))
+
+theorem pole_positive_channel {ι : Type*} (s : Finset ι) (K : ι → ℝ → ℝ) (a : ι → ℝ)
+    (h : ∀ i ∈ s, Pole (K i) (a i)) (hn : ∀ i ∈ s, 0≤a i)
+    (j : ι) (hj : j∈s) (hp : 0<a j) :
+    ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |∑ i ∈ s, a i|/2 ≤ r*|∑ i ∈ s, K i r| := by
+  classical
+  have hpos : 0<∑ i ∈ s, a i := lt_of_lt_of_le hp (Finset.single_le_sum hn hj)
+  exact pole_lower _ _ (pole_finite_sum s K a h) hpos.ne'
+
+-- Uniformly bounded interior contributions include the actual radial measure.
+def interior (F : ℝ → ℝ → ℝ) (r : ℝ) : ℝ := ∫ x in 0..r, x^2*F r x
+
+theorem interior_pole_zero (F : ℝ → ℝ → ℝ) (M : ℝ) (hM : 0≤M)
+    (hF : ∀ r>0, IntervalIntegrable (fun x => x^2*F r x) volume 0 r)
+    (hb : ∀ r>0, ∀ x∈Icc 0 r, |F r x|≤M) : Pole (interior F) 0 :=
+  EBP.AX142.radial_volume_scaled_limit F M hM hF hb
+
+theorem pole_with_interior (K : ℝ → ℝ) (a : ℝ) (F : ℝ → ℝ → ℝ) (M : ℝ) (hM : 0≤M)
+    (hK : Pole K a) (hF : ∀ r>0, IntervalIntegrable (fun x => x^2*F r x) volume 0 r)
+    (hb : ∀ r>0, ∀ x∈Icc 0 r, |F r x|≤M) : Pole (fun r => K r+interior F r) a :=
+  pole_perturbation K _ a hK (interior_pole_zero F M hM hF hb)
+
+-- General angular measure; the coefficient is integrated, not prescribed.
+section SpatialMeasure
+variable {X : Type*} [MeasurableSpace X] (μ : Measure X)
+
+def spatial (K : ℝ → X → ℝ) (r : ℝ) : ℝ := ∫ x, K r x ∂μ
+
+theorem spatial_add (K L : ℝ → X → ℝ) (r : ℝ) (hK : Integrable (K r) μ) (hL : Integrable (L r) μ) :
+    spatial μ (fun r x => K r x+L r x) r=spatial μ K r+spatial μ L r := by
+  unfold spatial
+  exact MeasureTheory.integral_add hK hL
+
+theorem spatial_sub (K L : ℝ → X → ℝ) (r : ℝ) (hK : Integrable (K r) μ) (hL : Integrable (L r) μ) :
+    spatial μ (fun r x => K r x-L r x) r=spatial μ K r-spatial μ L r := by
+  unfold spatial
+  exact MeasureTheory.integral_sub hK hL
+
+theorem spatial_separable (K : ℝ → ℝ) (w : X → ℝ) (r : ℝ) :
+    spatial μ (fun r x => K r*w x) r=K r*(∫ x,w x ∂μ) := by
+  exact integral_const_mul _ _
+
+theorem spatial_separable_pole (K : ℝ → ℝ) (w : X → ℝ) (a : ℝ) (h : Pole K a) :
+    Pole (spatial μ (fun r x => K r*w x)) ((∫ x,w x ∂μ)*a) := by
+  apply pole_eventual_eq _ _ _ (pole_scale K a (∫ x,w x ∂μ) h)
+  apply Eventually.of_forall
+  intro r
+  rw [spatial_separable]
+  ring
+
+theorem spatial_normalized_pole (K : ℝ → ℝ) (w : X → ℝ) (a : ℝ) (h : Pole K a)
+    (hw : (∫ x,w x ∂μ)=1) : Pole (spatial μ (fun r x => K r*w x)) a := by
+  simpa only [hw,one_mul] using spatial_separable_pole μ K w a h
+
+theorem spatial_separable_obstruction (K : ℝ → ℝ) (w : X → ℝ) (a M : ℝ) (h : Pole K a)
+    (ha : a≠0) (hw : (∫ x,w x ∂μ)≠0) (hM : 0≤M)
+    (hb : ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |spatial μ (fun r x => K r*w x) r|≤M) : False := by
+  exact (mul_ne_zero hw ha) (pole_bounded_zero _ _ M (spatial_separable_pole μ K w a h) hM hb)
+
+-- Nonseparable spatial projection along a general regulator sequence.
+-- Domination is required for the scaled densities, not for the singular kernel.
+theorem spatial_scaled_dct (r : ℕ → ℝ) (K : ℕ → X → ℝ) (A g : X → ℝ)
+    (hg : Integrable g μ)
+    (hm : ∀ n, AEStronglyMeasurable (fun x => r n*K n x) μ)
+    (hb : ∀ n, ∀ᵐ x ∂μ, ‖r n*K n x‖≤g x)
+    (hl : ∀ᵐ x ∂μ, Tendsto (fun n => r n*K n x) atTop (𝓝 (A x))) :
+    Tendsto (fun n => r n*(∫ x,K n x ∂μ)) atTop (𝓝 (∫ x,A x ∂μ)) := by
+  have h := tendsto_integral_of_dominated_convergence g hm hg hb hl
+  apply h.congr'
+  exact Eventually.of_forall (fun n => integral_const_mul _ _)
+
+theorem spatial_scaled_unique (r : ℕ → ℝ) (K : ℕ → X → ℝ) (A B g h : X → ℝ)
+    (hg : Integrable g μ) (hh : Integrable h μ)
+    (hm : ∀ n, AEStronglyMeasurable (fun x => r n*K n x) μ)
+    (hb : ∀ n, ∀ᵐ x ∂μ, ‖r n*K n x‖≤g x)
+    (hb' : ∀ n, ∀ᵐ x ∂μ, ‖r n*K n x‖≤h x)
+    (hl : ∀ᵐ x ∂μ, Tendsto (fun n => r n*K n x) atTop (𝓝 (A x)))
+    (hl' : ∀ᵐ x ∂μ, Tendsto (fun n => r n*K n x) atTop (𝓝 (B x))) :
+    (∫ x,A x ∂μ)=(∫ x,B x ∂μ) :=
+  tendsto_nhds_unique (spatial_scaled_dct μ r K A g hg hm hb hl)
+    (spatial_scaled_dct μ r K B h hh hm hb' hl')
+
+theorem spatial_coefficient_positive (A w : X → ℝ) (c : ℝ) (hc : 0<c)
+    (hA : Integrable A μ) (hw : Integrable w μ) (hwpos : 0<∫ x,w x ∂μ)
+    (h : ∀ᵐ x ∂μ, c*w x≤A x) : 0<∫ x,A x ∂μ := by
+  have hh := integral_mono_ae (hw.const_mul c) hA h
+  rw [integral_const_mul] at hh
+  exact lt_of_lt_of_le (mul_pos hc hwpos) hh
+
+theorem spatial_coefficient_negative (A w : X → ℝ) (c : ℝ) (hc : 0<c)
+    (hA : Integrable A μ) (hw : Integrable w μ) (hwpos : 0<∫ x,w x ∂μ)
+    (h : ∀ᵐ x ∂μ, A x≤ -(c*w x)) : (∫ x,A x ∂μ)<0 := by
+  have hh := integral_mono_ae hA (hw.const_mul c).neg h
+  rw [integral_neg,integral_const_mul] at hh
+  exact lt_of_le_of_lt hh (neg_lt_zero.mpr (mul_pos hc hwpos))
+
+theorem spatial_contact_exact (K C : ℝ → X → ℝ) (r : ℝ) (hr : 0<r)
+    (hc : ∀ r>0, ∀ᵐ x ∂μ, C r x=0) :
+    spatial μ (fun r x => K r x+C r x) r=spatial μ K r := by
+  unfold spatial
+  apply integral_congr_ae
+  filter_upwards [hc r hr] with x hx
+  rw [hx,add_zero]
+
+end SpatialMeasure
+
+-- The angular integration of the actual radial principal coefficient.
+def principal (q dq : ℝ → ℝ) (r : ℝ) : ℝ := -(Real.pi*EBP.AX134.coneDouble q dq r)
+
+theorem principal_pole (q dq : ℝ → ℝ) (hq : ContinuousAt q 0) (hdq : ContinuousAt dq 0) :
+    Pole (principal q dq) (-(Real.pi*(q 0/4))) :=
+  EBP.AX138.radial_regulated_principal_scaled q dq hq hdq
+
+theorem principal_angular_pole {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (q dq : ℝ → ℝ) (w : X → ℝ) (hq : ContinuousAt q 0) (hdq : ContinuousAt dq 0) :
+    Pole (spatial μ (fun r x => principal q dq r*w x))
+      ((∫ x,w x ∂μ)*(-(Real.pi*(q 0/4)))) :=
+  spatial_separable_pole μ _ _ _ (principal_pole q dq hq hdq)
+
+theorem principal_angular_lower {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (q dq : ℝ → ℝ) (w : X → ℝ) (hq : ContinuousAt q 0) (hdq : ContinuousAt dq 0)
+    (hn : q 0≠0) (hw : (∫ x,w x ∂μ)≠0) :
+    ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0,
+      |(∫ x,w x ∂μ)*(-(Real.pi*(q 0/4)))|/(2*r) ≤ |spatial μ (fun r x => principal q dq r*w x) r| :=
+  pole_inverse_lower _ _ (principal_angular_pole μ q dq w hq hdq)
+    (mul_ne_zero hw (EBP.AX138.radial_regulated_principal_nonzero q hn))
+
+-- Explicit benchmark: normalized angular measure and constant leading density.
+theorem principal_constant_exact (c r : ℝ) (hr : r≠0) :
+    r*principal (fun _ => c) (fun _ => 0) r=-(Real.pi*c/4) := by
+  unfold principal EBP.AX134.coneDouble
+  field_simp [hr]
+  all_goals ring
+
+theorem principal_constant_pole (c : ℝ) : Pole (principal (fun _ => c) (fun _ => 0)) (-(Real.pi*c/4)) := by
+  have h := principal_pole (fun _ => c) (fun _ => 0) continuousAt_const continuousAt_const
+  have he : -(Real.pi*(c/4))= -(Real.pi*c/4) := by ring
+  rwa [he] at h
+
+theorem principal_normalized_benchmark {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (w : X → ℝ) (hw : (∫ x,w x ∂μ)=1) :
+    Pole (spatial μ (fun r x => principal (fun _ => 1) (fun _ => 0) r*w x)) (-(Real.pi/4)) := by
+  simpa only [mul_one] using spatial_normalized_pole μ _ w _ (principal_constant_pole 1) hw
+
+-- Regulator removal along a sequence, with the actual integrated difference quotient.
+section IntegratedVariation
+variable {X : Type*} [MeasurableSpace X] (μ : Measure X)
+
+theorem variation_integral_exact (F B : X → ℂ) (e : ℂ) (hF : Integrable F μ) (hB : Integrable B μ) :
+    (∫ x,(F x-B x)/e ∂μ)=((∫ x,F x ∂μ)-(∫ x,B x ∂μ))/e := by
+  calc
+    _ = ∫ x, e⁻¹*(F x-B x) ∂μ := by
+      apply integral_congr_ae
+      exact Eventually.of_forall (fun x => by rw [div_eq_mul_inv,mul_comm])
+    _ = _ := by rw [integral_const_mul,MeasureTheory.integral_sub hF hB,div_eq_mul_inv,mul_comm]
+
+theorem variation_integral_dct (F : ℕ → X → ℂ) (B D : X → ℂ) (e : ℕ → ℂ) (g : X → ℝ)
+    (hF : ∀ n, Integrable (F n) μ) (hB : Integrable B μ) (hg : Integrable g μ)
+    (hm : ∀ n, AEStronglyMeasurable (fun x => (F n x-B x)/e n) μ)
+    (hb : ∀ n, ∀ᵐ x ∂μ, ‖(F n x-B x)/e n‖≤g x)
+    (hl : ∀ᵐ x ∂μ, Tendsto (fun n => (F n x-B x)/e n) atTop (𝓝 (D x))) :
+    Tendsto (fun n => ((∫ x,F n x ∂μ)-(∫ x,B x ∂μ))/e n) atTop (𝓝 (∫ x,D x ∂μ)) := by
+  have h := tendsto_integral_of_dominated_convergence g hm hg hb hl
+  apply h.congr'
+  exact Eventually.of_forall (fun n => variation_integral_exact μ (F n) B (e n) (hF n) hB)
+
+theorem variation_split (L C : X → ℂ) (hL : Integrable L μ) (hC : Integrable C μ) :
+    (∫ x,L x+C x ∂μ)=(∫ x,L x ∂μ)+(∫ x,C x ∂μ) :=
+  MeasureTheory.integral_add hL hC
+
+theorem variation_contact_vanish (L C : X → ℂ) (hc : ∀ᵐ x ∂μ, C x=0) :
+    (∫ x,L x+C x ∂μ)=(∫ x,L x ∂μ) := by
+  apply integral_congr_ae
+  filter_upwards [hc] with x hx
+  rw [hx,add_zero]
+
+theorem variation_kubo_split (F : ℕ → X → ℂ) (B L C : X → ℂ) (e : ℕ → ℂ) (g : X → ℝ)
+    (hF : ∀ n, Integrable (F n) μ) (hB : Integrable B μ) (hg : Integrable g μ)
+    (hL : Integrable L μ) (hC : Integrable C μ)
+    (hm : ∀ n, AEStronglyMeasurable (fun x => (F n x-B x)/e n) μ)
+    (hb : ∀ n, ∀ᵐ x ∂μ, ‖(F n x-B x)/e n‖≤g x)
+    (hl : ∀ᵐ x ∂μ, Tendsto (fun n => (F n x-B x)/e n) atTop (𝓝 (L x+C x))) :
+    Tendsto (fun n => ((∫ x,F n x ∂μ)-(∫ x,B x ∂μ))/e n) atTop
+      (𝓝 ((∫ x,L x ∂μ)+(∫ x,C x ∂μ))) := by
+  have h := variation_integral_dct μ F B (fun x => L x+C x) e g hF hB hg hm hb hl
+  rwa [variation_split μ L C hL hC] at h
+
+end IntegratedVariation
+
+-- Algebraic Ward/central invariance of the nonlocal part at a finite regulator.
+section AlgebraicVariation
+variable {A : Type*} [Ring A] [Algebra ℂ A]
+
+theorem commutator_product_left (B C X : A) :
+    EBP.AX129.comm (B*C) X=B*EBP.AX129.comm C X+EBP.AX129.comm B X*C := by
+  unfold EBP.AX129.comm
+  noncomm_ring
+
+theorem commutator_product_right (B X Y : A) :
+    EBP.AX129.comm B (X*Y)=EBP.AX129.comm B X*Y+X*EBP.AX129.comm B Y := by
+  unfold EBP.AX129.comm
+  noncomm_ring
+
+theorem commutator_jacobi (B C X : A) :
+    EBP.AX129.comm B (EBP.AX129.comm C X)-EBP.AX129.comm C (EBP.AX129.comm B X)=
+      EBP.AX129.comm (EBP.AX129.comm B C) X := by
+  unfold EBP.AX129.comm
+  noncomm_ring
+
+theorem vertex_product_rule (ω : A →ₗ[ℂ] ℂ) (B X Y dX dY : A) :
+    EBP.AX129.vertexSlope ω B (X*Y) (dX*Y+X*dY)=
+    ω ((dX+EBP.AX129.comm B X)*Y+X*(dY+EBP.AX129.comm B Y)) := by
+  unfold EBP.AX129.vertexSlope
+  rw [commutator_product_right]
+  congr 1
+  noncomm_ring
+
+theorem vertex_central_shift (ω : A →ₗ[ℂ] ℂ) (B C X Y : A) (h : C*X=X*C) :
+    EBP.AX129.vertexSlope ω (B+C) X Y=EBP.AX129.vertexSlope ω B X Y := by
+  unfold EBP.AX129.vertexSlope EBP.AX129.comm
+  congr 1
+  rw [add_mul,mul_add,h]
+  abel
+
+theorem vertex_contact_difference (ω : A →ₗ[ℂ] ℂ) (B X Y Z : A) :
+    EBP.AX129.vertexSlope ω B X Y-EBP.AX129.vertexSlope ω B X Z=ω (Y-Z) := by
+  unfold EBP.AX129.vertexSlope
+  simp only [map_add,map_sub]
+  ring
+
+theorem vertex_swap_nonlocal (ω : A →ₗ[ℂ] ℂ) (B X : A) :
+    EBP.AX129.vertexSlope ω B X 0= -EBP.AX129.vertexSlope ω X B 0 := by
+  simp only [EBP.AX129.vertexSlope,EBP.AX129.comm,zero_add,map_sub]
+  ring
+
+theorem vertex_self_nonlocal (ω : A →ₗ[ℂ] ℂ) (B : A) : EBP.AX129.vertexSlope ω B B 0=0 := by
+  simp [EBP.AX129.vertexSlope,EBP.AX129.comm]
+
+theorem vertex_linear_state (ω η : A →ₗ[ℂ] ℂ) (B X Y : A) :
+    EBP.AX129.vertexSlope (ω+η) B X Y=EBP.AX129.vertexSlope ω B X Y+EBP.AX129.vertexSlope η B X Y := by
+  rfl
+
+end AlgebraicVariation
+-- Integrated finite regulator: exact response polynomial before taking limits.
+section PolynomialVariation
+variable {X : Type*} [MeasurableSpace X] (μ : Measure X)
+
+def responsePoly (B L Q C : X → ℂ) (e : ℂ) (x : X) : ℂ :=
+  B x+e*L x+e^2*Q x+e^3*C x
+
+theorem response_poly_integrable (B L Q C : X → ℂ) (e : ℂ)
+    (hB : Integrable B μ) (hL : Integrable L μ) (hQ : Integrable Q μ) (hC : Integrable C μ) :
+    Integrable (responsePoly B L Q C e) μ :=
+  ((hB.add (hL.const_mul e)).add (hQ.const_mul (e^2))).add (hC.const_mul (e^3))
+
+theorem response_poly_integral (B L Q C : X → ℂ) (e : ℂ)
+    (hB : Integrable B μ) (hL : Integrable L μ) (hQ : Integrable Q μ) (hC : Integrable C μ) :
+    (∫ x,responsePoly B L Q C e x ∂μ)=(∫ x,B x ∂μ)+e*(∫ x,L x ∂μ)+
+      e^2*(∫ x,Q x ∂μ)+e^3*(∫ x,C x ∂μ) := by
+  unfold responsePoly
+  rw [MeasureTheory.integral_add ((hB.add (hL.const_mul e)).add (hQ.const_mul (e^2))) (hC.const_mul (e^3)),
+    MeasureTheory.integral_add (hB.add (hL.const_mul e)) (hQ.const_mul (e^2)),
+    MeasureTheory.integral_add hB (hL.const_mul e)]
+  simp only [integral_const_mul]
+
+theorem response_poly_quotient (B L Q C : X → ℂ) (e : ℂ) (he : e≠0)
+    (hB : Integrable B μ) (hL : Integrable L μ) (hQ : Integrable Q μ) (hC : Integrable C μ) :
+    ((∫ x,responsePoly B L Q C e x ∂μ)-(∫ x,B x ∂μ))/e=
+      (∫ x,L x ∂μ)+e*(∫ x,Q x ∂μ)+e^2*(∫ x,C x ∂μ) := by
+  rw [response_poly_integral μ B L Q C e hB hL hQ hC]
+  field_simp [he]
+  ring
+
+theorem response_poly_limit (B L Q C : X → ℂ)
+    (hB : Integrable B μ) (hL : Integrable L μ) (hQ : Integrable Q μ) (hC : Integrable C μ) :
+    Tendsto (fun e : ℂ => ((∫ x,responsePoly B L Q C e x ∂μ)-(∫ x,B x ∂μ))/e)
+      (𝓝[≠] (0:ℂ)) (𝓝 (∫ x,L x ∂μ)) := by
+  have hc : Continuous (fun e : ℂ => (∫ x,L x ∂μ)+e*(∫ x,Q x ∂μ)+e^2*(∫ x,C x ∂μ)) := by fun_prop
+  have ht := (hc.continuousAt (x:= (0:ℂ))).tendsto.mono_left (nhdsWithin_le_nhds : 𝓝[≠] (0:ℂ) ≤ 𝓝 0)
+  have hh : Tendsto (fun e : ℂ => (∫ x,L x ∂μ)+e*(∫ x,Q x ∂μ)+e^2*(∫ x,C x ∂μ))
+      (𝓝[≠] (0:ℂ)) (𝓝 (∫ x,L x ∂μ)) := by simpa using ht
+  apply hh.congr'
+  filter_upwards [self_mem_nhdsWithin] with e he
+  exact (response_poly_quotient μ B L Q C e (by simpa using he) hB hL hQ hC).symm
+
+theorem response_poly_error (B L Q C : X → ℂ) (e : ℂ) (he : e≠0)
+    (hB : Integrable B μ) (hL : Integrable L μ) (hQ : Integrable Q μ) (hC : Integrable C μ) :
+    ‖((∫ x,responsePoly B L Q C e x ∂μ)-(∫ x,B x ∂μ))/e-(∫ x,L x ∂μ)‖ ≤
+      ‖e‖*‖∫ x,Q x ∂μ‖+‖e‖^2*‖∫ x,C x ∂μ‖ := by
+  rw [response_poly_quotient μ B L Q C e he hB hL hQ hC]
+  have hh : (∫ x,L x ∂μ)+e*(∫ x,Q x ∂μ)+e^2*(∫ x,C x ∂μ)-(∫ x,L x ∂μ)=
+      e*(∫ x,Q x ∂μ)+e^2*(∫ x,C x ∂μ) := by ring
+  rw [hh]
+  exact (norm_add_le _ _).trans (by rw [norm_mul,norm_mul,norm_pow])
+
+variable {A : Type*} [Ring A] [Algebra ℂ A]
+
+theorem regulated_spatial_exact (ω : X → A →ₗ[ℂ] ℂ) (B V Y : X → A) (e : ℝ) :
+    (∫ x, EBP.AX129.regulatedExpectation (ω x) (B x) (V x) (Y x) e ∂μ)=
+    ∫ x,responsePoly (fun x => ω x (V x))
+      (fun x => EBP.AX129.vertexSlope (ω x) (B x) (V x) (Y x))
+      (fun x => EBP.AX129.vertexQuadratic (ω x) (B x) (V x) (Y x))
+      (fun x => EBP.AX129.vertexCubic (ω x) (B x) (Y x)) (e:ℂ) x ∂μ := by
+  apply integral_congr_ae
+  exact Eventually.of_forall (fun x => EBP.AX129.expectation_polynomial (ω x) (B x) (V x) (Y x) e)
+
+theorem regulated_spatial_kubo (ω : X → A →ₗ[ℂ] ℂ) (B V Y : X → A) (e : ℝ) (he : e≠0)
+    (hB : Integrable (fun x => ω x (V x)) μ)
+    (hL : Integrable (fun x => EBP.AX129.vertexSlope (ω x) (B x) (V x) (Y x)) μ)
+    (hQ : Integrable (fun x => EBP.AX129.vertexQuadratic (ω x) (B x) (V x) (Y x)) μ)
+    (hC : Integrable (fun x => EBP.AX129.vertexCubic (ω x) (B x) (Y x)) μ) :
+    ((∫ x, EBP.AX129.regulatedExpectation (ω x) (B x) (V x) (Y x) e ∂μ)-(∫ x,ω x (V x) ∂μ))/(e:ℂ)=
+      (∫ x, EBP.AX129.vertexSlope (ω x) (B x) (V x) (Y x) ∂μ)+
+      (e:ℂ)*(∫ x, EBP.AX129.vertexQuadratic (ω x) (B x) (V x) (Y x) ∂μ)+
+      (e:ℂ)^2*(∫ x, EBP.AX129.vertexCubic (ω x) (B x) (Y x) ∂μ) := by
+  rw [regulated_spatial_exact μ ω B V Y e]
+  exact response_poly_quotient μ _ _ _ _ _ (by exact_mod_cast he) hB hL hQ hC
+
+end PolynomialVariation
+
+-- A single master statement combines the radial principal, volume remainder,
+-- contact terms and the normalized angular projection. The physical identity
+-- with a stress tensor response remains a separate obligation.
+theorem normalized_radial_obstruction {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (q dq : ℝ → ℝ) (w : X → ℝ) (F : ℝ → ℝ → ℝ) (C : ℝ → ℝ) (M N : ℝ)
+    (hq : ContinuousAt q 0) (hdq : ContinuousAt dq 0) (hn : q 0≠0)
+    (hw : (∫ x,w x ∂μ)=1) (hM : 0≤M) (hN : 0≤N)
+    (hF : ∀ r>0, IntervalIntegrable (fun x => x^2*F r x) volume 0 r)
+    (hb : ∀ r>0, ∀ x∈Icc 0 r, |F r x|≤M) (hc : ∀ r>0, C r=0)
+    (hbound : ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0,
+      |spatial μ (fun r x => principal q dq r*w x) r+interior F r+C r|≤N) : False := by
+  have hp := spatial_normalized_pole μ (principal q dq) w _ (principal_pole q dq hq hdq) hw
+  have hi := pole_with_interior _ _ F M hM hp hF hb
+  have hh := pole_contact _ C _ hi hc
+  exact (EBP.AX138.radial_regulated_principal_nonzero q hn) (pole_bounded_zero _ _ N hh hN hbound)
+
+-- The conformal geometry supplies the leading coefficient for a genuine
+-- derivative of the radial density, including its scale-factor dependence.
+theorem geometric_angular_pole {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (a da : ℝ → ℝ) (t : ℝ) (w : X → ℝ)
+    (ha : Continuous a) (hda : Continuous da) (hn : ∀ s,a s≠0)
+    (hd : ∀ s,HasDerivAt a (da s) s) (hw : (∫ x,w x ∂μ)=1) :
+    Pole (spatial μ (fun r x => EBP.AX135.radialDeltaPrimeAction (EBP.AX135.geometryWeight a t) r*w x))
+      (-(1/(a t)^4/4)) :=
+  spatial_normalized_pole μ _ w _ (EBP.AX135.geometry_radial_principal_limit a da t ha hda hn hd) hw
+
+theorem geometric_angular_coefficient_nonzero (a : ℝ → ℝ) (t : ℝ) (ht : a t≠0) :
+    -(1/(a t)^4/4)≠0 := by
+  exact neg_ne_zero.mpr (div_ne_zero (div_ne_zero (by norm_num) (pow_ne_zero 4 ht)) (by norm_num))
+
+theorem geometric_angular_obstruction {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (a da : ℝ → ℝ) (t M : ℝ) (w : X → ℝ)
+    (ha : Continuous a) (hda : Continuous da) (hn : ∀ s,a s≠0)
+    (hd : ∀ s,HasDerivAt a (da s) s) (hw : (∫ x,w x ∂μ)=1) (hM : 0≤M)
+    (hb : ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0,
+      |spatial μ (fun r x => EBP.AX135.radialDeltaPrimeAction (EBP.AX135.geometryWeight a t) r*w x) r|≤M) : False := by
+  exact (geometric_angular_coefficient_nonzero a t (hn t))
+    (pole_bounded_zero _ _ M (geometric_angular_pole μ a da t w ha hda hn hd hw) hM hb)
+
+-- A spatially varying coefficient need not factor into a radial and angular part.
+theorem nonseparable_principal_limit {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (r : ℕ → ℝ) (q dq : X → ℝ → ℝ) (g : X → ℝ)
+    (hr : ∀ n,r n≠0) (hg : Integrable g μ)
+    (hm : ∀ n, AEStronglyMeasurable (fun x => r n*principal (q x) (dq x) (r n)) μ)
+    (hb : ∀ n, ∀ᵐ x ∂μ, ‖r n*principal (q x) (dq x) (r n)‖≤g x)
+    (hl : ∀ᵐ x ∂μ, Tendsto (fun n => q x (r n)+r n*dq x (r n)) atTop (𝓝 (q x 0))) :
+    Tendsto (fun n => r n*(∫ x,principal (q x) (dq x) (r n) ∂μ)) atTop
+      (𝓝 (∫ x,-(Real.pi*(q x 0/4)) ∂μ)) := by
+  apply spatial_scaled_dct μ r (fun n x => principal (q x) (dq x) (r n)) _ g hg hm hb
+  filter_upwards [hl] with x hx
+  have ht := ((hx.div_const 4).const_mul Real.pi).neg
+  apply ht.congr'
+  apply Eventually.of_forall
+  intro n
+  unfold principal EBP.AX134.coneDouble
+  field_simp [hr n]
+  all_goals ring
+
+-- The projected physical response must be identified on positive lags;
+-- this theorem consumes that identification rather than assuming its conclusion.
+theorem identified_response_obstruction (P K R C : ℝ → ℝ) (a M : ℝ)
+    (hK : Pole K a) (hR : Pole R 0) (ha : a≠0) (hM : 0≤M)
+    (hc : ∀ r>0,C r=0) (hid : ∀ r>0,P r=K r+R r+C r)
+    (hb : ∀ᶠ r in 𝓝[Ioi (0:ℝ)] 0, |P r|≤M) : False := by
+  have hp := pole_contact _ C a (pole_perturbation K R a hK hR) hc
+  have he : (fun r => K r+R r+C r) =ᶠ[𝓝[Ioi (0:ℝ)] 0] P := by
+    filter_upwards [self_mem_nhdsWithin] with r hr
+    exact (hid r hr).symm
+  exact ha (pole_bounded_zero P a M (pole_eventual_eq _ _ _ hp he) hM hb)
+
+
+end
+end EBP.AX144
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_sub
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_scale
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_variable_weight
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_continuous_weight
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_regular
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_eventual_eq
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_contact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_bounded_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_lower
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_inverse_lower
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_perturbation
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_difference_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_equal_of_regular_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_finite_sum
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_finite_weighted
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_positive_channel
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.interior_pole_zero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.pole_with_interior
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.spatial_add
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.spatial_sub
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.spatial_separable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.spatial_separable_pole
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.spatial_normalized_pole
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.spatial_separable_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.spatial_scaled_dct
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.spatial_scaled_unique
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.spatial_coefficient_positive
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.spatial_coefficient_negative
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.spatial_contact_exact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.principal_pole
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.principal_angular_pole
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.principal_angular_lower
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.principal_constant_exact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.principal_constant_pole
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.principal_normalized_benchmark
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.variation_integral_exact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.variation_integral_dct
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.variation_split
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.variation_contact_vanish
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.variation_kubo_split
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.commutator_product_left
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.commutator_product_right
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.commutator_jacobi
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.vertex_product_rule
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.vertex_central_shift
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.vertex_contact_difference
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.vertex_swap_nonlocal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.vertex_self_nonlocal
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.vertex_linear_state
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.response_poly_integrable
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.response_poly_integral
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.response_poly_quotient
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.response_poly_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.response_poly_error
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.regulated_spatial_exact
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.regulated_spatial_kubo
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.normalized_radial_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.geometric_angular_pole
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.geometric_angular_coefficient_nonzero
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.geometric_angular_obstruction
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.nonseparable_principal_limit
+set_option maxHeartbeats 50000000 in
+#print axioms EBP.AX144.identified_response_obstruction
