@@ -88357,7 +88357,7 @@ theorem window_indicator_measurable (l u : ℝ) (f : ℝ → ℝ) (hf : Measurab
     Measurable ((Ioc l u).indicator f) := hf.indicator measurableSet_Ioc
 
 theorem window_indicator_at_zero (l u : ℝ) (f : ℝ → ℝ) (hl : l < 0) (hu : 0 < u) :
-    ((Ioc l u).indicator f) 0 = f 0 := indicator_of_mem ⟨hl,hu.le⟩ _
+    ((Ioc l u).indicator f) 0 = f 0 := indicator_of_mem (show (0:ℝ) ∈ Ioc l u from ⟨hl,hu.le⟩) f
 
 theorem window_indicator_continuous_zero (l u : ℝ) (f : ℝ → ℝ) (hl : l < 0) (hu : 0 < u)
     (hf : ContinuousAt f 0) : ContinuousAt ((Ioc l u).indicator f) 0 := by
@@ -88446,7 +88446,7 @@ theorem normal_density_continuous (q : ℝ → ℝ) (r : ℝ) (hq : Continuous q
 theorem normal_density_square (q : ℝ → ℝ) (r s : ℝ) (hs : 0 ≤ s) :
     normalDensity q r (s^2-r^2)=s*q s/2 := by
   unfold normalDensity
-  simpa only [show r^2+(s^2-r^2)=s^2 by ring,cone_density_square q s hs,coneSimple]
+  simp only [show r^2+(s^2-r^2)=s^2 by ring,cone_density_square q s hs,coneSimple]
 
 theorem normal_density_zero (q : ℝ → ℝ) (r : ℝ) (hr : 0 ≤ r) :
     normalDensity q r 0=coneSimple q r := by
@@ -88481,7 +88481,9 @@ theorem normal_density_actual_derivative (q dq : ℝ → ℝ) (r x : ℝ)
   have hs2 : s^2=r^2+x := Real.sq_sqrt hx.le
   have H := cone_density_derivative q dq s hs (hd s)
   rw [hs2] at H
-  have J := H.comp x ((hasDerivAt_id x).const_add (r^2))
+  have hshift : HasDerivAt (fun y : ℝ => r^2+y) 1 x := by
+    simpa only [id_eq] using (hasDerivAt_id x).const_add (r^2)
+  have J := H.comp x hshift
   simpa only [normalDensity,normalDensityDeriv,s,Function.comp_def,mul_one] using J
 
 theorem normal_density_deriv_on_window (q dq : ℝ → ℝ) (r l u : ℝ)
@@ -88738,7 +88740,9 @@ theorem angular_ray_continuous (F : avSpatial → ℝ) (r : ℝ) (hF : Continuou
 
 theorem angular_jet_continuous_sphere (F : avSpatial → ℝ) (r : ℝ)
     (hF : Continuous (fderiv ℝ F)) : Continuous (fun u : UnitSphere => fderiv ℝ F (r • (u:avSpatial)) (u:avSpatial)) := by
-  exact (hF.comp (continuous_const.smul continuous_subtype_val)).clm_apply continuous_subtype_val
+  have hc : Continuous (fun u : UnitSphere => (u:avSpatial)) := continuous_subtype_val
+  have hr : Continuous (fun u : UnitSphere => r • (u:avSpatial)) := by fun_prop
+  exact (hF.comp hr).clm_apply hc
 
 theorem angular_jet_continuous_radius (F : avSpatial → ℝ) (u : UnitSphere)
     (hF : Continuous (fderiv ℝ F)) : Continuous (fun r : ℝ => fderiv ℝ F (r • (u:avSpatial)) (u:avSpatial)) :=
@@ -88775,7 +88779,9 @@ theorem angular_directional_bound (F : avSpatial → ℝ) (B r : ℝ) (u : UnitS
 theorem angular_ray_derivative (F : avSpatial → ℝ) (hF : ContDiff ℝ 1 F) (u : UnitSphere) (r : ℝ) :
     HasDerivAt (fun s : ℝ => F (s • (u:avSpatial))) (fderiv ℝ F (r • (u:avSpatial)) (u:avSpatial)) r := by
   have H : HasDerivAt (fun s : ℝ => s • (u:avSpatial)) (u:avSpatial) r := by
-    simpa only [one_smul] using (hasDerivAt_id r).smul_const (u:avSpatial)
+    have H0 : HasDerivAt (fun s : ℝ => s • (u:avSpatial)) ((1:ℝ) • (u:avSpatial)) r :=
+      (hasDerivAt_id r).smul_const (u:avSpatial)
+    exact H0.congr_deriv (by simp)
   exact ((hF.differentiable_one (r • (u:avSpatial))).hasFDerivAt.comp_hasDerivAt r H)
 
 theorem angular_integrable_slice (F : avSpatial → ℝ) (hF : Continuous F) (hc : HasCompactSupport F) (r : ℝ) :
@@ -88880,7 +88886,14 @@ theorem angular_ball_slice (k : ℝ → ℝ) (F : avSpatial → ℝ) (r R : ℝ)
     calc
       _ = ∫ u : UnitSphere,F ((s:ℝ) • (u:avSpatial))*k ((s:ℝ)^2-r^2) ∂sphereMeasure := by
         apply integral_congr_ae
-        exact Eventually.of_forall (fun u => by rw [indicator_of_mem ((positive_radius_ball_norm s u R).2 hs),ax85_sphere_radial_norm])
+        exact Eventually.of_forall (fun u : UnitSphere => by
+          have hm : ((s:ℝ) • (u:avSpatial)) ∈ Metric.closedBall (0:avSpatial) R :=
+            (positive_radius_ball_norm s u R).2 hs
+          change (Metric.closedBall (0:avSpatial) R).indicator
+            (fun x : avSpatial => F x*k (‖x‖^2-r^2)) ((s:ℝ) • (u:avSpatial)) = _
+          rw [indicator_of_mem hm]
+          change F ((s:ℝ) • (u:avSpatial))*k (‖(s:ℝ) • (u:avSpatial)‖^2-r^2) = _
+          rw [ax85_sphere_radial_norm s u])
       _ = _ := integral_mul_const _ _
   · rw [indicator_of_notMem (show (s:ℝ) ∉ Iic R from hs)]
     calc
